@@ -1614,8 +1614,8 @@
     {
       "path": "crates/vision/src/executor.rs",
       "previousSha256": "cacc684d33a56c5463c4fd581f63bfa4cf581944bcdb7d870dcb38da7740807d",
-      "sha256": "cacc684d33a56c5463c4fd581f63bfa4cf581944bcdb7d870dcb38da7740807d",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "420222a3844a90778224f44e017ffbbf4793793a22fa4ba6d1339e86f3fd60d7",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green; lost-wakeup fix (2026-12-02, mainline df8b772, maintenance release v0.8.5 cherry-pick cfe9504): Lease::drop clears the busy flag, marks usage and retires the slot inside the pool lock, notify_all after unlock; regression test guard_first_release_never_strands_head_waiter added (red 5/5 before, green 7/7 after); no public API/ABI/layout/generated-artifact change; record docs/verification/sdk-executor-lost-wakeup-20261202.md"
     },
     {
       "path": "crates/vision/src/preprocess.rs",
