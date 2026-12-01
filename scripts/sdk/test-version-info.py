@@ -6,6 +6,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import struct
 import subprocess
 import sys
 import tempfile
@@ -31,6 +32,66 @@ def commit(root):
     git(root, "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid",
         "-c", "commit.gpgsign=false", "commit", "--quiet", "--no-verify", "-m", "fixture")
     return git(root, "rev-parse", "HEAD")
+
+
+STANDARD_STRING_FIELDS = (
+    "Comments", "CompanyName", "FileDescription", "FileVersion", "InternalName",
+    "LegalCopyright", "LegalTrademarks", "OriginalFilename", "PrivateBuild",
+    "ProductName", "ProductVersion", "SpecialBuild",
+)
+
+
+def _version_dll():
+    version_dll = c.WinDLL("version")
+    version_dll.GetFileVersionInfoSizeW.argtypes = (c.c_wchar_p, c.POINTER(c.c_uint32))
+    version_dll.GetFileVersionInfoSizeW.restype = c.c_uint32
+    version_dll.GetFileVersionInfoW.argtypes = (c.c_wchar_p, c.c_uint32, c.c_uint32, c.c_void_p)
+    version_dll.GetFileVersionInfoW.restype = c.c_int
+    version_dll.VerQueryValueW.argtypes = (c.c_void_p, c.c_wchar_p, c.POINTER(c.c_void_p), c.POINTER(c.c_uint))
+    version_dll.VerQueryValueW.restype = c.c_int
+    return version_dll
+
+
+def file_version_info(path):
+    """读取 DLL 的 Windows 版本资源：固定信息、Translation 与标准字符串字段；没有版本资源时返回 None。"""
+    version_dll = _version_dll()
+    size = version_dll.GetFileVersionInfoSizeW(str(path), None)
+    if not size:
+        return None
+    data = c.create_string_buffer(size)
+    if not version_dll.GetFileVersionInfoW(str(path), 0, size, data):
+        return None
+    base = c.cast(data, c.c_void_p).value
+
+    def query(sub_block):
+        found = c.c_void_p()
+        found_size = c.c_uint()
+        if not version_dll.VerQueryValueW(data, sub_block, c.byref(found), c.byref(found_size)):
+            return None, None
+        return found.value, found_size.value
+
+    values = {"Translations": []}
+    address, _ = query("\\")
+    if address is not None and base is not None:
+        signature, _, file_ms, file_ls, product_ms, product_ls = struct.unpack_from("<6I", data, address - base)
+        if signature == 0xFEEF04BD:
+            values["NumericFileVersion"] = (file_ms >> 16, file_ms & 0xFFFF, file_ls >> 16, file_ls & 0xFFFF)
+            values["NumericProductVersion"] = (product_ms >> 16, product_ms & 0xFFFF, product_ls >> 16, product_ls & 0xFFFF)
+
+    address, block_size = query("\\VarFileInfo\\Translation")
+    if address is not None and base is not None:
+        words = struct.unpack_from("<%dH" % (block_size // 2), data, address - base)
+        values["Translations"] = [(words[index], words[index + 1]) for index in range(0, len(words), 2)]
+
+    for language, codepage in values["Translations"]:
+        for field in STANDARD_STRING_FIELDS:
+            text_address, _ = query("\\StringFileInfo\\%04x%04x\\%s" % (language, codepage, field))
+            if text_address is None:
+                continue
+            text = c.cast(c.c_void_p(text_address), c.c_wchar_p).value
+            if text is not None:
+                values[field] = text
+    return values
 
 
 class VersionTests(unittest.TestCase):
@@ -130,6 +191,39 @@ class VersionTests(unittest.TestCase):
             OBSERVATIONS.append({"file": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                                  "version": expected, "target": target, "notes": notes})
         self.assertEqual(values[0], values[1])
+
+    def test_dll_file_properties_match_this_build(self):
+        import tomllib
+        workspace_version = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
+        expected_copyright = None
+        for line in (ROOT / "NOTICE").read_text(encoding="utf-8").splitlines():
+            stripped = line.strip()
+            if stripped.startswith("Copyright "):
+                expected_copyright = stripped
+                break
+        self.assertTrue(expected_copyright, "NOTICE 缺少 Copyright 行")
+        core = workspace_version.split("-", 1)[0].split("+", 1)[0]
+        numbers = [int(part) for part in core.split(".")]
+        numeric = tuple(numbers + [0] * (4 - len(numbers)))
+        version_text = ".".join(str(part) for part in numeric)
+        expected = [
+            ("am_camera.dll", "am_camera", "FrameBraid Media SDK"),
+            ("am_vision.dll", "am_vision", "FrameBraid Vision SDK"),
+        ]
+        for name, internal_name, description in expected:
+            values = file_version_info(DLL_DIR / name)
+            self.assertIsNotNone(values, f"{name}: 没有版本资源")
+            self.assertEqual(values.get("Translations"), [(0x409, 1200)], f"{name}: Translation 不符")
+            self.assertEqual(values.get("FileVersion"), version_text, f"{name}: FileVersion 不符")
+            self.assertEqual(values.get("ProductVersion"), version_text, f"{name}: ProductVersion 不符")
+            self.assertEqual(values.get("NumericFileVersion"), numeric, f"{name}: NumericFileVersion 不符")
+            self.assertEqual(values.get("NumericProductVersion"), numeric, f"{name}: NumericProductVersion 不符")
+            self.assertEqual(values.get("OriginalFilename"), name, f"{name}: OriginalFilename 不符")
+            self.assertEqual(values.get("InternalName"), internal_name, f"{name}: InternalName 不符")
+            self.assertEqual(values.get("FileDescription"), description, f"{name}: FileDescription 不符")
+            self.assertEqual(values.get("ProductName"), "FrameBraid SDK", f"{name}: ProductName 不符")
+            self.assertEqual(values.get("LegalCopyright"), expected_copyright, f"{name}: LegalCopyright 不符")
+            self.assertIn(values.get("CompanyName"), (None, ""), f"{name}: CompanyName 应为空或不存在")
 
 
 if __name__ == "__main__":

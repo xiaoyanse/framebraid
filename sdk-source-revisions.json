@@ -1880,6 +1880,30 @@
       "previousSha256": null,
       "sha256": "8d13415c9ea9a40410b5cf7176b93716a97248aaf751ae3ae229e693d3733029",
       "reason": "补登记（2026-12-02）：executor/tests.rs 为执行池测试拆分新建的测试源文件——原 executor.rs 内联测试模块原样迁出，另含三条 Lease::drop 回归用例（退役槽归还后摘除并重建、同键替换槽不被误摘、池锁中毒时的锁外回退）；测试专用（cfg(test)），不进任何发布制品"
+    },
+    {
+      "path": "crates/camera-ffi/build.rs",
+      "previousSha256": null,
+      "sha256": "332ded8b461e8cfe21678a996d4f36ff4a1e91abb40effd2e5059d51a6d2f59b",
+      "reason": "新增（2026-12-02）：camera-ffi 包根构建脚本——为 am_camera.dll 在链接期嵌入 Windows 版本资源（文件版本/产品版本取自包版本、文件描述、产品名称、版权取自仓根 NOTICE、原始文件名），经 #[path] 引用 sdk-support/build-support/version_info.rs；只在构建期运行，不编入任何库或 DLL（C 接口、ABI、布局、行为零变化），随 DLL 文件属性批入账"
+    },
+    {
+      "path": "crates/vision-ffi/build.rs",
+      "previousSha256": null,
+      "sha256": "e4c2aa7686c6fc106565bcb5bc442f31463dd29cea073bbed9d08bfe992f5059",
+      "reason": "新增（2026-12-02）：vision-ffi 包根构建脚本——为 am_vision.dll 在链接期嵌入 Windows 版本资源（字段同 am_camera.dll），经 #[path] 引用 sdk-support/build-support/version_info.rs；只在构建期运行，不编入任何库或 DLL（C 接口、ABI、布局、行为零变化），随 DLL 文件属性批入账"
+    },
+    {
+      "path": "crates/sdk-support/build-support/version_info.rs",
+      "previousSha256": null,
+      "sha256": "3e4b1dc64986c95188903c3184d11b37a93232eb6d2e79cb898c9b977574f59e",
+      "reason": "新增（2026-12-02）：构建期共享逻辑（仅 std）——版本资源源文件生成与入参校验、资源编译器 rc.exe 定位（PATH → 注册表 KitsRoot10 → 常规安装目录）、Windows MSVC 目标判定与链接参数输出；被两个 FFI crate 的 build.rs 以 #[path] 引入，不编入任何库或 DLL，随 DLL 文件属性批入账"
+    },
+    {
+      "path": "crates/sdk-support/tests/version_info.rs",
+      "previousSha256": null,
+      "sha256": "0103d05488de472d1e1591c78ee7ea2f652d93dfb399acecd1b94c0d60727afb",
+      "reason": "新增（2026-12-02）：build-support/version_info.rs 纯函数的单元测试（版本号解析、版权行解析、资源文本生成与入参校验、注册表输出解析、资源编译器查找与版本目录排序）；测试专用，不进任何发布制品"
     }
   ]
 }
