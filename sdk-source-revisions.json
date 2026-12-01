@@ -306,8 +306,8 @@
     {
       "path": "crates/camera-ffi/Cargo.toml",
       "previousSha256": "c8dd9dfefcfe91fbe7fcb171c604180edf32144257c026a2195045644700d35b",
-      "sha256": "a3a66a15e9b1459e43f0323bccbafd4ce13c1d5f7f430bbcc0c7de07629cc7ce",
-      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green"
+      "sha256": "6724b06a7ed8fcf1ce4f215f077431906870052cd5d90eb77a72d292e4a4e873",
+      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 0b8b0c5 (2026-11-22): image dev-dependency gains the png feature for the MJPEG content-variant tests (test-only, no production or ABI impact); fingerprint registered 2026-12-02 after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/archive.rs",
