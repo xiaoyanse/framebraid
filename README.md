@@ -112,7 +112,7 @@ This is not every YOLO version/export. Match the [profile catalog](crates/vision
 
 The downloaded Windows package is the delivered form; follow the [prebuilt guide](docs/USE_PREBUILT.md) — no compiling needed. Building from source serves readers of the reference sources and teams that maintain their own copy; a self-built copy is maintained by its builder.
 
-Windows x64: Rust 1.90+, x64 MSVC build tools and Windows SDK. Fetch locked Cargo dependencies on the first build. Node.js/Python are for maintenance tools or Python examples, not prebuilt DLL loading.
+Windows x64: Rust 1.90+, x64 MSVC build tools and Windows SDK (its resource compiler `rc.exe` embeds the DLL file properties). Fetch locked Cargo dependencies on the first build. Node.js/Python are for maintenance tools or Python examples, not prebuilt DLL loading.
 
 Run from the repository root, keeping output outside the checkout:
 
@@ -122,7 +122,7 @@ cargo build --workspace --locked
 cargo build --release --locked -p am-camera-ffi -p am-vision-ffi --features am-camera-ffi/shared-frames,am-vision-ffi/shared-frames
 ```
 
-The Release command outputs `am_camera.dll`, `am_vision.dll` and import libraries in `.local/build/current/release`. Historical filenames, `amc_*`/`amv_*` symbols and crate names remain for compatibility; they do not require the original host application.
+The Release command outputs `am_camera.dll`, `am_vision.dll` and import libraries in `.local/build/current/release`. Both DLLs carry Windows file properties — file and product version from the package version, description, product name and copyright from `NOTICE` — for identifying an installed build by hand; compatibility decisions still go through the version API. Release DLLs up to v0.8.5 carry no file properties. Historical filenames, `amc_*`/`amv_*` symbols and crate names remain for compatibility; they do not require the original host application.
 
 FFmpeg and ONNX Runtime are dynamically loaded. Pass compatible absolute runtime directories at initialization. A build does not prove runtime availability. See [getting started](docs/GETTING_STARTED.md) for a real-image call and dependency troubleshooting.
 

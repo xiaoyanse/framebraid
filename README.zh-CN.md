@@ -112,7 +112,7 @@ FrameBraid 以两个 DLL 交付，通过 C ABI 供 C、C++、C#、Python 接入�
 
 下载的 Windows 包即交付形态，直接按[预编译包指南](docs/USE_PREBUILT.md)使用，无需编译。源码构建面向阅读参考源码的开发者和自行维护副本的团队；自行构建的副本由构建方自行维护。
 
-Windows x64：Rust 1.90+、x64 MSVC 构建工具与 Windows SDK；首次构建拉取锁定的 Cargo 依赖。Node.js/Python 仅用于维护工具或 Python 示例，预编译 DLL 加载不需要。
+Windows x64：Rust 1.90+、x64 MSVC 构建工具与 Windows SDK（其自带的资源编译器 `rc.exe` 用于嵌入 DLL 文件属性）；首次构建拉取锁定的 Cargo 依赖。Node.js/Python 仅用于维护工具或 Python 示例，预编译 DLL 加载不需要。
 
 在仓库根目录执行，构建输出保持在检出目录外：
 
@@ -122,7 +122,7 @@ cargo build --workspace --locked
 cargo build --release --locked -p am-camera-ffi -p am-vision-ffi --features am-camera-ffi/shared-frames,am-vision-ffi/shared-frames
 ```
 
-Release 命令在 `.local/build/current/release` 输出 `am_camera.dll`、`am_vision.dll` 及导入库。历史文件名、`amc_*`/`amv_*` 符号与 crate 名保持兼容；不依赖原宿主应用。
+Release 命令在 `.local/build/current/release` 输出 `am_camera.dll`、`am_vision.dll` 及导入库。两个 DLL 带 Windows 文件属性——文件版本与产品版本取自包版本，描述、产品名称与版权（取自 `NOTICE`）——仅供人工识别安装的是哪一版；兼容性判断仍走版本接口。v0.8.5 及更早发布版的 DLL 没有文件属性。历史文件名、`amc_*`/`amv_*` 符号与 crate 名保持兼容；不依赖原宿主应用。
 
 FFmpeg 与 ONNX Runtime 动态加载；初始化时传入兼容的绝对运行库目录。构建成功不代表运行库可用。真实图像调用与依赖排障见[快速接入](docs/GETTING_STARTED.zh-CN.md)。
 
