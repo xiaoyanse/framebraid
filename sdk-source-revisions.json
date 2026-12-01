@@ -402,8 +402,8 @@
     {
       "path": "crates/camera-ffi/src/decoder/gpu_pool.rs",
       "previousSha256": null,
-      "sha256": "a3c20a76c3b906909cca32f64d47794dd329109f609a27a69fd26757a9bcf1df",
-      "reason": "R9 reviewed gpu frame desc/texture query exports implementation (contract-declared in M2b 2.6a, implementation was missed; Box<GpuFrame> handle dual to release from_raw); DLL export verified; C ABI unchanged；v0.3.1 audit fix applied (issue A1: exports hardened to notSupported until GPU closed-loop lands)"
+      "sha256": "fb071be37a40f535574f0fdd00a4b25cbc9bf5c8bfdc71b87e345aba46ad4532",
+      "reason": "R9 reviewed gpu frame desc/texture query exports implementation (contract-declared in M2b 2.6a, implementation was missed; Box<GpuFrame> handle dual to release from_raw); DLL export verified; C ABI unchanged；v0.3.1 audit fix applied (issue A1: exports hardened to notSupported until GPU closed-loop lands); 2026-12-02 registration: changed on main by 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/decoder/gpu_pool_tests.rs",
@@ -414,8 +414,8 @@
     {
       "path": "crates/camera-ffi/src/decoder/mod.rs",
       "previousSha256": "8de1d164f8a8854c7695e28f23b47fca383eadce8e33afc441209bf0ac88222b",
-      "sha256": "0fc053fbae1eb7c8dd212f21d1c0eeeb55de1a7d7e02e1ae170d2578538b32ce",
-      "reason": "sdk-v08 V8.5: register device_selector_tests module (targeted-Arc D3D11VA e2e gate, test-only; C ABI unchanged; interim state 21ede76d = V8.3 selector pass-through)"
+      "sha256": "d7c2b73d3875c7e77c05b93fd8888a22f6246a8c33aeaf1ac4b9d2b7810af55d",
+      "reason": "sdk-v08 V8.5: register device_selector_tests module (targeted-Arc D3D11VA e2e gate, test-only; C ABI unchanged; interim state 21ede76d = V8.3 selector pass-through); 2026-12-02 registration: changed on main by 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/decoder/receive.rs",
@@ -450,14 +450,14 @@
     {
       "path": "crates/camera-ffi/src/encode.rs",
       "previousSha256": null,
-      "sha256": "79a5dbf95e237619813d663c564a45a118855272200c0f2689b040397de119e1",
-      "reason": "frame export impl: am-camera frame_export.rs (image crate JPEG/PNG, 4-format assembly incl. NV12 matrix per vision-parity coefficients, 32MiB cap) + camera-ffi amc_frame_encode (capacity-insufficient limitOutOfRange + required, opts validation) + FFI test (heap frame view vs self-referential move trap, CtxGuard admission guard); queue-tests admission wait (parallel regression fix)"
+      "sha256": "e5bdcb7beb15064355ded426edf91aa1ce2ddec47eca1e89c9e1fe7b16e127e4",
+      "reason": "frame export impl: am-camera frame_export.rs (image crate JPEG/PNG, 4-format assembly incl. NV12 matrix per vision-parity coefficients, 32MiB cap) + camera-ffi amc_frame_encode (capacity-insufficient limitOutOfRange + required, opts validation) + FFI test (heap frame view vs self-referential move trap, CtxGuard admission guard); queue-tests admission wait (parallel regression fix); 2026-12-02 registration: changed on main by 2669c8e, 9edde42 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/encode/tests.rs",
       "previousSha256": null,
-      "sha256": "80fd2d275a35aa528df72c5fe44fc93210f6586bfb2a7951ead04365a1b8e0e6",
-      "reason": "frame export impl: am-camera frame_export.rs (image crate JPEG/PNG, 4-format assembly incl. NV12 matrix per vision-parity coefficients, 32MiB cap) + camera-ffi amc_frame_encode (capacity-insufficient limitOutOfRange + required, opts validation) + FFI test (heap frame view vs self-referential move trap, CtxGuard admission guard); queue-tests admission wait (parallel regression fix)"
+      "sha256": "71a4c9398ac51703b44fd5ece53fa2fd865242bc873d425c721d6391118cbde2",
+      "reason": "frame export impl: am-camera frame_export.rs (image crate JPEG/PNG, 4-format assembly incl. NV12 matrix per vision-parity coefficients, 32MiB cap) + camera-ffi amc_frame_encode (capacity-insufficient limitOutOfRange + required, opts validation) + FFI test (heap frame view vs self-referential move trap, CtxGuard admission guard); queue-tests admission wait (parallel regression fix); 2026-12-02 registration: changed on main by 9edde42 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/frames.rs",
@@ -498,8 +498,8 @@
     {
       "path": "crates/camera-ffi/src/lib.rs",
       "previousSha256": "ce27ba45347c7bffd5fd56fdeeb8f7926d5c0af553787fb13d67948dba8f1b82",
-      "sha256": "cef8be44b3575debcb1882eedb16cee729d24f58e81de196330b4f5936695f33",
-      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green"
+      "sha256": "462becc9b142b4a712a7637c1d1dbd48f54956ed86f0ae3af7500616aba91ca4",
+      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/probe.rs",
@@ -600,8 +600,8 @@
     {
       "path": "crates/camera-ffi/src/sources/tests.rs",
       "previousSha256": "fe71c967664d88c30de9c724b58906010eddeeb09eeb089a0d50f314e727f706",
-      "sha256": "8d940793040e00c6eda875cf934ebef9eab152c566e904873d5f8be0d8fadcf9",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green"
+      "sha256": "2dc17b3d3dc41b18539bd80d9a30b4a3db78b636f9f0dfaaa46b4797586d725e",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/stream.rs",
@@ -636,8 +636,8 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/mjpeg/tests.rs",
       "previousSha256": null,
-      "sha256": "dee79e1d5ca1e2429dfa29fed423488eabedac04d890dba8e1b9608410ebc0b8",
-      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green"
+      "sha256": "53743bc59bdf9fd8d35af5517b75ce94d6641ca33b1fa0d594943a3265dbceaa",
+      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e, 0b8b0c5 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/native.rs",
@@ -990,8 +990,8 @@
     {
       "path": "crates/sdk-support/src/args.rs",
       "previousSha256": "a1a193ca7c4703aa6b96063f76612bb95a09b29b8811f7aede5cbae28331faca",
-      "sha256": "24c15439331378b5cb020ca46a59edf121140c7a85d5aee25eff786bed861fc8",
-      "reason": "R3 reviewed pending Context admission, fixed foundation registries and shared-frame index ownership; allocation/boundary unit evidence, integrated workspace and real DLL regressions; no C ABI change；feedback batch A"
+      "sha256": "ecf849a4303a7d5e00ff4bacc1ca28a3997599450a67970c9e6b38eaf6b2f040",
+      "reason": "R3 reviewed pending Context admission, fixed foundation registries and shared-frame index ownership; allocation/boundary unit evidence, integrated workspace and real DLL regressions; no C ABI change；feedback batch A; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/sdk-support/src/buffers.rs",
@@ -1014,8 +1014,8 @@
     {
       "path": "crates/sdk-support/src/common.rs",
       "previousSha256": "f7b20e9c0ec6b67a5622de4dacd32a2c3002d214834a7aabc2c2dd09da2175bc",
-      "sha256": "6dea3a9efe037d75a75443cdc6317eeffe48e7fa86f6bc203a83cd1938067c1a",
-      "reason": "Reviewed local ABI 1.1 probe/report extension; legacy 1.0 initialization, unchanged layouts, bounded cached metadata and native/language verification; no publication；feedback batch A"
+      "sha256": "4dac87772ffdd37365ca28515376a29a8aeb9b1670606754e883446081aac055",
+      "reason": "Reviewed local ABI 1.1 probe/report extension; legacy 1.0 initialization, unchanged layouts, bounded cached metadata and native/language verification; no publication；feedback batch A; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/sdk-support/src/context.rs",
@@ -1182,8 +1182,8 @@
     {
       "path": "crates/vision-ffi/src/inference/exports.rs",
       "previousSha256": "e9853356a47e62016d9375fee9f0299bbdb849968e68387892797bff713e3b59",
-      "sha256": "bf7182647eb85327df0fad671dc32cd3f8e0d963d16e361b1a2dd13b6f720308",
-      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers"
+      "sha256": "bb14434a7fd5d64c6d812e4000bb80005208317b6224769d7dcb73ffdc4ab58f",
+      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/exports_tests.rs",
@@ -1206,14 +1206,14 @@
     {
       "path": "crates/vision-ffi/src/inference/input.rs",
       "previousSha256": "1ba60905b2c3b3df67406c77255ef45dcb42d8150796190c519f1097e25434cb",
-      "sha256": "993368327e932dddc5032fb2a261697bc70a1089b4f7b733e0f7976ee460895d",
-      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 81d7d593e00b246fb2ae9509bfae835adf1d1af934286e00c0e7ab2b4365adf9；sdk-fixb audit F02/F03: capture_gpu carries classify center-crop semantics (preprocess.resize==2) and resolves GpuPipeline by session cuda_ordinal (was global device-0 singleton); cascade snapshot path resolves its pipeline from a Plan-snapshot of the handle's lock-free ordinal mirror (session lock forbidden on this path — the GPU cascade gate holds the session lock across submit); C ABI unchanged (prior SHA-256: 38792c3f4062892eb32920bb1afbae2699a8c9c66c9ae231d8fbb805d98345aa；interim 89282879581940a90042ae24c8a45c0bc1c44f810861bf31cf9bd3f48b74b219)；sdk-intel-direct I-B: GpuFrame becomes an engine-tagged enum (Cuda arm byte-identical; Ov arm boxes the remote frame); capture_gpu dispatches by session engine with explicit notSupported + backend/device-domain diagnostics for non-interop engines, unavailable remote surface, dual-input affinity archives and remote capture failures"
+      "sha256": "cda58e552ac7c7243faeb7fea315b43d670f42adcd4a65e5c53fdaea42c8e814",
+      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 81d7d593e00b246fb2ae9509bfae835adf1d1af934286e00c0e7ab2b4365adf9；sdk-fixb audit F02/F03: capture_gpu carries classify center-crop semantics (preprocess.resize==2) and resolves GpuPipeline by session cuda_ordinal (was global device-0 singleton); cascade snapshot path resolves its pipeline from a Plan-snapshot of the handle's lock-free ordinal mirror (session lock forbidden on this path — the GPU cascade gate holds the session lock across submit); C ABI unchanged (prior SHA-256: 38792c3f4062892eb32920bb1afbae2699a8c9c66c9ae231d8fbb805d98345aa；interim 89282879581940a90042ae24c8a45c0bc1c44f810861bf31cf9bd3f48b74b219)；sdk-intel-direct I-B: GpuFrame becomes an engine-tagged enum (Cuda arm byte-identical; Ov arm boxes the remote frame); capture_gpu dispatches by session engine with explicit notSupported + backend/device-domain diagnostics for non-interop engines, unavailable remote surface, dual-input affinity archives and remote capture failures; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/mod.rs",
       "previousSha256": "22fd81aaaaee437f5839aa03437fa4fdddf9ab56d277836e78c5cd63e7b508de",
-      "sha256": "960382936b32b14381fb19294da907c8407afc18f269f86bd0661ae745837688",
-      "reason": "sdk-v08 V8.5: register device_selector_e2e_tests module (DML device-selector e2e gate, test-only; C ABI unchanged; interim states 8469a96f GPU cascade / e9cc953c cascade hardening；interim 3d2c477b4bbc46a5e63c6f65c338151b5e9a961ca7c031ee81ed05c2474406e9)；sdk-intel-direct I-B: ov_remote_e2e_tests module declaration (test-only)"
+      "sha256": "9852ed97e5e877b66ba8fa9164adfb02885a3ba1a9b32f3ea62f752a91515190",
+      "reason": "sdk-v08 V8.5: register device_selector_e2e_tests module (DML device-selector e2e gate, test-only; C ABI unchanged; interim states 8469a96f GPU cascade / e9cc953c cascade hardening；interim 3d2c477b4bbc46a5e63c6f65c338151b5e9a961ca7c031ee81ed05c2474406e9)；sdk-intel-direct I-B: ov_remote_e2e_tests module declaration (test-only); 2026-12-02 registration: changed on main by 2fd836e, 4b8fcc3 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/models.rs",
@@ -1290,14 +1290,14 @@
     {
       "path": "crates/vision-ffi/src/inference/results.rs",
       "previousSha256": "dfaa707d24d014f51b1ef0cd0f1e0844ef75e70fd6626ff8efaf1c84eeaf6ccd",
-      "sha256": "d44e73fec025ba3e44f6a5ba05863aa90e9ba6f5ab627659a88f483b3bf67d79",
-      "reason": "cascade C1 observability: am_cascade_result_t tail skipped_count (three-state: null / empty+0 / skipped>0, integrator confirm-round note); regen + impl + e2e asserts"
+      "sha256": "26a76d2fb4123f932c24a2b86f154b53db62187b3f6c4c6156484f9a6f080713",
+      "reason": "cascade C1 observability: am_cascade_result_t tail skipped_count (three-state: null / empty+0 / skipped>0, integrator confirm-round note); regen + impl + e2e asserts; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler.rs",
       "previousSha256": "337129dc7eaff01d7b59ba4e5288e0025c8fc03cc327f8c6da8a6d55c642ce70",
-      "sha256": "655d7189350ec13564274363351859ab882d9d4e844eca5b571348b667eb46fd",
-      "reason": "B1 multi-model budget: ctx executor exec slot (staggered execution-phase share accounting; batch I evaluation sdk-b1; single-model path unchanged); sdk-p2 T1: drain GPU texture registry at last session release after engine join (exit-safety fix, see crates/vision/src/gpu/registry.rs entry)；sdk-fixb audit F03: shutdown drain now calls pipeline::release_for_shutdown (per-device registries; registry global cache removed); C ABI unchanged (prior SHA-256: 1493dad037d63eef55759b44027dd4198c789ad98d1e054106f272088cf7f111)"
+      "sha256": "db45151ffbdb539e71da857ec60513d3d4cb3f83e96d92bfd7fce0670abe1445",
+      "reason": "B1 multi-model budget: ctx executor exec slot (staggered execution-phase share accounting; batch I evaluation sdk-b1; single-model path unchanged); sdk-p2 T1: drain GPU texture registry at last session release after engine join (exit-safety fix, see crates/vision/src/gpu/registry.rs entry)；sdk-fixb audit F03: shutdown drain now calls pipeline::release_for_shutdown (per-device registries; registry global cache removed); C ABI unchanged (prior SHA-256: 1493dad037d63eef55759b44027dd4198c789ad98d1e054106f272088cf7f111); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/admission.rs",
@@ -1332,8 +1332,8 @@
     {
       "path": "crates/vision-ffi/src/inference/scheduler/execution.rs",
       "previousSha256": "9f6ae70618829faaff832f432183087eb789265e42a4c9761fdca8e7685d9183",
-      "sha256": "f4c7721a564668e2a195daa0d15ca289c793340ec8d2c6875caa5a46e7fdb892",
-      "reason": "sdk-intel-direct I-B: single-frame GPU path matches the GpuFrame enum (CUDA run_gpu unchanged; Ov run_ov_remote with exec-failure diagnostics recorded to last_error)；interim 2ddbc0e7bc0918ae593655997a0eb8ee175b04a68204175f25656b452863d4b8；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 9ee0063b0d947b905c714ecfe3849701b3d1f104176784d76e78732d5b04397f"
+      "sha256": "a9b31644740af1846a68833d38a7316aff9a88a318b43fb54c36b7fc874682d3",
+      "reason": "sdk-intel-direct I-B: single-frame GPU path matches the GpuFrame enum (CUDA run_gpu unchanged; Ov run_ov_remote with exec-failure diagnostics recorded to last_error)；interim 2ddbc0e7bc0918ae593655997a0eb8ee175b04a68204175f25656b452863d4b8；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 9ee0063b0d947b905c714ecfe3849701b3d1f104176784d76e78732d5b04397f; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/execution/gpu_cascade.rs",
@@ -1344,8 +1344,8 @@
     {
       "path": "crates/vision-ffi/src/inference/scheduler/native_execution.rs",
       "previousSha256": "1818f69385b6b7d4eeadc5b9614bc3240fbb1748fd5028297647432bf6aef83f",
-      "sha256": "71c64c05412ca374699e56d4d6936bcf1ee785f9fa6ecbe927c1b9c206bef904",
-      "reason": "sdk-intel-direct I-B: run_profile routes GPU frames by session engine (CUDA assemble arm unchanged; new run_profile_ov_remote sequential arm with per-item charges/decode identical to the CPU arm)；interim f01d1504a1e51c44b34b595352c0db80a1f2cd4054bd5f65b814ba97feb1b584；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 33b0e656d2b5e454ff6e11a6b5d8b3b920f4e87d666086f982949182b54a9207；sdk-fixb audit F03: GPU batch assembly resolves GpuPipeline by session cuda_ordinal (was global device-0 singleton); C ABI unchanged (prior SHA-256: feef80bf2188adce4796f30517ba18f131fe11b2fbaeae5a946df3aa3a43cdb3)"
+      "sha256": "b08bcbb27f8bc0b5f35c87bd5cc847135edebde58ebe8100d95456e4d4862c34",
+      "reason": "sdk-intel-direct I-B: run_profile routes GPU frames by session engine (CUDA assemble arm unchanged; new run_profile_ov_remote sequential arm with per-item charges/decode identical to the CPU arm)；interim f01d1504a1e51c44b34b595352c0db80a1f2cd4054bd5f65b814ba97feb1b584；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 33b0e656d2b5e454ff6e11a6b5d8b3b920f4e87d666086f982949182b54a9207；sdk-fixb audit F03: GPU batch assembly resolves GpuPipeline by session cuda_ordinal (was global device-0 singleton); C ABI unchanged (prior SHA-256: feef80bf2188adce4796f30517ba18f131fe11b2fbaeae5a946df3aa3a43cdb3); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/retired.rs",
@@ -1392,8 +1392,8 @@
     {
       "path": "crates/vision-ffi/src/inference/state.rs",
       "previousSha256": "02f60c1f980df11b5fcf944e21fc69efd857885620dd8160cb24a1460296fd55",
-      "sha256": "a3b1ee40f7dd73b230d6568b637cbcadff6133e76b8bdd91eaa4986a7071beda",
-      "reason": "M5 reviewed model hot swap (handle-rebind architecture preserving in-flight semantics; 8-thread sustained inference across swap zero failures; AM_SWAP_DETACH generator constant); workspace 397 green"
+      "sha256": "fccbe24d7bd98645a82eef8514a5a4601b5d2eea27baae3909342496a243a437",
+      "reason": "M5 reviewed model hot swap (handle-rebind architecture preserving in-flight semantics; 8-thread sustained inference across swap zero failures; AM_SWAP_DETACH generator constant); workspace 397 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/submission.rs",
@@ -1416,8 +1416,8 @@
     {
       "path": "crates/vision-ffi/src/inference/telemetry.rs",
       "previousSha256": "b7a710d039ea04839abbfe4079bd8727936afc72da2763860d503d22c9836be9",
-      "sha256": "61e18d854364ecd0e80742d5a1190d134f173f9411a122c7eca108eea9b200e8",
-      "reason": "Expose GPU staging audit counters via context stats: amv_get_stats reads the vision-layer pipeline audit snapshot and fills tail-appended am_stats_t fields gpu_inputs/gpu_copies_per_frame (context-scoped); unit tests green; C ABI tail append negotiated by struct_size"
+      "sha256": "c7725bb84f509fd71c948ce98f999c08fc35f5c01155e3268869a914ad2c4ba2",
+      "reason": "Expose GPU staging audit counters via context stats: amv_get_stats reads the vision-layer pipeline audit snapshot and fills tail-appended am_stats_t fields gpu_inputs/gpu_copies_per_frame (context-scoped); unit tests green; C ABI tail append negotiated by struct_size; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision-ffi/src/inference/telemetry_tests.rs",
@@ -1560,8 +1560,8 @@
     {
       "path": "crates/vision/src/gpu/cuda_sys.rs",
       "previousSha256": null,
-      "sha256": "444c36afa2226a51c8c2d787a063a3994f8df6936a9a18a52aba2a0bcdd9bd8e",
-      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 507acafb0b9f513ee67c756f70bbada60273e697eb34b7a5b88a8b497206e2fc"
+      "sha256": "2644298ec7d3b21ccb3d6cc5963e04a10a3b5daf5c7aad4cecd09938890d2c57",
+      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 507acafb0b9f513ee67c756f70bbada60273e697eb34b7a5b88a8b497206e2fc; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/driver_sys.rs",
@@ -1572,8 +1572,8 @@
     {
       "path": "crates/vision/src/gpu/e2e_tests.rs",
       "previousSha256": null,
-      "sha256": "c578da5f4595eb637c467b50f62c4dcd0d323c626c7dec2a177c0f2fcd419e7b",
-      "reason": "sdk-abi19 P1 测试载体修正：upload_nv12_slice 装载替代 CUDA 写 UV 平面（不可写），门阈值按登记域差重定"
+      "sha256": "9e92e5383ff9e758c62dde0a893a287387f1c26549da81f06b20d3e0abbde7d5",
+      "reason": "sdk-abi19 P1 测试载体修正：upload_nv12_slice 装载替代 CUDA 写 UV 平面（不可写），门阈值按登记域差重定; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/interop.rs",
@@ -1590,32 +1590,32 @@
     {
       "path": "crates/vision/src/gpu/iobinding.rs",
       "previousSha256": null,
-      "sha256": "6b3cff93a2b8d1b970072d2acdcd885575d5d56c5be159d40c45ec2268b3ffae",
-      "reason": "M2b GPU direct path P0 segfault fix: ORT IoBinding retains the raw OrtMemoryInfo* passed to bind_output_to_device (pointer, not copy); InferenceInput::new previously dropped the CPU MemoryInfo on return, leaving the binding a dangling pointer - later run_binding/drop read freed heap, corrupting ORT C++ objects into delayed random AV. Fix: InferenceInput owns _output_info and _allocator through binding lifetime (drop order binding->tensor->info->allocator). Evidence: m2b-repro 8-11/12 pre-fix vs 0/12 control; post-fix 0/30+0/30, workspace green; C ABI unchanged；批B：InferenceInput 增 vocab 字段与 bind_vocab（嵌入按 CPU 内存绑定第二输入，数据拷入 OrtValue 拥有内存，与 run_ref CPU 输入构造同构）；批C：new_batch批形构造（[batch,3,h,w]，new委托batch=1保POC签名兼容）+batch_len/tensor_bytes查询（输出首轴对照与设备侧组装偏移/长度计算用）；sdk-fixb audit F03: new/new_batch take the CUDA device ordinal for MemoryInfo allocation (was hardcoded 0, mismatching sessions targeted at non-zero ordinals); C ABI unchanged (prior SHA-256: 39577de4b173017e3521266753906aa17e6b4f8ef83c46383ab94325203c5fb8)；sdk-fixa audit F04: vocab_copy_len re-validation before allocation/copy in bind_vocab (public safe-Rust heap-overflow fix, byte_count==bytes.len criterion)（prior 2c681276 = fixb 分支态）"
+      "sha256": "319f033bb82bc6fca553835243e94815868abd069608d456def28f451d31311c",
+      "reason": "M2b GPU direct path P0 segfault fix: ORT IoBinding retains the raw OrtMemoryInfo* passed to bind_output_to_device (pointer, not copy); InferenceInput::new previously dropped the CPU MemoryInfo on return, leaving the binding a dangling pointer - later run_binding/drop read freed heap, corrupting ORT C++ objects into delayed random AV. Fix: InferenceInput owns _output_info and _allocator through binding lifetime (drop order binding->tensor->info->allocator). Evidence: m2b-repro 8-11/12 pre-fix vs 0/12 control; post-fix 0/30+0/30, workspace green; C ABI unchanged；批B：InferenceInput 增 vocab 字段与 bind_vocab（嵌入按 CPU 内存绑定第二输入，数据拷入 OrtValue 拥有内存，与 run_ref CPU 输入构造同构）；批C：new_batch批形构造（[batch,3,h,w]，new委托batch=1保POC签名兼容）+batch_len/tensor_bytes查询（输出首轴对照与设备侧组装偏移/长度计算用）；sdk-fixb audit F03: new/new_batch take the CUDA device ordinal for MemoryInfo allocation (was hardcoded 0, mismatching sessions targeted at non-zero ordinals); C ABI unchanged (prior SHA-256: 39577de4b173017e3521266753906aa17e6b4f8ef83c46383ab94325203c5fb8)；sdk-fixa audit F04: vocab_copy_len re-validation before allocation/copy in bind_vocab (public safe-Rust heap-overflow fix, byte_count==bytes.len criterion)（prior 2c681276 = fixb 分支态）; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/mod.rs",
       "previousSha256": null,
-      "sha256": "c27412b088aa2cff57b9b9fd8b1924195dcf95d89f1109cf531f535831171eea",
-      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）"
+      "sha256": "7ec00fe75f0a3b0b36439b2f8bc0dbf5ad298076be5efe88515000572698e8f7",
+      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/pipeline.rs",
       "previousSha256": null,
-      "sha256": "cfa86c9bc666f6462215f651920aa36a1e7df8f6d539b4b7b43d362bbd9624dd",
-      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）"
+      "sha256": "830cb3b9a37fca8e6fa46555767925935b2f9bfd2473df654a64f4d52f717c5d",
+      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/pipeline/roi_prototype.rs",
       "previousSha256": null,
-      "sha256": "ce7de4fb46960c93d8c7d20bea45357632ef9ea4933601a9f6a49c5a5d6a9aa2",
-      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）"
+      "sha256": "28956bf9cb9db7200f468f0b1a391e779d3c1ff33d7d4d99e5da1be0d109c642",
+      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/pipeline/snapshot.rs",
       "previousSha256": null,
-      "sha256": "d267aa75503751795ecee96cc20942a2fdaf2c69ec400deafb9ea0a04b5a0eb2",
-      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）"
+      "sha256": "d52b5cbdc4b46949234576f9f4c353299490caf4382e520d8d278d9c07526395",
+      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/preprocess_tests.rs",
@@ -1626,8 +1626,8 @@
     {
       "path": "crates/vision/src/gpu/uv_truth_tests.rs",
       "previousSha256": null,
-      "sha256": "6ba50810e3e438bee20ac3109462c2fae86765af048596cf285754a317895a25",
-      "reason": "sdk-abi19 P1 测试载体修正：upload_nv12_slice 装载替代 CUDA 写 UV 平面（不可写），门阈值按登记域差重定"
+      "sha256": "0a96ac34b62073f84aaf7648f142bef7ccce2b54dac6c113ae987957d5fcd02d",
+      "reason": "sdk-abi19 P1 测试载体修正：upload_nv12_slice 装载替代 CUDA 写 UV 平面（不可写），门阈值按登记域差重定; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/gpu/vp_transit.rs",
@@ -1734,14 +1734,14 @@
     {
       "path": "crates/vision/src/sdk/mod.rs",
       "previousSha256": "a3f47db523cfcf972aba3f9ed76395dca0e051d68fbd396e9d7539953e715026",
-      "sha256": "52063a6da7b85d2e42067930f03d304b212a06520e74b5b4d9014cde14b56bd4",
-      "reason": "sdk-intel-direct I-B: pub re-exports OvRemoteFrame and the Intel test-device helpers (interop::nvidia_nv12_texture precedent) for the FFI accept/execution layers；interim 1d2a85255b304008d2e6fadccdc25bcb183f23a312d7a5c5fac5fea954678d2c；sdk-v08 V8.3: register sdk::device module"
+      "sha256": "fd91d7f15c997438aab30d482c5a3ff960d0619856be85bac09e9df640a8f79e",
+      "reason": "sdk-intel-direct I-B: pub re-exports OvRemoteFrame and the Intel test-device helpers (interop::nvidia_nv12_texture precedent) for the FFI accept/execution layers；interim 1d2a85255b304008d2e6fadccdc25bcb183f23a312d7a5c5fac5fea954678d2c；sdk-v08 V8.3: register sdk::device module; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/sdk/model.rs",
       "previousSha256": "02ad69628441c476132ca3521e8a232c2bda92fda54d698aac05eac1a4775abd",
-      "sha256": "a4f29f1b5c83e7c02aea481585141db18a56d835fddb728222f1bf3a25f493ec",
-      "reason": "sdk-intel-direct I-B: is_openvino_gpu/ov_remote_available/ov_gpu_domain_snapshot + capture_ov_remote/run_ov_remote session APIs (accept-time borrow closure, execution-time remote infer with F06 budgets and selection observation); Ov variant wrapped in Arc per engine keepalive chain；interim 580276e848ff0823744ac92bd3f1bb8e042dd5db87eb7040e1b2c1a9844e3be4；sdk-v08 V8.3 device targeting: resolve selector to rewritten candidates at selection consumption point (zero-match/instance-overflow rejected synchronously as sdk.invalidArgument; selector overrides CUDA device_id), pass ov_gpu flag into session creation, register E1 native engine observation bit, expose device_label for am_backend_actual_t.device_utf8；sdk-ovgpu: OV-native candidates join the selector DXGI match domain (need_dxgi covers backend 4), GPU targeting passes selector+vendor guard word into the engine, device_label reflects the actually compiled engine device (OpenVINO:GPU when the OV GPU domain is used); selector-absent backend 4 stays CPU (zero behavior change)；sdk-fixb audit F03: Model gains cuda_ordinal (selection.selected backend 2, same source as device_label CUDA:{n}; 0 otherwise) so GPU direct-transfer resolves its pipeline by the session's actual device; C ABI unchanged (prior SHA-256: 014472dc9abfbc95baae2806b47cfdbef8f23899945ea58e88c5dfff31d64190)"
+      "sha256": "e06d5e4c2127e1df00311325ce5692607d203caa74dab0f8aa16b967a3b7829a",
+      "reason": "sdk-intel-direct I-B: is_openvino_gpu/ov_remote_available/ov_gpu_domain_snapshot + capture_ov_remote/run_ov_remote session APIs (accept-time borrow closure, execution-time remote infer with F06 budgets and selection observation); Ov variant wrapped in Arc per engine keepalive chain；interim 580276e848ff0823744ac92bd3f1bb8e042dd5db87eb7040e1b2c1a9844e3be4；sdk-v08 V8.3 device targeting: resolve selector to rewritten candidates at selection consumption point (zero-match/instance-overflow rejected synchronously as sdk.invalidArgument; selector overrides CUDA device_id), pass ov_gpu flag into session creation, register E1 native engine observation bit, expose device_label for am_backend_actual_t.device_utf8；sdk-ovgpu: OV-native candidates join the selector DXGI match domain (need_dxgi covers backend 4), GPU targeting passes selector+vendor guard word into the engine, device_label reflects the actually compiled engine device (OpenVINO:GPU when the OV GPU domain is used); selector-absent backend 4 stays CPU (zero behavior change)；sdk-fixb audit F03: Model gains cuda_ordinal (selection.selected backend 2, same source as device_label CUDA:{n}; 0 otherwise) so GPU direct-transfer resolves its pipeline by the session's actual device; C ABI unchanged (prior SHA-256: 014472dc9abfbc95baae2806b47cfdbef8f23899945ea58e88c5dfff31d64190); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
     },
     {
       "path": "crates/vision/src/sdk/model/source.rs",
@@ -1838,6 +1838,42 @@
       "previousSha256": null,
       "sha256": "8ec1ad1d0e02e19e53a5275ed52b02f3df0dbdf8e7110eff30983bc64fc82350",
       "reason": "补登记（2026-11-07 PM）：vocab 批（v0.5.0 词表绑定/嵌入快照）创建时遗漏纳入受控清单——批 D 发现登记缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；批 D 改动：词汇注入张量批语义统一（3-D 档案注入逐帧快照 [1,rows,dim]，CPU combine 合并 [N,rows,dim] 与 GPU replicate_frames 平铺字节级同构，单测断言）"
+    },
+    {
+      "path": "crates/vision-ffi/src/inference/ai_photos_tests.rs",
+      "previousSha256": null,
+      "sha256": "4a5ad16da04cc9a166209530ad5d70a6be6b990ed1dcbefcaed203414c729eb1",
+      "reason": "补登记（2026-12-02）：ai_photos_tests.rs 为 4b8fcc3（AI 生图定性检测门 ai_photos_qualitative_gate，2026-11-22）新建的测试源文件、0b8b0c5 续改，创建时遗漏纳入受控清单——补登记时 check-boundary 的新增文件对账发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；测试专用，不进任何发布制品"
+    },
+    {
+      "path": "crates/camera-ffi/src/encode/frame_gpu.rs",
+      "previousSha256": null,
+      "sha256": "2e073e4fc95e52d0d0434113a245cd246744da4f474e089c2db07ad885cddeab",
+      "reason": "补登记（2026-12-02）：frame_gpu.rs 为 2669c8e（sdk-abi19 U3-C：amc_frame_encode_gpu 实现，2026-11-22）新建的受控源码——GPU 帧引用单帧导出（ABI 1.9 合同 §2.12），创建时遗漏纳入受控清单；主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；入账只绑定来源提交与当前指纹，内容评审以该批次记录为准，不构成新评审"
+    },
+    {
+      "path": "crates/camera-ffi/src/encode/frame_gpu/tests.rs",
+      "previousSha256": null,
+      "sha256": "ae76e09ad1a7c842a4be5fc6060ab94cab21cad62b187305dbafa6e16155c4f0",
+      "reason": "补登记（2026-12-02）：encode/frame_gpu/tests.rs 为 2669c8e（sdk-abi19 U3-C，2026-11-22）新建的测试源文件，创建时遗漏纳入受控清单——主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；测试专用（cfg(test)），不进任何发布制品"
+    },
+    {
+      "path": "crates/vision/src/gpu/filter.rs",
+      "previousSha256": null,
+      "sha256": "9cba38d7ea9f85c71eb389ea28303cf1fdbece6b18999b76d3d7671e0b62c62e",
+      "reason": "补登记（2026-12-02）：gpu/filter.rs 为 2fd836e（sdk-abi19 U3-B：驻留输出侧实现，2026-11-21）新建的受控源码——GPU 侧交付筛选内核（ABI 1.9 合同 §3.6a device_filter，手写 PTX），2669c8e 续改一行（count_head 加 clippy::too_many_arguments 豁免，零行为变更），创建与续改时均遗漏纳入受控清单；主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；入账只绑定来源提交与当前指纹，内容评审以该批次记录为准，不构成新评审"
+    },
+    {
+      "path": "crates/vision-ffi/src/inference/resident_tests.rs",
+      "previousSha256": null,
+      "sha256": "59248f4a828eff6efe2b30ecedcbb12e8ca13ab9e98a0bea746a8966e871aa78",
+      "reason": "补登记（2026-12-02）：resident_tests.rs 为 2fd836e（sdk-abi19 U3-B，2026-11-21）新建的测试源文件，创建时遗漏纳入受控清单——主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；测试专用（cfg(test)），不进任何发布制品"
+    },
+    {
+      "path": "crates/vision-ffi/src/inference/resident_e2e_tests.rs",
+      "previousSha256": null,
+      "sha256": "478a203c084b30b2abd5b07034f9f758f2b00b4adc40617f3fdb46fdbea2dbfe",
+      "reason": "补登记（2026-12-02）：resident_e2e_tests.rs 为 2fd836e（sdk-abi19 U3-B，2026-11-21）新建的测试源文件，创建时遗漏纳入受控清单——主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；测试专用（cfg(test)），不进任何发布制品"
     }
   ]
 }
