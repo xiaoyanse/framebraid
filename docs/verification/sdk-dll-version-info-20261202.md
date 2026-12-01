@@ -47,13 +47,16 @@
 | `cargo clippy --workspace --all-targets -- -D warnings` | 0 |
 | `check-boundary` | 0（317 受控源 / 13 豁免） |
 | 文档符号覆盖 / 零值语义 / ABI 冻结 / 绑定覆盖 / 许可清单 / `cargo fmt --check` | 0 / 0（frozen 11）/ 0 / 0（包数不变）/ 0 |
+| 干净提交 `5535bff` 上的正式构建记录脚本 | 通过（17.9 秒；构建输入 343 项，含 4 个新源文件）；打包侧的构建记录校验通过；版本门对这次构建 4 项全过（嵌入的提交号＝HEAD、源码状态 clean） |
+| 持续集成（托管构建机，`6139a46`） | 整轮通过：格式、静态检查、工作区测试、两个 FFI crate 的发布构建，以及接口生成一致性作业各步——托管机上同样能定位资源编译器并嵌入属性 |
 
-版本门读的是开发构建（工作区含未提交改动时构建），不是发布候选；发布版的读数以发版时的同一版本门为准。
+以上 DLL 都是开发构建，不是发布候选；发布版的读数以发版时的同一版本门为准。
 
 ## 未验与边界
 
-- 工作区全量测试未复跑（开发期口径）；推送后以持续集成为准——它跑格式、静态检查、工作区测试和两个 FFI crate 的发布构建。
-- 只在本机 Windows x64 MSVC 验证。其他目标不嵌入资源并给出构建警告；托管构建机上的资源编译器定位未在本机验证。
+- 工作区全量测试未在本机复跑（开发期口径），由持续集成覆盖并通过。
+- 只在 Windows x64 MSVC 验证（本机与托管构建机）；其他目标不嵌入资源并给出构建警告。
+- 持续集成的接口生成一致性作业自 2026-10-29 起一直失败，与本次改动无关：来源边界检查以离线方式读依赖图，全新构建机没有本地缓存时报找不到依赖，编译测试作业不受影响。已随提交 `6139a46` 修正（该步骤前先拉取锁定的依赖，检查脚本未改），修正后整轮通过。
 - 已发布的 DLL（v0.8.3、v0.8.5 及更早）没有文件属性、不回补，自下一个发布版起生效。
 - 改名落地（`am_camera.dll` → `am_capture.dll`）时须同步改两处：crate 的库名与构建脚本里的内部名、原始文件名；不一致会被版本门拦下。
 - 过程记录：实施稿中读取函数有一处属性名笔误（语法检查查不出），由红跑发现后修正——新脚本必须实际运行一次再采信。首次解码冒烟因运行库目录给错返回 6（不支持），换受控运行库后通过，与改动无关。
@@ -61,4 +64,4 @@
 
 ## 证据位置
 
-`.local/evidence/sdk-dll-versioninfo-20261202/`（本地，不入库）：基线 `00-baseline-stale-dlls.txt`、`01-baseline-fresh-dlls.txt`；红跑 `03-red-no-resource.txt`、`03b-red-reason.txt`；格式与静态检查 `04-fmt.txt`、`05-clippy.log`；单元测试 `06-test-sdk-support.log`；重出 `07-release-build.log`；回读 `08-readback-powershell.txt`；绿跑 `09-green-with-resource.txt`；冒烟 `10-smoke-ffi-lifecycle.txt`、`11-smoke-inference.txt`、`12c-smoke-decoder-*.txt`；门禁 `14-gates.txt` 与各门日志；提交前扫描 `16-precommit-scan.txt`。可行性探针（实施前，仓内隔离目录，用后已清）：`.local/evidence/sdk-v085-release-20261202/versioninfo-spike/`。
+`.local/evidence/sdk-dll-versioninfo-20261202/`（本地，不入库）：基线 `00-baseline-stale-dlls.txt`、`01-baseline-fresh-dlls.txt`；红跑 `03-red-no-resource.txt`、`03b-red-reason.txt`；格式与静态检查 `04-fmt.txt`、`05-clippy.log`；单元测试 `06-test-sdk-support.log`；重出 `07-release-build.log`；回读 `08-readback-powershell.txt`；绿跑 `09-green-with-resource.txt`；冒烟 `10-smoke-ffi-lifecycle.txt`、`11-smoke-inference.txt`、`12c-smoke-decoder-*.txt`；门禁 `14-gates.txt` 与各门日志；提交前扫描 `16-precommit-scan.txt`；正式构建记录 `build-record.json`、干净提交上的版本门 `21-green-clean-commit.txt`、持续集成记录 `39-ci-final.txt`；可行性探针（实施前，仓内隔离目录，用后已清）：`.local/evidence/sdk-v085-release-20261202/versioninfo-spike/`。
