@@ -10,7 +10,7 @@
 
 ## 回归用例与读数
 
-用例 `executor::tests::guard_first_release_never_strands_head_waiter`（executor.rs 测试模块）：8 线程抢同一键、先守卫后租约释放、持租约 2 毫秒、截止 2 秒、总时长 4 秒；断言等满截止次数为 0、放行次数大于 500。行为计数型，不是计时基准。
+用例 `executor::tests::guard_first_release_never_strands_head_waiter`（定版时位于 executor.rs 测试模块；主干自 2026-12-02 起迁至 `executor/tests.rs`，用例名不变，见[后续记录](sdk-executor-followup-20261202.md)）：8 线程抢同一键、先守卫后租约释放、持租约 2 毫秒、截止 2 秒、总时长 4 秒；断言等满截止次数为 0、放行次数大于 500。行为计数型，不是计时基准。
 
 | 轮次 | 退出码 | 等满截止 | 放行 |
 | --- | --- | --- | --- |
