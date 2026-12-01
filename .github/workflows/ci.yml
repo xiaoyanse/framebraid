@@ -57,8 +57,8 @@ jobs:
           node scripts/sdk/check-zero-semantics.mjs --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           node scripts/sdk/freeze-abi.mjs --check
-      - name: Check SDK source boundary
-        run: node scripts/sdk/check-boundary.mjs
+      - name: Check SDK source boundary (fetch locked dependencies first)
+        run: cargo fetch --locked; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; node scripts/sdk/check-boundary.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
