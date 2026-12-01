@@ -188,17 +188,21 @@ impl<S: FairSlot> std::fmt::Debug for Lease<S> {
 
 impl<S: FairSlot> Drop for Lease<S> {
     fn drop(&mut self) {
-        self.slot.set_busy(false);
-        self.slot.mark_used();
-        if self.slot.is_retired() {
-            if let Ok(mut p) = self.inner.state.lock() {
-                if p.slots
+        // 忙碌位须在池锁内清：等待线程在锁内查条件后才睡，锁外改标志会让
+        // 处在「查完条件、尚未睡下」窗口的排头错过通知（丢唤醒）。
+        if let Ok(mut p) = self.inner.state.lock() {
+            self.slot.set_busy(false);
+            self.slot.mark_used();
+            if self.slot.is_retired()
+                && p.slots
                     .get(&self.key)
                     .is_some_and(|s| Arc::ptr_eq(s, &self.slot))
-                {
-                    p.slots.remove(&self.key);
-                }
+            {
+                p.slots.remove(&self.key);
             }
+        } else {
+            self.slot.set_busy(false);
+            self.slot.mark_used();
         }
         self.inner.cv.notify_all();
     }
@@ -586,5 +590,51 @@ mod tests {
                 .unwrap_err(),
             AcquireError::ShuttingDown
         );
+    }
+
+    /// 回归（丢唤醒）：同键多线程排队、先守卫后租约释放（宿主次序），修前反复等满截止，修后零次。
+    #[test]
+    fn guard_first_release_never_strands_head_waiter() {
+        let pool = executor(2, 16, usize::MAX);
+        let deadline_hits = Arc::new(AtomicU64::new(0));
+        let grants = Arc::new(AtomicU64::new(0));
+        let stop = Instant::now() + Duration::from_secs(4);
+        let workers: Vec<_> = (0..8)
+            .map(|_| {
+                let pool = pool.clone();
+                let deadline_hits = Arc::clone(&deadline_hits);
+                let grants = Arc::clone(&grants);
+                std::thread::spawn(move || {
+                    while Instant::now() < stop {
+                        let deadline = Instant::now() + Duration::from_secs(2);
+                        match pool.acquire("hot", deadline, RequestClass::Background, 1, Dummy::new)
+                        {
+                            Ok((lease, guard)) => {
+                                grants.fetch_add(1, Ordering::Relaxed);
+                                std::thread::sleep(Duration::from_millis(2));
+                                drop(guard);
+                                drop(lease);
+                            }
+                            Err(AcquireError::DeadlineExceeded) => {
+                                deadline_hits.fetch_add(1, Ordering::Relaxed);
+                            }
+                            Err(error) => panic!("{error:?}"),
+                        }
+                    }
+                })
+            })
+            .collect();
+        for worker in workers {
+            worker.join().unwrap();
+        }
+        let (hits, grants) = (
+            deadline_hits.load(Ordering::Relaxed),
+            grants.load(Ordering::Relaxed),
+        );
+        assert_eq!(
+            hits, 0,
+            "有等待线程睡到截止：丢唤醒（等满截止 {hits} 次，放行 {grants} 次）"
+        );
+        assert!(grants > 500, "放行次数远低于节奏：{grants}");
     }
 }
