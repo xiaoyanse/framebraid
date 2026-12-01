@@ -583,6 +583,12 @@ Keep path models and external weights trusted and unchanged throughout loading. 
 
 
 
+### GPU 帧引用单帧导出（`amc_frame_encode_gpu`，C ABI 1.9）
+
+`amc_frame_encode_gpu(ctx, gpu, opts, out, capacity, out_size)`——GPU 帧引用（`am_gpu_frame_ref_t`，D3D11 NV12 纹理）编码为 JPEG/PNG 字节，与 `amc_frame_encode` 并列：opts、两段式容量（容量不足 `out_size` 填所需大小并返回 `sdk.limitOutOfRange`，不返回半份）、输出上限 32MiB、无状态单次调用、不占编码器句柄均同语义；须在上下文运行中调用（否则 `sdk.handleClosed`），回调内重入被拒（`sdk.callbackContractViolation`）。输入校验：`d3d_format`=103、`texture` 非空、宽高非零且 ≤8192 且为偶数，否则返回 `sdk.invalidArgument`。借用语义与推理 GPU 帧输入相同（合同 §3.3a）：引用在租约借用期内消费、同步借用至返回，不跨租约持有，无异步入队形态；回读时另按纹理描述符核对尺寸/格式/subresource，与声明不符即拒。
+
+当前实现将纹理 D3D11 staging 回读到宿主 NV12 后走既有导出链——含一次同步 GPU→CPU 回读，不是零拷贝；`am_gpu_frame_ref_t` 无色彩字段，按 BT.601 limited 处理；纹理到编码器输入的转换路径属 SDK 内部决策（合同 §2.12 只定行为不定路径），后续版本可能变化。公开头自 v0.8.4 起声明（`AM_ABI_VERSION` 65545，C ABI 1.9，am_camera 库），实现于 v0.8.4 定版之后落地——v0.8.4 源码包与基于 v0.8.3 的维护版 v0.8.5 均不含，随其后的发布版交付；无专用能力位，ABI 版本号不足以判断可用性：按动态加载接入时以该符号可解析为准（如 `GetProcAddress` 非空）；NVENC 硬件编码仍为"后续"定位，本函数不提供。
+
 ### Rust 直依赖 IoBinding 保活提醒（v0.6.x 修复随记）
 
 SDK 内部已修复：ORT IoBinding 对输出绑定的 MemoryInfo 按裸指针保留——自行组合 IoBinding 的 Rust 直依赖调用方若在 run/析构前释放该对象，会触发随机延迟段错误（SDK 修复见 CHANGELOG 01a819c）。自组绑定时让 MemoryInfo/Allocator 与 binding 同生命周期（字段声明序即 Drop 序）。

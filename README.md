@@ -159,7 +159,7 @@ The source checkout excludes runtime binaries, weights, credentials, business da
 
 See [support boundaries](docs/SUPPORT.md), [current local validation](docs/RELEASE_STATUS.md) and [release checklist](docs/RELEASE_CHECKLIST.md). Historical plans do not supersede actual evidence.
 
-v0.8.4 is in release preparation (ABI 1.9 preview candidate, unpublished): the device-resident output implementation and GPU frame encode export passed the G.2 dual-path back-compat gate (2026-11-21) and the full workspace gate set (fmt/clippy/workspace/boundary/freeze/doc-coverage/zero-semantics), with three non-blocking leftovers registered. Current verification state is tracked in [RELEASE_STATUS](docs/RELEASE_STATUS.md); ABI 1.8→1.9 migration notes are in [MIGRATION](docs/MIGRATION.md).
+v0.8.4 (ABI 1.9 preview candidate, released 2026-11-21 as a source-only release): the device-resident output implementation and GPU frame encode export passed the G.2 dual-path back-compat gate (2026-11-21) and the full workspace gate set (fmt/clippy/workspace/boundary/freeze/doc-coverage/zero-semantics), with three non-blocking leftovers registered. The clippy, boundary and doc-coverage legs of that 2026-11-21 gate run were later found to be false greens (exit codes captured through a pipe); they are fixed on main as of 2026-12-02, while the v0.8.4 tag itself is not rewritten — see the v0.8.4 section of RELEASE_STATUS (items ④ and ⑤). Current verification state is tracked in [RELEASE_STATUS](docs/RELEASE_STATUS.md); ABI 1.8→1.9 migration notes are in [MIGRATION](docs/MIGRATION.md).
 
 ## Test observations
 

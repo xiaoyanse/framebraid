@@ -159,7 +159,7 @@ v0.6.3 Windows x64 发布通过 **508 项 workspace Rust 测试**（代码与 v0
 
 见[支持边界](docs/SUPPORT.md)、[当前验证状态](docs/RELEASE_STATUS.md)与[发布清单](docs/RELEASE_CHECKLIST.md)。历史计划不替代实际证据。
 
-v0.8.4 处于发版准备（ABI 1.9 预览候选，未发布）：设备驻留输出实现与 GPU 帧编码导出已过 G.2 双径向后兼容实证门（2026-11-21）与全量工作区门禁（fmt/clippy/workspace/boundary/freeze/doc-coverage/zero-semantics），三项非阻塞遗留已如实登记。当前验证状态见[交付状态](docs/RELEASE_STATUS.md)；ABI 1.8→1.9 迁移说明见[迁移指南](docs/MIGRATION.md)。
+v0.8.4（ABI 1.9 预览候选，2026-11-21 发布、仅源码版）：设备驻留输出实现与 GPU 帧编码导出已过 G.2 双径向后兼容实证门（2026-11-21）与全量工作区门禁（fmt/clippy/workspace/boundary/freeze/doc-coverage/zero-semantics），三项非阻塞遗留已如实登记。其中 2026-11-21 那轮门禁的 clippy、boundary、doc-coverage 三项事后查明为假绿（退出码经管道取错），已于 2026-12-02 在主干补齐，v0.8.4 标签本身不改写——见[交付状态](docs/RELEASE_STATUS.md) v0.8.4 段④⑤。当前验证状态见[交付状态](docs/RELEASE_STATUS.md)；ABI 1.8→1.9 迁移说明见[迁移指南](docs/MIGRATION.md)。
 
 ## 测试观察
 
