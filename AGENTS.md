@@ -3,7 +3,9 @@
 > 2026-10-27用户裁决：完整硬件矩阵及固定4h/24h长跑已移出强制验收，不再作为R1～R5收口阻塞，也不改记为通过。保留已有原始证据；功能、失败回退、资源上限、所有权/取消/关闭定向回归及适用量化继续必验。硬件按实际设备和已声明范围记录实测/未测，不要求穷尽全部设备组合。历史“矩阵/长跑仍待”仅描述旧范围，不恢复已撤销门槛。
 
 - 一个仓库管理 Media SDK 与 Vision SDK；无任务、工位、报警、PLC、数据库或 UI 业务依赖。
-- 七个 crate 的历史提取指纹保留原字节；FrameBraid 为公开维护源，AM-RT 已按完整 Git 提交固定消费，升级仍须独立评审，不在两仓分别修核心。授权修复通过 `sdk-source-revisions.json` 绑定原清单摘要、评审基线、变更前后指纹及原因；不覆盖原始 `sdk-source-manifest.json`。
+- 七个 crate 的历史提取指纹保留原字节；FrameBraid 为公开参考源，AM-RT 现按完整 Git 提交固定消费（过渡期，见交付定位），升级仍须独立评审，按该方式接入期间不在两仓分别修核心。授权修复通过 `sdk-source-revisions.json` 绑定原清单摘要、评审基线、变更前后指纹及原因；不覆盖原始 `sdk-source-manifest.json`。
+- 交付定位（2026-12-02 用户裁定）：交付物与对外合同只有两个 DLL（`am_camera.dll`、`am_vision.dll`）、C 头文件、Python/C# 绑定与校验清单；Rust 源码公开仅供参考、不建议直接使用，不为「把 crate 当依赖链接」的用法承诺兼容、评审或修复。下游过渡方式是把所用发布版的源码复制进自己仓库自行维护（源码包随发布页提供，下游自行下载）；DLL 线功能补齐后再统一切换 DLL，下游需要而 DLL 线缺的能力按需经 C ABI 合同补进。
+- 命名定案（2026-12-02 用户定，细则见 `docs/ROADMAP.md`）：产品线 Applied Machine Vision（简称 AMV），Media SDK 定名 AM-Capture、Vision SDK 定名 AM-Vision；落地时 `am_camera.dll` 更名 `am_capture.dll`，`am_vision.dll`、`amc_`/`amv_` 导出前缀与 crate 名不变；随 DLL 统一版一并落地，启用前先查重，未落地前公开文档保持现名。
 - 自有代码 Apache-2.0，保留第三方许可；不得自动发布、创建远程、推送或打标签。
 - 公开署名使用 GitHub 用户名 xiaoyanse，不自动公开登录邮箱。README.md 为英文入口、README.zh-CN.md 为中文入口；能力、限制、命令与验证状态同步维护，文档入口见 docs/README.md。
 - 开源准备和实际发布分开，发布前按 docs/RELEASE_CHECKLIST.md 核对；历史设计/提取清单不改写为新验收，不把 Debug 证据或旧宿主制品当作 FrameBraid Release。
@@ -16,7 +18,7 @@
 ## 版本与公开接口同步
 
 - 功能变更先分类为内部优化、兼容新增或不兼容变更。开发期记入 CHANGELOG 的 Unreleased，发布时统一定版；不要求每个提交改版本或打标签。SDK 包版本、C ABI 主/次版本、Git 提交和制品 SHA-256 分开管理。
-- 内部优化若公开接口、行为、依赖与支持范围不变，不升级 ABI；兼容新增在发布时更新 SDK 版本，公开 C 接口演进另按 ABI 合同定主/次版本。C ABI 签名、布局、枚举值、所有权或既有语义发生破坏性变化，必须升级 ABI 主版本并提供迁移说明；预览版也不允许静默覆盖既有合同。Rust API/语言封装的源码兼容性另行核对，不能因 C ABI 不变而省略。
+- 内部优化若公开接口、行为、依赖与支持范围不变，不升级 ABI；兼容新增在发布时更新 SDK 版本，公开 C 接口演进另按 ABI 合同定主/次版本。C ABI 签名、布局、枚举值、所有权或既有语义发生破坏性变化，必须升级 ABI 主版本并提供迁移说明；预览版也不允许静默覆盖既有合同。语言封装（Python/C# 绑定）随包交付，其源码兼容性另行核对，不能因 C ABI 不变而省略；Rust 源码不是兼容合同（见交付定位）。
 - 新增/修改公开能力前，先同步 `docs/design/dual-dll-abi*.md`；涉及交付边界、共享帧或模型档案时同步对应设计及档案。写清参数/默认值、结果、错误、所有权、生命周期、回调线程、队列与失败/恢复行为；不影响的合同注明理由，不全量重写。
 - 接口定义/生成器为受控源；用 `scripts/sdk` 同步受影响的 C 头、Rust ABI、Python/C# 绑定、常量与布局，不手改生成物。能力查询和实际支持必须一致，新增能力、缺运行库及未验证状态分别核对；变更需通过相关生成检查、布局/兼容检查及语言调用测试。
 - 每个功能/接口变更必须核对：`CHANGELOG.md`、中英文 README/快速接入、`sdk/INTEGRATION.md`、示例、`docs/SUPPORT.md`；仅修改受影响项并记录不适用原因。验证状态写 `docs/RELEASE_STATUS.md`，待办状态回写 `docs/ROADMAP.md`，计划不得冒充已验收。
@@ -29,7 +31,7 @@
 
 ## 本地目录与宿主接入
 
-- 唯一维护根为本仓与 AM-RT 宿主仓；归属和版本交接见 `docs/LOCAL_LAYOUT.md`、`docs/SOURCE_MAINTENANCE.md`。不在宿主恢复核心副本，也不把本地未公开提交偷偷写成公共 Git 依赖。
+- 本仓是 SDK 的维护根；两仓归属与版本交接见 `docs/LOCAL_LAYOUT.md`、`docs/SOURCE_MAINTENANCE.md`。下游按交付定位把发布版源码复制进自己仓库后，副本归下游维护，本仓不替副本修复；不把本地未公开提交偷偷写成公共 Git 依赖。
 - `.cargo/config.toml` 默认 `.local/build/current`；测试/证据/运行库/历史包分类保存。覆盖 `CARGO_TARGET_DIR` 也用本仓 `.local/build` 子目录。正式制品原字节保留，测试和配置不混入公开包；过期缓存确认闲置后及时回收。
 
 ## SDK 优化 OpenSpec 与持续目标（2026-10-26 用户确认）
