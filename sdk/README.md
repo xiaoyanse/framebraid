@@ -2,7 +2,7 @@
 
 # FrameBraid 双源码 SDK 技术说明
 
-交付主体是独立 Rust 源码 SDK，Windows x64 目标为 am_camera.dll、am_vision.dll，C ABI 1.0，121 个入口（相机 74、推理 47）。本文保留原宿主阶段的技术合同；原宿主的五类模型、加速后端等验证不能直接当作 FrameBraid 提取验收。当前具名候选验证为 Windows x64 Release、CPU，见[最新状态](../docs/RELEASE_STATUS.md)；提取过程记录内部归档。不以入口数代替功能、制品或现场验收。
+本文是 1.0 阶段的技术说明，当时的口径是独立 Rust 源码 SDK（2026-12-02 起交付物只有 am_camera.dll、am_vision.dll 两个 DLL 及配套头文件/绑定，源码公开仅供参考，见[仓库入口](../README.md)）。本阶段 C ABI 1.0，121 个入口（相机 74、推理 47）。本文保留原宿主阶段的技术合同；原宿主的五类模型、加速后端等验证不能直接当作 FrameBraid 提取验收。当前具名候选验证为 Windows x64 Release、CPU，见[最新状态](../docs/RELEASE_STATUS.md)；提取过程记录内部归档。不以入口数代替功能、制品或现场验收。
 
 ## 独立源码构建
 

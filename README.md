@@ -8,7 +8,7 @@
 
 **Reusable camera, video and ONNX inference building blocks for native applications.**
 
-FrameBraid is a Rust source SDK with a C ABI for C, C++, C# and Python. One repository contains two components:
+FrameBraid is delivered as two DLLs with a C ABI for C, C++, C# and Python; the Rust sources in this repository are published for reference. One repository contains two components:
 
 | Component | Purpose |
 | --- | --- |
@@ -20,12 +20,11 @@ FrameBraid is a Rust source SDK with a C ABI for C, C++, C# and Python. One repo
 
 ## Distribution forms
 
-Four consumption forms under the unified release architecture (2026-11-15):
+The delivered and supported form is the DLL package; the source is published for reference only (2026-12-02 positioning):
 
-- **Git tag anchor — current primary form.** Downstream Cargo git dependencies pin a tag (`tag = "vX.Y.Z"`) or the underlying commit (`rev = <full commit hash>`); the dual-hash anchor discipline (tag object hash + commit) is in the [release checklist](docs/RELEASE_CHECKLIST.md).
-- **Release assets.** Each published tag's GitHub Release carries the bare DLLs, the Windows x64 SDK zip, the source archive, `SHA256SUMS.txt` and `build-record.json` — see [releases](https://github.com/xiaoyanse/framebraid/releases) and the [prebuilt guide](docs/USE_PREBUILT.md).
-- **Source archive.** `FrameBraid-SDK-source-<ver>.zip` (git archive of the tagged commit) builds per [getting started](docs/GETTING_STARTED.md).
-- **Registry — planned, not enabled.** Token-protected static hosting (plan B) is pre-authorized pending trigger conditions (second consumer / cross-machine CI); until it is enabled, git tag anchors remain the primary form. See the [roadmap](docs/ROADMAP.md) 2026-11-15 entry.
+- **Release assets — the delivered form.** Each published tag's GitHub Release carries the bare DLLs, the Windows x64 SDK zip, the source archive, `SHA256SUMS.txt` and `build-record.json` — see [releases](https://github.com/xiaoyanse/framebraid/releases) and the [prebuilt guide](docs/USE_PREBUILT.md). Match DLLs, headers and bindings to the same release.
+- **Source — reference only.** The repository and the per-release source archive `FrameBraid-SDK-source-<ver>.zip` (git archive of the tagged commit) are published for reference and for self-maintained copies. Using the crates directly as Cargo dependencies is not recommended and receives no compatibility commitment or support; a team that needs the source copies the release it uses into its own repository and maintains that copy itself. Building is described under [Build from source](#build-from-source).
+- **Registry — planned, not enabled.** Token-protected static hosting (plan B) is pre-authorized pending trigger conditions (second consumer / cross-machine CI). See the [roadmap](docs/ROADMAP.md) 2026-11-15 entry.
 
 ## Contents
 
@@ -111,7 +110,7 @@ This is not every YOLO version/export. Match the [profile catalog](crates/vision
 
 ## Build from source
 
-If you use the downloaded Windows package instead of building from source, follow the [prebuilt guide](docs/USE_PREBUILT.md) — no compiling needed.
+The downloaded Windows package is the delivered form; follow the [prebuilt guide](docs/USE_PREBUILT.md) — no compiling needed. Building from source serves readers of the reference sources and teams that maintain their own copy; a self-built copy is maintained by its builder.
 
 Windows x64: Rust 1.90+, x64 MSVC build tools and Windows SDK. Fetch locked Cargo dependencies on the first build. Node.js/Python are for maintenance tools or Python examples, not prebuilt DLL loading.
 
@@ -131,12 +130,12 @@ FFmpeg and ONNX Runtime are dynamically loaded. Pass compatible absolute runtime
 
 | Language | Entry point |
 | --- | --- |
-| Rust | Local dependencies on `crates/am-camera` and `crates/vision`; not published to crates.io |
+| Rust | Not a supported entry point: the crates are not published, and direct source dependencies receive no compatibility commitment or support (see [support boundaries](docs/SUPPORT.md)) |
 | C / C++ | [Media header](sdk/include/am_camera.h), [Vision header](sdk/include/am_vision.h), [examples](sdk/examples/README.md) |
 | C# | [Bindings](sdk/bindings/csharp), SafeHandle helpers and examples |
 | Python | [Bindings](sdk/bindings/python), standard-library `ctypes` and context managers |
 
-Rust-specific hardware/performance examples live in the repository [`examples/`](examples/) directory; four-language integration examples are under [`sdk/examples/`](sdk/examples/).
+Rust-specific hardware/performance examples under the repository [`examples/`](examples/) directory use the sources directly; they are reference material for source readers. Four-language integration examples are under [`sdk/examples/`](sdk/examples/).
 
 Choose static Rust consumption or DLL consumption in one process, not both runtime domains. Java wrappers, Linux/macOS/mobile binaries and GPU-inference acceptance are outside the initial Windows commitment.
 

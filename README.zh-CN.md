@@ -8,7 +8,7 @@
 
 **可复用的相机接入、视频处理与 ONNX 推理基础组件。**
 
-FrameBraid 是 Rust 源码 SDK，通过 C ABI 供 C、C++、C#、Python 接入，一个仓库管理两个组件：
+FrameBraid 以两个 DLL 交付，通过 C ABI 供 C、C++、C#、Python 接入；仓库内的 Rust 源码公开仅供参考。一个仓库管理两个组件：
 
 | 组件 | 用途 |
 | --- | --- |
@@ -20,12 +20,11 @@ FrameBraid 是 Rust 源码 SDK，通过 C ABI 供 C、C++、C#、Python 接入�
 
 ## 分发包形态
 
-统一发布架构下的四种消费形态（2026-11-15）：
+交付物与受支持的使用方式是 DLL 包，源码公开仅供参考（2026-12-02 定位）：
 
-- **git tag 锚点——现役主形态。** 下游 Cargo git 依赖以 tag（`tag = "vX.Y.Z"`）或底层 commit（`rev = <完整哈希>`）固定引用；双哈希锚点纪律（tag 对象哈希+底层 commit）见[发布清单](docs/RELEASE_CHECKLIST.md)。
-- **Release 资产。** 已发布 tag 的 GitHub Release 携带裸 DLL、Windows x64 SDK zip、源码包、`SHA256SUMS.txt` 与 `build-record.json`——见[发布页](https://github.com/xiaoyanse/framebraid/releases)与[预编译包指南](docs/USE_PREBUILT.md)。
-- **源码包。** `FrameBraid-SDK-source-<ver>.zip`（对应 tag 提交的 git archive），按[快速接入](docs/GETTING_STARTED.zh-CN.md)构建。
-- **registry——规划中未启用。** B 案 token 保护静态托管已预授、挂触发条件（第二消费方/跨机 CI）；启用前 git tag 锚点维持主形态，见[路线图](docs/ROADMAP.md) 2026-11-15 条目。
+- **Release 资产——交付形态。** 已发布 tag 的 GitHub Release 携带裸 DLL、Windows x64 SDK zip、源码包、`SHA256SUMS.txt` 与 `build-record.json`——见[发布页](https://github.com/xiaoyanse/framebraid/releases)与[预编译包指南](docs/USE_PREBUILT.md)。DLL、头文件与绑定取同一发布版。
+- **源码——仅供参考。** 仓库与各发布版的源码包 `FrameBraid-SDK-source-<ver>.zip`（对应 tag 提交的 git archive）公开供参考、供自行维护的副本取用。不建议把 crate 直接当 Cargo 依赖使用——这种用法没有兼容承诺，也不在支持范围内；需要源码的团队把所用发布版复制进自己仓库、自行维护该副本。构建方法见[源码构建](#源码构建)。
+- **registry——规划中未启用。** B 案 token 保护静态托管已预授、挂触发条件（第二消费方/跨机 CI），见[路线图](docs/ROADMAP.md) 2026-11-15 条目。
 
 ## 目录
 
@@ -111,7 +110,7 @@ FrameBraid 是 Rust 源码 SDK，通过 C ABI 供 C、C++、C#、Python 接入�
 
 ## 源码构建
 
-使用下载的 Windows 包而非源码构建时，直接按[预编译包指南](docs/USE_PREBUILT.md)使用，无需编译。
+下载的 Windows 包即交付形态，直接按[预编译包指南](docs/USE_PREBUILT.md)使用，无需编译。源码构建面向阅读参考源码的开发者和自行维护副本的团队；自行构建的副本由构建方自行维护。
 
 Windows x64：Rust 1.90+、x64 MSVC 构建工具与 Windows SDK；首次构建拉取锁定的 Cargo 依赖。Node.js/Python 仅用于维护工具或 Python 示例，预编译 DLL 加载不需要。
 
@@ -131,12 +130,12 @@ FFmpeg 与 ONNX Runtime 动态加载；初始化时传入兼容的绝对运行�
 
 | 语言 | 入口 |
 | --- | --- |
-| Rust | 本地依赖 `crates/am-camera` 与 `crates/vision`；未发布 crates.io |
+| Rust | 非受支持的入口：crate 未发布，直接以源码为依赖没有兼容承诺、不在支持范围内（见[支持边界](docs/SUPPORT.md)） |
 | C / C++ | [Media 头文件](sdk/include/am_camera.h)、[Vision 头文件](sdk/include/am_vision.h)、[示例](sdk/examples/README.md) |
 | C# | [绑定](sdk/bindings/csharp)、SafeHandle 辅助与示例 |
 | Python | [绑定](sdk/bindings/python)、标准库 `ctypes` 与上下文管理器 |
 
-Rust 专属硬件/性能示例在仓库 [`examples/`](examples/)；四语言接入示例在 [`sdk/examples/`](sdk/examples/)。
+仓库 [`examples/`](examples/) 下的 Rust 专属硬件/性能示例直接使用源码，属给源码读者的参考材料；四语言接入示例在 [`sdk/examples/`](sdk/examples/)。
 
 同一进程选择静态 Rust 消费或 DLL 消费之一，不混用两个运行域。Java 封装、Linux/macOS/移动端二进制与 GPU 推理验收不在首发 Windows 承诺内。
 

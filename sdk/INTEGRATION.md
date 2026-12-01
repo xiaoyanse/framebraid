@@ -249,7 +249,7 @@ Rust调用方可用`CpuDecoder::create_with_policy`获得初始化选择与拥�
 
 本地未发布R5优化可及时释放未执行且已取消/替换的排队输入；正在读取的输入及含有效项的原生批次仍须等实际结束，不能把cancel当作可立即释放调用方缓冲。见[优先项验证与限制](../docs/verification/sdk-r5-priority-20261026.md)，旧发布包能力不因此改变。
 
-本说明面向使用 SDK 的开发者。交付主体是可独立构建的 Rust 源码 SDK；DLL 目标为 `am_camera.dll` 与 `am_vision.dll`，通过 C ABI 供 C/C++、C#、Python 调用。使用运行包不需要 Rust、FFmpeg 命令行或 AM-RT 业务服务。已发布版本及其真实验证范围见[交付状态](../docs/RELEASE_STATUS.md)；源码构建及运行见 [快速接入](../docs/GETTING_STARTED.zh-CN.md)。
+本说明面向使用 SDK 的开发者。交付物是两个 DLL（`am_camera.dll` 与 `am_vision.dll`）及配套头文件与绑定，通过 C ABI 供 C/C++、C#、Python 调用；仓库内的 Rust 源码公开仅供参考、不建议直接作为依赖使用（2026-12-02 定位），文中「Rust 调用方/Rust 高级调用/Rust 直依赖」段落是给阅读源码的人看的参考资料，不属于交付合同。使用运行包不需要 Rust、FFmpeg 命令行或 AM-RT 业务服务。已发布版本及其真实验证范围见[交付状态](../docs/RELEASE_STATUS.md)；源码构建及运行见 [快速接入](../docs/GETTING_STARTED.zh-CN.md)。
 
 ## 1. 先分清两种包
 
@@ -266,7 +266,7 @@ Python `CameraContext.probe_decode_hardware()`返回dict，`get_decode_hardware_
 | Python/C# 封装 | `sdk/bindings/` | `sdk/bindings/` |
 | 示例 | `sdk/examples/` | `sdk/examples/` |
 | 模型档案 | `crates/vision/resources/profiles.json` | `sdk/profiles.json` |
-| 用途 | 独立构建、源码集成 | 直接接入已有 DLL |
+| 用途 | 参考、审计与自行维护的副本（非交付形态） | 交付形态：直接接入已有 DLL |
 
 **当前源码仓库保留 `sdk/`，不要照搬旧平铺源码包的相对路径。** 下文 `SDK_ROOT` 指向包含 `include/bindings/examples` 的那一层，当前仓库为 `仓库根/sdk`。源码不附运行库和模型权重，独立构建后仍须提供相应依赖。若自行构建 DLL，将 `DLL_DIR` 和 `LIB_DIR` 指向 Cargo 的实际输出目录即可，不需要先制作运行包。
 
@@ -510,7 +510,7 @@ Rust高级调用新增`Reader::open_with_budget`、`read_packet_with_budget`与`
 cargo build --release --locked -p am-camera-ffi -p am-vision-ffi --features am-camera-ffi/shared-frames,am-vision-ffi/shared-frames
 ```
 
-默认输出在 `target/release/`；设置 `CARGO_TARGET_DIR` 后以该目录为准。Rust 源码 SDK 可静态链接进宿主；同进程采用静态宿主或双 DLL 消费形态之一，不要把两种域重复装配。源码包与 Windows 包的来源版本、文件清单分别按各包 manifest 核对。
+默认输出在 `target/release/`；设置 `CARGO_TARGET_DIR` 后以该目录为准。自行构建的产物属于自行维护的副本，不是交付物；宿主若自行静态链入源码，同进程只采用静态宿主或双 DLL 消费形态之一，不要把两种域重复装配。源码包与 Windows 包的来源版本、文件清单分别按各包 manifest 核对。
 
 `licenses/`、第三方声明、对应源码及构建材料属于运行包材料，部署/再分发时保持与实际运行库对应。模型权重和现场凭据不随 SDK 包提供。内部构建日志、环境清单、测试数据库和现场数据不是接入所需文件；验收与发布审批仍以单独归档的证据和负责人决定为准，本说明不代替未执行平台/硬件测试。
 

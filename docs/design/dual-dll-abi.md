@@ -11,7 +11,7 @@
 **ABI 1.4（P1 推理池，合同冻结 2026-11-13；实施随 P1.2+，v0.7 交付面）**：`AM_ABI_VERSION` 65539→**65540**（次版本兼容新增，主版本不变）。新增面——vision：推理池编排容器三导出 `amv_pool_create`/`amv_pool_lane_model`/`amv_pool_close`（§3.5a）+ 新结构 `am_pool_desc_t`（附录 §3.4a）。既有语义零变更：不改动任何既有结构布局、枚举值或导出签名，本版无尾部追加，既有读者按 struct_size 协商不受影响（可编译结构面零变化）；旧实现拒绝 1.4 初始化（§1.1 次版本规则），新导出仅对 `amv_get_abi_version` 报告 ≥1.4 的实现可用，调用方先查实际 ABI 再使用，旧 DLL 缺新符号由加载期符号解析失败表达。三导出与结构随生成链同步（P1.2，本文不勾选实施任务）。
 依据（冲突时以此顺序为准）：camera-sdk (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/camera-sdk/spec.md`)、inference-sdk (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/inference-sdk/spec.md`)、native-sdk-contract (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/native-sdk-contract/spec.md`) 三份 delta spec > [dual-dll-sdk.md](dual-dll-sdk.md) > 本文。本文不勾选任何实施任务。
 
-**交付主体口径（2026-10-25 用户修正）**：交付物是可脱离 AM-RT 独立构建的**源码 SDK**（am-camera+am-vision+内部纯函数依赖+独立构建清单）；本文的 Windows x64 DLL 只是编译产物之一，非 Rust 宿主经本 C ABI 消费。首版验收仍 Windows x64；其他平台单列为「首版设计、后续平台实施」（不默认宣称编译或运行已通过，与 native spec 口径一致），不扩大首版。
+**交付主体口径（2026-12-02 用户修正，取代 2026-10-25 的「源码 SDK 为交付主体」）**：交付物是**两个 DLL**（`am_camera.dll`、`am_vision.dll`）、C 头文件、Python/C# 绑定与校验清单，宿主经本 C ABI 消费；Rust 源码公开仅供参考、不建议直接使用，Rust API 不是兼容合同。首版验收仍 Windows x64；其他平台单列为「首版设计、后续平台实施」（不默认宣称编译或运行已通过，与 native spec 口径一致），不扩大首版。
 
 首版平台：Windows x64。性能口径：实测完整调用路径，不承诺零拷贝/纳秒级。
 

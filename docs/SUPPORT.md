@@ -10,9 +10,9 @@ Local auxiliary Rust H264Hub (shipped in v0.2.0): 16 current sources per instanc
 
 [Documentation / 文档入口](README.md)
 
-Interface presence, tested behavior and release commitments are separate. No support SLA is promised. See [current local evidence](RELEASE_STATUS.md).
+Supported delivery scope (2026-12-02): the released DLLs, C headers, Python/C# bindings and checksum files; the published Rust sources are reference material, and direct source dependencies receive no compatibility commitment or support. Interface presence, tested behavior and release commitments are separate. No support SLA is promised. See [current local evidence](RELEASE_STATUS.md).
 
-接口存在、实测通过与交付承诺分开，不承诺支持时限。
+支持的交付范围（2026-12-02 定）：发布包中的 DLL、C 头文件、Python/C# 绑定与校验文件；公开的 Rust 源码是参考资料，直接当依赖使用没有兼容承诺、不在支持范围内。接口存在、实测通过与交付承诺分开，不承诺支持时限。
 
 v0.6.0 adds C ABI 1.3 compatible surface (ROI cascade inference `amv_infer_cascade_sync/async` with per-ROI skip observability; cross-frame object tracking `amv_tracker_*` SORT-grade association with confirm/TTL semantics; single-frame JPEG/PNG export `amc_frame_encode`). All three are integrator-confirmed; a Rust direct-dependency example ships in `examples/vision_cascade_tracker.rs`. / v0.6.0 新增 C ABI 1.3 兼容面（ROI 级联推理含逐 ROI 跳过可观测；SORT 级跨帧目标跟踪含确认/TTL 语义；单帧 JPEG/PNG 导出）。三项均经接入方确认；随包附带 Rust 直依赖调用示例（examples/vision_cascade_tracker.rs）。
 
@@ -25,7 +25,7 @@ For the current Windows x64 release, see the [release validation record](RELEASE
 | Area / 方面 | Current scope / 当前范围 | Limits / 限制 |
 | --- | --- | --- |
 | Platform / 平台 | Windows x64 | Linux/macOS/mobile and other architectures separately verified / 其他平台架构另验 |
-| Build / 构建 | Rust sources and two DLL targets / Rust 源码及双 DLL 目标 | Local Windows Release candidate verified within recorded scope / 本地 Windows Release 已限定范围验证 |
+| Build / 构建 | Two DLL targets are delivered; Rust sources are published for reference / 交付双 DLL 目标；Rust 源码公开仅供参考 | Local Windows Release candidate verified within recorded scope / 本地 Windows Release 已限定范围验证 |
 | Languages / 语言 | Recorded C/C++17/C#/Python calls / 已记录实调 | Java not delivered / 不交付 Java |
 | Media / 媒体 | ISAPI, RTSP H.264/H.265/MJPEG, standalone H.264/H.265 | Camera/FPS/recovery depend on workload and configuration / 相机、帧率、恢复依负载配置 |
 | Local FILE / 本地文件 | MP4 H.264/H.265 initial scope, shipped since v0.4.0 / 首版口径 MP4 H.264/H.265，v0.4.0 起随包 | Seek (three modes), duration, rate and loop shipped in v0.5.0 (real-FFmpeg integration green) / seek 三档、时长、倍速与循环已随 v0.5.0 交付（真机 FFmpeg 集成全绿） |
@@ -42,7 +42,7 @@ For the current Windows x64 release, see the [release validation record](RELEASE
 
 The runtime compatibility matrix in this document is authoritative; code comments on version constants must point here, and `RELEASE_STATUS.md` records the runtime versions verified for each release.
 
-v0.8.3 uses C ABI 1.8. Match DLLs, headers and bindings to the release, then query runtime capabilities. Before SDK 1.0, Rust and language wrapper APIs may evolve. / v0.8.3 使用 C ABI 1.8。按发布版本匹配 DLL、头文件及绑定，再查询运行时能力。SDK 1.0 前 Rust 和语言封装接口可能演进。
+v0.8.3 uses C ABI 1.8. Match DLLs, headers and bindings to the release, then query runtime capabilities. Before SDK 1.0, language wrapper APIs may evolve; the Rust API is not a compatibility contract. / v0.8.3 使用 C ABI 1.8。按发布版本匹配 DLL、头文件及绑定，再查询运行时能力。SDK 1.0 前语言封装接口可能演进；Rust 接口不是兼容合同。
 
 ## Resource and safety limits / 资源及安全边界
 

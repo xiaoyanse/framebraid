@@ -32,8 +32,8 @@ A preview release is not permission to silently change existing contracts.
 校验和分别管理；开发期写 Unreleased，候选发布时统一定版，不逐提交升版。
 内部优化不改变公开合同则无需升级 ABI；兼容新功能发布时更新 SDK 版本，C ABI 是否变化
 独立判断；破坏 C ABI 签名、布局、枚举值、所有权或既有语义须升级 ABI 主版本并给出迁移说明。
-Rust API/语言封装的源码兼容性也要单独核对，不能仅凭 C ABI 不变认定兼容。
-Check Rust API and wrapper source compatibility separately; an unchanged C ABI is not sufficient.
+交付物只有两个 DLL（含 C 头文件与 Python/C# 绑定）；语言封装的源码兼容性要单独核对，不能仅凭 C ABI 不变认定兼容。Rust 源码公开仅供参考，不是兼容合同，见 [AGENTS.md](AGENTS.md) 交付定位。
+The delivered form is the two DLLs with C headers and Python/C# bindings; check wrapper source compatibility separately — an unchanged C ABI is not sufficient. The Rust sources are published for reference only and are not a compatibility contract; see the delivery positioning in [AGENTS.md](AGENTS.md).
 
 | Change / 变更 | Required synchronization / 必须核对并同步 |
 | --- | --- |
