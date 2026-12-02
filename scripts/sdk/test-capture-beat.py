@@ -47,7 +47,8 @@ def main(dll_dir: Path):
         while time.monotonic() < deadline:
             out = c.POINTER(a.am_captured_image_t)()
             code = lib.amc_capture_sub_pull(sub, 20, c.byref(out))
-            if code == a.AM_ERR_SDK_TRY_AGAIN:
+            # 节拍间隔 100ms 大于取帧超时 20ms：节拍间隙的空队列到期返回 9，与 10 同属「这一拍还没有」，不是失败
+            if code in (a.AM_ERR_SDK_TRY_AGAIN, a.AM_ERR_SDK_DEADLINE_EXCEEDED):
                 continue
             check(code)
             frames += 1
