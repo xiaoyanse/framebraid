@@ -1,11 +1,20 @@
-"""宿主平台助手：取与 SDK 单调时钟同基的整数毫秒，检测本进程是否已装载 SDK 动态库；不加载任何 SDK 动态库。"""
+"""宿主平台助手：取与 SDK 单调时钟同基的整数毫秒，检测本进程是否已装载 SDK 动态库，按平台给出初始化特性位；不加载任何 SDK 动态库。"""
 import ctypes
+import platform
 import sys
 import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk/bindings/python"))
 from library_names import library_name
+
+# 共享帧只在 Windows x64 有实现；其余平台请求该特性位时，初始化按合同返回不支持码。
+SHARED_FRAMES_IMPLEMENTED = sys.platform == "win32" and platform.machine().lower() in {"amd64", "x86_64"}
+
+
+def init_feature_flags(a, shared=False):
+    """初始化特性位：平台有实现且调用方要共享帧时才请求，否则为 0。"""
+    return a.AM_INIT_SHARED_FRAMES if shared and SHARED_FRAMES_IMPLEMENTED else 0
 
 
 def sdk_clock_ms():
