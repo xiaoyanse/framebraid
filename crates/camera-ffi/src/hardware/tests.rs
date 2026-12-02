@@ -160,7 +160,7 @@ fn json_copy_is_owned_bounded_nul_terminated_and_rejects_overlap() {
         Ok(())
     );
     assert_eq!(needed, 3);
-    let mut out = [42i8; 4];
+    let mut out = [42 as std::ffi::c_char; 4];
     assert_eq!(
         unsafe { copy_report(b"{}", out.as_mut_ptr(), 2, &mut needed) },
         Err(AM_ERR_SDK_LIMIT_OUT_OF_RANGE)

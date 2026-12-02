@@ -49,6 +49,7 @@ name = "am-sdk-support"
 version = "0.8.6"
 dependencies = [
  "am-sdk-abi",
+ "libc",
  "windows-sys 0.61.2",
 ]
 

@@ -354,18 +354,21 @@ mod backend_tests {
             .to_str()
             .unwrap()
             .contains("openvino-native-runtime-not-in-dirs"));
-        // 提供 openvino_c 运行库目录时 hw 置位（存在性检查，不实际加载）。
-        let dir = std::env::temp_dir().join("amv-v08-e1-matrix-probe");
+        // 提供 openvino_c 运行库目录时 hw 置位（存在性检查，不实际加载）；文件名随平台。
+        // 目录名带进程号：上一轮异常退出留下的旧文件不会让本轮收尾失败。
+        let dir =
+            std::env::temp_dir().join(format!("amv-v08-e1-matrix-probe-{}", std::process::id()));
+        let name = crate::engine::ov_sys::library_name();
         std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("openvino_c.dll"), b"").unwrap();
+        std::fs::write(dir.join(name), b"").unwrap();
         let rows = query_snapshot(
             &[dir.to_string_lossy().into_owned()],
             CudaSnapshot::Unprobed,
         )
         .unwrap();
-        assert!(rows[4].hardware, "目录含 openvino_c.dll：hw 置位");
+        assert!(rows[4].hardware, "目录含 openvino_c 运行库：hw 置位");
         assert!(!rows[4].loaded, "观察位须由真实模型编译登记，不由查询置位");
-        std::fs::remove_file(dir.join("openvino_c.dll")).unwrap();
+        std::fs::remove_file(dir.join(name)).unwrap();
         std::fs::remove_dir(&dir).unwrap();
     }
     #[test]

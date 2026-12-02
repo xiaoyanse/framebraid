@@ -1,4 +1,4 @@
-/// Windows两库/跨进程使用同机QPC原始时基，不减进程启动点。
+/// 两库/跨进程使用同机单调时钟的原始时基（Windows 为 QPC，其余为系统单调时钟），不减进程启动点。
 pub fn monotonic_ms() -> i64 {
     #[cfg(windows)]
     {
@@ -19,6 +19,15 @@ pub fn monotonic_ms() -> i64 {
     }
     #[cfg(not(windows))]
     {
-        i64::MIN
+        let mut now = libc::timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        };
+        // 系统调用只写入调用方传入的 timespec。
+        let failed = unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut now) } != 0;
+        if failed {
+            return i64::MIN;
+        }
+        ((now.tv_sec as i128 * 1000) + (now.tv_nsec as i128 / 1_000_000)) as i64
     }
 }

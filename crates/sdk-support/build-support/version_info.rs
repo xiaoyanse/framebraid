@@ -250,11 +250,15 @@ pub fn embed(fields: &Fields) -> Result<(), Box<dyn Error>> {
             println!("cargo:rerun-if-changed={}", input.display());
         }
     }
+    let target_is_windows = env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows");
     let on_windows_msvc = cfg!(windows)
-        && env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
+        && target_is_windows
         && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
     if !on_windows_msvc {
-        println!("cargo:warning=版本资源未嵌入：仅支持 Windows MSVC 目标");
+        // 版本资源是 Windows 专有概念：其余平台无资源可嵌，属正常形态，不告警。
+        if target_is_windows {
+            println!("cargo:warning=版本资源未嵌入：仅支持 Windows MSVC 目标");
+        }
         return Ok(());
     }
     let version = env::var("CARGO_PKG_VERSION")?;

@@ -2,10 +2,10 @@
 #[path = "../build-support/version_info.rs"]
 mod version_info;
 
-use std::{
-    ffi::OsStr,
-    path::{Path, PathBuf},
-};
+use std::{ffi::OsStr, path::PathBuf};
+
+#[cfg(windows)]
+use std::path::Path;
 use version_info::Fields;
 
 fn camera_fields() -> Fields {
@@ -209,6 +209,8 @@ fn kits_root_returns_none_without_registry_value_line() {
     );
 }
 
+// 以下三条按 Windows 路径写法断言资源编译器的查找与版本目录排序，只在 Windows 运行。
+#[cfg(windows)]
 #[test]
 fn rc_on_path_finds_rc_in_first_directory_that_has_it() {
     let path = OsStr::new("Z:\\tools;C:\\sdk\\bin");
@@ -227,6 +229,7 @@ fn rc_on_path_returns_none_when_path_missing_or_has_no_rc() {
     );
 }
 
+#[cfg(windows)]
 #[test]
 fn newest_rc_prefers_highest_version_and_ignores_non_numeric_dirs() {
     let dirs = [
@@ -243,6 +246,7 @@ fn newest_rc_prefers_highest_version_and_ignores_non_numeric_dirs() {
     assert_eq!(found, Some(PathBuf::from("10.0.26100.0\\x64\\rc.exe")));
 }
 
+#[cfg(windows)]
 #[test]
 fn newest_rc_falls_back_to_next_version_when_top_has_no_rc() {
     let dirs = [PathBuf::from("10.0.26100.0"), PathBuf::from("10.0.19041.0")];

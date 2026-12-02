@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "target": "x86_64-pc-windows-msvc",
   "scope": "Resolved Cargo metadata including build dependencies; not exact linked-code attribution",
-  "cargoLockSha256": "d35dd28ff862044170e37feef25c460b12dfb95f55b066c1a393da7bb0538d5a",
+  "cargoLockSha256": "6614f743e26cb9f936c6708e4e333c3a8b531152f202ce42098dbf5316a35309",
   "noticeParts": [
     {
       "path": "NOTICES-1.txt",

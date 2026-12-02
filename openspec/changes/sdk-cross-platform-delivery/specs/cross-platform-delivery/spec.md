@@ -1,0 +1,60 @@
+# cross-platform-delivery
+
+同一套 C 接口在 Windows 之外的平台上可构建、可装载、可调用；能力查询与实际支持一致。
+
+## Requirements / 需求
+
+### Requirement: 两个动态库可在新目标上构建
+
+系统 SHALL 能由本仓受控脚本在 Linux ARM64、Linux x86_64 与安卓 ARM64 上构建出两个动态库，导出名与 Windows 相同。
+
+#### Scenario: Linux 构建产出
+
+- **WHEN** 在 Linux ARM64 或 Linux x86_64 上用受控脚本做发布构建
+- **THEN** 产出 `libam_camera.so` 与 `libam_vision.so`，导出清单与 ABI 清单一致
+
+#### Scenario: 安卓交叉编译
+
+- **WHEN** 在装有 NDK 的开发机上对安卓 ARM64 目标构建
+- **THEN** 产出两个可在安卓 ARM64 上装载的 `.so`；可用性以真机实跑为准，不以编译通过代替
+
+### Requirement: 原生库文件名按平台单源
+
+原生库文件名 SHALL 只在一处定义并按平台取值，绑定、示例、测试脚本与打包校验都从这一处取。
+
+#### Scenario: 绑定按平台装载
+
+- **WHEN** 在 Linux 上用 Python 或 C# 绑定装载动态库
+- **THEN** 装载的是该平台的库文件名，调用方不改代码
+
+#### Scenario: 运行库缺失或版本不符
+
+- **WHEN** 运行库目录缺少组件，或放了其他主版本的 FFmpeg
+- **THEN** 装载返回诊断，指明组件名与期望和实际版本
+
+### Requirement: 不支持的能力如实返回
+
+在缺少平台能力的目标上，依赖该能力的入口 SHALL 返回明确的不支持结果，能力查询 SHALL 报告不支持。
+
+#### Scenario: Linux 上调用显卡纹理共享
+
+- **WHEN** 在没有该能力的平台上调用 GPU 纹理共享入口
+- **THEN** 返回不支持错误码，不崩溃，不返回伪造句柄
+
+### Requirement: 证据按设备登记
+
+每个新平台 SHALL 有真机或声明环境的功能证据；没有设备证据的路径 SHALL 登记为未验并写明原因。
+
+#### Scenario: 没有显卡真机的平台
+
+- **WHEN** 交付状态页列出 Linux x86_64 的显卡路径
+- **THEN** 标为未验并写明原因
+
+### Requirement: Windows 行为不变
+
+跨平台改动 SHALL NOT 改变 Windows x64 的公开接口、布局、导出与既有行为。
+
+#### Scenario: Windows 回归
+
+- **WHEN** 在 Windows x64 上运行既有发版门
+- **THEN** 结果与改动前一致

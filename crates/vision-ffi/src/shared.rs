@@ -1,4 +1,7 @@
-#![cfg_attr(not(feature = "shared-frames"), allow(unused_unsafe))]
+#![cfg_attr(
+    not(all(windows, target_arch = "x86_64", feature = "shared-frames")),
+    allow(unused_unsafe)
+)]
 use super::*;
 use am_sdk_support::shared_call;
 use std::ffi::c_void;

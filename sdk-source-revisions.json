@@ -180,8 +180,8 @@
     {
       "path": "crates/am-camera/src/media/hardware.rs",
       "previousSha256": null,
-      "sha256": "2fa21cd48a0f3801be7373695c87a920e6f67988ab6815130294cc958164a4d4",
-      "reason": "M2a reviewed GPU frame metadata extraction, shared texture frames config, best-effort handle query (platform QI refusal documented) and D3D11VA GetDesc slot fix; real NVIDIA D3D11VA test; C ABI unchanged"
+      "sha256": "5f67516df6115e321f66cbbcdc1fa497fbe2e8775620eaa5973c406654ea4257",
+      "reason": "M2a reviewed GPU frame metadata extraction, shared texture frames config, best-effort handle query (platform QI refusal documented) and D3D11VA GetDesc slot fix; real NVIDIA D3D11VA test; C ABI unchanged；跨平台（2026-12-02）：非 Windows x64 目标补 texture_shared_info 空实现（D3D11 纹理只存在于 Windows x64，调用方已先按帧格式拒绝）；Windows 路径零变化"
     },
     {
       "path": "crates/am-camera/src/media/hardware/windows.rs",
@@ -492,8 +492,8 @@
     {
       "path": "crates/camera-ffi/src/hardware/tests.rs",
       "previousSha256": null,
-      "sha256": "490c46c1718cde2b41b96d49c8c05e844d0b96c85734571ba80b5767fb075c4d",
-      "reason": "有界硬解后端支持状态，分离未检查和不支持，定向验证并记录 Rust 结构迁移"
+      "sha256": "3914cb4e54169b371efd6b03482d8011cb0227a1aeb99ffa215c2ea722bb1e09",
+      "reason": "有界硬解后端支持状态，分离未检查和不支持，定向验证并记录 Rust 结构迁移；跨平台（2026-12-02）：测试里的字符缓冲改用 c_char（ARM64 的 c_char 是无符号，原写法假设了 x86）；仅测试代码"
     },
     {
       "path": "crates/camera-ffi/src/lib.rs",
@@ -540,8 +540,8 @@
     {
       "path": "crates/camera-ffi/src/shared.rs",
       "previousSha256": "2e2d31afdcc35fa5f080749a8507fb6ad6b8f61795d5531ad045a581659254fa",
-      "sha256": "2e2d31afdcc35fa5f080749a8507fb6ad6b8f61795d5531ad045a581659254fa",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "1bb40324f9b3ed531d89a5deeabeee86a7716c5d26d5ab982d15da2772639868",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green；跨平台（2026-12-02）：共享帧导出在非 Windows x64 上调用的是安全的不支持分支，多余的 unsafe 告警按平台条件放行；Windows x64 编译不变"
     },
     {
       "path": "crates/camera-ffi/src/sources/api.rs",
@@ -978,8 +978,8 @@
     {
       "path": "crates/sdk-support/Cargo.toml",
       "previousSha256": "6be9d5a6c2528016b54c7e85685e783f5c02bc0770905b5da7568e7604196e2f",
-      "sha256": "6be9d5a6c2528016b54c7e85685e783f5c02bc0770905b5da7568e7604196e2f",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "94ada781528a6681abad357ef21f1c506b9caa36efb5fdfadc296670fa544057",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green；跨平台（2026-12-02）：非 Windows 目标增加 libc 直接依赖（已在依赖图内），供系统单调时钟使用"
     },
     {
       "path": "crates/sdk-support/build.rs",
@@ -1008,8 +1008,8 @@
     {
       "path": "crates/sdk-support/src/clock.rs",
       "previousSha256": "679a146954e7967a638b919d6a1664d5da932f7ae9266ca2057d0acc0e9f0561",
-      "sha256": "679a146954e7967a638b919d6a1664d5da932f7ae9266ca2057d0acc0e9f0561",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "ce5fd84ade9fd08391b9fd0f8ae316cd06f8a6e5009b6f410909fd9de2022a41",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green；跨平台（2026-12-02）：非 Windows 分支由占位值改为系统单调时钟（CLOCK_MONOTONIC 毫秒），过期与计时在 Linux/安卓生效；Windows 分支不变"
     },
     {
       "path": "crates/sdk-support/src/common.rs",
@@ -1020,8 +1020,8 @@
     {
       "path": "crates/sdk-support/src/context.rs",
       "previousSha256": "5bbc555780e27a91f722499d4012582970535cd96ac8da7dc5a34a2a9c88a170",
-      "sha256": "6dcdaaeaaad4633491ed70c16aa58ceca795713004cfb9c772e6e7dea3170695",
-      "reason": "R3 reviewed pending Context admission, fixed foundation registries and shared-frame index ownership; allocation/boundary unit evidence, integrated workspace and real DLL regressions; no C ABI change；feedback batch A"
+      "sha256": "df0d12d3cca624135a41365d47bdf774a01765f4ae8ba47b515c25ef64fddf77",
+      "reason": "R3 reviewed pending Context admission, fixed foundation registries and shared-frame index ownership; allocation/boundary unit evidence, integrated workspace and real DLL regressions; no C ABI change；feedback batch A；跨平台（2026-12-02）：测试按 C 字符串读取初始化错误，字符类型为无符号的平台不再触发多余转换告警"
     },
     {
       "path": "crates/sdk-support/src/diagnostics.rs",
@@ -1458,8 +1458,8 @@
     {
       "path": "crates/vision-ffi/src/shared.rs",
       "previousSha256": "9e0d2605f4b5a03d6ed219e2bc2a428f62d4e1f99429a84dd8ed78ba01c06475",
-      "sha256": "9e0d2605f4b5a03d6ed219e2bc2a428f62d4e1f99429a84dd8ed78ba01c06475",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "ac762c4d474302647dbc1b76add64a3cd153b7d520f1329d31beeb28303049e5",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green；跨平台（2026-12-02）：共享帧导出在非 Windows x64 上调用的是安全的不支持分支，多余的 unsafe 告警按平台条件放行；Windows x64 编译不变"
     },
     {
       "path": "crates/vision-types/Cargo.toml",
@@ -1638,8 +1638,8 @@
     {
       "path": "crates/vision/src/lib.rs",
       "previousSha256": "c424b8856b6c0be6ea0e5d231b0286847576617e779de0660a14a41e8bc969d1",
-      "sha256": "dc5c991e27acfd84acd2d3490df96097da5b0d71d75c0a3dcab8576d46b0c226",
-      "reason": "E1 reviewed OpenVINO native engine core (ov_sys C-API FFI 28 symbols vs vcpkg headers, ModelEngine enum with ORT branch untouched, selection fallback, 3 synthetic tests + real runtime smoke yolo26n-pose [1,300,57]); workspace 393 green; C ABI enum addition only；sdk-fixd audit legacy (handed over from fixa): legacy PoseModel directml_ep gains .error_on_failure() — fail_silently let a DML registration failure build a CPU session still labeled DirectML with fallback_reason=None, bypassing load_or_fallback's documented annotated-CPU-fallback promise; now isomorphic with openvino_ep/cuda_ep/trt_ep; verified: DML success path true-labeled (inspect e2e), EP-registration-failure annotated fallback witnessed via OpenVINO EP missing-provider injection (same load_or_fallback chain), DML-failure direct injection unreachable on this machine (DML always enumerable — limitation logged); C ABI unchanged；sdk-intel-direct batch I-A: backend re-export gains openvino_remote_available（prior d0268770 = E1 引擎接入 + sdk-fixd legacy）；sdk-cuda-preload: runtime_for CUDA line preloads the CUDA dependency family before ort::init_from (prefix-matched enumeration of AM_SDK_CUDA_DIR→AM_SDK_ORT_DIR, LoadLibraryExW altered-search-path full-path load, GetModuleHandleW idempotency, family absence and load failure silent — preload is defense not dependency); CPU/OpenVINO line untouched, no public API/ABI/behavior contract change; inspect A/B on real CUDA machine: without PATH the pose model fails at cudnn64_9 error 2 without preload dirs and runs CUDA:0 with AM_SDK_ORT_DIR set；follow-up: preload_cuda_dependencies exported pub(crate) and reused by sdk::runtime::initialize so the FFI amv_* model-load path shares the same defense (doc comment updated for both entry points)"
+      "sha256": "fc19419831d0da78c05c97d57f3a0cb0d2e0b7b1de3aeb3e5bad5e05af7dad91",
+      "reason": "E1 reviewed OpenVINO native engine core (ov_sys C-API FFI 28 symbols vs vcpkg headers, ModelEngine enum with ORT branch untouched, selection fallback, 3 synthetic tests + real runtime smoke yolo26n-pose [1,300,57]); workspace 393 green; C ABI enum addition only；sdk-fixd audit legacy (handed over from fixa): legacy PoseModel directml_ep gains .error_on_failure() — fail_silently let a DML registration failure build a CPU session still labeled DirectML with fallback_reason=None, bypassing load_or_fallback's documented annotated-CPU-fallback promise; now isomorphic with openvino_ep/cuda_ep/trt_ep; verified: DML success path true-labeled (inspect e2e), EP-registration-failure annotated fallback witnessed via OpenVINO EP missing-provider injection (same load_or_fallback chain), DML-failure direct injection unreachable on this machine (DML always enumerable — limitation logged); C ABI unchanged；sdk-intel-direct batch I-A: backend re-export gains openvino_remote_available（prior d0268770 = E1 引擎接入 + sdk-fixd legacy）；sdk-cuda-preload: runtime_for CUDA line preloads the CUDA dependency family before ort::init_from (prefix-matched enumeration of AM_SDK_CUDA_DIR→AM_SDK_ORT_DIR, LoadLibraryExW altered-search-path full-path load, GetModuleHandleW idempotency, family absence and load failure silent — preload is defense not dependency); CPU/OpenVINO line untouched, no public API/ABI/behavior contract change; inspect A/B on real CUDA machine: without PATH the pose model fails at cudnn64_9 error 2 without preload dirs and runs CUDA:0 with AM_SDK_ORT_DIR set；follow-up: preload_cuda_dependencies exported pub(crate) and reused by sdk::runtime::initialize so the FFI amv_* model-load path shares the same defense (doc comment updated for both entry points)；跨平台（2026-12-02）：PathBuf 导入只在 Windows 使用，CUDA 依赖判定函数在非 Windows 下允许死代码（其匹配测试在所有平台运行）；Windows 行为零变化"
     },
     {
       "path": "crates/vision/src/preprocess.rs",
@@ -1788,8 +1788,8 @@
     {
       "path": "crates/vision/src/sdk/runtime.rs",
       "previousSha256": "56c1c4a476dc9627ca2490438dd9fed8e929ee401ba4a742a61038c67a8e5418",
-      "sha256": "17ec93a9e1a258bf9d7c24a78d28b26b9c86f6139efc2e0809b4d40e3fdab48d",
-      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)"
+      "sha256": "bfa5653f125da4d50fef7bee7e05cbde468cca66f6923e3f39c392eae3c1fba6",
+      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）"
     },
     {
       "path": "crates/vision/src/sdk/runtime/devices.rs",
@@ -1896,14 +1896,14 @@
     {
       "path": "crates/sdk-support/build-support/version_info.rs",
       "previousSha256": null,
-      "sha256": "3e4b1dc64986c95188903c3184d11b37a93232eb6d2e79cb898c9b977574f59e",
-      "reason": "新增（2026-12-02）：构建期共享逻辑（仅 std）——版本资源源文件生成与入参校验、资源编译器 rc.exe 定位（PATH → 注册表 KitsRoot10 → 常规安装目录）、Windows MSVC 目标判定与链接参数输出；被两个 FFI crate 的 build.rs 以 #[path] 引入，不编入任何库或 DLL，随 DLL 文件属性批入账"
+      "sha256": "83d3813747537b99f50768d45da8b6da3397e1e72bdc24d228c8cbf8d3f0ee0a",
+      "reason": "新增（2026-12-02）：构建期共享逻辑（仅 std）——版本资源源文件生成与入参校验、资源编译器 rc.exe 定位（PATH → 注册表 KitsRoot10 → 常规安装目录）、Windows MSVC 目标判定与链接参数输出；被两个 FFI crate 的 build.rs 以 #[path] 引入，不编入任何库或 DLL，随 DLL 文件属性批入账；跨平台（2026-12-02）：非 Windows 目标没有版本资源可嵌，属正常形态，构建脚本不再告警；Windows 目标的判定与告警不变"
     },
     {
       "path": "crates/sdk-support/tests/version_info.rs",
       "previousSha256": null,
-      "sha256": "0103d05488de472d1e1591c78ee7ea2f652d93dfb399acecd1b94c0d60727afb",
-      "reason": "新增（2026-12-02）：build-support/version_info.rs 纯函数的单元测试（版本号解析、版权行解析、资源文本生成与入参校验、注册表输出解析、资源编译器查找与版本目录排序）；测试专用，不进任何发布制品"
+      "sha256": "9ab4299b3de6b69e830042d38b48b5b1ebccb5fe36626890a6d97b39f4ac8a96",
+      "reason": "新增（2026-12-02）：build-support/version_info.rs 纯函数的单元测试（版本号解析、版权行解析、资源文本生成与入参校验、注册表输出解析、资源编译器查找与版本目录排序）；测试专用，不进任何发布制品；跨平台（2026-12-02）：三条按 Windows 路径写法断言的资源编译器查找测试改为只在 Windows 运行，Path 导入随之只在 Windows 使用；仅测试代码"
     }
   ]
 }

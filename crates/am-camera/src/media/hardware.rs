@@ -216,6 +216,13 @@ pub(in crate::media) unsafe fn texture_shared_info(texture: *mut std::ffi::c_voi
     unsafe { windows::texture_shared_info_wrapper(texture) }
 }
 
+/// 非 Windows x64 目标没有 D3D11 纹理；调用方在帧格式不是 D3D11 时已先行拒绝，
+/// 这里只保证类型齐全，返回「格式 0、不可共享」。
+#[cfg(not(all(windows, target_arch = "x86_64")))]
+pub(in crate::media) unsafe fn texture_shared_info(_texture: *mut std::ffi::c_void) -> (u32, u64) {
+    (0, 0)
+}
+
 mod tests {
     #[allow(unused_imports)]
     use super::*;

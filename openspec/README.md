@@ -23,6 +23,9 @@
 | R3 | [有界压力与恢复](changes/sdk-r3-bounded-recovery/tasks.md) | 沿用 R1/R2 候选，补组合故障、退出和长跑 |
 | R4 | [语言接入与档案](changes/sdk-r4-language-profiles/tasks.md) | 所有权与错误稳定后，完善封装及五类代表模型 |
 | R5 后续项 | [推理调度](changes/sdk-r5-inference-scheduling/tasks.md) 第 2～3 组 | 依赖 R1～R4 的数据与模型合同，显式可关闭组批/后端策略 |
+| 跨平台交付（2026-12-02 起） | [Linux 与安卓](changes/sdk-cross-platform-delivery/tasks.md) | 独立于 R1～R5：决策人定方向支持 RK3588 与 Linux；先软解与 CPU 推理，后硬件加速；Windows x64 行为不变 |
+
+2026-12-02 起新增跨平台交付一条线：立项见[提案](changes/sdk-cross-platform-delivery/proposal.md)，探路与验证读数见[记录](../docs/verification/sdk-cross-platform-20261202.md)；设备地址与口令只放仓内忽略目录，不进公开记录。
 
 完整范围和三项目参考位置沿用 [路线图](../docs/ROADMAP.md)。R5 提前实施部分是用户最新优先级，不等于跳过其前置条件。已有基础优先增强，不新增第三个 DLL，不承诺全链路零拷贝。
 

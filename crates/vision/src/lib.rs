@@ -25,11 +25,10 @@ use ort::{
     session::Session,
     value::{Tensor, TensorElementType, ValueType},
 };
-use std::{
-    path::{Path, PathBuf},
-    sync::OnceLock,
-    time::Instant,
-};
+use std::{path::Path, sync::OnceLock, time::Instant};
+
+#[cfg(windows)]
+use std::path::PathBuf;
 
 #[derive(Debug, thiserror::Error)]
 #[error("{0}")]
@@ -85,6 +84,8 @@ const CUDA_PRELOAD_PREFIXES: &[&str] = &[
     "cudnn",
 ];
 
+/// 非 Windows 目标没有预载调用方，保留给全平台运行的匹配测试。
+#[cfg_attr(not(windows), allow(dead_code))]
 fn is_cuda_dependency(file_name: &str) -> bool {
     let Some((stem, ext)) = file_name.rsplit_once('.') else {
         return false;

@@ -373,11 +373,10 @@ mod admission_tests {
             crate::common::init_error(code);
             let mut out = am_init_error_t::default();
             unsafe { crate::common::get_init_error(&mut out) }.unwrap();
-            out.message
-                .iter()
-                .take_while(|byte| **byte != 0)
-                .map(|byte| *byte as u8 as char)
-                .collect()
+            // 写入方保证以 NUL 结尾；按 C 字符串读取，不依赖字符类型的符号性。
+            unsafe { std::ffi::CStr::from_ptr(out.message.as_ptr()) }
+                .to_string_lossy()
+                .into_owned()
         }
         let domain = Domain::new(true);
         let params = amv_init_params_t {
