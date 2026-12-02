@@ -25,7 +25,7 @@ v0.2.1 实例：1-4 路并发；ISAPI HTTP 抓图 + RTSP H.264/H.265 + MJPEG 流
 
 - [ ] 基线三件（`scripts/sdk/baselines/`）：`baseline_decode.py`（解码配对）、`baseline_capture_cadence.py`（节拍精度）、`baseline_lanes.py`（多路线性度）带 `--baseline recorded.json` 全过
 - [ ] 场景五件（`scripts/sdk/scenarios/`）：`scenario_budget_4k.py`、`scenario_cadence.py`、`scenario_mjpeg_stream.py`、`scenario_fault_observability.py`、`scenario_binding_load.py` 全过
-- [ ] 命令样例：`python scripts/sdk/baselines/baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin> --baseline scripts/sdk/baselines/recorded.json`
+- [ ] 命令样例：`python scripts/sdk/baselines/baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin> --baseline scripts/sdk/baselines/recorded.json`。运行环境（2026-12-02 立）：`baseline_decode.py`、`scenario_budget_4k.py`、`scenario_mjpeg_stream.py` 依赖 OpenCV 与 numpy，系统 Python 没有时在仓内 `.local/envs/` 下用 uv 建隔离环境（`opencv-python-headless`＋`numpy`）运行，不进项目依赖、不入库。
 - [ ] 绑定参数覆盖：`node scripts/sdk/check-bindings.mjs --check`（2026-11-03 新增）
 - [ ] **真实运行库测试**：在配置实际 ORT 运行库、模型和适用硬件的环境中，按包运行 `cargo test -p am-vision -- --ignored --test-threads=1` 和 `cargo test -p am-vision-ffi -- --ignored --test-threads=1`。用 `--list --ignored` 核对各包的测试清单，记录实际执行与跳过的用例。v0.7.0 已验证同进程串行执行，覆盖单帧非攒批推理和推理池。
 - [ ] 旧版 Python 绑定实调：运行 `python -B scripts/sdk/test-previous-binding.py --dll-dir <候选双 DLL 目录> --runtime-dir <ORT 目录> --model <生成的 image-dynamic.onnx>`。模型用 `scripts/sdk/generate-batch-samples.py` 生成。脚本从本地 Git 标签读取旧绑定，默认 v0.6.5，可用 `--baseline` 指定历史基线。
@@ -89,7 +89,7 @@ v0.3.2 起最低形态：
 ## Version consistency & compatibility matrix / 版本一致性与兼容矩阵（定版提交前核对，2026-11-15 统一发布架构纪律层新增）
 
 - [ ] **vl 锚点核对（兼容矩阵联合验证）**：发版前核对 vl-SDK 固定引用方当前 pin（tag 双哈希锚点或 rev）与本版组合验证声明是否仍成立——当前基线 **framebraid v0.7.2 × vl v0.6.3 无已知冲突**（AM-RT 链消费中）。pin 发生变化、或本版改动半径触及 vl 消费面（ABI/绑定/包形态）时，先按联合验证跑对方消费冒烟再定版；组合验证声明随下游通知附件发布并回填本项。
-- [ ] **版本四点一致校验**：**crate 版本（workspace Cargo.toml）= 发布版本（CHANGELOG 定版段）= tag 版本 = build-record 版本**，定版提交前单点核对；任一点不一致即中止定版并先对齐，不得带差异发版（统一发版管线单 rev 驱动的前提检查）。**DLL 文件属性回读**：两个 DLL 的文件版本/产品版本与包版本同源（包版本补足四段），文件描述、产品名称、版权、原始文件名齐全——`python -X utf8 scripts/sdk/test-version-info.py --dll-dir <release 输出目录> --work-dir <仓内 .local/tests 下的新子目录>` 全绿（含文件属性一项）。
+- [ ] **版本四点一致校验**：**crate 版本（workspace Cargo.toml）= 发布版本（CHANGELOG 定版段）= tag 版本 = build-record 版本**，定版提交前单点核对；任一点不一致即中止定版并先对齐，不得带差异发版（统一发版管线单 rev 驱动的前提检查）。**DLL 文件属性回读**：两个 DLL 的文件版本/产品版本与包版本同源（包版本补足四段），文件描述、产品名称、版权、原始文件名齐全——`python -X utf8 scripts/sdk/test-version-info.py --dll-dir <release 输出目录> --work-dir <仓内 .local/tests 下的新子目录>` 全绿（含文件属性一项）。`--dll-dir` 用构建输出目录（`…/release`，2026-12-02 立）：版本门核对 DLL 所在目录名与内嵌的构建 profile 一致，指到发布目录 `.local/release/<版本>` 会因目录名不符失败。
 
 ## Publication authorization and scope / 发布授权与范围
 
