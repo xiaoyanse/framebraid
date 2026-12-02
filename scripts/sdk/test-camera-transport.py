@@ -21,6 +21,10 @@ _report_spec = importlib.util.spec_from_file_location("hardware_report_check", P
 _report_module = importlib.util.module_from_spec(_report_spec)
 _report_spec.loader.exec_module(_report_module)
 snapshot = _report_module.snapshot
+_platform_spec = importlib.util.spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+_platform_module = importlib.util.module_from_spec(_platform_spec)
+_platform_spec.loader.exec_module(_platform_module)
+ffmpeg_library_name = _platform_module.ffmpeg_library_name
 
 
 def sized(kind):
@@ -71,10 +75,6 @@ def nal_types(data, codec):
         else:
             index += 1
     return types
-
-
-def ffmpeg_library_name(base, major):
-    return "{}-{}.dll".format(base, major) if sys.platform == "win32" else "lib{}.so.{}".format(base, major)
 
 
 def native_child(args):

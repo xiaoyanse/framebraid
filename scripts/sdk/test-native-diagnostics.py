@@ -1,6 +1,7 @@
 """真实DLL缺依赖诊断；仅使用独立临时目录和回环无服务地址。"""
 import argparse
 import ctypes as c
+import importlib.util
 import json
 from pathlib import Path
 import shutil
@@ -16,8 +17,21 @@ SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
 from library_names import add_dll_directory, library_path
+_spec = importlib.util.spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+_host_platform = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(_host_platform)
+ffmpeg_library_name = _host_platform.ffmpeg_library_name
 
-DLLS = ("avutil-61.dll", "swresample-7.dll", "swscale-10.dll", "avcodec-63.dll", "avformat-63.dll")
+COMPONENTS = (("avutil", 61), ("swresample", 7), ("swscale", 10), ("avcodec", 63), ("avformat", 63))
+DLLS = tuple(ffmpeg_library_name(component, major) for component, major in COMPONENTS)
+
+
+def expected_fragment(case, platform=None):
+    names = [ffmpeg_library_name(component, major, platform) for component, major in COMPONENTS]
+    # 文件名形态即平台形态：只有 DLL 形态的运行库才有 Windows 错误码文案。
+    corrupt = "Windows error 193" if names[0].endswith(".dll") else "OS error"
+    return {"missing": names[0], "partial": names[1], "corrupt": corrupt,
+            "symbols": "exported symbol missing"}[case]
 
 
 def sized(kind):
@@ -58,6 +72,10 @@ def child(args):
                 (runtime / name).write_bytes(b"invalid PE image")
         elif args.case == "symbols":
             fixture = Path(args.symbol_fixture) if args.symbol_fixture else build_fixture(runtime / "safe-fixture.dll")
+            if fixture is None:
+                return {"case": "symbols",
+                        "skipped": "no host C compiler (cc, clang) to build the symbol fixture; "
+                                   "build it elsewhere and pass --symbol-fixture"}
             for name in DLLS:
                 shutil.copyfile(fixture, runtime / name)
         elif args.case == "valid":
@@ -84,8 +102,8 @@ def child(args):
             assert result == a.AM_ERR_SDK_NOT_SUPPORTED and not decoder, result
             details = error(lib, ctx)
             assert details["code"] == result and details["source"].startswith("camera.ffmpeg"), details
-            expected = {"missing": "avutil-61.dll", "partial": "swresample-7.dll",
-                        "corrupt": "Windows error 193", "symbols": "exported symbol missing"}[args.case]
+            assert details["faultClass"] == a.AM_FAULT_RESOURCE, details
+            expected = expected_fragment(args.case)
             assert expected in details["message"], details
             # 使用相同上下文验证异步RTSP错误同样能从源句柄取得，无须相机可达。
             credentials = sized(a.am_credential_data_t)
@@ -112,6 +130,15 @@ def child(args):
         return {"case": args.case, **details}
 
 
+def summarize(records):
+    cases = [row for row in records if "skipped" not in row]
+    summary = {"passed": True, "cases": cases}
+    skipped = [row for row in records if "skipped" in row]
+    if skipped:
+        summary["skipped"] = skipped
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dll-dir", required=True)
@@ -122,7 +149,7 @@ def main():
     if args.case:
         print(json.dumps(child(args)))
         return
-    results = []
+    records = []
     for case in ("missing", "partial", "corrupt", "symbols", "valid"):
         command = [sys.executable, __file__, "--dll-dir", args.dll_dir,
                    "--runtime-dir", args.runtime_dir, "--case", case]
@@ -130,8 +157,8 @@ def main():
             command += ["--symbol-fixture", args.symbol_fixture]
         completed = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", timeout=25)
         assert completed.returncode == 0, (case, completed.returncode, completed.stdout, completed.stderr)
-        results.append(json.loads(completed.stdout))
-    print(json.dumps({"passed": True, "cases": results}))
+        records.append(json.loads(completed.stdout))
+    print(json.dumps(summarize(records)))
 
 
 if __name__ == "__main__":

@@ -137,3 +137,20 @@ def thread_names(proc_root=None):
     if sys.platform.startswith("linux"):
         return _comm_thread_names(Path("/proc") / "self" / "task")
     raise RuntimeError("thread name listing unavailable on %r" % (sys.platform,))
+
+
+def ffmpeg_library_name(component, major, platform_key=None):
+    """FFmpeg 运行库装载名，与 crates/am-camera/src/media/ffmpeg_names.rs 同表：
+    Windows <组件>-<主版本>.dll；Linux lib<组件>.so.<主版本>；安卓 lib<组件>.so（不带主版本）。
+    platform_key 缺省按运行平台取；安卓上 sys.platform 仍是 linux，经 getandroidapilevel 区分。"""
+    resolved = sys.platform if platform_key is None else platform_key
+    key = {"win32": "windows", "linux": "linux"}.get(resolved, resolved)
+    if key == "windows":
+        return "{}-{}.dll".format(component, major)
+    if key == "linux" and platform_key is None and hasattr(sys, "getandroidapilevel"):
+        key = "android"
+    if key == "android":
+        return "lib{}.so".format(component)
+    if key == "linux":
+        return "lib{}.so.{}".format(component, major)
+    raise RuntimeError("FFmpeg runtime file name unavailable on %r" % (resolved,))
