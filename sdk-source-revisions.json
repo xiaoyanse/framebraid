@@ -504,8 +504,8 @@
     {
       "path": "crates/camera-ffi/src/lib.rs",
       "previousSha256": "ce27ba45347c7bffd5fd56fdeeb8f7926d5c0af553787fb13d67948dba8f1b82",
-      "sha256": "e7c0e842b8717763cddedb542660d8a614026c5afef004d16c8b46269de8c456",
-      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 跨平台（2026-12-02）：capability_bits_for(windows_x64, linux) pure platform table with unit tests (Windows x64 bit set bit-for-bit unchanged; Linux reports capture pipeline + standalone decoder + Annex B + scale with pixel formats 15, no encode/length-prefix/shared-pool bits; other platforms 0); amc_query_capability applies the table；跨平台第四批（五，2026-12-03）：平台判定加安卓参数，安卓开放独立解码器并报解码类能力位；判定逻辑与单元测试，签名与布局零变化"
+      "sha256": "1ce5214aba7c3cb20efe1b3f30b4848e170cb3a90216b656c4530fbad584120a",
+      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 跨平台（2026-12-02）：capability_bits_for(windows_x64, linux) pure platform table with unit tests (Windows x64 bit set bit-for-bit unchanged; Linux reports capture pipeline + standalone decoder + Annex B + scale with pixel formats 15, no encode/length-prefix/shared-pool bits; other platforms 0); amc_query_capability applies the table；跨平台第四批（五，2026-12-03）：平台判定加安卓参数，安卓开放独立解码器并报解码类能力位；判定逻辑与单元测试，签名与布局零变化；Windows 卸载钩子修复（2026-12-03）：钩子改经 .CRT$XCU 初始化回调用 atexit 登记，原先登记在 .CRT$XPU 节里从不执行，导致每轮卸载泄漏句柄域的预留表；公开接口零变化"
     },
     {
       "path": "crates/camera-ffi/src/probe.rs",
@@ -1458,8 +1458,8 @@
     {
       "path": "crates/vision-ffi/src/lib.rs",
       "previousSha256": "282a620e1475ff20c0ab416d17ffb518599469785e24e90bf1593ea574493847",
-      "sha256": "2b69c6c83fc9f6ba8747dd7326e43ae4a8d64eaed7b9b1facfdff02bef879b68",
-      "reason": "sdk-v08 V8.3: AMV_CAP_DEVICE_SELECTOR capability bit (bit 12) advertised；sdk-intel-direct batch I-A: bit10 (AMV_CAP_GPU_FRAME_INPUT) set-condition extended to GpuPipeline::available() || openvino_remote_available() (ABI 1.8 any-interop-entry semantics); bit11 (AMV_CAP_GPU_CASCADE) stays CUDA-only（prior 970a0ddc = sdk-v08 bit12 宣告）"
+      "sha256": "fa9e6e75523ba413474e34f3e3a09783d26ba2b737579df08272ffc0b1740751",
+      "reason": "sdk-v08 V8.3: AMV_CAP_DEVICE_SELECTOR capability bit (bit 12) advertised；sdk-intel-direct batch I-A: bit10 (AMV_CAP_GPU_FRAME_INPUT) set-condition extended to GpuPipeline::available() || openvino_remote_available() (ABI 1.8 any-interop-entry semantics); bit11 (AMV_CAP_GPU_CASCADE) stays CUDA-only（prior 970a0ddc = sdk-v08 bit12 宣告）；Windows 卸载钩子修复（2026-12-03）：钩子改经 .CRT$XCU 初始化回调用 atexit 登记，原先登记在 .CRT$XPU 节里从不执行，导致每轮卸载泄漏句柄域的预留表；公开接口零变化"
     },
     {
       "path": "crates/vision-ffi/src/shared.rs",

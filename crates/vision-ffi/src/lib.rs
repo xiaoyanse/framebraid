@@ -34,9 +34,18 @@ unsafe extern "C" fn release_sdk_statics() {
     }
 }
 #[cfg(all(windows, not(test)))]
+extern "C" {
+    fn atexit(callback: unsafe extern "C" fn()) -> i32;
+}
+#[cfg(all(windows, not(test)))]
+unsafe extern "C" fn register_sdk_unload() {
+    // .CRT$XCU 的回调由 CRT 在装载时执行一次；卸载钩子经 atexit 登记，CRT 才会在卸载本库时调用它
+    let _ = unsafe { atexit(release_sdk_statics) };
+}
+#[cfg(all(windows, not(test)))]
 #[used]
-#[unsafe(link_section = ".CRT$XPU")]
-static SDK_UNLOAD: unsafe extern "C" fn() = release_sdk_statics;
+#[unsafe(link_section = ".CRT$XCU")]
+static SDK_UNLOAD_INIT: unsafe extern "C" fn() = register_sdk_unload;
 #[no_mangle]
 pub unsafe extern "C" fn amv_query_capability(
     ctx: *mut amv_context_t,
