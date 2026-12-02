@@ -26,3 +26,16 @@ python scripts/sdk/build-ffmpeg-runtime.py `
 - 禁用自动外部库探测、GPL、nonfree、version3，不提供 FFmpeg 命令行程序、额外编码器或其他模型/编解码库。
 
 不能把这个精简包当成原大包的等价通用 FFmpeg 发行版。是否作为 SDK 默认分发必须先通过 SDK 的 H.264/H.265/MJPEG、网络输入、像素与 ABI 验证；主项目自带运行库不随之替换。最终分发仍需同时携带受控材料清单、对应源码归档和许可证，不能只复制五个 DLL。
+
+## Linux 与安卓
+
+`build-ffmpeg-runtime-unix.py` 用同一份源码归档（同一 SHA-256）构建解码档共享运行库，构建策略、许可检查与构建记录和 Windows 脚本同形。只支持原生构建：`--target linux-x64`、`linux-arm64` 须在相同架构的 Linux 主机上运行，`android-arm64` 须另给 `--ndk <NDK 目录>`（API 级别默认 30）。Linux 目标的主机需有 gcc、make、readelf；`linux-x64` 默认保留 x86 汇编优化，PATH 上没有 nasm 或 yasm 时须显式加 `--disable-x86asm`，记录里的 `x86Assembly` 如实记为 false。
+
+```sh
+python3 scripts/sdk/build-ffmpeg-runtime-unix.py \
+  --target linux-arm64 \
+  --source-archive /path/ffmpeg-303510f9d1.tar.gz \
+  --output-root /path/fb-ffmpeg-arm64 --jobs 4
+```
+
+与 Windows 构建的差别：不含 HTTPS/TLS（协议只有 file、tcp、udp、rtp、http），不含硬件解码，线程后端为 pthreads，输出为带主版本号的 `lib<组件>.so.<主版本>` 及两级符号链接。安卓运行库不能在 Linux 主机上装载，版本取自已安装头文件里的版本宏。这些运行库是否随发布包交付以[当前验证状态](../../../docs/RELEASE_STATUS.md)为准。
