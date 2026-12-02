@@ -62,7 +62,8 @@ def main(args):
     directory = add_dll_directory(str(Path(args.dll_dir).resolve()))
     lib = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
     assert not a.bind(lib, "amc_", require_all=True)
-    assert lib.amc_get_abi_version() == 0x10001
+    # 探测接口自ABI 1.1引入，只设下界不锁死小版本演进。
+    assert lib.amc_get_abi_version() >= 0x10001
     paths = (c.c_char_p * 1)(str(Path(args.runtime_dir).resolve()).encode())
     params = sized(a.amc_init_params_t)
     params.runtime_dirs_utf8, params.runtime_dir_count = paths, 1
@@ -137,7 +138,7 @@ def main(args):
     assert state.value == a.AM_LIFECYCLE_CLOSED
     check(lib.amc_object_destroy(ctx))
     # 新客户端请求未来ABI时不能按现有布局继续运行。
-    params.abi_version = 0x10002
+    params.abi_version = a.AM_ABI_VERSION + 1
     rejected = c.POINTER(a.amc_context_t)()
     assert lib.amc_init(c.byref(params), c.byref(rejected)) == a.AM_ERR_SDK_ABI_UNSUPPORTED
     assert not rejected

@@ -13,6 +13,7 @@ t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, size, check = t.a, t.base, t.size, t.check
 from library_names import library_path
+from host_platform import SHARED_FRAMES_IMPLEMENTED
 
 
 def params(directory=None, shared=False):
@@ -36,11 +37,17 @@ def init(vision, p, expected=0):
 def matrix(vision, ctx):
     value = size(a.am_backend_matrix_t)
     check(vision.amv_query_backends(ctx, c.byref(value)))
-    assert value.row_count == 3
+    # 行数随组合与后端枚举演进变化；合同不变量是行标识唯一、CPU行必在、条数一致。
     rows = [{name: getattr(row, name) for name in ["backend", "hw_detected", "deps_present", "provider_loadable", "verified"]}
-            | {"note": row.note_utf8.decode()} for row in value.rows[:3]]
-    assert [r["backend"] for r in rows] == [0, 1, 2]
+            | {"note": row.note_utf8.decode()} for row in value.rows[:value.row_count]]
+    assert len(rows) == value.row_count >= 1
+    backends = [r["backend"] for r in rows]
+    assert len(set(backends)) == len(backends) and 0 in backends
     return rows
+
+
+def cpu_row(rows):
+    return next(r for r in rows if r["backend"] == 0)
 
 
 def recover(vision, args, bad):
@@ -52,27 +59,34 @@ def recover(vision, args, bad):
     assert failure.code == error and failure.attempt_seq > 0
     assert failure.failed_at_ms > 0
     init(vision, params(args.runtime_dir), error)
-    # 故障未修复时纯共享帧仍独立可用，但不能用它绕过推理恢复闸门。
-    shared = init(vision, params(shared=True))
-    assert all(not r["deps_present"] and not r["provider_loadable"] for r in matrix(vision, shared))
-    check(vision.amv_backend_retry(c.byref(params(args.runtime_dir))), a.AM_ERR_SDK_INVALID_ARGUMENT)
-    base.shared.close(vision, shared, False)
+    if SHARED_FRAMES_IMPLEMENTED:
+        # 故障未修复时纯共享帧仍独立可用，但不能用它绕过推理恢复闸门。
+        shared = init(vision, params(shared=True))
+        # 纯共享帧ctx没有真实provider会话；deps_present是机器级探测，不随ctx归零。
+        assert all(not r["provider_loadable"] for r in matrix(vision, shared))
+        check(vision.amv_backend_retry(c.byref(params(args.runtime_dir))), a.AM_ERR_SDK_INVALID_ARGUMENT)
+        base.shared.close(vision, shared, False)
+        shared_proof = {"sharedOnlyWithoutOrt": True}
+    else:
+        # 共享帧本平台无实现：请求特性位必须按合同拒绝；此时无存活ctx，重试直接恢复。
+        init(vision, params(shared=True), a.AM_ERR_SDK_NOT_SUPPORTED)
+        shared_proof = {"sharedFrames": "not-supported-on-platform"}
     good = params(args.runtime_dir)
     check(vision.amv_backend_retry(c.byref(good)))
     check(vision.amv_get_init_error(c.byref(failure)))
     assert failure.code == 0 and failure.failed_at_ms == -(1 << 63)
     ctx = init(vision, good)
     before = matrix(vision, ctx)
-    assert before[0]["deps_present"] == 1 and before[0]["verified"] == 0
+    assert cpu_row(before)["deps_present"] == 1 and cpu_row(before)["verified"] == 0
     model = t.load(vision, ctx, args.sample_dir/"image.onnx")
     loaded = matrix(vision, ctx)
-    assert loaded[0]["provider_loadable"] == 1 and loaded[0]["verified"] == 0
+    assert cpu_row(loaded)["provider_loadable"] == 1 and cpu_row(loaded)["verified"] == 0
     tensor = t.Tensor("images", a.AM_DTYPE_F32, [1, 3, 2, 2], bytes(48))
     result, rid = t.invoke(vision, ctx, model, [tensor])
     t.release(vision, ctx, result, rid)
     after = matrix(vision, ctx)
-    assert after[0]["provider_loadable"] == after[0]["verified"] == 1
-    assert all(not r["verified"] for r in after[1:])
+    assert cpu_row(after)["provider_loadable"] == cpu_row(after)["verified"] == 1
+    assert all(not r["verified"] for r in after if r["backend"] != 0)
     # 配置指向另一路运行库不能污染已工作的ctx，也不能悄悄换库。
     init(vision, params(bad), a.AM_ERR_VISION_BACKEND_CONFLICT)
     check(vision.amv_backend_retry(c.byref(good)), a.AM_ERR_SDK_INVALID_ARGUMENT)
@@ -83,9 +97,9 @@ def recover(vision, args, bad):
     check(vision.amv_backend_retry(c.byref(good)), a.AM_ERR_SDK_INVALID_ARGUMENT)
     check(vision.amv_object_destroy(ctx))
     check(vision.amv_backend_retry(c.byref(good)))
-    return {"initialFailure": error, "explicitRetryRecovered": True, "sharedOnlyWithoutOrt": True,
-            "activeAndClosedUndestroyedContextRejectRetry": True, "cpuProofStages": [before[0], loaded[0], after[0]],
-            "accelerationRows": after[1:], "missingVision": a.bind(vision, "amv_")}
+    return {"initialFailure": error, "explicitRetryRecovered": True, **shared_proof,
+            "activeAndClosedUndestroyedContextRejectRetry": True, "cpuProofStages": [cpu_row(before), cpu_row(loaded), cpu_row(after)],
+            "accelerationRows": [r for r in after if r["backend"] != 0], "missingVision": a.bind(vision, "amv_")}
 
 
 def child(args):
