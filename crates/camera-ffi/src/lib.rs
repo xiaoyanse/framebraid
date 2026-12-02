@@ -55,7 +55,7 @@ pub(crate) fn capability_bits_for(windows_x64: bool, linux: bool, android: bool)
             | AMC_CAP_PULL
             | AMC_CAP_REUSE) as u32
             | AMC_CAP_SCALE as u32
-    } else if linux {
+    } else if linux || android {
         (AMC_CAP_DECODE_H264
             | AMC_CAP_DECODE_H265
             | AMC_CAP_DECODE_MJPEG
@@ -66,8 +66,6 @@ pub(crate) fn capability_bits_for(windows_x64: bool, linux: bool, android: bool)
             | AMC_CAP_REUSE
             | AMC_CAP_BSF_ANNEXB) as u32
             | AMC_CAP_SCALE as u32
-    } else if android {
-        (AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265) as u32 | AMC_CAP_SCALE as u32
     } else {
         0
     };
@@ -219,31 +217,23 @@ mod capability_tests {
     }
 
     #[test]
-    fn android_reports_standalone_decoder_and_scale() {
+    fn android_reports_capture_pipeline_and_standalone_decoder() {
+        let (android_bits, android_pixels) = capability_bits_for(false, false, true);
+        let (linux_bits, _) = capability_bits_for(false, true, false);
+        assert_eq!(android_bits, linux_bits);
+        assert_eq!(android_pixels, 15);
         let android_expected = (AMC_CAP_DECODE_H264
             | AMC_CAP_DECODE_H265
+            | AMC_CAP_DECODE_MJPEG
+            | AMC_CAP_CAPTURE_ISAPI
+            | AMC_CAP_CAPTURE_CONTINUOUS
+            | AMC_CAP_PUSH
+            | AMC_CAP_PULL
+            | AMC_CAP_REUSE
             | AMC_CAP_SCALE
-            | AMC_CAP_DECODER_STANDALONE) as u32;
-        let (android_bits, android_pixels) = capability_bits_for(false, false, true);
+            | AMC_CAP_DECODER_STANDALONE
+            | AMC_CAP_BSF_ANNEXB) as u32;
         assert_eq!(android_bits, android_expected);
-        assert_eq!(android_pixels, 15);
-        let (linux_bits, _) = capability_bits_for(false, true, false);
-        assert_eq!(android_bits & linux_bits, android_bits);
-        for bit in [
-            AMC_CAP_DECODE_MJPEG,
-            AMC_CAP_CAPTURE_ISAPI,
-            AMC_CAP_CAPTURE_CONTINUOUS,
-            AMC_CAP_PUSH,
-            AMC_CAP_PULL,
-            AMC_CAP_REUSE,
-            AMC_CAP_BSF_ANNEXB,
-            AMC_CAP_ENCODED_H264,
-            AMC_CAP_ENCODED_H265,
-            AMC_CAP_BSF_LENGTH_PREFIX,
-            AMC_CAP_SHARED_FRAME_POOL,
-        ] {
-            assert_eq!(android_bits & bit as u32, 0);
-        }
     }
 
     #[test]
