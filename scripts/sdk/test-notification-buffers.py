@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import queue
+import shutil
 import subprocess
 import sys
 
@@ -106,12 +107,19 @@ def python_runtime(dll_dir, runtime, model_path):
     return {"actualInference": "passed", "actualCallback": "passed", "explicitClose": "passed"}
 
 
+def resolve_csc(path):
+    if path.is_file():
+        return path
+    return None if sys.platform == "win32" else shutil.which("csc")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--dll-dir", type=Path, required=True)
     parser.add_argument("--runtime-dir", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
+    parser.add_argument("--csc", type=Path, default=Path("C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe"))
     args = parser.parse_args()
     output = local_path(args.output, "tests")
     output.mkdir(parents=True, exist_ok=True)
@@ -123,21 +131,26 @@ def main():
     del baseline
     summary = {"baselinePending10000": baseline_count, "candidateCapacity": 256,
                "python": python_runtime(args.dll_dir.resolve(), args.runtime_dir.resolve(), args.model.resolve())}
-    source, executable = output / "Notifications.cs", output / "Notifications.exe"
-    source.write_text(CSHARP, encoding="utf-8")
-    csc = Path("C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe")
-    command = [str(csc), "/nologo", "/platform:x64", "/warnaserror", "/out:" + str(executable),
-               *map(str, sorted((ROOT / "sdk/bindings/csharp").glob("*.cs"))), str(source)]
-    compiled = subprocess.run(command, capture_output=True, text=True)
-    if compiled.returncode:
-        raise RuntimeError(compiled.stdout + compiled.stderr)
-    env = os.environ.copy()
-    env["PATH"] = str(args.dll_dir.resolve()) + os.pathsep + env.get("PATH", "")
-    process = subprocess.run([str(executable), str(args.runtime_dir.resolve()), str(args.model.resolve())],
-                             capture_output=True, text=True, env=env, timeout=30)
-    if process.returncode:
-        raise RuntimeError(process.stdout + process.stderr)
-    summary["csharp"] = process.stdout.strip()
+    csc = resolve_csc(args.csc)
+    if csc is None:
+        if sys.platform == "win32":
+            raise FileNotFoundError("C# compiler is required on Windows: %s not found" % args.csc)
+        summary["csharp"] = "skipped: no C# compiler found (checked --csc and PATH)"
+    else:
+        source, executable = output / "Notifications.cs", output / "Notifications.exe"
+        source.write_text(CSHARP, encoding="utf-8")
+        command = [str(csc), "/nologo", "/platform:x64", "/warnaserror", "/out:" + str(executable),
+                   *map(str, sorted((ROOT / "sdk/bindings/csharp").glob("*.cs"))), str(source)]
+        compiled = subprocess.run(command, capture_output=True, text=True)
+        if compiled.returncode:
+            raise RuntimeError(compiled.stdout + compiled.stderr)
+        env = os.environ.copy()
+        env["PATH"] = str(args.dll_dir.resolve()) + os.pathsep + env.get("PATH", "")
+        process = subprocess.run([str(executable), str(args.runtime_dir.resolve()), str(args.model.resolve())],
+                                 capture_output=True, text=True, env=env, timeout=30)
+        if process.returncode:
+            raise RuntimeError(process.stdout + process.stderr)
+        summary["csharp"] = process.stdout.strip()
     (output / "notification-results.json").write_text(json.dumps(summary, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(summary, ensure_ascii=False))
 

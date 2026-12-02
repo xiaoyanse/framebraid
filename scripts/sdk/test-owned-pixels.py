@@ -5,6 +5,7 @@ import gc
 import json
 import os
 from pathlib import Path
+import shutil
 import struct
 import subprocess
 import sys
@@ -13,10 +14,14 @@ import weakref
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
-from safe_sdk import CameraContext, VisionContext, RgbBuffer, OwnedPixels, Frame, sized
+from safe_sdk import CameraContext, VisionContext, RgbBuffer, OwnedPixels, Frame, SdkError, sized
 import amrt_sdk as a
 from library_names import library_path
 from local_paths import local_path
+from importlib.util import module_from_spec, spec_from_file_location
+host_spec = spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
 
 
 def unit_checks():
@@ -111,6 +116,24 @@ def real_checks(args):
     association.pts = association.captured_at_ms = association.received_at_ms = -(1 << 63)
     prep = sized(a.am_raw_preprocess_t)
     prep.resize, prep.target_w, prep.target_h = a.AM_RESIZE_STRETCH, 2, 2
+    if not host.SHARED_FRAMES_IMPLEMENTED:
+        for request in [lambda: CameraContext(library_path(args.dll_dir, 'camera'), shared_frames=True),
+                        lambda: VisionContext(library_path(args.dll_dir, 'vision'), [args.runtime_dir], True)]:
+            try:
+                request()
+            except SdkError as error:
+                assert error.code == a.AM_ERR_SDK_NOT_SUPPORTED, error.code
+            else:
+                raise AssertionError("shared frames accepted without platform implementation")
+        with VisionContext(library_path(args.dll_dir, 'vision'), [args.runtime_dir]) as vision, \
+             vision.load_model(args.model) as first, vision.load_model(args.model) as second:
+            with RgbBuffer(2, 2, bytes([17]*12), association) as buffer:
+                for model in (first, second):
+                    rid, result = buffer.pixels().infer(model, preprocess=prep)
+                    with result:
+                        vision.ack(rid)
+                        validate(result)
+        return {"syncModels": 2, "sharedFrames": "not-supported-on-platform"}
     with CameraContext(library_path(args.dll_dir, 'camera'), shared_frames=True) as camera, \
          VisionContext(library_path(args.dll_dir, 'vision'), [args.runtime_dir], True) as vision, \
          vision.load_model(args.model) as first, vision.load_model(args.model) as second:
@@ -150,12 +173,19 @@ def real_checks(args):
             "asyncDefaultCopySurvivesReturnAndGc": True, "consumerCloseGuard": True, "rawIdentityOnly": True}
 
 
+def resolve_csc(path):
+    if path.is_file():
+        return path
+    return None if sys.platform == "win32" else shutil.which("csc")
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--dll-dir', type=Path)
     parser.add_argument('--runtime-dir', type=Path)
     parser.add_argument('--model', type=Path)
+    parser.add_argument('--csc', type=Path, default=Path('C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe'))
     args = parser.parse_args()
     output = local_path(args.output, 'evidence')
     output.mkdir(parents=True, exist_ok=True)
@@ -164,20 +194,26 @@ def main():
         if not all((args.dll_dir, args.runtime_dir, args.model)):
             parser.error('all runtime inputs required')
         summary['pythonRuntime'] = real_checks(args)
-    sources = sorted((ROOT/'sdk/bindings/csharp').glob('*.cs'))
-    executable = output/'OwnedPixels.exe'
-    command = ['C:/Windows/Microsoft.NET/Framework64/v4.0.30319/csc.exe', '/nologo', '/warnaserror',
-               '/platform:x64', '/out:'+str(executable), *map(str, sources),
-               str(Path(__file__).with_name('owned-pixels-check.cs'))]
-    compiled = subprocess.run(command, capture_output=True, text=True)
-    assert compiled.returncode == 0, compiled.stdout+compiled.stderr
-    env = os.environ.copy()
-    if args.dll_dir:
-        env['PATH'] = str(args.dll_dir.resolve())+os.pathsep+env.get('PATH', '')
-    command = [str(executable)] + ([str(args.runtime_dir.resolve()), str(args.model.resolve())] if args.dll_dir else [])
-    checked = subprocess.run(command, env=env, capture_output=True, text=True)
-    assert checked.returncode == 0, checked.stdout+checked.stderr
-    summary['csharp'] = checked.stdout.strip()
+    csc = resolve_csc(args.csc)
+    if csc is None:
+        if sys.platform == "win32":
+            raise FileNotFoundError('C# compiler is required on Windows: %s not found' % args.csc)
+        summary['csharp'] = 'skipped: no C# compiler found (checked --csc and PATH)'
+    else:
+        sources = sorted((ROOT/'sdk/bindings/csharp').glob('*.cs'))
+        executable = output/'OwnedPixels.exe'
+        command = [str(csc), '/nologo', '/warnaserror',
+                   '/platform:x64', '/out:'+str(executable), *map(str, sources),
+                   str(Path(__file__).with_name('owned-pixels-check.cs'))]
+        compiled = subprocess.run(command, capture_output=True, text=True)
+        assert compiled.returncode == 0, compiled.stdout+compiled.stderr
+        env = os.environ.copy()
+        if args.dll_dir:
+            env['PATH'] = str(args.dll_dir.resolve())+os.pathsep+env.get('PATH', '')
+        command = [str(executable)] + ([str(args.runtime_dir.resolve()), str(args.model.resolve())] if args.dll_dir else [])
+        checked = subprocess.run(command, env=env, capture_output=True, text=True)
+        assert checked.returncode == 0, checked.stdout+checked.stderr
+        summary['csharp'] = checked.stdout.strip()
     (output/'results.json').write_text(json.dumps(summary, indent=2)+'\n', encoding='utf-8')
     print(json.dumps(summary))
 

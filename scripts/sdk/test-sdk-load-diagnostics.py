@@ -4,6 +4,7 @@ import ctypes as c
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,16 @@ import amrt_sdk as a
 from library_names import library_path
 from safe_sdk import SdkError, VisionContext, CameraContext, copied_error, sized
 from load_diagnostics import SdkLoadError, load_library
+from importlib.util import module_from_spec, spec_from_file_location
+host_spec = spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
+
+
+def resolve_csc(path):
+    if path.is_file():
+        return path
+    return None if sys.platform == "win32" else shutil.which("csc")
 
 
 class LoaderTests(unittest.TestCase):
@@ -135,7 +146,8 @@ def main():
     invalid_runtime = output / "missing-runtime"
     if args.dll_dir:
         if args.runtime_dir:
-            with VisionContext(library_path(args.dll_dir.resolve(), "vision"), [args.runtime_dir], True) as vision:
+            with VisionContext(library_path(args.dll_dir.resolve(), "vision"), [args.runtime_dir],
+                               host.init_feature_flags(a, shared=True)) as vision:
                 try:
                     vision.load_model(output / "does-not-exist.onnx")
                 except SdkError as error:
@@ -145,7 +157,7 @@ def main():
                     raise AssertionError("Missing model was accepted")
         for kind, context in [("camera", CameraContext), ("vision", VisionContext)]:
             path = library_path(args.dll_dir.resolve(), kind)
-            with context(path, shared_frames=True) as instance:
+            with context(path, shared_frames=host.init_feature_flags(a, shared=True)) as instance:
                 if kind == "camera":
                     try:
                         instance.open_source("not-a-url")
@@ -163,17 +175,27 @@ def main():
                 assert error.message and error.source, str(error)
                 summary[kind + "InitError"] = str(error)
         summary["actualDll"] = "shared-only initialization and structured failures passed"
-    if args.csc.is_file():
+    csc = resolve_csc(args.csc)
+    if csc is None:
+        if sys.platform == "win32":
+            raise FileNotFoundError("C# compiler is required on Windows: %s not found" % args.csc)
+        summary["csharp"].append({"mode": "skipped", "output": "no C# compiler found (checked --csc and PATH)"})
+    else:
         probe, exe = output / "LoadProbe.cs", output / "LoadProbe.exe"
         probe.write_text(CSHARP_PROBE, encoding="utf-8")
-        command = [str(args.csc), "/nologo", "/platform:x64", "/warnaserror", "/out:" + str(exe),
+        command = [str(csc), "/nologo", "/platform:x64", "/warnaserror", "/out:" + str(exe),
                    *map(str, sorted((SDK / "bindings/csharp").glob("*.cs"))), str(probe)]
         subprocess.run(command, check=True, capture_output=True)
         env = os.environ.copy()
         env["PATH"] = os.path.join(os.environ["SystemRoot"], "System32")
         modes = ["missing", "injected"]
         if args.dll_dir:
-            modes += ["shared", "runtime"]
+            if host.SHARED_FRAMES_IMPLEMENTED:
+                modes += ["shared", "runtime"]
+            else:
+                modes += ["runtime"]
+                summary["csharp"].append({"mode": "shared",
+                                          "output": "skipped: shared frames not implemented on this platform"})
         for mode in modes:
             if mode not in ("missing", "injected"):
                 env["PATH"] = str(args.dll_dir.resolve()) + os.pathsep + env["PATH"]

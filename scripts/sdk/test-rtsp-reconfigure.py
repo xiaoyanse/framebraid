@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import socket
 import subprocess
+import sys
 import time
 
 from local_paths import local_path
@@ -68,7 +69,7 @@ def exercise(lib, runtime, url, codec, software):
                                  config_generation=meta.config_generation, frame_id=meta.frame_id))
                 current = h.report(lib, source)
                 assert current["stream_verified"]
-                assert current["actual_backend"] == ("ffmpeg-cpu" if software else "ffmpeg-d3d11va"), current
+                assert current["actual_backend"] == ("ffmpeg-cpu" if software or sys.platform != "win32" else "ffmpeg-d3d11va"), current
                 if initial is None:
                     initial = current
                     h.checked(lib.amc_frame_retain(frame))

@@ -18,6 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
 from library_names import library_name, library_path
+from importlib.util import module_from_spec, spec_from_file_location
+host_spec = spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
 
 
 def run(*command, cwd, env=None):
@@ -184,7 +188,7 @@ class VersionTests(unittest.TestCase):
             notes = dict(item.split("=", 1) for item in result.runtime_notes_utf8.decode().split(";"))
             self.assertEqual(notes["source_commit"], git(ROOT, "rev-parse", "HEAD"))
             self.assertEqual(notes["profile"], DLL_DIR.name)
-            self.assertEqual(notes["support_shared_frames"], "enabled")
+            self.assertEqual(notes["support_shared_frames"], "enabled" if host.SHARED_FRAMES_IMPLEMENTED else "disabled")
             state = git(ROOT, "status", "--porcelain", "--untracked-files=all", "--",
                         "Cargo.toml", "Cargo.lock", "crates", "src")
             self.assertEqual(notes["source_state"], "dirty" if state else "clean")
