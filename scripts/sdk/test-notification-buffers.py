@@ -5,7 +5,6 @@ import json
 import os
 from pathlib import Path
 import queue
-import shutil
 import subprocess
 import sys
 
@@ -17,6 +16,10 @@ sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
 from library_names import library_path
 from safe_sdk import VisionContext, sized
+from importlib.util import module_from_spec, spec_from_file_location
+host_spec = spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
 
 
 CSHARP = r'''
@@ -107,12 +110,6 @@ def python_runtime(dll_dir, runtime, model_path):
     return {"actualInference": "passed", "actualCallback": "passed", "explicitClose": "passed"}
 
 
-def resolve_csc(path):
-    if path.is_file():
-        return path
-    return None if sys.platform == "win32" else shutil.which("csc")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, required=True)
@@ -131,7 +128,7 @@ def main():
     del baseline
     summary = {"baselinePending10000": baseline_count, "candidateCapacity": 256,
                "python": python_runtime(args.dll_dir.resolve(), args.runtime_dir.resolve(), args.model.resolve())}
-    csc = resolve_csc(args.csc)
+    csc = host.resolve_csc(args.csc)
     if csc is None:
         if sys.platform == "win32":
             raise FileNotFoundError("C# compiler is required on Windows: %s not found" % args.csc)

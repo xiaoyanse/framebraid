@@ -4,7 +4,6 @@ import ctypes as c
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,12 +23,6 @@ from importlib.util import module_from_spec, spec_from_file_location
 host_spec = spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
 host = module_from_spec(host_spec)
 host_spec.loader.exec_module(host)
-
-
-def resolve_csc(path):
-    if path.is_file():
-        return path
-    return None if sys.platform == "win32" else shutil.which("csc")
 
 
 class LoaderTests(unittest.TestCase):
@@ -147,7 +140,7 @@ def main():
     if args.dll_dir:
         if args.runtime_dir:
             with VisionContext(library_path(args.dll_dir.resolve(), "vision"), [args.runtime_dir],
-                               host.init_feature_flags(a, shared=True)) as vision:
+                               host.SHARED_FRAMES_IMPLEMENTED) as vision:
                 try:
                     vision.load_model(output / "does-not-exist.onnx")
                 except SdkError as error:
@@ -157,7 +150,7 @@ def main():
                     raise AssertionError("Missing model was accepted")
         for kind, context in [("camera", CameraContext), ("vision", VisionContext)]:
             path = library_path(args.dll_dir.resolve(), kind)
-            with context(path, shared_frames=host.init_feature_flags(a, shared=True)) as instance:
+            with context(path, shared_frames=host.SHARED_FRAMES_IMPLEMENTED) as instance:
                 if kind == "camera":
                     try:
                         instance.open_source("not-a-url")
@@ -169,13 +162,13 @@ def main():
             if kind == "camera":
                 continue
             try:
-                with context(path, [invalid_runtime], True):
+                with context(path, [invalid_runtime], host.SHARED_FRAMES_IMPLEMENTED):
                     raise AssertionError("Missing explicitly requested runtime was accepted")
             except SdkError as error:
                 assert error.message and error.source, str(error)
                 summary[kind + "InitError"] = str(error)
         summary["actualDll"] = "shared-only initialization and structured failures passed"
-    csc = resolve_csc(args.csc)
+    csc = host.resolve_csc(args.csc)
     if csc is None:
         if sys.platform == "win32":
             raise FileNotFoundError("C# compiler is required on Windows: %s not found" % args.csc)

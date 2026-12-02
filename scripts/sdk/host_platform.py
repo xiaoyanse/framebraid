@@ -18,6 +18,14 @@ def init_feature_flags(a, shared=False):
     return a.AM_INIT_SHARED_FRAMES if shared and SHARED_FRAMES_IMPLEMENTED else 0
 
 
+def resolve_csc(path):
+    """定位 C# 编译器：给定路径已是存在的文件就原样返回；否则 Windows 返回 None，其它平台从 PATH 找 csc。"""
+    import shutil
+    if path.is_file():
+        return path
+    return None if sys.platform == "win32" else shutil.which("csc")
+
+
 def sdk_clock_ms():
     if sys.platform == "win32":
         kernel = ctypes.WinDLL("kernel32")

@@ -5,7 +5,6 @@ import gc
 import json
 import os
 from pathlib import Path
-import shutil
 import struct
 import subprocess
 import sys
@@ -173,12 +172,6 @@ def real_checks(args):
             "asyncDefaultCopySurvivesReturnAndGc": True, "consumerCloseGuard": True, "rawIdentityOnly": True}
 
 
-def resolve_csc(path):
-    if path.is_file():
-        return path
-    return None if sys.platform == "win32" else shutil.which("csc")
-
-
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--output', type=Path, required=True)
@@ -194,7 +187,7 @@ def main():
         if not all((args.dll_dir, args.runtime_dir, args.model)):
             parser.error('all runtime inputs required')
         summary['pythonRuntime'] = real_checks(args)
-    csc = resolve_csc(args.csc)
+    csc = host.resolve_csc(args.csc)
     if csc is None:
         if sys.platform == "win32":
             raise FileNotFoundError('C# compiler is required on Windows: %s not found' % args.csc)
