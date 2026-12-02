@@ -44,6 +44,44 @@ set PATH=%DLL_DIR%;%PATH%
 
 C 示例检查返回码；C++ 示例用 RAII 保持所有权和依赖顺序。同一个 C ABI 供各语言调用，不引入编译器专属 C++ ABI。运行库目录通过初始化显式传入，不能装到 System32 或依赖开发机 PATH 隐式补齐。
 
+## Linux 与安卓
+
+Linux 直接链两个 `.so`，告警口径与 Windows 相同，运行期用 rpath 定位，不装进系统目录。`$DLL_DIR` 为两个 `.so` 所在目录，`$WORK` 为编译输出目录，`$ORT_DIR` 为 ONNX Runtime 目录（`libonnxruntime.so` 所在目录），`$MODEL` 为 Identity 模型路径：
+
+```bash
+gcc -std=c11 -Wall -Wextra -Werror -I"$SDK_ROOT/include" "$SDK_ROOT/examples/lifecycle.c" -o "$WORK/lifecycle" -L"$DLL_DIR" -lam_camera -lam_vision -Wl,-rpath,"$DLL_DIR"
+gcc -std=c11 -Wall -Wextra -Werror -I"$SDK_ROOT/include" "$SDK_ROOT/examples/shared_frame.c" -o "$WORK/shared_frame" -L"$DLL_DIR" -lam_camera -lam_vision -Wl,-rpath,"$DLL_DIR"
+g++ -std=c++17 -Wall -Wextra -Werror -I"$SDK_ROOT/include" "$SDK_ROOT/examples/inference.cpp" -o "$WORK/inference_cpp" -L"$DLL_DIR" -lam_camera -lam_vision -Wl,-rpath,"$DLL_DIR"
+"$WORK/lifecycle"                        # 仅共享帧路径，不需要 ONNX Runtime
+"$WORK/lifecycle" "$ORT_DIR"             # 带运行库目录跑完整生命周期检查
+"$WORK/shared_frame"
+"$WORK/inference_cpp" "$ORT_DIR" "$MODEL"
+```
+
+共享帧池只在 Windows x64 实现：`lifecycle` 不带参数在 Linux 与安卓以 3 退出并打印说明，`shared_frame` 与 `inference_cpp` 以 3 退出；带运行库目录的初始化各平台一致。安卓用 NDK 的 clang 同口径编译，`adb push` 后在设备 `/data/local/tmp` 下运行，初始化传入的运行库目录必须是设备上的绝对路径。安卓可执行文件默认只在系统目录找共享库：链接时用 `-Wl,-rpath` 写入设备上两个 `.so` 的部署目录（`$RT_DIR`），不需要把库装进系统目录；C++ 示例另加 `-static-libstdc++`，因为 NDK 的 clang++ 默认要求 `libc++_shared.so`，用户目录同样找不到，静态链入可去掉这份运行期依赖。安卓命令：
+
+```bash
+aarch64-linux-android30-clang -std=c11 -Wall -Wextra -Werror -I"$SDK_ROOT/include" "$SDK_ROOT/examples/lifecycle.c" -o "$WORK/lifecycle" -L"$DLL_DIR" -lam_camera -lam_vision -Wl,-rpath,"$RT_DIR"
+aarch64-linux-android30-clang++ -std=c++17 -Wall -Wextra -Werror -static-libstdc++ -I"$SDK_ROOT/include" "$SDK_ROOT/examples/inference.cpp" -o "$WORK/inference_cpp" -L"$DLL_DIR" -lam_camera -lam_vision -Wl,-rpath,"$RT_DIR"
+adb push "$WORK/lifecycle" "$WORK/inference_cpp" /data/local/tmp/
+adb shell /data/local/tmp/lifecycle /data/local/tmp/onnxruntime
+```
+
+`$DLL_DIR` 是链接用的本地 `.so` 目录（与推到设备的那一批同源），`$RT_DIR` 是这批 `.so` 在设备上的绝对目录。
+
+平台范围与退出码（四个平台各条均为实测读数；Linux 两列同为按合同的共享帧拒绝分支）：
+
+| 用例 | Windows x64 | Linux x86_64 | Linux ARM64 | 安卓 |
+| --- | --- | --- | --- | --- |
+| `lifecycle`（不带参数） | 0 | 3 | 3 | 3 |
+| `lifecycle <运行库目录>` | 0 | 0 | 0 | 0 |
+| `lifecycle a b` | 2 | 2 | 2 | 2 |
+| `shared_frame` | 0 | 3 | 3 | 3 |
+| `inference_cpp <运行库目录> <模型>` | 0 | 3 | 3 | 3 |
+| `inference.c`、`lifecycle.cpp` | 0 | 0 | 0 | 0 |
+
+编译器：Windows x64 为 MSVC cl（`/W4 /WX`，C 加 `/std:c11`）；Linux x86_64 容器为 gcc/g++ 12.2（Debian），Linux ARM64 真机为 gcc/g++ 11.4.0（Ubuntu 22.04）；安卓为 NDK r27 的 `aarch64-linux-android30-clang`，实测机型为 RK3588 平板（Android 12，aarch64）。
+
 ## 相机与所有权
 
 `camera.py` 默认单次 ISAPI 抓图，`--rtsp` 拉一张真实解码帧。凭据由调用方安全注入 `AM_SDK_SOURCE_URL/AM_SDK_USERNAME/AM_SDK_PASSWORD`，不写进地址或脚本，不由 SDK 持久化。连续抓图/完整 AU 解码/编码包订阅见低层 `amrt_sdk.py`。

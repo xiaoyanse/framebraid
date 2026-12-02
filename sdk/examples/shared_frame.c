@@ -23,8 +23,18 @@ int main(void) {
   memset(bytes, 17, sizeof(bytes));
   cp.struct_size = sizeof(cp); cp.abi_version = AM_ABI_VERSION; cp.feature_flags = AM_INIT_SHARED_FRAMES;
   vp.struct_size = sizeof(vp); vp.abi_version = AM_ABI_VERSION; vp.feature_flags = AM_INIT_SHARED_FRAMES;
-  assert(amc_init(&cp, &camera) == AM_OK);
-  assert(amv_init(&vp, &vision) == AM_OK);
+  am_status_t camera_status = amc_init(&cp, &camera);
+  if (camera_status == AM_ERR_SDK_NOT_SUPPORTED) {
+    puts("shared frames are not supported on this platform (sdk.notSupported)");
+    return 3;
+  }
+  assert(camera_status == AM_OK);
+  am_status_t vision_status = amv_init(&vp, &vision);
+  if (vision_status == AM_ERR_SDK_NOT_SUPPORTED) {
+    puts("shared frames are not supported on this platform (sdk.notSupported)");
+    return 3;
+  }
+  assert(vision_status == AM_OK);
   cfg.struct_size = sizeof(cfg); cfg.slot_count = 1; cfg.max_frame_bytes = 64;
   cfg.total_bytes = 64; cfg.max_consumers = 1; cfg.max_outstanding_borrows = 2;
   attach.struct_size = sizeof(attach);

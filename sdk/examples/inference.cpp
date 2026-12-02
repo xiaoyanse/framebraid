@@ -60,10 +60,14 @@ static int run_utf8(int argc, const char* const* argv) {
     if (argc != 3) { std::cerr << "Usage: inference_cpp.exe ORT_DIRECTORY IDENTITY_IMAGE_MODEL\n"; return 2; }
     try {
         amc_init_params_t cp{}; cp.struct_size = sizeof(cp); cp.abi_version = AM_ABI_VERSION; cp.feature_flags = AM_INIT_SHARED_FRAMES;
-        amc_context_t* cr = nullptr; check(amc_init(&cp, &cr)); Camera camera(cr);
+        amc_context_t* cr = nullptr; const am_status_t camera_init = amc_init(&cp, &cr);
+        if (camera_init == AM_ERR_SDK_NOT_SUPPORTED) throw std::runtime_error("shared frames are not supported on this platform (sdk.notSupported)");
+        check(camera_init); Camera camera(cr);
         amv_init_params_t vp{}; vp.struct_size = sizeof(vp); vp.abi_version = AM_ABI_VERSION; vp.feature_flags = AM_INIT_SHARED_FRAMES;
         const std::array<const char*, 1> directories{argv[1]}; vp.runtime_dirs_utf8 = directories.data(); vp.runtime_dir_count = 1; vp.infer_threads = 2;
-        amv_context_t* vr = nullptr; check(amv_init(&vp, &vr)); Vision vision(vr);
+        amv_context_t* vr = nullptr; const am_status_t vision_init = amv_init(&vp, &vr);
+        if (vision_init == AM_ERR_SDK_NOT_SUPPORTED) throw std::runtime_error("shared frames are not supported on this platform (sdk.notSupported)");
+        check(vision_init); Vision vision(vr);
         am_model_desc_t md{}; md.struct_size = sizeof(md); md.path_utf8 = argv[2]; md.load_mode = AM_LOAD_RAW;
         amv_model_t* mr = nullptr; check(amv_model_load(vision.get(), &md, &mr)); Model model(mr);
         am_shared_pool_config_t config{}; config.struct_size = sizeof(config); config.slot_count = 1;
@@ -95,7 +99,11 @@ static int run_utf8(int argc, const char* const* argv) {
         }
         std::cout << "C++ inference passed: CPU shared frame, result RAII, reverse dependency cleanup\n";
         return 0;
-    } catch (const std::exception& error) { std::cerr << error.what() << '\n'; return 1; }
+    } catch (const std::exception& error) {
+        std::cerr << error.what() << '\n';
+        if (std::strcmp(error.what(), "shared frames are not supported on this platform (sdk.notSupported)") == 0) return 3;
+        return 1;
+    }
 }
 
 #ifdef _WIN32

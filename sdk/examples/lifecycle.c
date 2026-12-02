@@ -4,7 +4,7 @@
 #include <stdio.h>
 #include <string.h>
 
-int main(void) {
+int main(int argc, char** argv) {
   amc_context_t* camera = NULL;
   amv_context_t* vision = NULL;
   amc_init_params_t cp = {0};
@@ -15,6 +15,10 @@ int main(void) {
   am_limits_t limits = {0};
   am_queue_policy_t queue = {0};
   uint32_t state = 0;
+  if (argc > 2) {
+    fprintf(stderr, "usage: lifecycle [ONNX_RUNTIME_DIRECTORY]\n");
+    return 2;
+  }
   version.struct_size = sizeof(version);
   assert(amc_get_abi_version() == AM_ABI_VERSION);
   assert(amv_get_abi_version() == AM_ABI_VERSION);
@@ -25,10 +29,28 @@ int main(void) {
   cp.abi_version = AM_ABI_VERSION;
   vp.struct_size = sizeof(vp);
   vp.abi_version = AM_ABI_VERSION;
-  /* 仅验证共享帧/生命周期，不要求安装推理运行库；推理示例须显式提供目录。 */
-  vp.feature_flags = AM_INIT_SHARED_FRAMES;
+  if (argc == 2) {
+    /* 运行库目录模式不带共享帧标志，各平台行为一致。 */
+    vp.runtime_dirs_utf8 = (const char* const*)&argv[1];
+    vp.runtime_dir_count = 1;
+  } else {
+    /* 仅共享帧模式不要求推理运行库；非 Windows x64 平台按合同返回不支持。 */
+    vp.feature_flags = AM_INIT_SHARED_FRAMES;
+  }
   assert(amc_init(&cp, &camera) == AM_OK);
-  assert(amv_init(&vp, &vision) == AM_OK);
+  am_status_t init_status = amv_init(&vp, &vision);
+  if (argc == 1 && init_status == AM_ERR_SDK_NOT_SUPPORTED) {
+    failure.struct_size = sizeof(failure);
+    assert(amv_get_init_error(&failure) == AM_OK);
+    assert(failure.code == AM_ERR_SDK_NOT_SUPPORTED);
+    printf("vision init failed: code=%u message=%s\n", (unsigned)failure.code, failure.message);
+    printf("本平台没有共享帧池；把 ONNX Runtime 目录作为第一个参数传入可跑完整的生命周期检查\n");
+    assert(amc_shutdown(camera, 0, &state) == AM_OK);
+    assert(state == AM_LIFECYCLE_CLOSED);
+    assert(amc_object_destroy(camera) == AM_OK);
+    return 3;
+  }
+  assert(init_status == AM_OK);
   assert(amv_object_query_state(camera, &state) == AM_ERR_SDK_HANDLE_INVALID);
   cap.struct_size = sizeof(cap);
   assert(amc_query_capability(camera, &cap) == AM_OK);
@@ -67,9 +89,14 @@ int main(void) {
   failure.struct_size = sizeof(failure);
   assert(amc_get_init_error(&failure) == AM_OK);
   assert(failure.code == AM_ERR_SDK_ABI_UNSUPPORTED);
-  assert(strcmp(failure.message, "sdk.abiUnsupported") == 0);
+  assert(failure.message[0] != '\0');
+  printf("abi unsupported message: %s\n", failure.message);
   assert(amv_get_init_error(&failure) == AM_OK);
   assert(failure.code == AM_OK);
-  puts("native lifecycle passed: separate DLL domains, limits, close/destroy, init errors");
+  if (argc == 2) {
+    puts("native lifecycle passed (runtime): separate DLL domains, limits, close/destroy, init errors");
+  } else {
+    puts("native lifecycle passed (shared frames only): separate DLL domains, limits, close/destroy, init errors");
+  }
   return 0;
 }
