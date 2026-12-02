@@ -11,6 +11,8 @@ mod windows;
 
 static RUNTIME: Mutex<Option<PathBuf>> = Mutex::new(None);
 static INITIALIZED: AtomicBool = AtomicBool::new(false);
+// ort装载槽失败后不可复活（Once已标记完成但数据未写入）；消耗后只回确定错误码。
+static LOAD_ATTEMPT_SPENT: AtomicBool = AtomicBool::new(false);
 /// DLL终止前仅清自己的路径堆；不释放ORT环境、运行库或执行提供器。
 pub fn sdk_unload_ready() -> bool {
     RUNTIME.try_lock().is_ok()
@@ -47,6 +49,15 @@ pub fn library_name() -> &'static str {
 pub fn initialized() -> bool {
     INITIALIZED.load(Ordering::Acquire)
 }
+fn load_attempt_spent() -> bool {
+    LOAD_ATTEMPT_SPENT.load(Ordering::Acquire)
+}
+fn mark_load_attempt_spent() {
+    LOAD_ATTEMPT_SPENT.store(true, Ordering::Release);
+}
+fn spent_load_attempt_error(spent: bool) -> Option<Error> {
+    spent.then_some(Error("vision.runtimeLoadFailed".into()))
+}
 pub fn initialize(path: &Path) -> Result<()> {
     let canonical = path
         .canonicalize()
@@ -62,11 +73,19 @@ pub fn initialize(path: &Path) -> Result<()> {
         };
     }
     windows::check_loaded(&canonical)?;
+    if let Some(error) = spent_load_attempt_error(load_attempt_spent()) {
+        return Err(error);
+    }
     let _preflight = windows::preflight(&canonical)?;
     crate::preload_cuda_dependencies();
-    ort::init_from(&canonical)
-        .map_err(|_| Error("vision.runtimeLoadFailed".into()))?
-        .commit();
+    let builder = match ort::init_from(&canonical) {
+        Ok(builder) => builder,
+        Err(_) => {
+            mark_load_attempt_spent();
+            return Err(Error("vision.runtimeLoadFailed".into()));
+        }
+    };
+    builder.commit();
     *current = Some(canonical);
     INITIALIZED.store(true, Ordering::Release);
     Ok(())
@@ -414,5 +433,16 @@ mod backend_tests {
         state.claim(0).unwrap();
         state.claim(2).unwrap();
         assert_eq!(state.chosen, Some(2));
+    }
+    #[test]
+    fn spent_load_attempt_gates_initialization_with_deterministic_error() {
+        assert!(spent_load_attempt_error(false).is_none());
+        assert_eq!(
+            spent_load_attempt_error(true).map(|error| error.0),
+            Some("vision.runtimeLoadFailed".to_string())
+        );
+        assert!(!load_attempt_spent());
+        mark_load_attempt_spent();
+        assert!(load_attempt_spent(), "装载槽消耗标记只置不清");
     }
 }

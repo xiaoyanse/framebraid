@@ -1794,8 +1794,8 @@
     {
       "path": "crates/vision/src/sdk/runtime.rs",
       "previousSha256": "56c1c4a476dc9627ca2490438dd9fed8e929ee401ba4a742a61038c67a8e5418",
-      "sha256": "bfa5653f125da4d50fef7bee7e05cbde468cca66f6923e3f39c392eae3c1fba6",
-      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）"
+      "sha256": "4730dc106dcc9db4ac1a4da4aa3e43d1db001bf4a7347bf8e939f7bb16776ef5",
+      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）；装载槽一次性兜底（2026-12-03）：init_from失败后进程内不再重复装载，后续初始化只回vision.runtimeLoadFailed"
     },
     {
       "path": "crates/vision/src/sdk/runtime/devices.rs",
@@ -1806,8 +1806,8 @@
     {
       "path": "crates/vision/src/sdk/runtime/windows.rs",
       "previousSha256": "ba36722147e2c0fc2fc3fde42ca49ecfbff0341fbda370b3106e0101683b5a4d",
-      "sha256": "8d350d1f90fba1e31be42cc7f8a6e25ede5939c15a6c2aa4e45e6448c8a4de59",
-      "reason": "Rust后端查询移除隐式驱动探测，显式报告需驱动初始化及有效设备数"
+      "sha256": "4f55b50c6e313d0f7e269b6c8a8ecd55eeb6af2a9ac810bab40a2f9ab65dfbd8",
+      "reason": "Rust后端查询移除隐式驱动探测，显式报告需驱动初始化及有效设备数；非Windows实现运行库装载预检（2026-12-03）：损坏/缺符号/旧API与Windows同检同错误码，句柄持至ort装载完成"
     },
     {
       "path": "crates/vision/src/sdk/selection.rs",
