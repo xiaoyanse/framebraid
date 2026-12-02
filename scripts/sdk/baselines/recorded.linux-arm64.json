@@ -1,0 +1,48 @@
+{
+  "schema": "framebraid.baselines.v1",
+  "recorded_at": "2026-12-03",
+  "platform": "linux-arm64",
+  "dll": ".local/build/current/release",
+  "runtime": "decode-profile FFmpeg runtime linux-arm64 (build-ffmpeg-runtime-unix.py)",
+  "decode": {
+    "warmup": 5,
+    "samples": 30,
+    "cells": [
+      {
+        "height": 1440,
+        "jpeg_sha256": "ba5d54b6b5088d8b7c918c7de504697f36d8d7267083d60e0442a4b52c76cb3d",
+        "sdk_p50_ms": 27.181,
+        "sdk_p95_ms": 27.753,
+        "cv_p50_ms": 23.077,
+        "cv_p95_ms": 23.259,
+        "tolerance_pct": 25.0,
+        "abs_floor_ms": 2.0
+      },
+      {
+        "height": 2160,
+        "jpeg_sha256": "b9ef4c5cd7c58bf99faf0fc37e087795d8f4622a9fdc2617362e0bffbe216bb9",
+        "sdk_p50_ms": 49.062,
+        "sdk_p95_ms": 49.536,
+        "cv_p50_ms": 49.881,
+        "cv_p95_ms": 50.05,
+        "tolerance_pct": 25.0,
+        "abs_floor_ms": 2.0
+      }
+    ]
+  },
+  "cadence": {
+    "target_ms": 100,
+    "window_s": 5,
+    "warmup_s": 2,
+    "p50_deviation_pct_max": 10.0,
+    "gets_ratio_min": 0.8,
+    "frames_ratio_min": 0.7
+  },
+  "lanes": {
+    "lanes": [1, 2, 4],
+    "window_s": 4.0,
+    "ratio2_min": 1.5,
+    "ratio4_min": 3.0
+  },
+  "exemptions": []
+}
