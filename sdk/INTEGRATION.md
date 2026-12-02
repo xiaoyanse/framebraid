@@ -335,7 +335,7 @@ strings remain SDK-owned until module unload. A target triple does not imply pla
 协商。提交号加 dirty 标记不是修改后源码的精确摘要，不能取代制品清单；旧版已发布 DLL
 仍保留旧行为，本地修复不会自动更新下载包或宿主程序。
 
-**DLL 文件属性（2026-12-02 之后的构建起）**：两个 DLL 带 Windows 文件属性（右键→属性→详细信息）——文件版本与产品版本取自包版本并补足四段（如 `0.8.5.0`），文件描述为 `FrameBraid Media SDK` / `FrameBraid Vision SDK`，产品名称 `FrameBraid SDK`，版权取自仓根 `NOTICE`，原始文件名为实际文件名；不写公司名。属性在链接期嵌入，仅供人工识别手上是哪一版；程序判断兼容性仍以 `amc_get_version_info` / `amv_get_version_info` 与能力查询为准。v0.8.5 及更早发布版的 DLL 没有文件属性。构建两个 DLL 需要 Windows SDK 自带的资源编译器 `rc.exe`，缺失时构建直接失败、不产出无属性的 DLL。
+**DLL 文件属性（v0.8.6 起）**：两个 DLL 带 Windows 文件属性（右键→属性→详细信息）——文件版本与产品版本取自包版本并补足四段（如 `0.8.6.0`），文件描述为 `FrameBraid Media SDK` / `FrameBraid Vision SDK`，产品名称 `FrameBraid SDK`，版权取自仓根 `NOTICE`，原始文件名为实际文件名；不写公司名。属性在链接期嵌入，仅供人工识别手上是哪一版；程序判断兼容性仍以 `amc_get_version_info` / `amv_get_version_info` 与能力查询为准。v0.8.5 及更早发布版的 DLL 没有文件属性。构建两个 DLL 需要 Windows SDK 自带的资源编译器 `rc.exe`，缺失时构建直接失败、不产出无属性的 DLL。
 
 ## 3. 模型由调用方提供
 
@@ -589,7 +589,7 @@ Keep path models and external weights trusted and unchanged throughout loading. 
 
 `amc_frame_encode_gpu(ctx, gpu, opts, out, capacity, out_size)`——GPU 帧引用（`am_gpu_frame_ref_t`，D3D11 NV12 纹理）编码为 JPEG/PNG 字节，与 `amc_frame_encode` 并列：opts、两段式容量（容量不足 `out_size` 填所需大小并返回 `sdk.limitOutOfRange`，不返回半份）、输出上限 32MiB、无状态单次调用、不占编码器句柄均同语义；须在上下文运行中调用（否则 `sdk.handleClosed`），回调内重入被拒（`sdk.callbackContractViolation`）。输入校验：`d3d_format`=103、`texture` 非空、宽高非零且 ≤8192 且为偶数，否则返回 `sdk.invalidArgument`。借用语义与推理 GPU 帧输入相同（合同 §3.3a）：引用在租约借用期内消费、同步借用至返回，不跨租约持有，无异步入队形态；回读时另按纹理描述符核对尺寸/格式/subresource，与声明不符即拒。
 
-当前实现将纹理 D3D11 staging 回读到宿主 NV12 后走既有导出链——含一次同步 GPU→CPU 回读，不是零拷贝；`am_gpu_frame_ref_t` 无色彩字段，按 BT.601 limited 处理；纹理到编码器输入的转换路径属 SDK 内部决策（合同 §2.12 只定行为不定路径），后续版本可能变化。公开头自 v0.8.4 起声明（`AM_ABI_VERSION` 65545，C ABI 1.9，am_camera 库），实现于 v0.8.4 定版之后落地——v0.8.4 源码包与基于 v0.8.3 的维护版 v0.8.5 均不含，随其后的发布版交付；无专用能力位，ABI 版本号不足以判断可用性：按动态加载接入时以该符号可解析为准（如 `GetProcAddress` 非空）；NVENC 硬件编码仍为"后续"定位，本函数不提供。
+当前实现将纹理 D3D11 staging 回读到宿主 NV12 后走既有导出链——含一次同步 GPU→CPU 回读，不是零拷贝；`am_gpu_frame_ref_t` 无色彩字段，按 BT.601 limited 处理；纹理到编码器输入的转换路径属 SDK 内部决策（合同 §2.12 只定行为不定路径），后续版本可能变化。公开头自 v0.8.4 起声明（`AM_ABI_VERSION` 65545，C ABI 1.9，am_camera 库），实现于 v0.8.4 定版之后落地，自 v0.8.6（2026-12-02）起可调用——v0.8.4 源码包与基于 v0.8.3 的维护版 v0.8.5 均不含；无专用能力位，ABI 版本号不足以判断可用性：按动态加载接入时以该符号可解析为准（如 `GetProcAddress` 非空）；NVENC 硬件编码仍为"后续"定位，本函数不提供。
 
 ### Rust 直依赖 IoBinding 保活提醒（v0.6.x 修复随记）
 

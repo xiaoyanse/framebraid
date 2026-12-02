@@ -57,6 +57,7 @@ v0.2.1 实例：1-4 路并发；ISAPI HTTP 抓图 + RTSP H.264/H.265 + MJPEG 流
 
 ## Publication actions / 发布动作（推送获批后按序执行，缺一即发布不完整）
 
+- [ ] **署名身份核对（2026-12-02 立）**：定版提交与附注标签只在仓级 `user.email` 为 GitHub 匿名地址（域名 `users.noreply.github.com`）的配置下创建——临时检出或工作树若未带仓级配置，会沿用全局配置的真实邮箱并随提交者、打标签者字段公开。提交与打标签前各核一次：`git config user.email`、`git log -1 --format='%ae %ce'`；标签打出后核 `git cat-file -p <tag> | grep ^tagger`。
 - [ ] **Git 层**：annotated tag（`git tag -a vX.Y.Z -m ...`）+ `git push origin main --tags`——按当次授权，推送通常由用户亲手执行
 - [ ] **GitHub Release 页**（git push 只同步标签对象，不建发布条目，必须单独创建）：`gh release create vX.Y.Z --title ... --notes-file ...`，正文必须含**双哈希锚点**（tag 对象 + 底层 commit，见本页锚点段）与升级须知
 - [ ] **资产上传**：按下方固定清单上传全部 Release 附件，上传后 `gh release view` 核对文件名与字节数

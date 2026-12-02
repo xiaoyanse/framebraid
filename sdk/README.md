@@ -1,4 +1,4 @@
-开发者接入从 [INTEGRATION.md](INTEGRATION.md) 开始，英文入口见 [Getting started](../docs/GETTING_STARTED.md)。当前源码仓库保留 sdk/ 层级，Windows 包见 [v0.2.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.2.0)（当前）与 [v0.1.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.1.0)（历史）。
+开发者接入从 [INTEGRATION.md](INTEGRATION.md) 开始，英文入口见 [Getting started](../docs/GETTING_STARTED.md)。当前源码仓库保留 sdk/ 层级，Windows 包见[发布页](https://github.com/xiaoyanse/framebraid/releases)（当前正式版与验证范围见[交付状态](../docs/RELEASE_STATUS.md)）；历史包：[v0.2.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.2.0)、[v0.1.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.1.0)。
 
 # FrameBraid 双源码 SDK 技术说明
 
@@ -9,7 +9,7 @@
 当前仓库已经是独立源码，不需要原宿主导出脚本，在仓库根目录执行：
 
 ```powershell
-$env:CARGO_TARGET_DIR='D:/FrameBraid-build'
+# 构建输出默认在本仓 .local/build/current（见 .cargo/config.toml）
 cargo build -p am-camera-ffi -p am-vision-ffi --features am-camera-ffi/shared-frames,am-vision-ffi/shared-frames --locked
 node scripts/sdk/check-boundary.mjs
 ```
@@ -59,10 +59,10 @@ node scripts/sdk/generate-abi.mjs --check
 node scripts/sdk/generate-rust-abi.mjs --check
 node scripts/sdk/generate-python-abi.mjs --check
 node scripts/sdk/freeze-abi.mjs --check
-python scripts/sdk/test-ffi-lifecycle.py --dll-dir D:/FrameBraid-build/release
-python scripts/sdk/test-camera-capture.py --dll-dir D:/FrameBraid-build/release
-python scripts/sdk/test-camera-probe.py --dll-dir D:/FrameBraid-build/release --runtime-dir D:/FrameBraid-runtime/ffmpeg
-python scripts/sdk/test-camera-transport.py --dll-dir D:/FrameBraid-build/release --runtime-dir D:/FrameBraid-runtime/ffmpeg
+python scripts/sdk/test-ffi-lifecycle.py --dll-dir .local/build/current/release
+python scripts/sdk/test-camera-capture.py --dll-dir .local/build/current/release
+python scripts/sdk/test-camera-probe.py --dll-dir .local/build/current/release --runtime-dir D:/FrameBraid-runtime/ffmpeg
+python scripts/sdk/test-camera-transport.py --dll-dir .local/build/current/release --runtime-dir D:/FrameBraid-runtime/ffmpeg
 ```
 
 传输脚本只用随机端口MediaMTX/FFmpeg自产流，路径通过参数给出，不触现场相机。没有FFmpeg命令行工具的测试机可用AM_SDK_TEST_JPEG指定预生成64×48红色JPEG，解码脚本的--reference-dir指定对应样本的ffprobe JSON和FFmpeg RGBA参考，模块寿命脚本用--codec-reference-dir传入；这些仅替代测试参考生成，SDK仍实际解码。其余test-inference/test-tensors/test-batch/test-notify-stats/test-backends/test-accelerated-backends/test-module-lifecycle分别验证图像、张量、批量、通知、后端恢复和模块寿命，需要对应固定样本/运行库，详见脚本--help与主仓验证记录。
