@@ -29,7 +29,7 @@ namespace AmrtSdk {
             public ulong attempt_seq;
         }
         internal static int Initialize(bool vision, IntPtr parameters, out IntPtr handle) {
-            string library = vision ? "am_vision.dll" : "am_camera.dll";
+            string library = vision ? LibraryNames.Vision : LibraryNames.Camera;
             try {
                 int status = vision ? Native.amv_init(parameters, out handle) : Native.amc_init(parameters, out handle);
                 if (status != 0) {

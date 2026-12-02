@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "note": "两个动态库文件名的单源：词干即 crate 名（crates/camera-ffi 与 crates/vision-ffi 的 [lib] name），文件名 = 平台前缀 + 词干 + 平台扩展，与 cargo 对 cdylib 的命名一致。改词干必须同步那两个 Cargo.toml。",
+  "libraries": {
+    "camera": { "stem": "am_camera" },
+    "vision": { "stem": "am_vision" }
+  },
+  "platforms": {
+    "windows": { "prefix": "", "extension": ".dll" },
+    "linux": { "prefix": "lib", "extension": ".so" },
+    "android": { "prefix": "lib", "extension": ".so" }
+  }
+}

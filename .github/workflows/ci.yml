@@ -68,4 +68,6 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B scripts/sdk/test-safe-bindings.py
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -B scripts/sdk/test-library-names.py
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -B scripts/sdk/test-sdk-load-diagnostics.py --python-only

@@ -1,12 +1,21 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { createReadStream, promises as fs } from 'node:fs';
+import { createReadStream, promises as fs, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { assertRuntimePolicy, verifyThirdPartyMaterials } from './third-party-materials.mjs';
 import { verifyBuildRecord } from './build-record.mjs';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const libraryNames = JSON.parse(
+  readFileSync(path.join(repo, 'sdk/bindings/library-names.json'), 'utf8'),
+);
+function sdkLibraryFileName(key) {
+  const library = libraryNames.libraries[key];
+  const platform = libraryNames.platforms.windows;
+  if (!library || !platform) throw new Error(`library-names.json 缺少键：${key}`);
+  return `${platform.prefix}${library.stem}${platform.extension}`;
+}
 const ffmpegNames = [
   'avcodec-63.dll',
   'avformat-63.dll',
@@ -207,8 +216,8 @@ export async function packageDelivery(options) {
   )
     throw new Error('输出目录与输入目录不能互相包含');
   const binaries = [
-    ['sdk-dll', dll, 'am_camera.dll', 'bin/win-x64'],
-    ['sdk-dll', dll, 'am_vision.dll', 'bin/win-x64'],
+    ['sdk-dll', dll, sdkLibraryFileName('camera'), 'bin/win-x64'],
+    ['sdk-dll', dll, sdkLibraryFileName('vision'), 'bin/win-x64'],
     ...ffmpegNames.map((name) => ['ffmpeg', ffmpeg, name, 'runtime/ffmpeg']),
     ['onnxruntime-cpu', ort, 'onnxruntime.dll', 'runtime/onnxruntime-cpu'],
   ];
@@ -304,7 +313,7 @@ export async function packageDelivery(options) {
     await copy(path.join(base, name), `${subdirectory}/${name}`, group);
   for (const material of thirdParty.files)
     await copy(material.source, material.target, 'verified-third-party-material');
-  for (const name of ['am_camera.dll.lib', 'am_vision.dll.lib'])
+  for (const name of [sdkLibraryFileName('camera'), sdkLibraryFileName('vision')].map((fileName) => `${fileName}.lib`))
     await copy(path.join(dll, name), `lib/win-x64/${name}`, 'sdk-import-library');
   for (const subdirectory of ['include', 'bindings', 'examples', 'abi']) {
     const sourceRoot = path.join(root, 'sdk', subdirectory);

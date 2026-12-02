@@ -8,6 +8,7 @@ sys.dont_write_bytecode = True
 SDK = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
 from safe_sdk import CameraContext, VisionContext, sized
 
 
@@ -39,8 +40,8 @@ def main():
     parser.add_argument("--runtime-dir", required=True)
     parser.add_argument("--model", required=True)
     args = parser.parse_args()
-    with CameraContext(Path(args.dll_dir)/"am_camera.dll", shared_frames=True) as camera, \
-         VisionContext(Path(args.dll_dir)/"am_vision.dll", [args.runtime_dir], True) as vision, \
+    with CameraContext(library_path(args.dll_dir, "camera"), shared_frames=True) as camera, \
+         VisionContext(library_path(args.dll_dir, "vision"), [args.runtime_dir], True) as vision, \
          vision.load_model(args.model) as model:
         prep = sized(a.am_raw_preprocess_t)
         prep.resize, prep.target_w, prep.target_h = a.AM_RESIZE_STRETCH, 2, 2

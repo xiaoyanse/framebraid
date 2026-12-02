@@ -20,6 +20,13 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def sdk_dll_names():
+    data = json.loads((ROOT / "sdk/bindings/library-names.json").read_text(encoding="utf-8"))
+    windows = data["platforms"]["windows"]
+    return [windows["prefix"] + library["stem"] + windows["extension"]
+            for library in data["libraries"].values()]
+
+
 def inputs():
     names = git("ls-files").splitlines()
     selected = [name for name in names if name.startswith(("crates/", "src/")) or
@@ -55,7 +62,7 @@ if __name__ == "__main__":
     compiler = subprocess.check_output(["rustc", "-vV"], text=True)
     binaries = [{"file": name, "bytes": (target / "release" / name).stat().st_size,
                  "sha256": digest(target / "release" / name)}
-                for name in ["am_camera.dll", "am_vision.dll"]]
+                for name in sdk_dll_names()]
     data = {"schemaVersion": 1, "configuration": "release", "exitCode": 0,
             "sourceCommit": commit, "command": command, "compiler": compiler,
             "elapsedSeconds": round(time.monotonic() - start, 3),

@@ -18,6 +18,14 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
 
+LIBRARY_DATA = json.loads((ROOT / "sdk/bindings/library-names.json").read_text(encoding="utf-8"))
+
+
+def windows_dll(key):
+    windows = LIBRARY_DATA["platforms"]["windows"]
+    library = LIBRARY_DATA["libraries"][key]
+    return windows["prefix"] + library["stem"] + windows["extension"]
+
 
 def run(*command, cwd, env=None):
     return subprocess.check_output(command, cwd=cwd, env=env, text=True, encoding="utf-8").strip()
@@ -168,8 +176,8 @@ class VersionTests(unittest.TestCase):
         expected = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))["workspace"]["package"]["version"]
         target = run("rustc", "-vV", cwd=ROOT).split("host: ", 1)[1].splitlines()[0]
         values = []
-        for name, prefix in [("am_camera.dll", "amc_"), ("am_vision.dll", "amv_")]:
-            path = (DLL_DIR / name).resolve(strict=True)
+        for key, prefix in [("camera", "amc_"), ("vision", "amv_")]:
+            path = (DLL_DIR / windows_dll(key)).resolve(strict=True)
             library = c.CDLL(str(path))
             a.bind(library, prefix, require_all=True)
             function = getattr(library, prefix + "get_version_info")
@@ -188,7 +196,7 @@ class VersionTests(unittest.TestCase):
                         "Cargo.toml", "Cargo.lock", "crates", "src")
             self.assertEqual(notes["source_state"], "dirty" if state else "clean")
             values.append((result.package_version_utf8, result.build_target_utf8, result.runtime_notes_utf8))
-            OBSERVATIONS.append({"file": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+            OBSERVATIONS.append({"file": windows_dll(key), "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
                                  "version": expected, "target": target, "notes": notes})
         self.assertEqual(values[0], values[1])
 
@@ -207,8 +215,8 @@ class VersionTests(unittest.TestCase):
         numeric = tuple(numbers + [0] * (4 - len(numbers)))
         version_text = ".".join(str(part) for part in numeric)
         expected = [
-            ("am_camera.dll", "am_camera", "FrameBraid Media SDK"),
-            ("am_vision.dll", "am_vision", "FrameBraid Vision SDK"),
+            (windows_dll("camera"), LIBRARY_DATA["libraries"]["camera"]["stem"], "FrameBraid Media SDK"),
+            (windows_dll("vision"), LIBRARY_DATA["libraries"]["vision"]["stem"], "FrameBraid Vision SDK"),
         ]
         for name, internal_name, description in expected:
             values = file_version_info(DLL_DIR / name)

@@ -1,6 +1,16 @@
-import { promises as fs } from 'node:fs';
+import { promises as fs, readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import path from 'node:path';
+
+const sdkDllNames = (() => {
+  const names = JSON.parse(
+    readFileSync(new URL('../../sdk/bindings/library-names.json', import.meta.url), 'utf8'),
+  );
+  const windows = names.platforms.windows;
+  return Object.values(names.libraries).map(
+    (library) => windows.prefix + library.stem + windows.extension,
+  );
+})();
 
 // 构建配置来自显式记录并核二进制，不从目录名猜测Release。
 export async function verifyBuildRecord(filename, dllDir) {
@@ -17,7 +27,7 @@ export async function verifyBuildRecord(filename, dllDir) {
     !record.command.includes('--locked')
   )
     throw new Error('Release构建记录无效：必须是成功的锁定优化构建');
-  const expected = new Set(['am_camera.dll', 'am_vision.dll']);
+  const expected = new Set(sdkDllNames);
   if (!Array.isArray(record.binaries) || record.binaries.length !== expected.size)
     throw new Error('Release构建记录必须包含两份SDK DLL');
   for (const row of record.binaries) {

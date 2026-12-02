@@ -1,7 +1,9 @@
 """从生成的 ctypes ABI 选取 C# 主流程所需布局，不另维护 ABI 真相源。"""
 import argparse
 import ctypes as c
+import json
 from pathlib import Path
+import re
 import sys
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -65,6 +67,10 @@ def generate():
     return "\n".join(lines)
 
 
+def library_names():
+    return json.loads((SDK / "bindings/library-names.json").read_text(encoding="utf-8"))
+
+
 def hardware_functions():
     names = ["amc_query_capability", "amc_set_worker_budget", "amc_get_worker_budget", "amc_get_abi_version", "amc_probe_decode_hardware", "amc_get_decode_hardware_report", "amc_source_set_decode_policy", "amv_get_abi_version", "amv_query_capability", "amv_probe_inference_hardware", "amv_get_inference_hardware_report", "amv_model_load_selected", "amv_model_load_memory_selected", "amv_get_model_selection_report", "amv_get_selection_attempt_report"]
     primitive = {c.c_uint32: "uint", c.c_uint64: "ulong", c.c_int32: "int"}
@@ -75,10 +81,20 @@ def hardware_functions():
     for name in names:
         result, args = a.FUNCTIONS[name]
         parameters = ", ".join(primitive.get(kind, "IntPtr") + " arg" + str(i) for i, kind in enumerate(args))
-        dll = 'am_camera.dll' if name.startswith('amc_') else 'am_vision.dll'
-        lines.append('        [DllImport("'+dll+'", CallingConvention=CallingConvention.Cdecl)]')
+        constant = "LibraryNames.Camera" if name.startswith("amc_") else "LibraryNames.Vision"
+        lines.append("        [DllImport(" + constant + ", CallingConvention=CallingConvention.Cdecl)]")
         lines.append("        internal static extern " + primitive[result] + " " + name + "(" + parameters + ");")
     return "\n".join(lines + ["    }", "}", ""])
+
+
+def check_native_constants():
+    text = (SDK / "bindings/csharp/Native.cs").read_text(encoding="utf-8")
+    stems = {key: library["stem"] for key, library in library_names()["libraries"].items()}
+    for key, constant in (("camera", "Camera"), ("vision", "Vision")):
+        match = re.search(r"internal const string " + constant + r' = "([^"]*)"', text)
+        if match is None or match.group(1) != stems[key]:
+            raise SystemExit('Native.cs LibraryNames.%s must equal the library-names.json stem "%s"'
+                             % (constant, stems[key]))
 
 
 def write_generated(path, content):
@@ -93,6 +109,7 @@ if __name__ == "__main__":
     target = SDK / "bindings/csharp/NativeTypes.cs"
     expected = generate()
     if args.check:
+        check_native_constants()
         if not target.is_file() or target.read_text(encoding="utf-8") != expected:
             raise SystemExit("C# ABI layouts differ; regenerate selected types")
     else:
