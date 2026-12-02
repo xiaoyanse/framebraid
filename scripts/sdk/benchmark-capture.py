@@ -18,6 +18,7 @@ spec = importlib.util.spec_from_file_location("capture_fixture", Path(__file__).
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 a, check, size = fixture.a, fixture.check, fixture.size
+from library_names import library_path
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -87,7 +88,7 @@ def main():
     output = args.output.resolve()
     if output.exists() or not output.is_relative_to((ROOT / ".local/evidence").resolve()):
         raise SystemExit("use a new output directory below .local/evidence")
-    lib = c.CDLL(str((args.dll_dir / "am_camera.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
     missing = a.bind(lib, "amc_", require_all=not args.compatibility_baseline)
     if args.compatibility_baseline:
         assert set(missing) == {"amc_get_worker_budget", "amc_set_worker_budget"}, missing
@@ -104,7 +105,7 @@ def main():
         source = fixture.open_source(lib, ctx, server.server_address[1])
         version = size(a.am_version_info_t)
         check(lib.amc_get_version_info(c.byref(version)))
-        build = dll_build_identity(args.dll_dir / "am_camera.dll", version.package_version_utf8.decode(),
+        build = dll_build_identity(library_path(args.dll_dir, "camera"), version.package_version_utf8.decode(),
             version.build_target_utf8.decode(), version.runtime_notes_utf8.decode(),
             subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "dirty" if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT) else "clean")

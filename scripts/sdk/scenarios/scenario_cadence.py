@@ -21,6 +21,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "sdk" / "bindings" / "python"))
 import amrt_sdk as a  # noqa: E402
+from library_names import library_path  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("capture_fixture", ROOT / "scripts" / "sdk" / "test-camera-capture.py")
 fixture = importlib.util.module_from_spec(spec)
@@ -43,7 +44,7 @@ def sized(kind):
 
 
 def init_context(dll_dir, runtime_dir):
-    lib = c.CDLL(str((dll_dir / "am_camera.dll").resolve()))
+    lib = c.CDLL(str(library_path(dll_dir, "camera").resolve()))
     a.bind(lib, "amc_")
     dirs = (c.c_char_p * 1)(str(runtime_dir.resolve()).encode())
     params = sized(a.amc_init_params_t)

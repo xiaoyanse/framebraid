@@ -5,7 +5,6 @@ import hashlib
 import importlib.util
 import json
 import subprocess
-import os
 from pathlib import Path
 import time
 
@@ -19,6 +18,7 @@ single = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(single)
 a = single.a
 sized, checked, close, Decoder = single.sized, single.checked, single.close, single.Decoder
+from library_names import add_dll_directory, library_path
 
 
 def run_dual_window(lib, args, stream, packets, policies):
@@ -174,10 +174,10 @@ def main():
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     stream, packets = load_packets(args.input)
-    search = os.add_dll_directory(str(args.dll_dir.resolve()))
+    search = add_dll_directory(str(args.dll_dir.resolve()))
     results = []
     try:
-        lib = c.CDLL(str(args.dll_dir.resolve() / "am_camera.dll"))
+        lib = c.CDLL(str(library_path(args.dll_dir.resolve(), "camera")))
         a.bind(lib, "amc_", require_all=True)
         groups = [args.policies] if args.policies else             [["cpu"] * args.lanes, ["hardware"] * args.lanes]
         for policies in groups:
@@ -191,7 +191,7 @@ def main():
                                     lane_useful_fps=[round(lane["useful_before_end"] / row["cpu"]["wall_s"], 3)
                                                      for lane in row["lanes"]],
                                     backends=[lane["actual_backend"] for lane in row["lanes"]]))
-        dll = args.dll_dir.resolve() / "am_camera.dll"
+        dll = library_path(args.dll_dir.resolve(), "camera")
         version = sized(a.am_version_info_t)
         checked(lib.amc_get_version_info(c.byref(version)))
         build = dll_build_identity(dll, version.package_version_utf8.decode(), version.build_target_utf8.decode(),

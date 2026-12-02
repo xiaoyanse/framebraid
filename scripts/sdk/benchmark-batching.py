@@ -4,7 +4,6 @@ import ctypes as c
 import importlib.util
 import json
 import math
-import os
 from pathlib import Path
 import time
 
@@ -14,6 +13,7 @@ spec = importlib.util.spec_from_file_location("bl", _P(__file__).with_name("test
 bl = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bl)
 b, t, base, a, check, size = bl.b, bl.t, bl.base, bl.a, bl.check, bl.size
+from library_names import add_dll_directory, library_path
 
 
 def run_round(enabled, items_total, per_submit, batch_items, wait_ms):
@@ -73,8 +73,8 @@ def run_round(enabled, items_total, per_submit, batch_items, wait_ms):
 
 def main(args):
     bl.DIR = args.models.resolve()
-    search = os.add_dll_directory(str(args.dll_dir.resolve()))
-    b.vision = c.CDLL(str(args.dll_dir.resolve() / "am_vision.dll"))
+    search = add_dll_directory(str(args.dll_dir.resolve()))
+    b.vision = c.CDLL(str(library_path(args.dll_dir.resolve(), "vision")))
     a.bind(b.vision, "amv_", require_all=True)
     b.ctx = base.initialize(b.vision, args.runtime.resolve())
     rows = []

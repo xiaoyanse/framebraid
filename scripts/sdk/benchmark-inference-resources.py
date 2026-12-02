@@ -4,7 +4,6 @@ import ctypes as c
 import hashlib
 import json
 import math
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -18,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import add_dll_directory, library_path
 
 # F10 冻结期望：CPU 后端 + 冻结模型/输入的 Pose 原始输出 SHA-256（R2 1.3 定档
 # docs/verification/sdk-r2-prepare-direct-20261026.md；sdk-prepopt-20261116 旧新双
@@ -139,8 +139,8 @@ def run_round(lib, ctx, model, image, samples, model_uid, observed=True):
 
 
 def child(args):
-    directory = os.add_dll_directory(str(args.dll_dir.resolve()))
-    lib = c.CDLL(str(args.dll_dir.resolve() / "am_vision.dll"))
+    directory = add_dll_directory(str(args.dll_dir.resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir.resolve(), "vision")))
     a.bind(lib, "amv_", require_all=True)
     params = sized(a.amv_init_params_t)
     params.abi_version, params.infer_threads = a.AM_ABI_VERSION, 2
@@ -154,7 +154,7 @@ def child(args):
     try:
         version = sized(a.am_version_info_t)
         checked(lib.amv_get_version_info(c.byref(version)))
-        build = dll_build_identity(args.dll_dir / "am_vision.dll", version.package_version_utf8.decode(),
+        build = dll_build_identity(library_path(args.dll_dir, "vision"), version.package_version_utf8.decode(),
             version.build_target_utf8.decode(), version.runtime_notes_utf8.decode(),
             subprocess.check_output(["git","rev-parse","HEAD"],cwd=ROOT,text=True).strip(),
             "dirty" if subprocess.check_output(["git","status","--porcelain"],cwd=ROOT) else "clean")
@@ -242,7 +242,7 @@ def main(args):
         "benchmark-inference-resources.py", "perf_resources.py", "perf_common.py", "perf_met2.py")}
     identity = dict(schema="framebraid.performance.met2-inference/1", model_sha256=file_sha256(args.model),
         input_sha256=file_sha256(args.input), target_card_sha256=file_sha256(args.target_card),
-        dll_sha256=file_sha256(args.dll_dir / "am_vision.dll"),
+        dll_sha256=file_sha256(library_path(args.dll_dir, "vision")),
         runtime_files={p.name:file_sha256(p) for p in sorted(args.runtime_dir.glob("*.dll"))},
         observer_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
         observer_files=files, samples=args.samples, request_rate=5,

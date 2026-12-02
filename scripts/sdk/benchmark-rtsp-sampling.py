@@ -3,7 +3,6 @@ import argparse
 import ctypes as c
 import hashlib
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -19,6 +18,7 @@ ROOT=Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode=True
 sys.path.insert(0,str(ROOT/"sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import add_dll_directory, library_path
 
 
 def input_description(args):
@@ -214,7 +214,7 @@ def main(args):
     with socket.socket() as sock: sock.bind(("127.0.0.1",0)); port=sock.getsockname()[1]
     config=work/"mediamtx.yml"
     config.write_text(f"logLevel: warn\nrtspAddress: 127.0.0.1:{port}\nrtspTransports: [tcp]\nrtmp: no\nhls: no\nwebrtc: no\nsrt: no\nmoq: no\npaths:\n  all_others:\n",encoding="utf-8")
-    server=publisher=None; search=os.add_dll_directory(str(args.dll_dir.resolve()))
+    server=publisher=None; search=add_dll_directory(str(args.dll_dir.resolve()))
     try:
         with (work/"server.log").open("wb") as server_log,(work/"publisher.log").open("wb") as publisher_log:
             server=subprocess.Popen([str(args.mediamtx.resolve()),str(config)],stdout=server_log,stderr=subprocess.STDOUT,cwd=work)
@@ -231,7 +231,7 @@ def main(args):
                 "-i",str(args.input.resolve()),"-an","-c:v","copy","-f","rtsp","-rtsp_transport","tcp",url],stdout=publisher_log,stderr=subprocess.STDOUT)
             time.sleep(.8)
             if publisher.poll() is not None: raise RuntimeError("publisher failed")
-            dll=args.dll_dir.resolve()/"am_camera.dll"; lib=c.CDLL(str(dll)); a.bind(lib,"amc_",require_all=True)
+            dll=library_path(args.dll_dir.resolve(),"camera"); lib=c.CDLL(str(dll)); a.bind(lib,"amc_",require_all=True)
             version=sized(a.am_version_info_t); checked(lib.amc_get_version_info(c.byref(version)))
             names=(Path(__file__).name,"perf_resources.py","perf_common.py","local_paths.py","perf_met2.py")
             identity=dict(schema="framebraid.performance.met2-rtsp/1",build=dll_build_identity(dll,version.package_version_utf8.decode(),

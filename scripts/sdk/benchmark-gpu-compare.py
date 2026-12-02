@@ -17,6 +17,7 @@ spec = importlib.util.spec_from_file_location("tb", Path(__file__).with_name("te
 tb = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(tb)
 t, base, a, size, check = tb.t, tb.base, tb.a, tb.size, tb.check
+from library_names import add_dll_directory, library_path
 
 
 def run_round(dll_dir, ort_dir, model_path, image_path, backend, samples):
@@ -33,9 +34,9 @@ def run_round(dll_dir, ort_dir, model_path, image_path, backend, samples):
                 return json.loads(line[7:])
         raise RuntimeError("child failed: " + done.stdout[-200:] + done.stderr[-300:])
 
-    search = os.add_dll_directory(str(Path(dll_dir).resolve()))
+    search = add_dll_directory(str(Path(dll_dir).resolve()))
     try:
-        vis = c.CDLL(str(Path(dll_dir).resolve() / "am_vision.dll"))
+        vis = c.CDLL(str(library_path(Path(dll_dir).resolve(), "vision")))
         a.bind(vis, "amv_", require_all=True)
         ctx = c.POINTER(a.amv_context_t)()
         dirs = (c.c_char_p * 1)(str(Path(ort_dir).resolve()).encode())

@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("tensor_test", Path(__file__).with
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, size, check = t.a, t.base, t.size, t.check
+from library_names import library_path
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -111,7 +112,7 @@ def main():
     output = args.output.resolve()
     if output.exists() or not output.is_relative_to((ROOT / ".local/evidence").resolve()):
         raise SystemExit("use a new output directory below .local/evidence")
-    lib = c.CDLL(str((args.dll_dir / "am_vision.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
     params = size(a.amv_init_params_t)
     params.abi_version, params.infer_threads = a.AM_ABI_VERSION, 2
@@ -138,7 +139,7 @@ def main():
             "result_budget_bytes", "result_max_items", "control_max_items")}
         version = size(a.am_version_info_t)
         check(lib.amv_get_version_info(c.byref(version)))
-        build = dll_build_identity(args.dll_dir / "am_vision.dll", version.package_version_utf8.decode(),
+        build = dll_build_identity(library_path(args.dll_dir, "vision"), version.package_version_utf8.decode(),
             version.build_target_utf8.decode(), version.runtime_notes_utf8.decode(),
             subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
             "dirty" if subprocess.check_output(["git", "status", "--porcelain"], cwd=ROOT) else "clean")

@@ -3,7 +3,6 @@ import argparse
 import ctypes as c
 import hashlib
 import json
-import os
 from pathlib import Path
 import platform
 import subprocess
@@ -19,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import add_dll_directory, library_path
 
 
 def sized(kind):
@@ -218,9 +218,9 @@ def main():
     if (packets[-1]["dts"] - packets[0]["dts"]) * num / den < args.warmup_s + args.window_s:
         raise SystemExit("fixture does not cover full fixed window")
     output.mkdir(parents=True)
-    directory = os.add_dll_directory(str(args.dll_dir.resolve()))
+    directory = add_dll_directory(str(args.dll_dir.resolve()))
     try:
-        dll = args.dll_dir.resolve() / "am_camera.dll"
+        dll = library_path(args.dll_dir.resolve(), "camera")
         lib = c.CDLL(str(dll))
         a.bind(lib, "amc_", require_all=True)
         version = sized(a.am_version_info_t)

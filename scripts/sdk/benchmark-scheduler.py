@@ -15,6 +15,7 @@ spec = importlib.util.spec_from_file_location("tensor_test", Path(__file__).with
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, size, check = t.a, t.base, t.size, t.check
+from library_names import library_path
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -134,7 +135,7 @@ def main():
         if not args.busy_model.resolve().is_relative_to((ROOT / ".local/tests").resolve()):
             raise SystemExit("generated model must stay below .local/tests")
         generate(args.busy_model)
-    lib = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
     params = size(a.amv_init_params_t)
     params.abi_version, params.infer_threads, params.domain_infer_slots, params.total_thread_budget = a.AM_ABI_VERSION, 2, 8, 16
@@ -152,7 +153,7 @@ def main():
             assert info.execution.actual == a.AM_BACKEND_CPU
         version = size(a.am_version_info_t)
         check(lib.amv_get_version_info(c.byref(version)))
-        build = dll_build_identity(args.dll_dir/"am_vision.dll", version.package_version_utf8.decode(),
+        build = dll_build_identity(library_path(args.dll_dir, "vision"), version.package_version_utf8.decode(),
             version.build_target_utf8.decode(), version.runtime_notes_utf8.decode(),
             subprocess.check_output(["git","rev-parse","HEAD"], cwd=ROOT, text=True).strip(),
             "dirty" if subprocess.check_output(["git","status","--porcelain"], cwd=ROOT) else "clean")

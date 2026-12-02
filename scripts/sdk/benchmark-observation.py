@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("tensor_test", Path(__file__).with
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, size, check = t.a, t.size, t.check
+from library_names import library_path
 ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -27,7 +28,7 @@ def main():
     output = args.output.resolve()
     if output.exists() or not output.is_relative_to((ROOT / ".local/evidence").resolve()):
         raise SystemExit("use a new output directory below .local/evidence")
-    lib = c.CDLL(str((args.dll_dir / "am_vision.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
     ctx = t.base.initialize(lib, args.runtime_dir)
     model = None
@@ -52,7 +53,7 @@ def main():
         version = size(a.am_version_info_t)
         check(lib.amv_get_version_info(c.byref(version)))
         report = dict(source_commit=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip(),
-                      artifact_sha256=file_sha256(args.dll_dir/"am_vision.dll"),
+                      artifact_sha256=file_sha256(library_path(args.dll_dir, "vision")),
                       model_sha256=file_sha256(args.model),
                       runtime_sha256=file_sha256(args.runtime_dir/"onnxruntime.dll"),
                       loaded_notes=version.runtime_notes_utf8.decode(), rounds=rounds,
