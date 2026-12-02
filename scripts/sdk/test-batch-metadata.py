@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location("tensor_test", Path(__file__).with
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, check, size = t.a, t.base, t.check, t.size
+from library_names import library_path
 
 
 def inputs(count):
@@ -32,7 +33,7 @@ def main():
     args = parser.parse_args()
     for record in json.loads((args.sample_dir/"manifest.json").read_text())["files"]:
         assert hashlib.sha256((args.sample_dir/record["file"]).read_bytes()).hexdigest() == record["sha256"]
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     missing = a.bind(vision, "amv_")
     assert ("amv_infer_batch" in missing) == ("amv_receipt_release" in missing)
     ctx = base.initialize(vision, args.runtime_dir)

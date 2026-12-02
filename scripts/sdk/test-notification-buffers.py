@@ -14,6 +14,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
 from safe_sdk import VisionContext, sized
 
 
@@ -93,7 +94,7 @@ def python_runtime(dll_dir, runtime, model_path):
     pixel.magic, pixel.view = a.AM_PIXEL_VIEW_MAGIC, c.pointer(frame)
     prep = sized(a.am_raw_preprocess_t)
     prep.resize, prep.target_w, prep.target_h = a.AM_RESIZE_STRETCH, 2, 2
-    with VisionContext(dll_dir / "am_vision.dll", [runtime]) as context, context.load_model(model_path) as model:
+    with VisionContext(library_path(dll_dir, "vision"), [runtime]) as context, context.load_model(model_path) as model:
         model.enable_notifications()
         request, result = model.infer_pixel(pixel, preprocess=prep)
         with result:

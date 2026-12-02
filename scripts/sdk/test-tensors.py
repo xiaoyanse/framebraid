@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location("inference_test", Path(__file__).w
 base = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(base)
 a, size, check = base.a, base.size, base.check
+from library_names import library_path
 
 
 class Tensor:
@@ -269,7 +270,7 @@ def main():
     args = parser.parse_args()
     for item in json.loads((args.sample_dir/"manifest.json").read_text())["files"]:
         assert hashlib.sha256((args.sample_dir/item["file"]).read_bytes()).hexdigest() == item["sha256"]
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     missing = a.bind(vision, "amv_")
     ctx = base.initialize(vision, args.runtime_dir)
     cap = size(a.amv_capability_t)

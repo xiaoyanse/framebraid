@@ -16,6 +16,7 @@ from local_paths import local_path
 
 t = module("test-tensors.py")
 a, base, shared, sized, check = t.a, t.base, t.base.shared, t.size, t.check
+from library_names import library_path
 PAYLOAD = struct.pack("<12f", *range(12))
 EXPECTED = {"pixels": (a.AM_DTYPE_F32, [1, 3, 2, 2], PAYLOAD)}
 
@@ -258,8 +259,8 @@ def main(args):
               "shared_live_hold_min_seconds": 5,
               "scope": "actual CPU Identity; bounded input; not five profiles, acceleration or soak"}
     (out / "target-card.json").write_text(json.dumps(target, indent=2), encoding="utf-8")
-    camera = c.CDLL(str(args.dll_dir.resolve() / "am_camera.dll"))
-    lib = c.CDLL(str(args.dll_dir.resolve() / "am_vision.dll"))
+    camera = c.CDLL(str(library_path(args.dll_dir.resolve(), "camera")))
+    lib = c.CDLL(str(library_path(args.dll_dir.resolve(), "vision")))
     a.bind(camera, "amc_", require_all=True)
     a.bind(lib, "amv_", require_all=True)
     result = {}
@@ -274,7 +275,7 @@ def main(args):
     except BaseException as error:
         (out / "failure.json").write_text(json.dumps({"type": type(error).__name__, "message": str(error)}, indent=2), encoding="utf-8")
         raise
-    result["identity"] = {name: hashlib.sha256((args.dll_dir / name).read_bytes()).hexdigest() for name in ["am_camera.dll", "am_vision.dll"]}
+    result["identity"] = {key: hashlib.sha256(library_path(args.dll_dir, key).read_bytes()).hexdigest() for key in ["camera", "vision"]}
     result["identity"]["model_sha256"] = hashlib.sha256((args.tensor_dir / "image.onnx").read_bytes()).hexdigest()
     result["identity"]["runtime_files"] = {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in args.runtime_dir.glob("*.dll")}
     result["passed"] = True

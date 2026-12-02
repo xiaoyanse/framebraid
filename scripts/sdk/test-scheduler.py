@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("batch_test", Path(__file__).with_
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 t, a, base, size, check = b.t, b.a, b.base, b.size, b.check
+from library_names import library_path
 
 
 def submit(lib, model, slot):
@@ -118,7 +119,7 @@ def main():
     parser.add_argument("--sample-dir", required=True, type=Path)
     parser.add_argument("--image-model", required=True, type=Path)
     args = parser.parse_args()
-    lib = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
     results = dict(fair=[slot_fairness(lib,args.runtime_dir,args.image_model,fair) for fair in (False,True)],
                    close=busy_close(lib,args.runtime_dir,args.image_model))

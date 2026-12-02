@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
 from safe_sdk import VisionContext, SdkError, sized
 
 spec = importlib.util.spec_from_file_location("tensor_test", Path(__file__).with_name("test-tensors.py"))
@@ -73,7 +74,7 @@ def main(args):
     output = args.output.resolve()
     assert output.is_relative_to((ROOT / ".local").resolve())
     output.mkdir(parents=True, exist_ok=True)
-    dll = args.dll_dir.resolve() / "am_vision.dll"
+    dll = library_path(args.dll_dir.resolve(), "vision")
     path = args.sample_dir.resolve() / "image.onnx"
     lib = c.CDLL(str(dll))
     a.bind(lib, "amv_", require_all=True)

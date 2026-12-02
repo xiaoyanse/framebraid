@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location("record_tensor", Path(__file__).wi
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, size, check = t.a, t.base, t.size, t.check
+from library_names import library_path
 
 
 def submit(lib, model):
@@ -79,7 +80,7 @@ def replacement_guard(lib, args):
 
 
 def run(args):
-    lib = c.CDLL(str((args.dll_dir / "am_vision.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     assert not a.bind(lib, "amv_")
     rows = []
     for budget in (1, 64, 65536):

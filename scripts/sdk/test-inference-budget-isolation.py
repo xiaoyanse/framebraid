@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location("batch_test", Path(__file__).with_
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 a, base, size, check = b.a, b.base, b.size, b.check
+from library_names import library_path
 
 
 def policy(lib, ctx, cls, maximum):
@@ -163,7 +164,7 @@ def main(args):
     out = args.output.resolve()
     assert out.is_relative_to((root / ".local").resolve())
     out.mkdir(parents=True, exist_ok=True)
-    dll = args.dll_dir.resolve() / "am_vision.dll"
+    dll = library_path(args.dll_dir.resolve(), "vision")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amv_", require_all=True)
     records = [run_case(lib, args.runtime_dir, args.sample_dir / "image.onnx", case, args.baseline)

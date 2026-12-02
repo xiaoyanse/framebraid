@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location("selected", Path(__file__).with_na
 s = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(s)
 a, t, check = s.a, s.t, s.check
+from library_names import library_path
 
 
 def run_failure_and_explicit_rebuild(lib, ctx, failed_path, good_path, output):
@@ -71,7 +72,7 @@ def main(args):
     output = args.output.resolve()
     assert output.is_relative_to((root / ".local").resolve())
     output.mkdir(parents=True, exist_ok=True)
-    dll = args.dll_dir.resolve() / "am_vision.dll"
+    dll = library_path(args.dll_dir.resolve(), "vision")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amv_", require_all=True)
     p = s.sized(a.amv_init_params_t)

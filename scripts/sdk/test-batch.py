@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("batch_metadata", Path(__file__).w
 m = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(m)
 t, base, a, size, check = m.t, m.base, m.a, m.size, m.check
+from library_names import library_path
 
 
 class Item:
@@ -378,7 +379,7 @@ def main():
     args = parser.parse_args()
     if not args.raw_only and args.model_dir is None:
         parser.error("--model-dir is required unless --raw-only is explicitly selected")
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     missing = a.bind(vision, "amv_")
     assert "amv_infer_batch" not in missing and "amv_receipt_release" not in missing
     ctx = base.initialize(vision, args.runtime_dir)

@@ -15,6 +15,7 @@ spec = importlib.util.spec_from_file_location("batch", Path(__file__).with_name(
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 a, t, base, sized, check = b.a, b.t, b.base, b.size, b.check
+from library_names import library_path
 
 
 def expiry(lib, runtime, sample_dir):
@@ -86,7 +87,7 @@ def main(args):
     from local_paths import local_path
     out = local_path(args.output.resolve(), "evidence", fresh=True)
     out.mkdir(parents=True)
-    dll = args.dll_dir.resolve() / "am_vision.dll"
+    dll = library_path(args.dll_dir.resolve(), "vision")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amv_", require_all=True)
     result = {"expiry": expiry(lib, args.runtime_dir, args.tensor_dir),

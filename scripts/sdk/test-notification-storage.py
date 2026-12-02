@@ -13,6 +13,7 @@ from local_paths import local_path
 
 t = module("test-inference-pressure.py")
 a, base, check, sized = t.a, t.base, t.check, t.sized
+from library_names import library_path
 
 
 def main(args):
@@ -24,7 +25,7 @@ def main(args):
               "after_last_model_close": "zero SDK inference thread permits",
               "scope": "CPU Identity and SDK ownership/queue contract, not GPU or soak"}
     (out / "target-card.json").write_text(json.dumps(target, indent=2), encoding="utf-8")
-    dll = args.dll_dir.resolve() / "am_vision.dll"
+    dll = library_path(args.dll_dir.resolve(), "vision")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amv_")
     result = {"dll_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(), "cycles": []}

@@ -13,6 +13,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
 from safe_sdk import VisionContext
 
 
@@ -55,7 +56,7 @@ def main(args):
     output = args.output.resolve()
     assert output.is_relative_to((ROOT / ".local").resolve())
     output.mkdir(parents=True, exist_ok=True)
-    lib = c.CDLL(str((args.dll_dir / "am_vision.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
     params = sized(a.amv_init_params_t)
     params.abi_version, params.infer_threads, params.feature_flags = 0x10000, 2, 1
@@ -123,7 +124,7 @@ def main(args):
         assert snapshot(lib, ctx)["state"] == "closed"
         check(lib.amv_probe_inference_hardware(ctx, 1500), a.AM_ERR_SDK_HANDLE_CLOSED)
         check(lib.amv_object_destroy(ctx))
-    with VisionContext(args.dll_dir / "am_vision.dll", shared_frames=True) as safe:
+    with VisionContext(library_path(args.dll_dir, "vision"), shared_frames=True) as safe:
         assert safe.get_inference_hardware_report()["state"] == "not_probed"
         assert safe.probe_inference_hardware()["state"] == "probe_complete"
     check(lib.amv_init(c.byref(params), c.byref(ctx)))

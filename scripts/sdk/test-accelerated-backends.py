@@ -13,6 +13,7 @@ spec = importlib.util.spec_from_file_location("backend_test", Path(__file__).wit
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 t, a, base, size, check = b.t, b.a, b.base, b.size, b.check
+from library_names import library_path
 
 
 def load(vision, ctx, path, backend, strict=True, expected=0):
@@ -45,7 +46,7 @@ def infer(vision, ctx, model, actual):
 
 
 def child(args):
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(vision, "amv_")
     ctx = b.init(vision, b.params(args.runtime_dir))
     path = args.sample_dir/"matmul.onnx"

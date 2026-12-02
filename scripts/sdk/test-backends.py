@@ -12,6 +12,7 @@ spec = importlib.util.spec_from_file_location("tensor_test", Path(__file__).with
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, size, check = t.a, t.base, t.size, t.check
+from library_names import library_path
 
 
 def params(directory=None, shared=False):
@@ -91,7 +92,7 @@ def child(args):
     bad = args.output/args.child
     bad.mkdir(parents=True, exist_ok=True)
     (bad/"onnxruntime.dll").write_bytes(b"AM-RT invalid runtime test; not executable")
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(vision, "amv_")
     if args.child == "external":
         runtime = c.CDLL(str((args.runtime_dir/"onnxruntime.dll").resolve()))

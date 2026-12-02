@@ -4,7 +4,6 @@ import ctypes as c
 import importlib.util
 import json
 import math
-import os
 from pathlib import Path
 import struct
 import sys
@@ -15,6 +14,7 @@ spec = importlib.util.spec_from_file_location("batch", Path(__file__).with_name(
 b = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(b)
 t, base, a, size, check = b.t, b.base, b.a, b.size, b.check
+from library_names import add_dll_directory, library_path
 
 
 def configure(model_handle, items=None, wait_ms=None, enabled=True):
@@ -145,8 +145,8 @@ def case_disable_clears_stats():
 def main(args):
     global DIR
     DIR = args.models.resolve()
-    search = os.add_dll_directory(str(args.dll_dir.resolve()))
-    b.vision = c.CDLL(str(args.dll_dir.resolve() / "am_vision.dll"))
+    search = add_dll_directory(str(args.dll_dir.resolve()))
+    b.vision = c.CDLL(str(library_path(args.dll_dir.resolve(), "vision")))
     a.bind(b.vision, "amv_", require_all=True)
     b.ctx = base.initialize(b.vision, args.runtime.resolve())
     try:
