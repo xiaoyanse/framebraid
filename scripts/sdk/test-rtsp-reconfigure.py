@@ -4,7 +4,6 @@ import ctypes as c
 import hashlib
 import importlib.util
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -17,6 +16,7 @@ spec = importlib.util.spec_from_file_location("rtsp_sampling", Path(__file__).wi
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 a = h.a
+from library_names import library_path, add_dll_directory
 
 
 def exercise(lib, runtime, url, codec, software):
@@ -112,7 +112,7 @@ def main(args):
     output = local_path(str(args.output.resolve()), "evidence", fresh=True)
     work.mkdir(); output.mkdir()
     server = publisher = None
-    search = os.add_dll_directory(str(args.dll_dir.resolve()))
+    search = add_dll_directory(str(args.dll_dir.resolve()))
     try:
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", 0)); port = sock.getsockname()[1]
@@ -129,7 +129,7 @@ def main(args):
                     if time.monotonic() > deadline or server.poll() is not None:
                         raise RuntimeError("回环RTSP未就绪")
                     time.sleep(.05)
-            dll = args.dll_dir.resolve() / "am_camera.dll"
+            dll = library_path(args.dll_dir.resolve(), "camera")
             lib = c.CDLL(str(dll)); a.bind(lib, "amc_", require_all=True)
             results = []
             for codec, files, fmt in [(a.AM_CODEC_H264, ("one.h264", "alternate.h264"), "h264"),

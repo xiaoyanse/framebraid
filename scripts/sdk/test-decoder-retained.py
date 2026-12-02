@@ -14,6 +14,7 @@ from local_paths import local_path
 
 t = module("test-decoder.py")
 a, check, sized = t.a, t.check, t.shared.sized
+from library_names import library_path
 
 
 def initialize(lib, runtime):
@@ -82,7 +83,7 @@ def main(args):
     small = b"".join(b"\0\0\0\1" + n for n in nals if n and n[0] & 31 in [7, 8])
     assert small and len(small) < 1024
     big = small + b"\0\0\0\1\x0c" + b"\xff" * (2 * 1024**2) + b"\x80"
-    dll = args.dll_dir.resolve() / "am_camera.dll"
+    dll = library_path(args.dll_dir.resolve(), "camera")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amc_")
     result = {"dll_sha256": hashlib.sha256(dll.read_bytes()).hexdigest(),

@@ -12,6 +12,7 @@ spec = importlib.util.spec_from_file_location("capture_test", Path(__file__).wit
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, size, check = t.a, t.size, t.check
+from library_names import library_path
 
 
 def initialize(lib, runtime):
@@ -80,7 +81,7 @@ def admissions(lib, args):
 
 
 def run(args):
-    lib = c.CDLL(str((args.dll_dir / "am_camera.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
     a.bind(lib, "amc_")
     admission_rows = admissions(lib, args)
     ctx, other = initialize(lib, args.runtime_dir), initialize(lib, args.runtime_dir)
@@ -120,7 +121,7 @@ def run(args):
     t.shared.close(lib, ctx, True)
     print(json.dumps({"decoderInputAggregated": True, "receivedFrameIsExternal": True,
                       "resetAndCloseUnaccount": True, "contextsIsolated": True, "admissions": admission_rows,
-                      "identity": {"dll_sha256": hashlib.sha256((args.dll_dir / "am_camera.dll").read_bytes()).hexdigest(),
+                      "identity": {"dll_sha256": hashlib.sha256(library_path(args.dll_dir, "camera").read_bytes()).hexdigest(),
                                    "sample_sha256": hashlib.sha256(args.sample.read_bytes()).hexdigest()}}))
     if args.require_admission_stats:
         for row in admission_rows:

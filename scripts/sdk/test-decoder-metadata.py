@@ -12,6 +12,7 @@ from local_paths import local_path
 
 m = module("test-decoder-retained.py")
 a, check, size = m.a, m.check, m.sized
+from library_names import library_path
 
 
 def reduce_control(lib, ctx):
@@ -28,7 +29,7 @@ def main(args):
               "create_and_reset": "resourceExhausted before new storage/native context",
               "protection": "old generations, held frame and continued software decoding"}
     (out / "target-card.json").write_bytes((json.dumps(target, indent=2) + "\n").encode())
-    dll = (args.dll_dir / "am_camera.dll").resolve()
+    dll = library_path(args.dll_dir, "camera").resolve()
     lib = c.CDLL(str(dll))
     a.bind(lib, "amc_")
     sample = args.sample.read_bytes()

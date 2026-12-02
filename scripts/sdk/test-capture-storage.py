@@ -13,6 +13,7 @@ from local_paths import local_path
 
 t = module("test-camera-capture.py")
 a, check, size = t.a, t.check, t.size
+from library_names import library_path
 
 
 def main(args):
@@ -22,7 +23,7 @@ def main(args):
               "queue_items": 3, "expectation": "reject before consumer registration/HTTP",
               "observe_baseline": args.observe_baseline}
     (out / "target-card.json").write_bytes((json.dumps(target, indent=2) + "\n").encode())
-    dll = (args.dll_dir / "am_camera.dll").resolve()
+    dll = library_path(args.dll_dir, "camera").resolve()
     lib = c.CDLL(str(dll))
     a.bind(lib, "amc_")
     params = size(a.amc_init_params_t)

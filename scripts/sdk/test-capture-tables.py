@@ -14,6 +14,7 @@ from local_paths import local_path
 
 t = module("test-camera-capture.py")
 a, size, check = t.a, t.size, t.check
+from library_names import library_path
 
 
 def context(lib):
@@ -180,7 +181,7 @@ def main(args):
                   scope="Windows x64 measured private layouts; encoded JPEG, no FFmpeg runtime; not public ABI size constants",
                   baseline=args.observe_baseline)
     (out/"target-card.json").write_bytes((json.dumps(target,indent=2)+"\n").encode())
-    dll = args.dll_dir.resolve()/"am_camera.dll"
+    dll = library_path(args.dll_dir.resolve(), "camera")
     lib = c.CDLL(str(dll))
     a.bind(lib,"amc_",require_all=True)
     server = t.ThreadingHTTPServer(("127.0.0.1",0),t.Fixture)

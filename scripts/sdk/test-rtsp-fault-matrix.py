@@ -3,7 +3,6 @@ import argparse
 import ctypes as c
 import importlib.util
 import json
-import os
 from pathlib import Path
 import socket
 import subprocess
@@ -16,6 +15,7 @@ spec = importlib.util.spec_from_file_location("rtsp_sampling", Path(__file__).wi
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 a = h.a
+from library_names import library_path, add_dll_directory
 
 
 def open_source(lib, ctx, url, software):
@@ -146,7 +146,7 @@ def main(args):
     work = local_path(str(args.work.resolve()), "tests", fresh=True)
     output = local_path(str(args.output.resolve()), "evidence", fresh=True)
     work.mkdir(); output.mkdir()
-    search = os.add_dll_directory(str(args.dll_dir.resolve()))
+    search = add_dll_directory(str(args.dll_dir.resolve()))
     server = None
     try:
         with socket.socket() as sock:
@@ -164,7 +164,7 @@ def main(args):
                     if time.monotonic() > deadline or server.poll() is not None:
                         raise RuntimeError("回环RTSP未就绪")
                     time.sleep(.05)
-            dll = args.dll_dir.resolve() / "am_camera.dll"
+            dll = library_path(args.dll_dir.resolve(), "camera")
             lib = c.CDLL(str(dll)); a.bind(lib, "amc_", require_all=True)
             stream = work / "loop.h264"
             stream.write_bytes((args.inputs / "one.h264").read_bytes() * 60)

@@ -11,6 +11,7 @@ import time
 
 sys.dont_write_bytecode = True
 from camera_recovery_fixture import a, sized, checked, close, until, Stream, Session, stats, media_workers, lifecycle, sdk_clock_ms, t
+from library_names import library_path
 from local_paths import local_path
 
 
@@ -149,7 +150,7 @@ def main(args):
               "queue_items_max": 50, "queue_bytes_max": 12 * 1024 * 1024,
               "scope": "one real H264 software source; shared network and independent subscribers; not hardware/soak"}
     (work / "target-card.json").write_text(json.dumps(target, indent=2), encoding="utf-8")
-    dll = args.dll_dir.resolve() / "am_camera.dll"
+    dll = library_path(args.dll_dir.resolve(), "camera")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amc_", require_all=True)
     params = sized(a.amc_init_params_t)

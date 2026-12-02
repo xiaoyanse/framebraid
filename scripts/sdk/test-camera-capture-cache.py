@@ -15,6 +15,7 @@ spec = importlib.util.spec_from_file_location("capture", Path(__file__).with_nam
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, sized, check = t.a, t.size, t.check
+from library_names import library_path
 from local_paths import local_path
 
 
@@ -57,7 +58,7 @@ def main(args):
               "frame_budget_bytes": 32 * 1024 * 1024,
               "scope": "local Digest HTTP synthetic JPEG; logical cache/items and admission, not RSS or throughput"}
     (out / "target-card.json").write_text(json.dumps(target, indent=2), encoding="utf-8")
-    lib = c.CDLL(str(args.dll_dir.resolve() / "am_camera.dll"))
+    lib = c.CDLL(str(library_path(args.dll_dir.resolve(), "camera")))
     a.bind(lib, "amc_", require_all=True)
     init = sized(a.amc_init_params_t)
     init.abi_version = a.AM_ABI_VERSION
@@ -106,7 +107,7 @@ def main(args):
         server.server_close()
         worker.join(2)
         assert not worker.is_alive()
-    result["identity"] = {"dll_sha256": hashlib.sha256((args.dll_dir / "am_camera.dll").read_bytes()).hexdigest(),
+    result["identity"] = {"dll_sha256": hashlib.sha256(library_path(args.dll_dir, "camera").read_bytes()).hexdigest(),
                           "jpeg_sha256": hashlib.sha256(t.Fixture.image).hexdigest(), "jpeg_bytes": len(t.Fixture.image)}
     result["successful_rounds"] = sum(r["first_code"] == 0 for r in result["rounds"])
     result["cache_items_peak_after_stop"] = max(r["after_stop_stats"][0] for r in result["rounds"])

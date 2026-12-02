@@ -11,6 +11,7 @@ import time
 
 sys.dont_write_bytecode = True
 from camera_recovery_fixture import a, sized, checked, close, until, Stream, Session, stats, media_workers, resources, lifecycle, sdk_clock_ms, t
+from library_names import library_path
 from local_paths import local_path
 
 
@@ -141,7 +142,7 @@ def main(args):
               "held_or_queued_after_close": 0, "scope": "local H264 256x144 10FPS software; not hardware/soak or a general SLA",
               "resource_review": "post-warmup resource series recorded; no universal RSS zero-growth gate"}
     (work / "target-card.json").write_text(json.dumps(target, indent=2), encoding="utf-8")
-    lib = c.CDLL(str(args.dll_dir.resolve() / "am_camera.dll"))
+    lib = c.CDLL(str(library_path(args.dll_dir.resolve(), "camera")))
     a.bind(lib, "amc_", require_all=True)
     params = sized(a.amc_init_params_t)
     params.abi_version = a.AM_ABI_VERSION
@@ -164,7 +165,7 @@ def main(args):
         raise
     finally:
         close(lib, ctx, lib.amc_shutdown)
-    rows["identity"] = {"source": target["source"], "dll_sha256": hashlib.sha256((args.dll_dir / "am_camera.dll").read_bytes()).hexdigest(),
+    rows["identity"] = {"source": target["source"], "dll_sha256": hashlib.sha256(library_path(args.dll_dir, "camera").read_bytes()).hexdigest(),
                         "ffmpeg_files": {p.name: hashlib.sha256(p.read_bytes()).hexdigest() for p in args.runtime_dir.glob("*.dll")},
                         "mediamtx_sha256": hashlib.sha256(args.mediamtx.read_bytes()).hexdigest()}
     if rows.get("faults"):

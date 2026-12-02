@@ -18,6 +18,7 @@ spec = importlib.util.spec_from_file_location("shared", Path(__file__).with_name
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
 a = h.a
+from library_names import library_path
 
 
 def png(width, height):
@@ -130,7 +131,7 @@ def release(camera, result):
 
 
 def run(args):
-    camera = c.CDLL(str(args.dll_dir.resolve() / "am_camera.dll"))
+    camera = c.CDLL(str(library_path(args.dll_dir.resolve(), "camera")))
     a.bind(camera, "amc_")
     p = h.sized(a.amc_init_params_t)
     p.abi_version = a.AM_ABI_VERSION

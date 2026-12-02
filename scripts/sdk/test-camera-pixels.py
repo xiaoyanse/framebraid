@@ -3,7 +3,6 @@ import argparse
 import ctypes as c
 import importlib.util
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -12,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import library_path, add_dll_directory
 spec = importlib.util.spec_from_file_location("helpers", Path(__file__).with_name("test-shared-frames.py"))
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
@@ -30,8 +30,8 @@ def view(camera, frame):
 
 
 def run(args):
-    dll = os.add_dll_directory(str(Path(args.dll_dir).resolve()))
-    camera = c.CDLL(str(Path(args.dll_dir).resolve() / "am_camera.dll"))
+    dll = add_dll_directory(str(Path(args.dll_dir).resolve()))
+    camera = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
     a.bind(camera,"amc_")
     params = h.sized(a.amc_init_params_t)
     params.abi_version,params.feature_flags = a.AM_ABI_VERSION,a.AM_INIT_SHARED_FRAMES

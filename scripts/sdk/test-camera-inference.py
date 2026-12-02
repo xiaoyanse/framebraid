@@ -20,11 +20,12 @@ def module(name, filename):
 h = module("capture_test", "test-camera-capture.py")
 b = module("inference_test", "test-inference.py")
 a, size, check = h.a, h.size, h.check
+from library_names import library_path
 
 
 def run(args):
-    camera = c.CDLL(str(args.dll_dir.resolve()/"am_camera.dll"))
-    vision = c.CDLL(str(args.dll_dir.resolve()/"am_vision.dll"))
+    camera = c.CDLL(str(library_path(args.dll_dir.resolve(), "camera")))
+    vision = c.CDLL(str(library_path(args.dll_dir.resolve(), "vision")))
     a.bind(camera, "amc_", require_all=True)
     a.bind(vision, "amv_", require_all=True)
     server = h.ThreadingHTTPServer(("127.0.0.1", 0), h.Fixture)

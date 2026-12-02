@@ -16,6 +16,7 @@ spec = importlib.util.spec_from_file_location("shared_test", Path(__file__).with
 shared = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shared)
 a, size, check = shared.a, shared.sized, shared.checked
+from library_names import library_path
 
 
 def stats(lib, ctx):
@@ -262,7 +263,7 @@ def collectors(lib, source):
 
 
 def run(args):
-    lib = c.CDLL(str((args.dll_dir / "am_camera.dll").resolve()))
+    lib = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
     a.bind(lib, "amc_")
     params = size(a.amc_init_params_t)
     params.abi_version = a.AM_ABI_VERSION

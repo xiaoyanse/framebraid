@@ -3,7 +3,6 @@ import argparse
 import ctypes as c
 import hashlib
 import json
-import os
 from pathlib import Path
 import sys
 import time
@@ -12,6 +11,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import library_path, add_dll_directory
 
 
 def sized(kind):
@@ -26,8 +26,8 @@ def check(code):
 
 def main(args):
     dll_path = Path(args.dll_dir).resolve()
-    search = os.add_dll_directory(str(dll_path))
-    camera = c.CDLL(str(dll_path / "am_camera.dll"))
+    search = add_dll_directory(str(dll_path))
+    camera = c.CDLL(str(library_path(dll_path, "camera")))
     a.bind(camera, "amc_")
     directory = (c.c_char_p * 1)(str(Path(args.runtime_dir).resolve()).encode())
     params = sized(a.amc_init_params_t)

@@ -3,7 +3,6 @@ import argparse
 import ctypes as c
 import hashlib
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +12,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import library_path, add_dll_directory
 
 # x264 无 profile 参数选项（-profile:v 会被 x264-params 解析覆盖、未知 params 项被静默吞掉），
 # 因此 H.264 用纯 ffmpeg 选项、HEVC 经 x265-params 注入；生成后用 ffprobe 断言真实 profile。
@@ -134,8 +134,8 @@ def decode(camera, ctx, codec, packets_data, width, height, prefer_hw, expect_fr
 
 def main(args):
     dll_path = Path(args.dll_dir).resolve()
-    search = os.add_dll_directory(str(dll_path))
-    camera = c.CDLL(str(dll_path / "am_camera.dll"))
+    search = add_dll_directory(str(dll_path))
+    camera = c.CDLL(str(library_path(dll_path, "camera")))
     a.bind(camera, "amc_")
     directory = (c.c_char_p * 1)(str(Path(args.runtime_dir).resolve()).encode())
     params = sized(a.amc_init_params_t)

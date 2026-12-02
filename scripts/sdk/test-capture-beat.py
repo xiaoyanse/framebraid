@@ -2,7 +2,7 @@
 
 复用 test-camera-capture.py 的 HTTP 替身（内建请求计数），断言连续订阅的
 物理抓取频率贴近目标节拍（串行重置语义曾令 GET 频率恒 ~1/2 目标）。
-用法：python test-capture-beat.py --dll-dir <含 am_camera.dll 的目录>
+用法：python test-capture-beat.py --dll-dir <含两个 SDK 动态库的目录>
 """
 import argparse
 import importlib.util
@@ -18,10 +18,11 @@ spec = importlib.util.spec_from_file_location("fixture", HERE / "test-camera-cap
 fixture = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(fixture)
 a, check, size, c = fixture.a, fixture.check, fixture.size, fixture.c
+from library_names import library_path
 
 
 def main(dll_dir: Path):
-    lib = c.CDLL(str((dll_dir / "am_camera.dll").resolve()))
+    lib = c.CDLL(str(library_path(dll_dir, "camera").resolve()))
     a.bind(lib, "amc_")
     params = size(a.amc_init_params_t)
     params.abi_version = a.AM_ABI_VERSION
