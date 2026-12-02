@@ -59,6 +59,7 @@ version = "0.8.6"
 dependencies = [
  "am-vision-types",
  "image",
+ "libc",
  "libloading",
  "ort",
  "serde",

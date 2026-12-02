@@ -1482,8 +1482,8 @@
     {
       "path": "crates/vision/Cargo.toml",
       "previousSha256": "034454077caaa1098e33eabb804ed746be0441ac19fdd144c7e454934c43309d",
-      "sha256": "f0c0cfc34542b2883869e716a0cf5bed3d86d880d8cf423de1fe28eb4a741c38",
-      "reason": "M2b reviewed GPU frame input ABI extension (enum/struct/generator), CUDA interop lifecycle with counted map, handwritten PTX preprocess kernel (YUV-domain, detection-level parity), IOBinding input, amv GPU dispatch; real NVIDIA e2e verified; C ABI unchanged"
+      "sha256": "eae1dd66ee851afcdcb2de83947b7d9103f821057cea1fcde2f5a7fdc24c74ac",
+      "reason": "M2b reviewed GPU frame input ABI extension (enum/struct/generator), CUDA interop lifecycle with counted map, handwritten PTX preprocess kernel (YUV-domain, detection-level parity), IOBinding input, amv GPU dispatch; real NVIDIA e2e verified; C ABI unchanged；跨平台（2026-12-03）：非 Windows 目标增加 libc 直接依赖（已在依赖图内），供 dl_iterate_phdr/dladdr 枚举进程内已装载运行库"
     },
     {
       "path": "crates/vision/examples/inspect.rs",
@@ -1794,8 +1794,8 @@
     {
       "path": "crates/vision/src/sdk/runtime.rs",
       "previousSha256": "56c1c4a476dc9627ca2490438dd9fed8e929ee401ba4a742a61038c67a8e5418",
-      "sha256": "4730dc106dcc9db4ac1a4da4aa3e43d1db001bf4a7347bf8e939f7bb16776ef5",
-      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）；装载槽一次性兜底（2026-12-03）：init_from失败后进程内不再重复装载，后续初始化只回vision.runtimeLoadFailed"
+      "sha256": "52f56db3805c0d6c40b9434558f34b0f0a61802b2cdaf3c08d5ef4f99523da26",
+      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）；装载槽一次性兜底（2026-12-03）：init_from失败后进程内不再重复装载，后续初始化只回vision.runtimeLoadFailed；跨平台（2026-12-03）：已装载运行库冲突判定抽成平台无关纯函数（对象名前缀与路径比对），B14 各平台一致补跨平台单测；按职责拆出 loaded 模块；已装载路径先规范化再比较"
     },
     {
       "path": "crates/vision/src/sdk/runtime/devices.rs",
@@ -1804,10 +1804,16 @@
       "reason": "H5 reviewed bounded Rust backend selection, explicit device inventory and native CPU/DLL regression; C ABI unchanged, accelerated and recovery acceptance remain open; no publication"
     },
     {
+      "path": "crates/vision/src/sdk/runtime/loaded.rs",
+      "previousSha256": null,
+      "sha256": "01159f49f42efc5c694a0566b169a7cfb4e9884eaa74939fa121da733f0deef4",
+      "reason": "跨平台（2026-12-03）：非 Windows 已装载运行库检测按职责拆出的新模块（识别/规范化/冲突判定与 phdr 枚举），纯函数单测随模块；按职责拆出 loaded 模块；已装载路径先规范化再比较"
+    },
+    {
       "path": "crates/vision/src/sdk/runtime/windows.rs",
       "previousSha256": "ba36722147e2c0fc2fc3fde42ca49ecfbff0341fbda370b3106e0101683b5a4d",
-      "sha256": "4f55b50c6e313d0f7e269b6c8a8ecd55eeb6af2a9ac810bab40a2f9ab65dfbd8",
-      "reason": "Rust后端查询移除隐式驱动探测，显式报告需驱动初始化及有效设备数；非Windows实现运行库装载预检（2026-12-03）：损坏/缺符号/旧API与Windows同检同错误码，句柄持至ort装载完成"
+      "sha256": "44557f4365a156f57b15e64e9a4b8bdf450c09b0fcba8327f0c55de5bab0839f",
+      "reason": "Rust后端查询移除隐式驱动探测，显式报告需驱动初始化及有效设备数；非Windows实现运行库装载预检（2026-12-03）：损坏/缺符号/旧API与Windows同检同错误码，句柄持至ort装载完成；跨平台（2026-12-03）：非 Windows 用 dl_iterate_phdr 枚举进程内已装载运行库对象（dlpi_name 绝对路径优先，否则按首个 PT_LOAD 装载地址经 dladdr 反查真实路径，无法解析记冲突）；按职责拆出 loaded 模块；已装载路径先规范化再比较"
     },
     {
       "path": "crates/vision/src/sdk/selection.rs",

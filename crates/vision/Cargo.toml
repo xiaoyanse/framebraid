@@ -16,3 +16,6 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png"]
 # cuda/tensorrt feature 只是 Rust 侧 EP 绑定符号（load-dynamic 下由 GPU 版 DLL 提供）。
 ort = { version = "=2.0.0-rc.13", default-features = false, features = ["std", "load-dynamic", "api-24", "openvino", "cuda", "tensorrt", "directml"] }
 libloading = "0.9"
+
+[target.'cfg(not(windows))'.dependencies]
+libc = "0.2"

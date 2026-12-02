@@ -128,7 +128,10 @@ pub fn check_loaded(path: &Path) -> Result<()> {
             }
         }
     }
-    let _ = path;
+    #[cfg(not(windows))]
+    {
+        super::loaded::check_loaded_runtime(path)?;
+    }
     Ok(())
 }
 

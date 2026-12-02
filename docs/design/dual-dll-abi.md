@@ -663,7 +663,7 @@ AM_API am_status_t amv_backend_retry(const amv_init_params_t* params);
 
 - **每进程单一兼容 ORT 运行库**：显式提供runtime_dirs的amv_init首次校验并加载onnxruntime，成功后锁定路径/版本；用户确认的例外是显式AM_INIT_SHARED_FRAMES且runtime_dirs为空，仅共享帧功能可用、模型入口报runtimeMissing，不要求ORT；本 ctx 及后续模型共用同一运行库实例，以**多个 Execution Provider 会话**覆盖 CPU/加速组合（每模型一个会话，EP 按后端策略分配）。
 - **初始化失败恢复（P9）**：首次加载失败 → 进程标记 backendUnavailable，后续 amv_init 返回 `vision.runtimeMissing`/`runtimeLoadFailed`（详情经 `amv_get_init_error`，§1.2）；显式 `amv_backend_retry`（可带新 runtime_dirs）在**进程内无登记ctx（包括CLOSED未destroy项）**时重试初始化，成功清除标记——不要求重启进程，也不在仍有 ctx 存活时静默换运行库。装载预检（损坏/缺符号/旧API 即拒，`vision.runtimeLoadFailed`）各平台一致；预检通过后底层装载仍失败的进程不重复装载，后续初始化（含 `amv_backend_retry`）只回 `vision.runtimeLoadFailed`。
-- 检测到进程内已存在不兼容 ORT（宿主自行加载了不同版本/位数）→ `vision.backendConflict`（错误详情注明冲突版本与来源），明确拒绝，不悄悄替换已在用的运行库；"每进程多套 ORT 并存"不在首版承诺内。
+- 检测到进程内已存在不兼容 ORT（宿主自行加载了不同版本/位数）→ `vision.backendConflict`（错误详情注明冲突版本与来源），明确拒绝，不悄悄替换已在用的运行库；各平台一致：按进程内已装载的运行库对象判断；"每进程多套 ORT 并存"不在首版承诺内。
 - 冻结候选组合：CPU-only / CPU+OpenVINO / CPU+CUDA（**CPU+单加速后端**；跨加速组合 backendConflict，§9-O9）；初始化顺序矩阵（先探测→加载 EP→建会话；严格/允许回退两列；正反顺序逐行验证）归 SDK-G3 实测留证，未测行标未验。
 
 **后端四层区分（B14）**：①请求后端（`am_backend_policy_t.requested`）→ ②实际 provider（`am_backend_actual_t.actual`+device）→ ③子图 CPU 回退（`am_backend_actual_t.subgraph_cpu_nodes`，int32：**-1=provider 未报告/不可获取，0=无回退，>0=被分到 CPU 的节点/子图数**——P9：不把「不可获取」与「零回退」混同）→ ④失败/回退原因（`fallback_reason_utf8`）。加载成功但部分子图在 CPU 执行时如实报告，不以设备名宣称全 GPU 执行。
