@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
 from library_names import library_path
+import host_platform as host
 from safe_sdk import VisionContext
 
 
@@ -47,9 +48,17 @@ def snapshot(lib, ctx):
 def matrix(lib, ctx):
     out = sized(a.am_backend_matrix_t)
     check(lib.amv_query_backends(ctx, c.byref(out)))
-    assert out.row_count == 3
-    return [{"backend": row.backend, "hw_detected": row.hw_detected,
-             "note": row.note_utf8.decode()} for row in out.rows[:3]]
+    # 行数随本机可发现的提供方变化；合同不变量是行标识唯一、CPU 行必在、条数一致。
+    rows = [{"backend": row.backend, "hw_detected": row.hw_detected,
+             "note": row.note_utf8.decode()} for row in out.rows[:out.row_count]]
+    assert len(rows) == out.row_count >= 1
+    backends = [row["backend"] for row in rows]
+    assert len(set(backends)) == len(backends) and a.AM_BACKEND_CPU in backends
+    return rows
+
+
+def cuda_row(rows):
+    return next(row for row in rows if row["backend"] == a.AM_BACKEND_CUDA)
 
 
 def main(args):
@@ -59,7 +68,7 @@ def main(args):
     lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
     params = sized(a.amv_init_params_t)
-    params.abi_version, params.infer_threads, params.feature_flags = 0x10000, 2, 1
+    params.abi_version, params.infer_threads, params.feature_flags = 0x10000, 2, host.init_feature_flags(a, shared=True)
     ctx = c.POINTER(a.amv_context_t)()
     check(lib.amv_init(c.byref(params), c.byref(ctx)))
     original = sized(a.am_queue_policy_t)
@@ -69,7 +78,8 @@ def main(args):
         assert initial["state"] == "not_probed" and initial["device_probe"] is None
         assert not initial["runtime_initialized"]
         before_matrix = matrix(lib, ctx)
-        assert before_matrix[2]["hw_detected"] == 0 and "cuda-hardware-unknown" in before_matrix[2]["note"]
+        before_cuda = cuda_row(before_matrix)
+        assert before_cuda["hw_detected"] == 0 and "cuda-hardware-unknown" in before_cuda["note"]
         check(lib.amv_probe_inference_hardware(ctx, 0), a.AM_ERR_SDK_LIMIT_OUT_OF_RANGE)
         check(lib.amv_probe_inference_hardware(ctx, 5001), a.AM_ERR_SDK_LIMIT_OUT_OF_RANGE)
         low = sized(a.am_queue_policy_t)
@@ -89,12 +99,13 @@ def main(args):
         probe = report["device_probe"]
         after_matrix = matrix(lib, ctx)
         count = probe["cuda_visible_count"]
+        after_cuda = cuda_row(after_matrix)
         if count is None:
-            assert after_matrix[2]["hw_detected"] == 0 and "unknown" in after_matrix[2]["note"]
+            assert after_cuda["hw_detected"] == 0 and "unknown" in after_cuda["note"]
         elif count == 0:
-            assert after_matrix[2]["hw_detected"] == 0 and "no-device" in after_matrix[2]["note"]
+            assert after_cuda["hw_detected"] == 0 and "no-device" in after_cuda["note"]
         else:
-            assert after_matrix[2]["hw_detected"] == 1
+            assert after_cuda["hw_detected"] == 1
         for _ in range(50):
             assert matrix(lib, ctx) == after_matrix
         assert 1 <= probe["cpu_logical_parallelism"] and len(probe["cuda_devices"]) <= 16
@@ -114,7 +125,8 @@ def main(args):
         check(lib.amv_set_queue_policy(ctx, a.AM_Q_CONTROL, c.byref(low)))
         check(lib.amv_probe_inference_hardware(ctx, 1500), a.AM_ERR_SDK_RESOURCE_EXHAUSTED)
         cleared_matrix = matrix(lib, ctx)
-        assert cleared_matrix[2]["hw_detected"] == 0 and "unknown" in cleared_matrix[2]["note"]
+        cleared_cuda = cuda_row(cleared_matrix)
+        assert cleared_cuda["hw_detected"] == 0 and "unknown" in cleared_cuda["note"]
         # 队列额度按现有合同只能降低，不能为了测试把额度调大；关闭态查询仍必须可用。
         check(lib.amv_get_inference_hardware_report(ctx, None, 0, c.byref(c.c_uint64())), a.AM_ERR_SDK_RESOURCE_EXHAUSTED)
     finally:
@@ -124,7 +136,7 @@ def main(args):
         assert snapshot(lib, ctx)["state"] == "closed"
         check(lib.amv_probe_inference_hardware(ctx, 1500), a.AM_ERR_SDK_HANDLE_CLOSED)
         check(lib.amv_object_destroy(ctx))
-    with VisionContext(library_path(args.dll_dir, "vision"), shared_frames=True) as safe:
+    with VisionContext(library_path(args.dll_dir, "vision"), shared_frames=host.SHARED_FRAMES_IMPLEMENTED) as safe:
         assert safe.get_inference_hardware_report()["state"] == "not_probed"
         assert safe.probe_inference_hardware()["state"] == "probe_complete"
     check(lib.amv_init(c.byref(params), c.byref(ctx)))

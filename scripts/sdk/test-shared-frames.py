@@ -1,6 +1,7 @@
 """真实Windows DLL/跨进程合成帧验证；不访问相机、服务或业务数据库。"""
 import argparse
 import ctypes as c
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -13,20 +14,36 @@ SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
 from library_names import add_dll_directory, library_path
+host_spec = importlib.util.spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = importlib.util.module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
 
 
 def checked(code, expected=0):
     assert code == expected, (code, expected)
 
 
-def init(lib, camera=True):
+def init(lib, camera=True, shared=None):
     p = a.amc_init_params_t() if camera else a.amv_init_params_t()
     p.struct_size = c.sizeof(p)
     p.abi_version = a.AM_ABI_VERSION
-    p.feature_flags = a.AM_INIT_SHARED_FRAMES
+    if shared is None:
+        shared = host.SHARED_FRAMES_IMPLEMENTED
+    p.feature_flags = a.AM_INIT_SHARED_FRAMES if shared else 0
     ctx = c.POINTER(a.amc_context_t if camera else a.amv_context_t)()
     checked((lib.amc_init if camera else lib.amv_init)(c.byref(p), c.byref(ctx)))
     return ctx
+
+
+def refuse_unsupported(lib):
+    """无实现平台：带共享帧特性位的同一初始化必须按合同返回不支持码，供输出标注为按合同不支持而非漏跑。"""
+    p = a.amc_init_params_t()
+    p.struct_size = c.sizeof(p)
+    p.abi_version = a.AM_ABI_VERSION
+    p.feature_flags = a.AM_INIT_SHARED_FRAMES
+    probe = c.POINTER(a.amc_context_t)()
+    code = lib.amc_init(c.byref(p), c.byref(probe))
+    assert code == a.AM_ERR_SDK_NOT_SUPPORTED, code
 
 
 def close(lib, obj, camera, pool=False):
@@ -129,7 +146,7 @@ def child(script_args, payload):
 def child_body(args, camera, vision):
     message = json.loads(sys.stdin.readline())
     if args.child == "consumer":
-        ctx = init(vision, False)
+        ctx = init(vision, False, shared=True)
         pool = attach(vision, ctx, desc_from(message))
         view = borrow(vision, pool)
         print(json.dumps({"borrow": view.borrow_id, "byte": c.string_at(view.plane_data[0], 1)[0]}), flush=True)
@@ -138,7 +155,7 @@ def child_body(args, camera, vision):
         close(vision, pool, False, True)
         close(vision, ctx, False)
     elif args.child == "producer":
-        ctx = init(camera)
+        ctx = init(camera, shared=True)
         pool, desc = create(camera, ctx)
         data, frame, assoc, pixel = sample()
         publish(camera, pool, pixel)
@@ -157,7 +174,7 @@ def child_body(args, camera, vision):
         print("locked", flush=True)
         os._exit(0)
     elif args.child == "fault-test":
-        ctx = init(camera)
+        ctx = init(camera, shared=True)
         pool, desc = create(camera, ctx)
         process = child(["--dll-dir", args.dll_dir, "--child", "abandoned"], desc_json(desc))
         try:
@@ -199,9 +216,13 @@ def handle_count():
 
 
 def run(args, camera, vision):
+    if not host.SHARED_FRAMES_IMPLEMENTED:
+        refuse_unsupported(camera)
+        print(json.dumps({"sharedFrames": "not-supported-on-platform"}))
+        return
     result = {}
     for fmt in range(4):
-        ctx, vctx = init(camera), init(vision, False)
+        ctx, vctx = init(camera, shared=True), init(vision, False, shared=True)
         pool, desc = create(camera, ctx)
         consumer = attach(vision, vctx, desc)
         data, frame, assoc, pixel = sample(fmt)
@@ -229,7 +250,7 @@ def run(args, camera, vision):
     result["consumerPageProtection"] = "PAGE_READONLY"
     baseline = handle_count()
     for _ in range(20):
-        ctx, vctx = init(camera), init(vision, False)
+        ctx, vctx = init(camera, shared=True), init(vision, False, shared=True)
         pool, desc = create(camera, ctx)
         con = attach(vision, vctx, desc)
         close(vision, con, False, True)
@@ -239,7 +260,7 @@ def run(args, camera, vision):
     assert handle_count() <= baseline + 1, (baseline, handle_count())
     result["handleRecovery"] = {"before": baseline, "after20Cycles": handle_count()}
 
-    ctx = init(camera)
+    ctx = init(camera, shared=True)
     pool, desc = create(camera, ctx)
     data, frame, assoc, pixel = sample()
     publish(camera, pool, pixel)
@@ -265,7 +286,7 @@ def run(args, camera, vision):
     process = child(["--dll-dir", args.dll_dir, "--child", "producer"], {})
     try:
         desc = desc_from(json.loads(process.stdout.readline()))
-        vctx = init(vision, False)
+        vctx = init(vision, False, shared=True)
         con = attach(vision, vctx, desc)
         view = borrow(vision, con)
         process.stdin.write("exit\n")

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
 from library_names import library_path, add_dll_directory
+import host_platform as host
 
 
 def sized(kind):
@@ -35,6 +36,8 @@ def main(args):
     params.runtime_dirs_utf8, params.runtime_dir_count = directory, 1
     ctx = c.POINTER(a.amc_context_t)()
     check(camera.amc_init(c.byref(params), c.byref(ctx)))
+    # 没有硬件解码的平台：「优先硬解」一开始就按软件解码执行，预期与显式软件策略相同。
+    software = args.software or not host.HARDWARE_DECODE_IMPLEMENTED
     rows = []
     for codec, filename, expect_hw in [
         (a.AM_CODEC_H264, "frame.h264", True),
@@ -54,7 +57,14 @@ def main(args):
         info = sized(a.am_decoder_info_t)
         check(camera.amc_decoder_get_info(dec, c.byref(info)))
         assert info.hw_accelerated == 0
-        assert info.backend_name_utf8 == (b"ffmpeg-cpu" if args.software else None)
+        assert info.backend_name_utf8 == (b"ffmpeg-cpu" if software else None)
+        if not host.HARDWARE_DECODE_IMPLEMENTED:
+            # 报告如实给出回退原因（平台不支持硬件解码），不是「还没探测」。
+            required = c.c_uint64()
+            check(camera.amc_get_decode_hardware_report(c.cast(dec, c.c_void_p), None, 0, c.byref(required)))
+            buffer = c.create_string_buffer(required.value)
+            check(camera.amc_get_decode_hardware_report(c.cast(dec, c.c_void_p), buffer, len(buffer), c.byref(required)))
+            assert "UnsupportedPlatform" in buffer.value.decode("utf-8", "replace"), buffer.value
         data = Path(args.samples_dir, filename).read_bytes()
         owned = (c.c_ubyte * len(data)).from_buffer_copy(data)
         packet = sized(a.am_decoder_input_t)
@@ -70,9 +80,9 @@ def main(args):
         check(camera.amc_frame_get_meta(frame, c.byref(meta)))
         check(camera.amc_frame_get_view(frame, c.byref(view)))
         check(camera.amc_decoder_get_info(dec, c.byref(info)))
-        assert bool(info.hw_accelerated) == (expect_hw and not args.software), (filename, info.backend_name_utf8)
+        assert bool(info.hw_accelerated) == (expect_hw and not software), (filename, info.backend_name_utf8)
         assert meta.pts == 123 and view.width == 1920 and view.height == 1080
-        assert meta.source_generation == (1 if expect_hw or args.software else 2)
+        assert meta.source_generation == (1 if expect_hw or software else 2)
         assert info.config_generation == meta.config_generation
         checksum = hashlib.sha256(c.string_at(view.planes[0], view.plane_size_bytes[0])).hexdigest()
         check(camera.amc_frame_release(frame))
@@ -91,7 +101,9 @@ def main(args):
     assert lifecycle.value == a.AM_LIFECYCLE_CLOSED
     check(camera.amc_object_destroy(ctx))
     print(json.dumps({"cases": rows, "policy": "software-only" if args.software else "prefer-hardware",
-                      "scope": "single AU; actual hardware required for prefer-hardware; not throughput acceptance"}))
+                      "scope": ("single AU; no hardware decode on this platform, prefer-hardware runs software; "
+                                "not throughput acceptance") if not host.HARDWARE_DECODE_IMPLEMENTED else
+                                "single AU; actual hardware required for prefer-hardware; not throughput acceptance"}))
     search.close()
 
 

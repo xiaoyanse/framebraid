@@ -108,7 +108,7 @@ def main(args):
     rows = []
     for codec, filename in [(a.AM_CODEC_H264, "one.h264"), (a.AM_CODEC_H265, "one.hevc")]:
         p = shared.sized(a.amc_init_params_t)
-        p.abi_version, p.feature_flags = a.AM_ABI_VERSION, a.AM_INIT_SHARED_FRAMES
+        p.abi_version, p.feature_flags = a.AM_ABI_VERSION, host.init_feature_flags(a, shared=True)
         directory = str(Path(args.runtime_dir).resolve()).encode()
         dirs = (c.c_char_p * 1)(directory)
         p.runtime_dirs_utf8, p.runtime_dir_count = dirs, 1
@@ -161,24 +161,29 @@ def main(args):
         pixels = c.string_at(view.planes[0], view.plane_size_bytes[0])
         assert all(pixels[i] >= 250 and pixels[i+1] <= 3 and pixels[i+2] <= 3 and pixels[i+3] == 255
                    for i in range(0, len(pixels), 4))
-        vctx = shared.init(vision, False)
         pool_cfg = shared.sized(a.am_shared_pool_config_t)
         pool_cfg.slot_count, pool_cfg.max_frame_bytes = 1, len(pixels)
         pool_cfg.total_bytes, pool_cfg.max_consumers, pool_cfg.max_outstanding_borrows = len(pixels), 1, 2
         attach = shared.sized(a.am_shared_pool_attach_desc_t)
         pool = c.POINTER(a.amc_shared_pool_t)()
-        check(camera.amc_shared_pool_create(ctx, c.byref(pool_cfg), c.byref(attach), c.byref(pool)))
-        publication = c.c_uint64()
-        check(camera.amc_shared_pool_publish(pool, frame, c.byref(publication)))
-        consumer = shared.attach(vision, vctx, attach)
-        borrowed = shared.borrow(vision, consumer, publication.value)
-        assert borrowed.desc.frame_id == meta.frame_id
-        assert borrowed.desc.received_at_ms == meta.received_at_ms
-        assert c.string_at(borrowed.plane_data[0], len(pixels)) == pixels
-        check(vision.amv_shared_pool_return(consumer, c.byref(borrowed)))
-        shared.close(vision, consumer, False, True)
-        shared.close(camera, pool, True, True)
-        shared.close(vision, vctx, False)
+        if not host.SHARED_FRAMES_IMPLEMENTED:
+            # 共享帧池没有实现的平台：创建按合同返回不支持码，其余检查照跑。
+            check(camera.amc_shared_pool_create(ctx, c.byref(pool_cfg), c.byref(attach), c.byref(pool)),
+                  a.AM_ERR_SDK_NOT_SUPPORTED)
+        else:
+            vctx = shared.init(vision, False, shared=True)
+            check(camera.amc_shared_pool_create(ctx, c.byref(pool_cfg), c.byref(attach), c.byref(pool)))
+            publication = c.c_uint64()
+            check(camera.amc_shared_pool_publish(pool, frame, c.byref(publication)))
+            consumer = shared.attach(vision, vctx, attach)
+            borrowed = shared.borrow(vision, consumer, publication.value)
+            assert borrowed.desc.frame_id == meta.frame_id
+            assert borrowed.desc.received_at_ms == meta.received_at_ms
+            assert c.string_at(borrowed.plane_data[0], len(pixels)) == pixels
+            check(vision.amv_shared_pool_return(consumer, c.byref(borrowed)))
+            shared.close(vision, consumer, False, True)
+            shared.close(camera, pool, True, True)
+            shared.close(vision, vctx, False)
         # 重置后旧帧仍可读，且新帧源代次递增，不能混成同一帧。
         check(camera.amc_decoder_reset(dec, None))
         assert c.string_at(view.planes[0], 4) == pixels[:4]
@@ -207,9 +212,13 @@ def main(args):
         assert state.value == a.AM_LIFECYCLE_CLOSING  # 外部CPU帧仍占用ctx预算。
         check(camera.amc_frame_release(frame))
         shared.close(camera, ctx, True)
-        rows.append({"codec": codec, "rgbaBytes": len(pixels), "pts": meta.pts,
-                     "decodeToSharedByteExact": True, "resetKeepsOldFrame": True,
-                     "receivedAtIsSubmitTime": True})
+        row = {"codec": codec, "rgbaBytes": len(pixels), "pts": meta.pts,
+               "decodeToSharedByteExact": True, "resetKeepsOldFrame": True,
+               "receivedAtIsSubmitTime": True}
+        if not host.SHARED_FRAMES_IMPLEMENTED:
+            row["decodeToSharedByteExact"] = False
+            row["sharedFrames"] = "not-supported-on-platform"
+        rows.append(row)
     reordered = [bframes(camera, args, codec, filename) for codec, filename in [
         (a.AM_CODEC_H264, "multi-h264.mp4"), (a.AM_CODEC_H265, "multi-h265.mp4")]]
     print(json.dumps({"nativeDecoders": rows, "bFrameReference": reordered,

@@ -15,6 +15,9 @@ from library_names import library_path, add_dll_directory
 spec = importlib.util.spec_from_file_location("helpers", Path(__file__).with_name("test-shared-frames.py"))
 h = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(h)
+host_spec = importlib.util.spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = importlib.util.module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
 
 
 def check(n, expected=0):
@@ -34,7 +37,7 @@ def run(args):
     camera = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
     a.bind(camera,"amc_")
     params = h.sized(a.amc_init_params_t)
-    params.abi_version,params.feature_flags = a.AM_ABI_VERSION,a.AM_INIT_SHARED_FRAMES
+    params.abi_version,params.feature_flags = a.AM_ABI_VERSION,host.init_feature_flags(a,shared=True)
     dirs = (c.c_char_p * 1)(str(Path(args.runtime_dir).resolve()).encode())
     params.runtime_dirs_utf8,params.runtime_dir_count = dirs,1
     ctx = c.POINTER(a.amc_context_t)()
