@@ -5,12 +5,6 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 namespace AmrtSdk {
-    // 词干与 sdk/bindings/library-names.json 同源；.NET 在 Windows 补 .dll，在 Linux/macOS 自动探测 lib 前缀与 .so/.dylib。
-    internal static class LibraryNames {
-        internal const string Camera = "am_camera";
-        internal const string Vision = "am_vision";
-    }
-
     internal static partial class Native {
         private const CallingConvention Convention = CallingConvention.Cdecl;
         [UnmanagedFunctionPointer(Convention)] internal delegate void Notify(IntPtr model, ulong request, uint state, IntPtr user);

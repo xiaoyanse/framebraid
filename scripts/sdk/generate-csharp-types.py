@@ -3,7 +3,6 @@ import argparse
 import ctypes as c
 import json
 from pathlib import Path
-import re
 import sys
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -87,14 +86,32 @@ def hardware_functions():
     return "\n".join(lines + ["    }", "}", ""])
 
 
-def check_native_constants():
-    text = (SDK / "bindings/csharp/Native.cs").read_text(encoding="utf-8")
-    stems = {key: library["stem"] for key, library in library_names()["libraries"].items()}
-    for key, constant in (("camera", "Camera"), ("vision", "Vision")):
-        match = re.search(r"internal const string " + constant + r' = "([^"]*)"', text)
-        if match is None or match.group(1) != stems[key]:
-            raise SystemExit('Native.cs LibraryNames.%s must equal the library-names.json stem "%s"'
-                             % (constant, stems[key]))
+def library_names_class():
+    data = library_names()
+    stems = {key: item["stem"] for key, item in data["libraries"].items()}
+    platforms = data["platforms"]
+    non_windows = [item for name, item in platforms.items() if name != "windows"]
+    prefixes = {item["prefix"] for item in non_windows}
+    extensions = {item["extension"] for item in non_windows}
+    if len(prefixes) != 1 or len(extensions) != 1:
+        raise SystemExit("library-names.json non-Windows platforms must share one prefix and extension; "
+                         "this generator emits a single non-Windows FileName branch")
+    prefix, extension = prefixes.pop(), extensions.pop()
+    lines = ["// 由 scripts/sdk/generate-csharp-types.py 按 sdk/bindings/library-names.json 生成，不手改。",
+             "using System;", "namespace AmrtSdk {",
+             "    // 导入声明用词干；.NET 在 Windows 补 .dll，在 Linux 与安卓自动加 lib 前缀与 .so。",
+             "    internal static class LibraryNames {",
+             '        internal const string Camera = "%s";' % stems["camera"],
+             '        internal const string Vision = "%s";' % stems["vision"],
+             "",
+             "        internal static string FileName(string stem) {",
+             "            if (Environment.OSVersion.Platform == PlatformID.Win32NT) {",
+             '                return stem + "%s";' % platforms["windows"]["extension"],
+             "            }",
+             '            return "%s" + stem + "%s";' % (prefix, extension),
+             "        }",
+             "    }", "}", ""]
+    return "\n".join(lines)
 
 
 def write_generated(path, content):
@@ -109,12 +126,18 @@ if __name__ == "__main__":
     target = SDK / "bindings/csharp/NativeTypes.cs"
     expected = generate()
     if args.check:
-        check_native_constants()
         if not target.is_file() or target.read_text(encoding="utf-8") != expected:
             raise SystemExit("C# ABI layouts differ; regenerate selected types")
     else:
         target.parent.mkdir(parents=True, exist_ok=True)
         write_generated(target, expected)
+    names = SDK / "bindings/csharp/LibraryNames.cs"
+    expected = library_names_class()
+    if args.check:
+        if not names.is_file() or names.read_text(encoding="utf-8") != expected:
+            raise SystemExit("C# library names differ; regenerate")
+    else:
+        write_generated(names, expected)
     extension = SDK / "bindings/csharp/NativeHardware.cs"
     if args.check:
         if not extension.is_file() or extension.read_text(encoding="utf-8") != hardware_functions():
