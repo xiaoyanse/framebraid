@@ -96,8 +96,14 @@
     {
       "path": "crates/am-camera/src/media/ffmpeg_lib.rs",
       "previousSha256": "7e15b984c11b22d53ce994508289f7fdd30ea1d436e81b18a56c85ffb9fa6592",
-      "sha256": "5fbcf7ef6bb36a82c46e54117ccf9498d62b91f8648c7a7ad5a23013270f1947",
-      "reason": "Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)"
+      "sha256": "a393452407fd9481459d8f05027025a8b0751736df1a2a2ddd01289ecc62f175",
+      "reason": "Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)；跨平台（2026-12-02）：装载清单改组件标识单源（COMPONENTS/major_version/file_name），装载文件名按平台三档取值（Windows 五个 .dll 逐字不变，Linux lib<组件>.so.<主版本>，安卓运行库文件名不带主版本号 lib<组件>.so），vendor 探测叶子非 Windows 按平台取（linux-x64/linux-arm64/android-arm64 + lib），Windows 行为零变化；跨平台第二批拆分（2026-12-02）：文件名表与 vendor 叶子拆出独立模块 media::ffmpeg_names（810→646 行），本文件只留装载逻辑，FfmpegLoadError::file() 留在本文件"
+    },
+    {
+      "path": "crates/am-camera/src/media/ffmpeg_names.rs",
+      "previousSha256": null,
+      "sha256": "318e8b2e2372966b16b695d8fbf23bda43995d46fdaa285350cea0d9e2f7cf59",
+      "reason": "跨平台第二批拆分（2026-12-02）：FFmpeg 运行库装载名单源独立模块，自 ffmpeg_lib.rs 按职责迁入（组件表 COMPONENTS、三平台文件名表 Windows/安卓/Linux、major_version、file_name/file_name_for(TargetOs)、target_os、vendor_leaf(_for)）及配套两组单测（三平台形态表、vendor 叶子目录表）；三处引用（ffmpeg_lib、decoder/config、decoder/diagnostics）改从 media::ffmpeg_names 引入；安卓运行库文件名不带主版本号 lib<组件>.so；新增文件，无提取清单前值"
     },
     {
       "path": "crates/am-camera/src/media/ffmpeg_sys.rs",
@@ -198,8 +204,8 @@
     {
       "path": "crates/am-camera/src/media/mod.rs",
       "previousSha256": "5a90d087c65a05ae5f3e3da9bf93b1a1fa77c77ffbad41c02e01cc06287a10d8",
-      "sha256": "ddcb384a282e89a5c3384b2eb47cfbe0a17d797d05af8aa258a503b2f13c1303",
-      "reason": "Audit 2026-11-16 F05 (sdk-fixc): register mux_blackhole directed-gate module (three local black-hole arms: handshake 15s bounded Timeout / tcp backpressure 5s Io / open-stop <2s); workspace green; C ABI unchanged; prior approved 4aaf3593 = S5 encoder/archive/stream (RTMP reconnect)"
+      "sha256": "ffc2fb012d113f2c31020ea786b1e4efddf2a2cd3c84441c8ead875b151ae8f2",
+      "reason": "Audit 2026-11-16 F05 (sdk-fixc): register mux_blackhole directed-gate module (three local black-hole arms: handshake 15s bounded Timeout / tcp backpressure 5s Io / open-stop <2s); workspace green; C ABI unchanged; prior approved 4aaf3593 = S5 encoder/archive/stream (RTMP reconnect)；跨平台第二批拆分（2026-12-02）：注册 pub mod ffmpeg_names（装载名单源模块）"
     },
     {
       "path": "crates/am-camera/src/media/multipart.rs",
@@ -390,14 +396,14 @@
     {
       "path": "crates/camera-ffi/src/decoder/config.rs",
       "previousSha256": "9d504128dd8b83e86ab16a001047e1900e88dd6a5a1e5d0241e6b8bc6aafdf57",
-      "sha256": "50423dce2b79667a452607663ea76b71a591289fe3705497d55567ae641bd715",
-      "reason": "sdk-v08 V8.3: parse am_decoder_config_t.device (contract 3.5b validation: struct size, reserved, NUL-terminated utf8); DecodeError::InvalidDeviceSelector maps to sdk.invalidArgument; parsing domain tests"
+      "sha256": "bf1625b95dba921febabee4247f1515d2e9d8c646f70661d9300ac7cfe15e9ff",
+      "reason": "sdk-v08 V8.3: parse am_decoder_config_t.device (contract 3.5b validation: struct size, reserved, NUL-terminated utf8); DecodeError::InvalidDeviceSelector maps to sdk.invalidArgument; parsing domain tests；跨平台（2026-12-02）：FFmpeg 目录探测判据与 DirMissing 组件标识改经 file_name(\"avutil\")/\"avutil\"（安卓运行库文件名不带主版本号），Windows 文件名与行为不变；跨平台第二批拆分（2026-12-02）：file_name 引入路径改经 media::ffmpeg_names"
     },
     {
       "path": "crates/camera-ffi/src/decoder/diagnostics.rs",
       "previousSha256": "bf0357167256624764c996a72ea3d8c49138b76512b66a14828fce845a41b6a7",
-      "sha256": "f547064f09377caa62a2db4cfb8ee4f12f7437490a0de9b9bbcb54359fad0c52",
-      "reason": "v0.3.2 batch D：ffmpegVersionMismatch 失败详情带检测/期望主版本（审计 A8），动态文本经 sdk-support diagnostics::intern 驻留下发；映射单测锁定检测值/期望线与驻留复用"
+      "sha256": "21fee91d8a5e125883cbc80a6093adb07b63f4350c13b055711b8304443f3b6d",
+      "reason": "v0.3.2 batch D：ffmpegVersionMismatch 失败详情带检测/期望主版本（审计 A8），动态文本经 sdk-support diagnostics::intern 驻留下发；映射单测锁定检测值/期望线与驻留复用；跨平台（2026-12-02）：详情来源与文案改由组件标识+目标系统参数推出（Windows 文本逐字节保留，含错误码 126/193/127/1114/5 分支与未知组件回退；Linux/安卓平台中性措辞并带 OS error 数值），安卓运行库文件名不带主版本号；跨平台第二批拆分（2026-12-02）：引入路径改经 media::ffmpeg_names；错误码 match 分支去除 #[cfg(windows)] 属性（windows 形参已做平台选择，避免 Linux 构建单分支 match 告警），Windows 文本由逐字节断言用例锁定不变"
     },
     {
       "path": "crates/camera-ffi/src/decoder/gpu_pool.rs",
@@ -1500,8 +1506,8 @@
     {
       "path": "crates/vision/src/backend.rs",
       "previousSha256": "2a547cf15326cd01e70a96633cd80e0705070de034a58128c5380c571708d348",
-      "sha256": "743a5af765234add67d6c0f10c041a693d3beaa67faa8e10463f498fa34018e4",
-      "reason": "E2 DirectML后端枚举扩展（第四推理路径）；sdk-intel-direct batch I-A: openvino_remote_available() pub probe wrapper delegating to engine::openvino::remote_available (symmetric with the openvino_available/cuda_available probe family; process-cached, no context creation, no inference compile)（prior 21862eca = E2 DirectML 枚举）"
+      "sha256": "720bf8c661ff81fbd8e280c70d44e0759797fc4caea2c64213886964e3dfbce5",
+      "reason": "E2 DirectML后端枚举扩展（第四推理路径）；sdk-intel-direct batch I-A: openvino_remote_available() pub probe wrapper delegating to engine::openvino::remote_available (symmetric with the openvino_available/cuda_available probe family; process-cached, no context creation, no inference compile)（prior 21862eca = E2 DirectML 枚举）；跨平台（2026-12-02）：driver_library_present 的 Linux 多架构目录按目标架构取（x86_64 查 x86_64-linux-gnu 不变，aarch64 查 aarch64-linux-gnu），Windows 分支不变；跨平台第二批补充（2026-12-02）：ONNX Runtime vendor 叶子目录按平台取（vendor_subdir_for 四参纯函数：win-x64/macos/android-arm64/linux-arm64/linux-x64，macos 仅保留既有字符串），Windows 行为不变，与相机核心 FFmpeg vendor 叶子目录约定一致"
     },
     {
       "path": "crates/vision/src/cuda_preload_tests.rs",
@@ -1560,14 +1566,14 @@
     {
       "path": "crates/vision/src/gpu/cuda_sys.rs",
       "previousSha256": null,
-      "sha256": "2644298ec7d3b21ccb3d6cc5963e04a10a3b5daf5c7aad4cecd09938890d2c57",
-      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 507acafb0b9f513ee67c756f70bbada60273e697eb34b7a5b88a8b497206e2fc; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "4f89e338c00e9ee9cdfcf0e50b615a94056959ac9ebb0c70c9fa9efd947006c1",
+      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 507acafb0b9f513ee67c756f70bbada60273e697eb34b7a5b88a8b497206e2fc; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；跨平台（2026-12-02）：cudart 候选文件名按平台取值（Windows 两个 .dll 不变，Linux/安卓 libcudart.so.13/libcudart.so.12，顺序不变）"
     },
     {
       "path": "crates/vision/src/gpu/driver_sys.rs",
       "previousSha256": null,
-      "sha256": "472bfbc0aa92b8d47738673f59b97f8fc5a5d8634569904870f91330a50f4ba5",
-      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）"
+      "sha256": "84713617f778c34e289cb60839b176dee71beb2ce0f76f2a519c170627a1a6c8",
+      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）；跨平台（2026-12-02）：两处驱动库加载改用同一平台常量（Windows nvcuda.dll 不变，Linux/安卓 libcuda.so.1），错误文案不变"
     },
     {
       "path": "crates/vision/src/gpu/e2e_tests.rs",

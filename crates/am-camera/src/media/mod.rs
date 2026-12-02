@@ -2,6 +2,7 @@
 pub mod codec;
 pub mod encode;
 pub mod ffmpeg_lib;
+pub mod ffmpeg_names;
 pub mod ffmpeg_sys;
 pub mod h264;
 pub mod hardware;

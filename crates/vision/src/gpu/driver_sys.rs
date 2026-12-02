@@ -6,6 +6,13 @@ use std::sync::Arc;
 pub type CuResult = i32;
 const CUDA_SUCCESS: CuResult = 0;
 
+/// NVIDIA 驱动库文件名：Windows=nvcuda.dll；Linux/安卓=libcuda.so.1。
+const DRIVER_LIBRARY: &str = if cfg!(windows) {
+    "nvcuda.dll"
+} else {
+    "libcuda.so.1"
+};
+
 /// kernel 参数块（cuLaunchKernel 的 void**）。
 pub struct KernelParams {
     slots: Vec<usize>,
@@ -117,7 +124,7 @@ impl DriverApi {
     #[allow(clippy::missing_transmute_annotations)]
     pub fn load() -> Result<Arc<Self>, &'static str> {
         let library =
-            unsafe { libloading::Library::new("nvcuda.dll").map_err(|_| "nvcuda 加载失败")? };
+            unsafe { libloading::Library::new(DRIVER_LIBRARY).map_err(|_| "nvcuda 加载失败")? };
         macro_rules! cast {
             ($name:expr) => {
                 unsafe { std::mem::transmute::<*mut c_void, _>(sym($name)?) }
@@ -126,7 +133,7 @@ impl DriverApi {
         fn sym(name: &[u8]) -> Result<*mut c_void, &'static str> {
             unsafe {
                 // nvcuda 进程内常驻（驱动加载），符号查后库句柄保活。
-                let library = libloading::Library::new("nvcuda.dll").map_err(|_| "nvcuda")?;
+                let library = libloading::Library::new(DRIVER_LIBRARY).map_err(|_| "nvcuda")?;
                 let address = library.get(name).map(|s| *s).map_err(|_| "驱动符号缺失")?;
                 std::mem::forget(library);
                 Ok(address)

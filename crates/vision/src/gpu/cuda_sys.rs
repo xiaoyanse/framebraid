@@ -67,8 +67,15 @@ pub struct CudaApi {
     ) -> CudaResult,
 }
 
+/// cudart 候选文件名：Windows=cudart64_<主版本>.dll；Linux/安卓=libcudart.so.<主版本>。
+const CUDART_NAMES: [&str; 2] = if cfg!(windows) {
+    ["cudart64_13.dll", "cudart64_12.dll"]
+} else {
+    ["libcudart.so.13", "libcudart.so.12"]
+};
+
 impl CudaApi {
-    /// 显式加载 cudart64_*.dll：优先 AM_SDK_CUDA_DIR，其次 ort 运行库目录
+    /// 显式加载 cudart 运行库：优先 AM_SDK_CUDA_DIR，其次 ort 运行库目录
     /// AM_SDK_ORT_DIR（互操作入口由 GPU 版 ORT 同款 CUDA 运行库提供）。
     pub fn load() -> Result<Arc<Self>, &'static str> {
         let candidates: Vec<std::path::PathBuf> = ["AM_SDK_CUDA_DIR", "AM_SDK_ORT_DIR"]
@@ -77,7 +84,7 @@ impl CudaApi {
             .collect();
         let mut last = "未配置 CUDA 运行库目录";
         for dir in &candidates {
-            for name in ["cudart64_13.dll", "cudart64_12.dll"] {
+            for name in CUDART_NAMES {
                 let path = dir.join(name);
                 if !path.is_file() {
                     continue;

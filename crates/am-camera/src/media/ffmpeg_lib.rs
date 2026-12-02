@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 use core::ffi::c_int;
 
+use super::ffmpeg_names::{file_name, major_version, vendor_leaf, COMPONENTS};
 use super::ffmpeg_sys::*;
 
 // 函数指针类型（ABI 依据随包头文件）
@@ -257,15 +258,6 @@ pub struct FfmpegApi {
     pub av_parser_close: AvParserCloseFn,
 }
 
-/// DLL 装载清单：avutil 无依赖先载，其余按依赖顺序。
-const DLLS: [&str; 5] = [
-    "avutil-61.dll",
-    "swresample-7.dll",
-    "swscale-10.dll",
-    "avcodec-63.dll",
-    "avformat-63.dll",
-];
-
 /// 只保留库名、稳定原因、OS码和版本检测值（主版本号，非路径/URL/认证信息），
 /// 不把路径、URL或认证信息带入诊断。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -293,6 +285,10 @@ impl FfmpegLoadError {
             os_code: None,
             version: Some((detected, expected)),
         }
+    }
+    /// 失败组件的平台装载文件名（诊断展示用；未知组件得兜底名）。
+    pub fn file(&self) -> &'static str {
+        file_name(self.component)
     }
     #[cfg(not(windows))]
     fn library(component: &'static str, error: libloading::Error) -> Self {
@@ -366,7 +362,7 @@ fn load_library(
 }
 
 /// DLL 目录探测候选（纯函数，测试复用）：
-/// AM_RT_FFMPEG_DIR → exe 旁 → 向上五级 vendor/ffmpeg/win-x64/bin。
+/// AM_RT_FFMPEG_DIR → exe 旁 → 向上五级 vendor/ffmpeg/<平台叶子>/。
 pub fn probe_dirs(env_value: Option<std::ffi::OsString>, exe: Option<PathBuf>) -> Vec<PathBuf> {
     let mut list = Vec::new();
     if let Some(from_env) = env_value {
@@ -378,13 +374,15 @@ pub fn probe_dirs(env_value: Option<std::ffi::OsString>, exe: Option<PathBuf>) -
                 .map(|p| p.to_path_buf())
                 .unwrap_or_else(|| exe.clone()),
         );
+        let leaf = vendor_leaf();
+        let inner = if cfg!(windows) { "bin" } else { "lib" };
         for ancestor in exe.ancestors().skip(1).take(5) {
             list.push(
                 ancestor
                     .join("vendor")
                     .join("ffmpeg")
-                    .join("win-x64")
-                    .join("bin"),
+                    .join(leaf)
+                    .join(inner),
             );
         }
     }
@@ -397,14 +395,18 @@ impl FfmpegApi {
         Self::load_from_detailed(dir).map_err(|error| error.key)
     }
     pub fn load_from_detailed(dir: &std::path::Path) -> Result<Self, FfmpegLoadError> {
-        // 依赖链一致性：候选目录必须齐全五个 DLL，缺一即失败（防混用系统半套库）。
-        if let Some(missing) = DLLS.iter().find(|dll| !dir.join(dll).is_file()) {
+        // 依赖链一致性：候选目录必须齐全五个装载文件，缺一即失败（防混用系统半套库）。
+        if let Some(missing) = COMPONENTS
+            .iter()
+            .copied()
+            .find(|component| !dir.join(file_name(component)).is_file())
+        {
             return Err(FfmpegLoadError::new("media.ffmpegIncomplete", missing));
         }
         let mut loaded = Vec::new();
-        for dll in DLLS {
-            // SAFETY：仅按登记路径装载动态库；绝对路径使依赖 DLL 同目录解析。
-            let library = load_library(&dir.join(dll), dll)?;
+        for component in COMPONENTS {
+            // SAFETY：仅按登记路径装载动态库；绝对路径使依赖库同目录解析。
+            let library = load_library(&dir.join(file_name(component)), component)?;
             loaded.push(library);
         }
         // SAFETY：符号名 NUL 结尾；库忘记句柄后进程生命周期不卸载，指针长期有效。
@@ -426,36 +428,22 @@ impl FfmpegApi {
                     "ffmpeg",
                 ));
             };
-            // 手工FFI前缀只对冻结主版本有效，不能仅凭DLL文件名相信布局兼容。
-            for (library, symbol, component, major) in [
-                (avutil, b"avutil_version\0".as_slice(), "avutil-61.dll", 61),
-                (
-                    avcodec,
-                    b"avcodec_version\0".as_slice(),
-                    "avcodec-63.dll",
-                    63,
-                ),
-                (
-                    avformat,
-                    b"avformat_version\0".as_slice(),
-                    "avformat-63.dll",
-                    63,
-                ),
-                (
-                    swscale,
-                    b"swscale_version\0".as_slice(),
-                    "swscale-10.dll",
-                    10,
-                ),
-                (
-                    swresample,
-                    b"swresample_version\0".as_slice(),
-                    "swresample-7.dll",
-                    7,
-                ),
+            // 手工FFI前缀只对冻结主版本有效，不能仅凭文件名相信布局兼容。
+            for (library, symbol, component) in [
+                (avutil, b"avutil_version\0".as_slice(), "avutil"),
+                (avcodec, b"avcodec_version\0".as_slice(), "avcodec"),
+                (avformat, b"avformat_version\0".as_slice(), "avformat"),
+                (swscale, b"swscale_version\0".as_slice(), "swscale"),
+                (swresample, b"swresample_version\0".as_slice(), "swresample"),
             ] {
                 let version: AvutilVersionFn = get_fn(library, symbol)?;
                 let detected = version() >> 16;
+                let Some(major) = major_version(component) else {
+                    return Err(FfmpegLoadError::new(
+                        "media.ffmpegLibraryLoadFailed",
+                        "ffmpeg",
+                    ));
+                };
                 if detected != major {
                     // 版本类失败带检测值与期望线（审计 A8）：主版本号非敏感，直接入诊断。
                     return Err(FfmpegLoadError::version_mismatch(
@@ -583,7 +571,10 @@ pub fn api() -> Result<&'static FfmpegApi, &'static str> {
             std::env::var_os("AM_RT_FFMPEG_DIR"),
             std::env::current_exe().ok(),
         );
-        let Some(dir) = candidates.iter().find(|d| d.join(DLLS[0]).is_file()) else {
+        let Some(dir) = candidates
+            .iter()
+            .find(|d| d.join(file_name(COMPONENTS[0])).is_file())
+        else {
             return Err("media.ffmpegDirMissing");
         };
         FfmpegApi::load_from(dir)
@@ -595,6 +586,7 @@ pub fn api() -> Result<&'static FfmpegApi, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::media::ffmpeg_names::vendor_leaf_for;
 
     #[test]
     fn probe_dirs_env_first() {
@@ -603,9 +595,17 @@ mod tests {
         let exe = PathBuf::from("C:/app/bin/app.exe");
         let list = probe_dirs(None, Some(exe));
         assert_eq!(list[0], PathBuf::from("C:/app/bin"));
-        assert!(list
-            .iter()
-            .any(|p| p.ends_with("vendor/ffmpeg/win-x64/bin")));
+        let leaf = vendor_leaf_for(
+            cfg!(windows),
+            cfg!(target_os = "android"),
+            cfg!(target_arch = "aarch64"),
+        );
+        let inner = if cfg!(windows) { "bin" } else { "lib" };
+        assert!(
+            list.iter()
+                .any(|p| p.ends_with(format!("vendor/ffmpeg/{leaf}/{inner}"))),
+            "{list:?}"
+        );
     }
 
     #[test]
@@ -622,24 +622,25 @@ mod tests {
         let tmp =
             std::env::temp_dir().join(format!("am-sdk-ffmpeg-diagnostic-{}", std::process::id()));
         std::fs::create_dir_all(&tmp).unwrap();
-        std::fs::write(tmp.join("avutil-61.dll"), b"fixture").unwrap();
+        std::fs::write(tmp.join(file_name("avutil")), b"fixture").unwrap();
         let error = FfmpegApi::load_from_detailed(&tmp).err().unwrap();
         assert_eq!(error.key, "media.ffmpegIncomplete");
-        assert_eq!(error.component, "swresample-7.dll");
+        assert_eq!(error.component, COMPONENTS[1]);
+        assert_eq!(error.file(), file_name(COMPONENTS[1]));
         assert_eq!(error.os_code, None);
-        std::fs::remove_file(tmp.join("avutil-61.dll")).unwrap();
+        std::fs::remove_file(tmp.join(file_name("avutil"))).unwrap();
         std::fs::remove_dir(tmp).unwrap();
     }
     #[cfg(windows)]
     #[test]
     fn detailed_invalid_image_preserves_native_error_before_mode_restore() {
         let tmp = tempfile::tempdir().unwrap();
-        for name in DLLS {
-            std::fs::write(tmp.path().join(name), b"invalid PE image").unwrap();
+        for component in COMPONENTS {
+            std::fs::write(tmp.path().join(file_name(component)), b"invalid PE image").unwrap();
         }
         let error = FfmpegApi::load_from_detailed(tmp.path()).err().unwrap();
         assert_eq!(error.key, "media.ffmpegLibraryLoadFailed");
-        assert_eq!(error.component, "avutil-61.dll");
+        assert_eq!(error.component, "avutil");
         assert_eq!(error.os_code, Some(193));
     }
 }

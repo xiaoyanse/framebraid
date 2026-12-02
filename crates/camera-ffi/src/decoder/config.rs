@@ -2,6 +2,7 @@ use super::*;
 use am_camera_core::media::{
     codec::{selection::DeviceSelector, visit_access_units},
     ffmpeg_lib::{probe_dirs, FfmpegApi, FfmpegLoadError},
+    ffmpeg_names::file_name,
 };
 use std::path::PathBuf;
 type RuntimeBinding = Mutex<Option<(PathBuf, Arc<FfmpegApi>)>>;
@@ -156,14 +157,8 @@ pub fn runtime(state: &CameraState) -> Result<Arc<FfmpegApi>> {
     };
     let chosen = candidates
         .into_iter()
-        .find(|p| p.join("avutil-61.dll").is_file())
-        .ok_or_else(|| {
-            failure(
-                "media.ffmpegDirMissing",
-                "avutil-61.dll",
-                AM_ERR_SDK_NOT_SUPPORTED,
-            )
-        })?;
+        .find(|p| p.join(file_name("avutil")).is_file())
+        .ok_or_else(|| failure("media.ffmpegDirMissing", "avutil", AM_ERR_SDK_NOT_SUPPORTED))?;
     let chosen = chosen
         .canonicalize()
         .map_err(|_| failure("media.ffmpegDirInvalid", "ffmpeg", AM_ERR_SDK_NOT_SUPPORTED))?;

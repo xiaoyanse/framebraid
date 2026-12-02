@@ -33,11 +33,30 @@ fn library_name() -> &'static str {
         "libonnxruntime.so"
     }
 }
+/// ONNX Runtime vendor 探测叶子目录；与相机核心的 FFmpeg vendor 叶子目录约定一致；
+/// 两个核心 crate 互不依赖，各留一份。macos 仅保留既有字符串，不代表支持 macOS。
 fn vendor_subdir() -> &'static str {
-    if cfg!(windows) {
+    vendor_subdir_for(
+        cfg!(windows),
+        cfg!(target_os = "macos"),
+        cfg!(target_os = "android"),
+        cfg!(target_arch = "aarch64"),
+    )
+}
+const fn vendor_subdir_for(
+    windows: bool,
+    macos: bool,
+    android: bool,
+    aarch64: bool,
+) -> &'static str {
+    if windows {
         "win-x64"
-    } else if cfg!(target_os = "macos") {
+    } else if macos {
         "macos"
+    } else if android {
+        "android-arm64"
+    } else if aarch64 {
+        "linux-arm64"
     } else {
         "linux-x64"
     }
@@ -214,15 +233,27 @@ fn detect_gpu() -> GpuStatus {
     }
 }
 
-/// 驱动存在性：Windows 看 System32\nvcuda.dll，Linux 看 libcuda.so.1。
+/// 驱动存在性：Windows 看 System32\nvcuda.dll，Linux 看 libcuda.so.1
+/// （多架构目录按目标架构取：x86_64 → x86_64-linux-gnu，aarch64 → aarch64-linux-gnu）。
 fn driver_library_present() -> bool {
     if cfg!(windows) {
         std::env::var_os("SystemRoot")
             .map(|root| PathBuf::from(root).join(r"System32\nvcuda.dll").is_file())
             .unwrap_or(false)
     } else if cfg!(target_os = "linux") {
-        Path::new("/usr/lib/x86_64-linux-gnu/libcuda.so.1").is_file()
-            || Path::new("/lib/x86_64-linux-gnu/libcuda.so.1").is_file()
+        let multiarch = if cfg!(target_arch = "aarch64") {
+            "aarch64-linux-gnu"
+        } else {
+            "x86_64-linux-gnu"
+        };
+        Path::new("/usr/lib")
+            .join(multiarch)
+            .join("libcuda.so.1")
+            .is_file()
+            || Path::new("/lib")
+                .join(multiarch)
+                .join("libcuda.so.1")
+                .is_file()
     } else {
         false
     }
@@ -298,6 +329,16 @@ mod tests {
         let _ = probe_gpu();
         let _ = cuda_available();
         let _ = trt_available();
+    }
+
+    #[test]
+    fn vendor_subdir_matches_platform_table() {
+        assert_eq!(vendor_subdir_for(true, false, false, false), "win-x64");
+        assert_eq!(vendor_subdir_for(false, true, false, false), "macos");
+        assert_eq!(vendor_subdir_for(false, true, false, true), "macos");
+        assert_eq!(vendor_subdir_for(false, false, true, true), "android-arm64");
+        assert_eq!(vendor_subdir_for(false, false, false, true), "linux-arm64");
+        assert_eq!(vendor_subdir_for(false, false, false, false), "linux-x64");
     }
 
     // 以下四类覆盖 DEL-15：文件路径 / 目录路径 / exe 相邻 DLL / 缺库。
