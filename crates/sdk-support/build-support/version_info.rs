@@ -254,6 +254,10 @@ pub fn embed(fields: &Fields) -> Result<(), Box<dyn Error>> {
     let on_windows_msvc = cfg!(windows)
         && target_is_windows
         && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
+        // bionic 不回收动态库卸载后遗留的线程局部存储键，反复装卸会耗尽线程键，故链接期固定不卸载。
+        println!("cargo:rustc-link-arg-cdylib=-Wl,-z,nodelete");
+    }
     if !on_windows_msvc {
         // 版本资源是 Windows 专有概念：其余平台无资源可嵌，属正常形态，不告警。
         if target_is_windows {
