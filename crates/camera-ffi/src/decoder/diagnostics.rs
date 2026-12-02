@@ -115,11 +115,15 @@ mod tests {
             os_code: None,
             version: Some((62, 63)),
         };
+        let file = file_name_for("avcodec", target_os());
         let first = detail(error);
-        assert_eq!(first.source, c"camera.ffmpeg.avcodec-63.dll");
+        assert_eq!(
+            std::str::from_utf8(first.source.to_bytes()).unwrap(),
+            format!("camera.ffmpeg.{file}")
+        );
         let message = std::str::from_utf8(first.message.to_bytes()).unwrap();
         assert!(
-            message.contains("avcodec-63.dll reports major 62"),
+            message.contains(&format!("{file} reports major 62")),
             "{message}"
         );
         assert!(message.contains("required 63"), "{message}");

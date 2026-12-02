@@ -402,8 +402,8 @@
     {
       "path": "crates/camera-ffi/src/decoder/diagnostics.rs",
       "previousSha256": "bf0357167256624764c996a72ea3d8c49138b76512b66a14828fce845a41b6a7",
-      "sha256": "21fee91d8a5e125883cbc80a6093adb07b63f4350c13b055711b8304443f3b6d",
-      "reason": "v0.3.2 batch D：ffmpegVersionMismatch 失败详情带检测/期望主版本（审计 A8），动态文本经 sdk-support diagnostics::intern 驻留下发；映射单测锁定检测值/期望线与驻留复用；跨平台（2026-12-02）：详情来源与文案改由组件标识+目标系统参数推出（Windows 文本逐字节保留，含错误码 126/193/127/1114/5 分支与未知组件回退；Linux/安卓平台中性措辞并带 OS error 数值），安卓运行库文件名不带主版本号；跨平台第二批拆分（2026-12-02）：引入路径改经 media::ffmpeg_names；错误码 match 分支去除 #[cfg(windows)] 属性（windows 形参已做平台选择，避免 Linux 构建单分支 match 告警），Windows 文本由逐字节断言用例锁定不变"
+      "sha256": "917a1c7d763d4d9c950b5879fe337adfd8f6a0170b8199e5a2f85a25d22cccd9",
+      "reason": "v0.3.2 batch D：ffmpegVersionMismatch 失败详情带检测/期望主版本（审计 A8），动态文本经 sdk-support diagnostics::intern 驻留下发；映射单测锁定检测值/期望线与驻留复用；跨平台（2026-12-02）：详情来源与文案改由组件标识+目标系统参数推出（Windows 文本逐字节保留，含错误码 126/193/127/1114/5 分支与未知组件回退；Linux/安卓平台中性措辞并带 OS error 数值），安卓运行库文件名不带主版本号；跨平台第二批拆分（2026-12-02）：引入路径改经 media::ffmpeg_names；错误码 match 分支去除 #[cfg(windows)] 属性（windows 形参已做平台选择，避免 Linux 构建单分支 match 告警），Windows 文本由逐字节断言用例锁定不变；跨平台第三批（十四，2026-12-03）：version_mismatch 用例的期望文件名改经 file_name_for(target_os()) 取，非 Windows 平台不再按 Windows 字面量断言；仅测试代码"
     },
     {
       "path": "crates/camera-ffi/src/decoder/gpu_pool.rs",
