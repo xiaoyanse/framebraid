@@ -138,6 +138,8 @@ def main():
     summary = {"pythonCases": result.testsRun, "csharp": [], "actualDll": "not requested"}
     invalid_runtime = output / "missing-runtime"
     if args.dll_dir:
+        if args.runtime_dir is None and not host.SHARED_FRAMES_IMPLEMENTED:
+            parser.error("--runtime-dir is required with --dll-dir on platforms without shared frames")
         if args.runtime_dir:
             with VisionContext(library_path(args.dll_dir.resolve(), "vision"), [args.runtime_dir],
                                host.SHARED_FRAMES_IMPLEMENTED) as vision:
@@ -150,7 +152,9 @@ def main():
                     raise AssertionError("Missing model was accepted")
         for kind, context in [("camera", CameraContext), ("vision", VisionContext)]:
             path = library_path(args.dll_dir.resolve(), kind)
-            with context(path, shared_frames=host.SHARED_FRAMES_IMPLEMENTED) as instance:
+            # 共享帧有实现的平台上这里是「只要共享帧、不带运行库」的初始化；没有实现的平台上不带运行库就初始化不了，改带显式运行库。
+            runtimes = () if host.SHARED_FRAMES_IMPLEMENTED else [args.runtime_dir]
+            with context(path, runtimes, shared_frames=host.SHARED_FRAMES_IMPLEMENTED) as instance:
                 if kind == "camera":
                     try:
                         instance.open_source("not-a-url")
@@ -167,7 +171,8 @@ def main():
             except SdkError as error:
                 assert error.message and error.source, str(error)
                 summary[kind + "InitError"] = str(error)
-        summary["actualDll"] = "shared-only initialization and structured failures passed"
+        summary["actualDll"] = ("shared-only initialization and structured failures passed" if host.SHARED_FRAMES_IMPLEMENTED
+                               else "initialization with explicit runtime and structured failures passed")
     csc = host.resolve_csc(args.csc)
     if csc is None:
         if sys.platform == "win32":
