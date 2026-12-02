@@ -194,7 +194,10 @@ pub unsafe extern "C" fn amc_decoder_create(
         unsafe {
             out.write(std::ptr::null_mut());
         }
-        if !cfg!(all(windows, target_arch = "x86_64")) {
+        if !standalone_decoder_supported(
+            cfg!(all(windows, target_arch = "x86_64")),
+            cfg!(target_os = "linux"),
+        ) {
             return Err(AM_ERR_SDK_NOT_SUPPORTED);
         }
         let _active = domain().active(ctx as usize)?;

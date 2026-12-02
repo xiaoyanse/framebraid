@@ -36,6 +36,46 @@ am_sdk_support::common_exports!(
     amc_object_destroy
 );
 
+// 平台差异收敛为纯函数：能力表与解码器入口守卫共用同一判定，避免两处漂移
+pub(crate) fn standalone_decoder_supported(windows_x64: bool, linux: bool) -> bool {
+    windows_x64 || linux
+}
+
+pub(crate) fn capability_bits_for(windows_x64: bool, linux: bool) -> (u32, u32) {
+    let mut feature_bits = if windows_x64 {
+        (AMC_CAP_DECODE_H264
+            | AMC_CAP_DECODE_H265
+            | AMC_CAP_BSF_ANNEXB
+            | AMC_CAP_ENCODED_H264
+            | AMC_CAP_ENCODED_H265
+            | AMC_CAP_DECODE_MJPEG
+            | AMC_CAP_CAPTURE_ISAPI
+            | AMC_CAP_CAPTURE_CONTINUOUS
+            | AMC_CAP_PUSH
+            | AMC_CAP_PULL
+            | AMC_CAP_REUSE) as u32
+            | AMC_CAP_SCALE as u32
+    } else if linux {
+        (AMC_CAP_DECODE_H264
+            | AMC_CAP_DECODE_H265
+            | AMC_CAP_DECODE_MJPEG
+            | AMC_CAP_CAPTURE_ISAPI
+            | AMC_CAP_CAPTURE_CONTINUOUS
+            | AMC_CAP_PUSH
+            | AMC_CAP_PULL
+            | AMC_CAP_REUSE
+            | AMC_CAP_BSF_ANNEXB) as u32
+            | AMC_CAP_SCALE as u32
+    } else {
+        0
+    };
+    if standalone_decoder_supported(windows_x64, linux) {
+        feature_bits |= AMC_CAP_DECODER_STANDALONE as u32;
+    }
+    let pixel_formats = if windows_x64 || linux { 15 } else { 0 };
+    (feature_bits, pixel_formats)
+}
+
 #[cfg(test)]
 pub(crate) fn open_shared_camera_ctx(params: &amc_init_params_t) -> usize {
     // 并行测试共享进程域的上下文准入上限；名额被占满时等待其它测试释放
@@ -81,24 +121,80 @@ pub unsafe extern "C" fn amc_query_capability(
         let mut budget_cap: amc_capability_t = am_sdk_support::args::read(out, 4)?;
         budget_cap.feature_bits |= AMC_CAP_WORKER_BUDGET as u32;
         am_sdk_support::args::write(out, budget_cap)?;
-        if cfg!(all(windows, target_arch = "x86_64")) {
+        let (feature_bits, pixel_formats) = capability_bits_for(
+            cfg!(all(windows, target_arch = "x86_64")),
+            cfg!(target_os = "linux"),
+        );
+        if feature_bits != 0 || pixel_formats != 0 {
             let mut value: amc_capability_t = am_sdk_support::args::read(out, 4)?;
-            value.feature_bits |= (AMC_CAP_DECODE_H264
-                | AMC_CAP_DECODE_H265
-                | AMC_CAP_DECODER_STANDALONE
-                | AMC_CAP_BSF_ANNEXB
-                | AMC_CAP_ENCODED_H264
-                | AMC_CAP_ENCODED_H265
-                | AMC_CAP_DECODE_MJPEG
-                | AMC_CAP_CAPTURE_ISAPI
-                | AMC_CAP_CAPTURE_CONTINUOUS
-                | AMC_CAP_PUSH
-                | AMC_CAP_PULL
-                | AMC_CAP_REUSE) as u32;
-            value.pixel_formats |= 15;
-            value.feature_bits |= AMC_CAP_SCALE as u32;
+            value.feature_bits |= feature_bits;
+            value.pixel_formats |= pixel_formats;
             am_sdk_support::args::write(out, value)?;
         }
         Ok(())
     })
+}
+
+#[cfg(test)]
+mod capability_tests {
+    use super::*;
+
+    #[test]
+    fn windows_x64_bit_set_matches_previous_literal() {
+        let windows_before = (AMC_CAP_DECODE_H264
+            | AMC_CAP_DECODE_H265
+            | AMC_CAP_DECODER_STANDALONE
+            | AMC_CAP_BSF_ANNEXB
+            | AMC_CAP_ENCODED_H264
+            | AMC_CAP_ENCODED_H265
+            | AMC_CAP_DECODE_MJPEG
+            | AMC_CAP_CAPTURE_ISAPI
+            | AMC_CAP_CAPTURE_CONTINUOUS
+            | AMC_CAP_PUSH
+            | AMC_CAP_PULL
+            | AMC_CAP_REUSE
+            | AMC_CAP_SCALE) as u32;
+        assert_eq!(capability_bits_for(true, false), (windows_before, 15));
+    }
+
+    #[test]
+    fn linux_reports_capture_pipeline_and_standalone_decoder() {
+        let (linux_bits, linux_pixels) = capability_bits_for(false, true);
+        assert_eq!(
+            linux_bits & (AMC_CAP_ENCODED_H264 | AMC_CAP_ENCODED_H265) as u32,
+            0
+        );
+        assert_eq!(
+            linux_bits & (AMC_CAP_BSF_LENGTH_PREFIX | AMC_CAP_SHARED_FRAME_POOL) as u32,
+            0
+        );
+        for bit in [
+            AMC_CAP_DECODE_H264,
+            AMC_CAP_DECODE_H265,
+            AMC_CAP_DECODE_MJPEG,
+            AMC_CAP_CAPTURE_ISAPI,
+            AMC_CAP_CAPTURE_CONTINUOUS,
+            AMC_CAP_PUSH,
+            AMC_CAP_PULL,
+            AMC_CAP_REUSE,
+            AMC_CAP_SCALE,
+            AMC_CAP_DECODER_STANDALONE,
+            AMC_CAP_BSF_ANNEXB,
+        ] {
+            assert_eq!(linux_bits & bit as u32, bit as u32);
+        }
+        assert_eq!(linux_pixels, 15);
+    }
+
+    #[test]
+    fn other_platforms_report_zero_platform_bits() {
+        assert_eq!(capability_bits_for(false, false), (0, 0));
+    }
+
+    #[test]
+    fn standalone_decoder_entry_matches_capability_table() {
+        assert!(standalone_decoder_supported(true, false));
+        assert!(standalone_decoder_supported(false, true));
+        assert!(!standalone_decoder_supported(false, false));
+    }
 }

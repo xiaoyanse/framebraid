@@ -420,8 +420,8 @@
     {
       "path": "crates/camera-ffi/src/decoder/mod.rs",
       "previousSha256": "8de1d164f8a8854c7695e28f23b47fca383eadce8e33afc441209bf0ac88222b",
-      "sha256": "d7c2b73d3875c7e77c05b93fd8888a22f6246a8c33aeaf1ac4b9d2b7810af55d",
-      "reason": "sdk-v08 V8.5: register device_selector_tests module (targeted-Arc D3D11VA e2e gate, test-only; C ABI unchanged; interim state 21ede76d = V8.3 selector pass-through); 2026-12-02 registration: changed on main by 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "f7198f8dea4fbe2d0ffe59ce1b43299416bfe9468c49cab662dcc282a0e8ff40",
+      "reason": "sdk-v08 V8.5: register device_selector_tests module (targeted-Arc D3D11VA e2e gate, test-only; C ABI unchanged; interim state 21ede76d = V8.3 selector pass-through); 2026-12-02 registration: changed on main by 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 跨平台（2026-12-02）：amc_decoder_create entry guard admits Linux via the shared standalone_decoder_supported(windows_x64, linux) check defined beside the capability-bit table (software decoding only, same return codes as Windows; other platforms still AM_ERR_SDK_NOT_SUPPORTED, function body otherwise untouched)"
     },
     {
       "path": "crates/camera-ffi/src/decoder/receive.rs",
@@ -504,8 +504,8 @@
     {
       "path": "crates/camera-ffi/src/lib.rs",
       "previousSha256": "ce27ba45347c7bffd5fd56fdeeb8f7926d5c0af553787fb13d67948dba8f1b82",
-      "sha256": "462becc9b142b4a712a7637c1d1dbd48f54956ed86f0ae3af7500616aba91ca4",
-      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "4225029322b8ef5726bc57eb8272acf05f110b9e69ea0a822a2cf3496ff7e1e7",
+      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 跨平台（2026-12-02）：capability_bits_for(windows_x64, linux) pure platform table with unit tests (Windows x64 bit set bit-for-bit unchanged; Linux reports capture pipeline + standalone decoder + Annex B + scale with pixel formats 15, no encode/length-prefix/shared-pool bits; other platforms 0); amc_query_capability applies the table"
     },
     {
       "path": "crates/camera-ffi/src/probe.rs",

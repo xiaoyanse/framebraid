@@ -246,6 +246,8 @@ AM_API am_status_t amc_query_capability(amc_context_t* ctx, amc_capability_t* ou
 
 `amc_capability_t`（完整定义见附录 §2.1）要点：`feature_bits` 含 `AMC_CAP_ENCODED_H264 | AMC_CAP_ENCODED_H265 | AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265 | AMC_CAP_DECODE_MJPEG | AMC_CAP_DECODER_STANDALONE | AMC_CAP_CAPTURE_ISAPI | AMC_CAP_CAPTURE_CONTINUOUS | AMC_CAP_PUSH | AMC_CAP_PULL | AMC_CAP_REUSE | AMC_CAP_SCALE | AMC_CAP_BSF_ANNEXB | AMC_CAP_BSF_LENGTH_PREFIX | AMC_CAP_SHARED_FRAME_POOL`；`pixel_formats` 为 AM_PF_* 位集（首版集合 §9-O4）；含 max_sources / max_decoders / max_subscribers_per_source / 帧字节预算。能力位=0 不冒充支持（B01：H.265 与连续抓图均显式位）。**封装格式支持范围与能力位对齐（P7）**：Annex B 与长度前缀各占一位独立声明，位=0 即该封装不可用（首版长度前缀位=0，仅 Annex B），请求未开位的封装返回 `camera.codecUnsupported`。**共享帧池三态（SDK-DEC-07）**：`shared_pool_state` 区分 `可用 / 未启用 / 未编入 / 平台不支持` 四值（附录 §1.6 枚举）——能力位只表达「本构建具备该能力」，三态说明当前为何不可用；任一不可用状态下调共享帧池接口按对应错误明确拒绝，不得偷偷退化成其他有损策略。
 
+**按平台的能力位（跨平台交付，2026-12-02 起；兼容新增，Windows x64 位集与数值逐位不变，既有 ABI 不变）**：`amc_query_capability` 按平台如实报告已取证的能力。Windows x64 报全量（位集与像素格式位同既有行为）。Linux（x86_64 与 ARM64）报抓拍管线与独立解码器：`AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265 | AMC_CAP_DECODE_MJPEG | AMC_CAP_CAPTURE_ISAPI | AMC_CAP_CAPTURE_CONTINUOUS | AMC_CAP_PUSH | AMC_CAP_PULL | AMC_CAP_REUSE | AMC_CAP_SCALE | AMC_CAP_DECODER_STANDALONE | AMC_CAP_BSF_ANNEXB`；像素格式位集与 Windows 相同——`AM_PF_RGBA8`/`AM_PF_RGB8`/`AM_PF_BGR8`/`AM_PF_NV12` 四位，数值 15。Linux 不报编码（`AMC_CAP_ENCODED_H264`/`AMC_CAP_ENCODED_H265`）、长度前缀封装（`AMC_CAP_BSF_LENGTH_PREFIX`）与共享帧池（共享帧池未在非 Windows 平台编入，`shared_pool_state` 按三态如实报「平台不支持」）。「优先硬解」（`AM_DHW_PREFER_HW`）在 Linux 上按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（`hw_accelerated` 为 0、后端名 `ffmpeg-cpu`），不以配置值冒充（§2.8）。安卓及其它平台暂只报平台无关的位，待设备证据后另行增补。
+
 ### 2.2 凭据（宿主注入，DLL 不持久化；B04 连接前认证）
 
 凭据注入时机分两种，均明确、无鸡生蛋歧义：
@@ -1555,6 +1557,8 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | O11 | 共享帧池数值与启用配置（SDK-DEC-07） | **本轮设计收口**：[专项合同](dual-sdk-shared-frames.md) §1～5 给出feature_flags、版本1、默认预算、有限等待、发布身份、像素视图桥接及进程退出/屏障回收依据；Windows同会话同用户启用配置覆盖O4四种像素。结构语义已明确，尚无运行证据，不代替O1～O10定稿或整个6.1冻结 |
 
 **候选值定稿口径（P 系列同步条，2026-10-25）**：档案表（§4.2 冻结样本及 SHA）、能力位（附录 §6.1）、常量与错误码数值、资源预算默认值四类候选值在**冻结评审时定稿**；定稿属设计冻结——运行时行为与数值合理性另行经 SDK-G1～G3 运行验收验证，不因数值定稿即宣称运行通过（运行验收另行验证）。
+
+**Linux 上的独立解码器（跨平台交付，2026-12-02；「其他平台产物规则单列」（附录 §5）的平台补充）**：Linux（x86_64 与 ARM64）上 `amc_decoder_create` 入口可用（§2.8），只做软件解码；`AM_DHW_PREFER_HW` 在没有硬件解码器的平台上按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（同 §2.1 按平台的能力位）；返回码与 Windows 同一套（§2.8 提交二分、§7 错误码与脱敏）。编码器、推流与存档入口（§2.12）在 Linux 上仍按各自入口守卫如实返回不支持，待对应运行库与证据齐备后另行评估放开。
 
 ## 10. 能力归属分层（N03）与交付依赖闭包（B15）
 

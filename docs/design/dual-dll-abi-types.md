@@ -1176,6 +1176,7 @@ typedef struct am_stats_s {    /* 输出经 DLL 脱敏；scope 语义见主文�
 - 字符串：全部 UTF-8、NUL 结尾；路径由调用方保证 UTF-8；DLL 不修改调用方缓冲。
 - 回调：函数指针同调用约定；回调内禁同步等待自身句柄关闭（主文件 §5.3 白名单）。
 - 其他平台产物命名（单列为「首版设计、后续平台实施」，不默认宣称编译或运行已通过，不属首版验收）：Linux `libam_camera.so`/`libam_vision.so`、macOS `libam_camera.dylib`/`libam_vision.dylib`；导出符号规则不变。
+- 跨平台交付补充（2026-12-02 决策人定向）：Linux（x86_64 与 ARM64）产物为 `libam_camera.so`/`libam_vision.so`，导出符号名与 Windows 相同，ABI 主/次版本规则不变；各平台实际开放的能力以 `amc_query_capability` 如实报告（主文件 §2.1「按平台的能力位」），未开放的入口按入口守卫返回不支持。安卓与 macOS 的开放范围随设备证据另行增补；实测与未测状态记在交付状态页（`docs/RELEASE_STATUS.md`），不在本附录内维护。
 
 ## 6. 常量与错误码数值候选表（冻结评审定稿；§9-O1/O7/O8 关联）
 
