@@ -5,7 +5,9 @@
 cv2 臂 cv2.imdecode 纯解码；P50/P95 + --baseline 漂移断言。
 判读：退出码 0=过；输入 sha256 不一致或 p50 漂移超限=FAIL。
 用法：python baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin>
-      [--baseline recorded.json] [--output result.json]
+      [--baseline recorded.json] [--record candidate.json] [--output result.json]
+--record 把本轮测量写成当前平台的候选记录（只落本检出的 .local/ 下，带 --record 不做漂移断言）；
+其他平台的记录文件是同目录的 recorded.<平台键>.json，recorded.json 本身是 windows-x64 的记录。
 """
 import argparse
 import ctypes as c
@@ -16,6 +18,7 @@ import platform
 import sys
 import threading
 import time
+from datetime import date
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from statistics import median
@@ -25,6 +28,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "sdk" / "bindings" / "python"))
 import amrt_sdk as a  # noqa: E402
 from library_names import library_path  # noqa: E402
+import baseline_record  # noqa: E402
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 
@@ -126,20 +130,30 @@ def main():
     parser.add_argument("--dll-dir", type=Path, required=True)
     parser.add_argument("--runtime-dir", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, default=None)
+    parser.add_argument("--record", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
+    if args.record is not None and not args.record.resolve().is_relative_to((ROOT / ".local").resolve()):
+        parser.error("--record 必须落在本检出的 .local/ 下")
 
     stage = "fixture"
     try:
         jpegs = {height: fixture_jpeg(height) for height in HEIGHTS}
         digests = {h: hashlib.sha256(j).hexdigest() for h, j in jpegs.items()}
+        key = baseline_record.platform_key()
         baseline = None
+        unrecorded = False
         if args.baseline:
-            baseline = json.loads(args.baseline.read_text(encoding="utf-8"))
-            for height, digest in digests.items():
-                recorded = next(cc for cc in baseline["decode"]["cells"] if cc["height"] == height)
-                assert digest == recorded["jpeg_sha256"], f"{height}p 输入 sha256 漂移"
-            print("[input] fixture sha256 与 recorded.json 一致", flush=True)
+            resolved = baseline_record.resolve(args.baseline, key)
+            if resolved is None:
+                unrecorded = not args.record
+            else:
+                baseline = baseline_record.load(resolved, key)
+                if not args.record:
+                    for height, digest in digests.items():
+                        recorded = next(cc for cc in baseline["decode"]["cells"] if cc["height"] == height)
+                        assert digest == recorded["jpeg_sha256"], f"{height}p 输入 sha256 漂移"
+                    print("[input] fixture sha256 与 recorded.json 一致", flush=True)
 
         stage = "init"
         lib, ctx = init_context(args.dll_dir, args.runtime_dir)
@@ -152,6 +166,8 @@ def main():
             "samples": SAMPLES,
             "cells": [],
         }
+        if unrecorded:
+            result["baseline"] = {"platform": key, "status": "unrecorded"}
         limits = sized(a.am_limits_t)
         checked(lib, lib.amc_get_limits(ctx, c.byref(limits)), "get_limits")
         result["frame_budget_bytes"] = limits.frame_budget_bytes
@@ -169,7 +185,7 @@ def main():
                 cv_stats = cv_arm(jpeg)
                 cell = {"height": height, "jpeg_sha256": digests[height],
                         "sdk": sdk_stats, "cv": cv_stats}
-                if baseline:
+                if baseline and not args.record:
                     recorded = next(cc for cc in baseline["decode"]["cells"] if cc["height"] == height)
                     cell["drift_ms"] = {
                         arm: round((sdk_stats if arm == "sdk" else cv_stats)["p50_ms"] - recorded[f"{arm}_p50_ms"], 3)
@@ -197,6 +213,20 @@ def main():
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
         print(json.dumps(result, ensure_ascii=False))
+        if args.record:
+            cells = [{"height": cell["height"], "jpeg_sha256": cell["jpeg_sha256"],
+                      "sdk_p50_ms": cell["sdk"]["p50_ms"], "sdk_p95_ms": cell["sdk"]["p95_ms"],
+                      "cv_p50_ms": cell["cv"]["p50_ms"], "cv_p95_ms": cell["cv"]["p95_ms"],
+                      "tolerance_pct": 25.0, "abs_floor_ms": 2.0} for cell in result["cells"]]
+            record = {"schema": "framebraid.baselines.v1", "recorded_at": date.today().isoformat(),
+                      "platform": key, "dll": str(args.dll_dir), "runtime": str(args.runtime_dir),
+                      "decode": {"warmup": WARMUP, "samples": SAMPLES, "cells": cells}}
+            args.record.parent.mkdir(parents=True, exist_ok=True)
+            args.record.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+            print(f"[record] 候选记录已写入 {args.record}", flush=True)
+        if unrecorded:
+            print("该平台没有记录基线，本轮只出读数；用 --record 生成候选记录", flush=True)
+            sys.exit(baseline_record.UNRECORDED_EXIT_CODE)
     except Exception as error:
         print(json.dumps({"ok": False, "stage": stage, "error": repr(error)}, ensure_ascii=False))
         sys.exit(1)

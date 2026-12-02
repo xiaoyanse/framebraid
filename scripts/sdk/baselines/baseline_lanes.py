@@ -4,12 +4,15 @@ N 路各自对独立本地 HTTP 替身连续抓图（独立 GET 流），每路�
 拉帧计数；断言 2 路 ≥1.5x、4 路 ≥3.0x 于单路吞吐（比率判据，非绝对 fps）。
 判读：退出码 0=过。
 用法：python baseline_lanes.py --dll-dir <release> --runtime-dir <ffmpeg bin>
-      [--baseline recorded.json] [--output result.json]
+      [--baseline recorded.json] [--record candidate.json] [--output result.json]
+--record 把本轮判据写成当前平台的候选记录（只落本检出的 .local/ 下，带 --record 不做漂移断言）；
+其他平台的记录文件是同目录的 recorded.<平台键>.json，recorded.json 本身是 windows-x64 的记录。
 """
 import argparse
 import ctypes as c
 import importlib.util
 import json
+from datetime import date
 import platform
 import sys
 import threading
@@ -22,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "sdk" / "bindings" / "python"))
 import amrt_sdk as a  # noqa: E402
 from library_names import library_path  # noqa: E402
+import baseline_record  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("capture_fixture", ROOT / "scripts" / "sdk" / "test-camera-capture.py")
 fixture = importlib.util.module_from_spec(spec)
@@ -122,7 +126,7 @@ def run_cell(lib, sources, lanes, thresholds):
     return counts, elapsed
 
 
-def evaluate(results, thresholds):
+def evaluate(results, thresholds, assert_limits=True):
     totals = {}
     per_lane = {}
     for lanes, (counts, elapsed) in results.items():
@@ -130,10 +134,11 @@ def evaluate(results, thresholds):
         per_lane[lanes] = [round(n / elapsed, 1) for n in counts]
     ratio2 = totals[2] / totals[1]
     ratio4 = totals[4] / totals[1]
-    assert ratio2 >= thresholds["ratio2_min"], \
-        f"2 路吞吐比率 {ratio2:.2f} 低于下限 {thresholds['ratio2_min']}"
-    assert ratio4 >= thresholds["ratio4_min"], \
-        f"4 路吞吐比率 {ratio4:.2f} 低于下限 {thresholds['ratio4_min']}"
+    if assert_limits:
+        assert ratio2 >= thresholds["ratio2_min"], \
+            f"2 路吞吐比率 {ratio2:.2f} 低于下限 {thresholds['ratio2_min']}"
+        assert ratio4 >= thresholds["ratio4_min"], \
+            f"4 路吞吐比率 {ratio4:.2f} 低于下限 {thresholds['ratio4_min']}"
     return {
         "window_s": thresholds["window_s"],
         "total_fps": {str(k): round(v, 1) for k, v in totals.items()},
@@ -148,15 +153,24 @@ def main():
     parser.add_argument("--dll-dir", type=Path, required=True)
     parser.add_argument("--runtime-dir", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, default=None)
+    parser.add_argument("--record", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
+    if args.record is not None and not args.record.resolve().is_relative_to((ROOT / ".local").resolve()):
+        parser.error("--record 必须落在本检出的 .local/ 下")
 
     stage = "baseline-load"
     try:
         thresholds = dict(DEFAULTS)
+        key = baseline_record.platform_key()
+        unrecorded = False
         if args.baseline:
-            data = json.loads(args.baseline.read_text(encoding="utf-8"))
-            thresholds.update(data.get("lanes", {}))
+            resolved = baseline_record.resolve(args.baseline, key)
+            if resolved is None:
+                unrecorded = not args.record
+            else:
+                data = baseline_record.load(resolved, key)
+                thresholds.update(data.get("lanes", {}))
         stage = "init"
         lib, ctx = init_context(args.dll_dir, args.runtime_dir)
         servers = []
@@ -176,13 +190,25 @@ def main():
                     counts, elapsed = results[lanes]
                     print(f"[lanes] {lanes}路 total={sum(counts) / elapsed:.1f}fps "
                           f"per_lane={[round(n / elapsed, 1) for n in counts]}", flush=True)
-                row = evaluate(results, thresholds)
+                row = evaluate(results, thresholds, assert_limits=not args.record)
                 result = {"ok": True, "schema": "framebraid.baseline-lanes/1",
                           "os": platform.platform(), "lanes": row}
+                if unrecorded:
+                    result["baseline"] = {"platform": key, "status": "unrecorded"}
                 if args.output:
                     args.output.parent.mkdir(parents=True, exist_ok=True)
                     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
                 print(json.dumps(result, ensure_ascii=False))
+                if args.record:
+                    record = {"schema": "framebraid.baselines.v1", "recorded_at": date.today().isoformat(),
+                              "platform": key, "dll": str(args.dll_dir), "runtime": str(args.runtime_dir),
+                              "lanes": thresholds}
+                    args.record.parent.mkdir(parents=True, exist_ok=True)
+                    args.record.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+                    print(f"[record] 候选记录已写入 {args.record}", flush=True)
+                if unrecorded:
+                    print("该平台没有记录基线，本轮只出读数；用 --record 生成候选记录", flush=True)
+                    sys.exit(baseline_record.UNRECORDED_EXIT_CODE)
             finally:
                 for source in sources:
                     fixture.close_object(lib, source)

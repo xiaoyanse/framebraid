@@ -4,12 +4,15 @@
 P50 偏差/GET 比率/帧比率三判据；--baseline 时判据阈值取自 recorded.json。
 判读：退出码 0=过。
 用法：python baseline_capture_cadence.py --dll-dir <release> --runtime-dir <ffmpeg bin>
-      [--baseline recorded.json] [--output result.json]
+      [--baseline recorded.json] [--record candidate.json] [--output result.json]
+--record 把本轮判据写成当前平台的候选记录（只落本检出的 .local/ 下，带 --record 不做漂移断言）；
+其他平台的记录文件是同目录的 recorded.<平台键>.json，recorded.json 本身是 windows-x64 的记录。
 """
 import argparse
 import ctypes as c
 import importlib.util
 import json
+from datetime import date
 from http.server import ThreadingHTTPServer
 import platform
 import sys
@@ -23,6 +26,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "sdk" / "bindings" / "python"))
 import amrt_sdk as a  # noqa: E402
 from library_names import library_path  # noqa: E402
+import baseline_record  # noqa: E402
 
 spec = importlib.util.spec_from_file_location("capture_fixture", ROOT / "scripts" / "sdk" / "test-camera-capture.py")
 fixture = importlib.util.module_from_spec(spec)
@@ -127,18 +131,19 @@ def wait_closed(lib, obj):
         time.sleep(0.005)
 
 
-def evaluate(target, gets, frames, intervals, thresholds):
+def evaluate(target, gets, frames, intervals, thresholds, assert_limits=True):
     expected = thresholds["window_s"] * 1000.0 / target
     p50 = median(intervals) * 1000
     deviation_pct = abs(p50 - target) / target * 100
     gets_ratio = gets / expected
     frames_ratio = frames / expected
-    assert deviation_pct <= thresholds["p50_deviation_pct_max"], \
-        f"GET 间隔 p50={p50:.1f}ms 偏差 {deviation_pct:.1f}% 超过 {thresholds['p50_deviation_pct_max']}%"
-    assert gets_ratio >= thresholds["gets_ratio_min"], \
-        f"GET 比率 {gets_ratio:.2f} 低于 {thresholds['gets_ratio_min']} (gets={gets} expected~{expected:.0f})"
-    assert frames_ratio >= thresholds["frames_ratio_min"], \
-        f"帧比率 {frames_ratio:.2f} 低于 {thresholds['frames_ratio_min']} (frames={frames})"
+    if assert_limits:
+        assert deviation_pct <= thresholds["p50_deviation_pct_max"], \
+            f"GET 间隔 p50={p50:.1f}ms 偏差 {deviation_pct:.1f}% 超过 {thresholds['p50_deviation_pct_max']}%"
+        assert gets_ratio >= thresholds["gets_ratio_min"], \
+            f"GET 比率 {gets_ratio:.2f} 低于 {thresholds['gets_ratio_min']} (gets={gets} expected~{expected:.0f})"
+        assert frames_ratio >= thresholds["frames_ratio_min"], \
+            f"帧比率 {frames_ratio:.2f} 低于 {thresholds['frames_ratio_min']} (frames={frames})"
     return {
         "target_ms": target,
         "window_s": thresholds["window_s"],
@@ -158,19 +163,30 @@ def main():
     parser.add_argument("--dll-dir", type=Path, required=True)
     parser.add_argument("--runtime-dir", type=Path, required=True)
     parser.add_argument("--baseline", type=Path, default=None)
+    parser.add_argument("--record", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None)
     args = parser.parse_args()
+    if args.record is not None and not args.record.resolve().is_relative_to((ROOT / ".local").resolve()):
+        parser.error("--record 必须落在本检出的 .local/ 下")
 
     stage = "baseline-load"
     try:
         thresholds = dict(DEFAULTS)
+        key = baseline_record.platform_key()
+        unrecorded = False
         if args.baseline:
-            data = json.loads(args.baseline.read_text(encoding="utf-8"))
-            thresholds.update(data.get("cadence", {}))
+            resolved = baseline_record.resolve(args.baseline, key)
+            if resolved is None:
+                unrecorded = not args.record
+            else:
+                data = baseline_record.load(resolved, key)
+                thresholds.update(data.get("cadence", {}))
         stage = "init"
         lib, ctx = init_context(args.dll_dir, args.runtime_dir)
         server = None
         result = {"ok": True, "schema": "framebraid.baseline-cadence/1", "os": platform.platform()}
+        if unrecorded:
+            result["baseline"] = {"platform": key, "status": "unrecorded"}
         try:
             stage = "server"
             server = ThreadingHTTPServer(("127.0.0.1", 0), TimedFixture)
@@ -178,7 +194,7 @@ def main():
             threading.Thread(target=server.serve_forever, daemon=True).start()
             stage = "window"
             target, gets, frames, intervals = run_window(lib, ctx, server.server_address[1], thresholds)
-            row = evaluate(target, gets, frames, intervals, thresholds)
+            row = evaluate(target, gets, frames, intervals, thresholds, assert_limits=not args.record)
             result["cadence"] = row
             print(f"[cadence] target={row['target_ms']}ms p50={row['p50_interval_ms']}ms "
                   f"deviation={row['p50_deviation_pct']}% gets_ratio={row['gets_ratio']} "
@@ -187,6 +203,16 @@ def main():
                 args.output.parent.mkdir(parents=True, exist_ok=True)
                 args.output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
             print(json.dumps(result, ensure_ascii=False))
+            if args.record:
+                record = {"schema": "framebraid.baselines.v1", "recorded_at": date.today().isoformat(),
+                          "platform": key, "dll": str(args.dll_dir), "runtime": str(args.runtime_dir),
+                          "cadence": thresholds}
+                args.record.parent.mkdir(parents=True, exist_ok=True)
+                args.record.write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+                print(f"[record] 候选记录已写入 {args.record}", flush=True)
+            if unrecorded:
+                print("该平台没有记录基线，本轮只出读数；用 --record 生成候选记录", flush=True)
+                sys.exit(baseline_record.UNRECORDED_EXIT_CODE)
         finally:
             if server is not None:
                 server.shutdown()

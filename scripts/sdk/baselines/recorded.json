@@ -1,7 +1,7 @@
 {
   "schema": "framebraid.baselines.v1",
   "recorded_at": "2026-10-30",
-  "platform": "Windows-11-10.0.26300-SP0",
+  "platform": "windows-x64",
   "dll": ".local/build/current/release",
   "runtime": ".local/runtimes/ffmpeg-h2-20261026/install/bin",
   "decode": {
