@@ -58,8 +58,8 @@ def main(args):
         check(camera.amc_decoder_get_info(dec, c.byref(info)))
         assert info.hw_accelerated == 0
         assert info.backend_name_utf8 == (b"ffmpeg-cpu" if software else None)
-        if not host.HARDWARE_DECODE_IMPLEMENTED:
-            # 报告如实给出回退原因（平台不支持硬件解码），不是「还没探测」。
+        if not host.HARDWARE_DECODE_IMPLEMENTED and not args.software:
+            # 报告如实给出回退原因（平台不支持硬件解码），不是「还没探测」；显式软件策略本来就不尝试硬件，报告不带回退原因。
             required = c.c_uint64()
             check(camera.amc_get_decode_hardware_report(c.cast(dec, c.c_void_p), None, 0, c.byref(required)))
             buffer = c.create_string_buffer(required.value)

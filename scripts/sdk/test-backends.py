@@ -13,7 +13,7 @@ t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, size, check = t.a, t.base, t.size, t.check
 from library_names import library_path
-from host_platform import SHARED_FRAMES_IMPLEMENTED
+import host_platform as host
 
 
 def params(directory=None, shared=False):
@@ -59,7 +59,7 @@ def recover(vision, args, bad):
     assert failure.code == error and failure.attempt_seq > 0
     assert failure.failed_at_ms > 0
     init(vision, params(args.runtime_dir), error)
-    if SHARED_FRAMES_IMPLEMENTED:
+    if host.SHARED_FRAMES_IMPLEMENTED:
         # 故障未修复时纯共享帧仍独立可用，但不能用它绕过推理恢复闸门。
         shared = init(vision, params(shared=True))
         # 纯共享帧ctx没有真实provider会话；deps_present是机器级探测，不随ctx归零。
@@ -105,11 +105,11 @@ def recover(vision, args, bad):
 def child(args):
     bad = args.output/args.child
     bad.mkdir(parents=True, exist_ok=True)
-    (bad/"onnxruntime.dll").write_bytes(b"AM-RT invalid runtime test; not executable")
+    (bad/host.onnxruntime_library_name()).write_bytes(b"AM-RT invalid runtime test; not executable")
     vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(vision, "amv_")
     if args.child == "external":
-        runtime = c.CDLL(str((args.runtime_dir/"onnxruntime.dll").resolve()))
+        runtime = c.CDLL(str((args.runtime_dir/host.onnxruntime_library_name()).resolve()))
         init(vision, params(bad), a.AM_ERR_VISION_BACKEND_CONFLICT)
         good = params(args.runtime_dir)
         check(vision.amv_backend_retry(c.byref(good)))

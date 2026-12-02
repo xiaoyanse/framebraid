@@ -28,8 +28,9 @@ DLLS = tuple(ffmpeg_library_name(component, major) for component, major in COMPO
 
 def expected_fragment(case, platform=None):
     names = [ffmpeg_library_name(component, major, platform) for component, major in COMPONENTS]
-    # 文件名形态即平台形态：只有 DLL 形态的运行库才有 Windows 错误码文案。
-    corrupt = "Windows error 193" if names[0].endswith(".dll") else "OS error"
+    # 文件名形态即平台形态：只有 DLL 形态的运行库才有 Windows 错误码文案；
+    # 其它平台的装载失败只在系统给出错误码时才带「OS error」，坏文件在动态装载器那里通常只有文字原因。
+    corrupt = "Windows error 193" if names[0].endswith(".dll") else "FFmpeg shared libraries could not be loaded"
     return {"missing": names[0], "partial": names[1], "corrupt": corrupt,
             "symbols": "exported symbol missing"}[case]
 

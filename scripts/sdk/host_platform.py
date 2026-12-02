@@ -157,3 +157,8 @@ def ffmpeg_library_name(component, major, platform_key=None):
     if key == "linux":
         return "lib{}.so.{}".format(component, major)
     raise RuntimeError("FFmpeg runtime file name unavailable on %r" % (resolved,))
+
+
+def onnxruntime_library_name():
+    """ONNX Runtime 运行库装载名，与 crates/vision/src/backend.rs 同表：Windows onnxruntime.dll；其它平台 libonnxruntime.so。"""
+    return "onnxruntime.dll" if sys.platform == "win32" else "libonnxruntime.so"
