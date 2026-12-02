@@ -438,7 +438,7 @@ cl /nologo /utf-8 /W4 /WX /I "%SDK_ROOT%\include" "%SDK_ROOT%\examples\inference
 cl /nologo /utf-8 /std:c++17 /EHsc /W4 /WX /I "%SDK_ROOT%\include" "%SDK_ROOT%\examples\inference.cpp" /Fe:"%WORK%\inference_cpp.exe" /Fo:"%WORK%\inference_cpp.obj" /link /LIBPATH:"%LIB_DIR%" am_camera.dll.lib am_vision.dll.lib
 ```
 
-Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「Linux 与安卓」一节；`shared_frame.c` 与 `inference.cpp` 是共享帧示例，只在 Windows x64 可运行，其他平台按合同以不支持退出。
+Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「Linux 与安卓」一节；`shared_frame.c` 与 `inference.cpp` 是共享帧示例，只在 Windows x64 可运行，其他平台按合同以不支持退出。安卓上随包的两个库默认带不可卸载标记：`dlclose` 只递减引用计数、不真正卸载，一个进程里装载一次即可，需要彻底重置时重启进程（原因见合同的「模块寿命的平台补充——安卓」）。
 
 这两个示例仅供前述 Identity 模型。实际业务改用 `amv_model_desc_t.load_mode = AM_LOAD_PROFILE`、对应 `profile_id` 和模型路径；输入构造 `am_image_input_t`，选择 JPEG/PNG/像素视图后调用 `amv_infer_image_sync` 或 `_async`。
 
