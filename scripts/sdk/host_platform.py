@@ -1,5 +1,6 @@
-"""宿主平台助手：取与 SDK 单调时钟同基的整数毫秒，检测本进程是否已装载 SDK 动态库，按平台给出初始化特性位；不加载任何 SDK 动态库。"""
+"""宿主平台助手：取与 SDK 单调时钟同基的整数毫秒，检测本进程是否已装载 SDK 动态库，按平台给出初始化特性位，枚举本进程线程名；不加载任何 SDK 动态库。"""
 import ctypes
+import os
 import platform
 import sys
 import time
@@ -43,3 +44,88 @@ def module_loaded(key):
         with open("/proc/self/maps", encoding="utf-8", errors="replace") as maps:
             return any(line.rstrip().endswith(suffix) for line in maps)
     raise RuntimeError("SDK module check unavailable on %r" % (sys.platform,))
+
+
+class _ThreadEntry(ctypes.Structure):
+    _fields_ = [("size", ctypes.c_uint32), ("usage", ctypes.c_uint32), ("tid", ctypes.c_uint32),
+                ("pid", ctypes.c_uint32), ("priority", ctypes.c_int32),
+                ("delta", ctypes.c_int32), ("flags", ctypes.c_uint32)]
+
+
+_thread_kernel = None
+
+
+def _windows_thread_api():
+    global _thread_kernel
+    if _thread_kernel is None:
+        k = ctypes.WinDLL("kernel32", use_last_error=True)
+        for name, args, result in [
+            ("CreateToolhelp32Snapshot", [ctypes.c_uint32, ctypes.c_uint32], ctypes.c_void_p),
+            ("Thread32First", [ctypes.c_void_p, ctypes.POINTER(_ThreadEntry)], ctypes.c_int),
+            ("Thread32Next", [ctypes.c_void_p, ctypes.POINTER(_ThreadEntry)], ctypes.c_int),
+            ("OpenThread", [ctypes.c_uint32, ctypes.c_int, ctypes.c_uint32], ctypes.c_void_p),
+            ("GetThreadDescription", [ctypes.c_void_p, ctypes.POINTER(ctypes.c_void_p)], ctypes.c_int32),
+            ("CloseHandle", [ctypes.c_void_p], ctypes.c_int),
+            ("LocalFree", [ctypes.c_void_p], ctypes.c_void_p),
+        ]:
+            fn = getattr(k, name)
+            fn.argtypes, fn.restype = args, result
+        _thread_kernel = k
+    return _thread_kernel
+
+
+def _windows_thread_names():
+    k = _windows_thread_api()
+    snapshot = k.CreateToolhelp32Snapshot(4, 0)
+    assert snapshot != ctypes.c_void_p(-1).value, ctypes.get_last_error()
+    names = []
+    entry = _ThreadEntry()
+    entry.size = ctypes.sizeof(entry)
+    try:
+        more = k.Thread32First(snapshot, ctypes.byref(entry))
+        while more:
+            if entry.pid == os.getpid():
+                handle = k.OpenThread(0x0800, 0, entry.tid)
+                if not handle and ctypes.get_last_error() == 87:
+                    # 快照之后线程可能已退出；仅跳过这一明确的不存在错误。
+                    more = k.Thread32Next(snapshot, ctypes.byref(entry))
+                    continue
+                assert handle, (entry.tid, ctypes.get_last_error())
+                try:
+                    label = ctypes.c_void_p()
+                    code = k.GetThreadDescription(handle, ctypes.byref(label))
+                    assert code >= 0, (entry.tid, hex(code & 0xffffffff))
+                    try:
+                        names.append(ctypes.wstring_at(label) if label else "")
+                    finally:
+                        k.LocalFree(label)
+                finally:
+                    k.CloseHandle(handle)
+            more = k.Thread32Next(snapshot, ctypes.byref(entry))
+    finally:
+        k.CloseHandle(snapshot)
+    return names
+
+
+def _comm_thread_names(task_dir):
+    # 内核只保留线程名前 15 字符，这里同样截断，让伪 /proc 自测与真实内核读数同形；调用方前缀（短于 15 字符）匹配不受影响。
+    names = []
+    for task in task_dir.iterdir():
+        try:
+            name = (task / "comm").read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            # 线程可能在列出之后、读取之前退出。
+            continue
+        names.append((name[:-1] if name.endswith("\n") else name)[:15])
+    return names
+
+
+def thread_names(proc_root=None):
+    """取本进程线程名清单；proc_root 注入伪 /proc 根目录供解析自测，生产调用不传。"""
+    if proc_root is not None:
+        return _comm_thread_names(Path(proc_root) / "self" / "task")
+    if sys.platform == "win32":
+        return _windows_thread_names()
+    if sys.platform.startswith("linux"):
+        return _comm_thread_names(Path("/proc") / "self" / "task")
+    raise RuntimeError("thread name listing unavailable on %r" % (sys.platform,))

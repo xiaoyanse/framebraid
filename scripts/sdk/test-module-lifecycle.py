@@ -21,6 +21,9 @@ a, base, size, check = t.a, t.base, t.size, t.check
 spec = importlib.util.spec_from_file_location("decoder_test", Path(__file__).with_name("test-decoder.py"))
 decoder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(decoder)
+spec = importlib.util.spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(host)
 from library_names import library_name, library_path
 
 
@@ -70,38 +73,9 @@ def resources(k):
             "sdkWorkers": len(workers(k))}
 
 
-def workers(k):
-    snapshot = k.CreateToolhelp32Snapshot(4, 0)
-    assert snapshot != c.c_void_p(-1).value, c.get_last_error()
-    names = []
-    entry = ThreadEntry()
-    entry.size = c.sizeof(entry)
-    try:
-        more = k.Thread32First(snapshot, c.byref(entry))
-        while more:
-            if entry.pid == os.getpid():
-                handle = k.OpenThread(0x0800, 0, entry.tid)
-                if not handle and c.get_last_error() == 87:
-                    # 快照之后线程可能已退出；仅跳过这一明确的不存在错误。
-                    more = k.Thread32Next(snapshot, c.byref(entry))
-                    continue
-                assert handle, (entry.tid, c.get_last_error())
-                try:
-                    label = c.c_void_p()
-                    code = k.GetThreadDescription(handle, c.byref(label))
-                    assert code >= 0, (entry.tid, hex(code & 0xffffffff))
-                    try:
-                        name = c.wstring_at(label) if label else ""
-                        if name.startswith("am-sdk-infer-"):
-                            names.append(name)
-                    finally:
-                        k.LocalFree(label)
-                finally:
-                    k.CloseHandle(handle)
-            more = k.Thread32Next(snapshot, c.byref(entry))
-    finally:
-        k.CloseHandle(snapshot)
-    return sorted(names)
+def workers(k=None):
+    # k 为既有调用方仍传入的 kernel32 句柄；枚举实现已移至 host_platform，参数保留只为不破坏未改脚本。
+    return sorted(name for name in host.thread_names() if name.startswith("am-sdk-infer-"))
 
 
 def expected_workers(k, count):

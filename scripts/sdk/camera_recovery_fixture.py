@@ -37,36 +37,9 @@ def until(predicate, timeout=10):
         time.sleep(0.01)
 
 
-def media_workers(k):
-    snap = k.CreateToolhelp32Snapshot(4, 0)
-    assert snap != c.c_void_p(-1).value
-    entry = lifecycle.ThreadEntry()
-    entry.size = c.sizeof(entry)
-    names = []
-    try:
-        more = k.Thread32First(snap, c.byref(entry))
-        while more:
-            if entry.pid == __import__("os").getpid():
-                handle = k.OpenThread(0x0800, 0, entry.tid)
-                if not handle and c.get_last_error() == 87:
-                    more = k.Thread32Next(snap, c.byref(entry))
-                    continue
-                assert handle, (entry.tid, c.get_last_error())
-                try:
-                    label = c.c_void_p()
-                    assert k.GetThreadDescription(handle, c.byref(label)) >= 0
-                    try:
-                        name = c.wstring_at(label) if label else ""
-                        if name.startswith("amc-"):
-                            names.append(name)
-                    finally:
-                        k.LocalFree(label)
-                finally:
-                    k.CloseHandle(handle)
-            more = k.Thread32Next(snap, c.byref(entry))
-    finally:
-        k.CloseHandle(snap)
-    return sorted(names)
+def media_workers(k=None):
+    # k 为既有调用方仍传入的 kernel32 句柄；枚举实现已移至 host_platform，参数保留只为不破坏未改脚本。
+    return sorted(name for name in host.thread_names() if name.startswith("amc-"))
 
 
 def resources(k):

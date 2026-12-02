@@ -9,7 +9,7 @@ import threading
 import time
 
 sys.dont_write_bytecode = True
-from camera_recovery_fixture import module, media_workers, lifecycle, until, Stream, Session
+from camera_recovery_fixture import module, media_workers, until, Stream, Session
 from local_paths import local_path
 t = module("test-camera-capture.py")
 tables = module("test-capture-tables.py")
@@ -54,7 +54,7 @@ def raw_case(lib, port, baseline):
         check(code); assert first
         assert Gate.entered.wait(2)
         live = stats(lib,ctx)
-        os_names = media_workers(lifecycle.windows())
+        os_names = media_workers()
         assert "amc-capture" in os_names
         if baseline:
             assert live==dict(active=0,peak=0)
@@ -214,12 +214,12 @@ def rtsp_case(lib,args):
                 try:
                     until(lambda: session.counts[0]>0 and session.counts[1]>0)
                     live=stats(lib,ctx)
-                    names=media_workers(lifecycle.windows())
+                    names=media_workers()
                     assert live["active"]==5 and live["peak"]==5,(live,names)
                     assert len(names)==5,names
                     check(lib.amc_set_worker_budget(ctx,4),a.AM_ERR_SDK_RESOURCE_EXHAUSTED)
                 finally: session.close()
-                until(lambda: not media_workers(lifecycle.windows()))
+                until(lambda: not media_workers())
                 assert stats(lib,ctx)==dict(active=0,peak=5)
                 rows.append(dict(live=live,os_names=names,after=stats(lib,ctx)))
             check(lib.amc_set_worker_budget(ctx,4))
@@ -236,7 +236,7 @@ def rtsp_case(lib,args):
                 refused=dict(stage="callback registration",synchronous_resource_error=True)
             finally:
                 if limited: limited.close()
-            until(lambda:not media_workers(lifecycle.windows()))
+            until(lambda:not media_workers())
             assert stats(lib,ctx)==dict(active=0,peak=5)
         return dict(cycles=rows,limited=refused,quota_refusal_drained=True,owned_services_exited=True)
     finally: t.shared.close(lib,ctx,True)
@@ -266,7 +266,7 @@ def main(args):
             result["probe"]=probe_case(lib,server.server_address[1])
             result["closing"]=closing_case(lib,server.server_address[1])
             if args.rtsp_runtime_dir: result["rtsp"]=rtsp_case(lib,args)
-        until(lambda:not media_workers(lifecycle.windows()))
+        until(lambda:not media_workers())
         result["dll_sha256"]=hashlib.sha256(dll.read_bytes()).hexdigest()
         (out/"result.json").write_bytes((json.dumps(result,indent=2)+"\n").encode())
         print(json.dumps(result))
