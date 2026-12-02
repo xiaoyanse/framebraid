@@ -197,6 +197,7 @@ pub unsafe extern "C" fn amc_decoder_create(
         if !standalone_decoder_supported(
             cfg!(all(windows, target_arch = "x86_64")),
             cfg!(target_os = "linux"),
+            cfg!(target_os = "android"),
         ) {
             return Err(AM_ERR_SDK_NOT_SUPPORTED);
         }

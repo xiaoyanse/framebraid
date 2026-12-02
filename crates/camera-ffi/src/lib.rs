@@ -37,11 +37,11 @@ am_sdk_support::common_exports!(
 );
 
 // 平台差异收敛为纯函数：能力表与解码器入口守卫共用同一判定，避免两处漂移
-pub(crate) fn standalone_decoder_supported(windows_x64: bool, linux: bool) -> bool {
-    windows_x64 || linux
+pub(crate) fn standalone_decoder_supported(windows_x64: bool, linux: bool, android: bool) -> bool {
+    windows_x64 || linux || android
 }
 
-pub(crate) fn capability_bits_for(windows_x64: bool, linux: bool) -> (u32, u32) {
+pub(crate) fn capability_bits_for(windows_x64: bool, linux: bool, android: bool) -> (u32, u32) {
     let mut feature_bits = if windows_x64 {
         (AMC_CAP_DECODE_H264
             | AMC_CAP_DECODE_H265
@@ -66,13 +66,19 @@ pub(crate) fn capability_bits_for(windows_x64: bool, linux: bool) -> (u32, u32) 
             | AMC_CAP_REUSE
             | AMC_CAP_BSF_ANNEXB) as u32
             | AMC_CAP_SCALE as u32
+    } else if android {
+        (AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265) as u32 | AMC_CAP_SCALE as u32
     } else {
         0
     };
-    if standalone_decoder_supported(windows_x64, linux) {
+    if standalone_decoder_supported(windows_x64, linux, android) {
         feature_bits |= AMC_CAP_DECODER_STANDALONE as u32;
     }
-    let pixel_formats = if windows_x64 || linux { 15 } else { 0 };
+    let pixel_formats = if windows_x64 || linux || android {
+        15
+    } else {
+        0
+    };
     (feature_bits, pixel_formats)
 }
 
@@ -124,6 +130,7 @@ pub unsafe extern "C" fn amc_query_capability(
         let (feature_bits, pixel_formats) = capability_bits_for(
             cfg!(all(windows, target_arch = "x86_64")),
             cfg!(target_os = "linux"),
+            cfg!(target_os = "android"),
         );
         if feature_bits != 0 || pixel_formats != 0 {
             let mut value: amc_capability_t = am_sdk_support::args::read(out, 4)?;
@@ -154,12 +161,15 @@ mod capability_tests {
             | AMC_CAP_PULL
             | AMC_CAP_REUSE
             | AMC_CAP_SCALE) as u32;
-        assert_eq!(capability_bits_for(true, false), (windows_before, 15));
+        assert_eq!(
+            capability_bits_for(true, false, false),
+            (windows_before, 15)
+        );
     }
 
     #[test]
     fn linux_reports_capture_pipeline_and_standalone_decoder() {
-        let (linux_bits, linux_pixels) = capability_bits_for(false, true);
+        let (linux_bits, linux_pixels) = capability_bits_for(false, true, false);
         assert_eq!(
             linux_bits & (AMC_CAP_ENCODED_H264 | AMC_CAP_ENCODED_H265) as u32,
             0
@@ -188,13 +198,63 @@ mod capability_tests {
 
     #[test]
     fn other_platforms_report_zero_platform_bits() {
-        assert_eq!(capability_bits_for(false, false), (0, 0));
+        assert_eq!(capability_bits_for(false, false, false), (0, 0));
     }
 
     #[test]
     fn standalone_decoder_entry_matches_capability_table() {
-        assert!(standalone_decoder_supported(true, false));
-        assert!(standalone_decoder_supported(false, true));
-        assert!(!standalone_decoder_supported(false, false));
+        assert!(standalone_decoder_supported(true, false, false));
+        assert!(standalone_decoder_supported(false, true, false));
+        assert!(standalone_decoder_supported(false, false, true));
+        assert!(!standalone_decoder_supported(false, false, false));
+    }
+
+    #[test]
+    fn android_reports_standalone_decoder_and_scale() {
+        let android_expected = (AMC_CAP_DECODE_H264
+            | AMC_CAP_DECODE_H265
+            | AMC_CAP_SCALE
+            | AMC_CAP_DECODER_STANDALONE) as u32;
+        let (android_bits, android_pixels) = capability_bits_for(false, false, true);
+        assert_eq!(android_bits, android_expected);
+        assert_eq!(android_pixels, 15);
+        let (linux_bits, _) = capability_bits_for(false, true, false);
+        assert_eq!(android_bits & linux_bits, android_bits);
+        for bit in [
+            AMC_CAP_DECODE_MJPEG,
+            AMC_CAP_CAPTURE_ISAPI,
+            AMC_CAP_CAPTURE_CONTINUOUS,
+            AMC_CAP_PUSH,
+            AMC_CAP_PULL,
+            AMC_CAP_REUSE,
+            AMC_CAP_BSF_ANNEXB,
+            AMC_CAP_ENCODED_H264,
+            AMC_CAP_ENCODED_H265,
+            AMC_CAP_BSF_LENGTH_PREFIX,
+            AMC_CAP_SHARED_FRAME_POOL,
+        ] {
+            assert_eq!(android_bits & bit as u32, 0);
+        }
+    }
+
+    #[test]
+    fn query_capability_real_path_matches_platform_table() {
+        let params = amc_init_params_t {
+            abi_version: AM_ABI_VERSION,
+            ..Default::default()
+        };
+        let ctx = open_shared_camera_ctx(&params);
+        let mut caps = amc_capability_t::default();
+        assert_eq!(unsafe { amc_query_capability(ctx as _, &mut caps) }, 0);
+        let (feature_bits, pixel_formats) = capability_bits_for(
+            cfg!(all(windows, target_arch = "x86_64")),
+            cfg!(target_os = "linux"),
+            cfg!(target_os = "android"),
+        );
+        assert_eq!(
+            caps.feature_bits & !(AMC_CAP_WORKER_BUDGET as u32),
+            feature_bits
+        );
+        assert_eq!(caps.pixel_formats, pixel_formats);
     }
 }
