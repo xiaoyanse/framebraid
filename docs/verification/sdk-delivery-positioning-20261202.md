@@ -57,7 +57,7 @@
 - 历史记录不改写：CHANGELOG 定版段、`sdk/RELEASE-NOTES.md`、`docs/RELEASE_STATUS.md` 各版快照、`docs/ROADMAP-PLAN.md` 里的旧口径属当时记录，保留原文。
 - `docs/design/dual-dll-sdk.md` 边界 1「AM-RT 静态链接同源 Rust 核心」是首版设计的来源描述，未改；交付定位以边界 2 为准。
 - 接入说明里逐条的「Rust 调用方 / Rust 高级调用」技术注记未逐条改写，由导语统一标为参考资料。
-- 命名定案落地前的名称查重未做；DLL 统一版之前公开文档的产品名与文件名保持现状。
+- 命名定案落地前的名称查重未做（同日稍后完成，AM-Vision 原样不可启用，见[查重记录](sdk-name-collision-20261202.md)）；DLL 统一版之前公开文档的产品名与文件名保持现状。
 - 范围外旧债，只记录：`sdk/README.md` 构建示例仍写旧的仓外输出目录（现行为仓内 `.local/build/current`）；`docs/README.md` 接口参考段的 ABI 现状描述停在 1.6/1.7。
 
 ## 证据位置
