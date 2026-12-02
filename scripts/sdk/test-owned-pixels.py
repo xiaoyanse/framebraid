@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 from safe_sdk import CameraContext, VisionContext, RgbBuffer, OwnedPixels, Frame, sized
 import amrt_sdk as a
+from library_names import library_path
 from local_paths import local_path
 
 
@@ -110,8 +111,8 @@ def real_checks(args):
     association.pts = association.captured_at_ms = association.received_at_ms = -(1 << 63)
     prep = sized(a.am_raw_preprocess_t)
     prep.resize, prep.target_w, prep.target_h = a.AM_RESIZE_STRETCH, 2, 2
-    with CameraContext(args.dll_dir/'am_camera.dll', shared_frames=True) as camera, \
-         VisionContext(args.dll_dir/'am_vision.dll', [args.runtime_dir], True) as vision, \
+    with CameraContext(library_path(args.dll_dir, 'camera'), shared_frames=True) as camera, \
+         VisionContext(library_path(args.dll_dir, 'vision'), [args.runtime_dir], True) as vision, \
          vision.load_model(args.model) as first, vision.load_model(args.model) as second:
         with RgbBuffer(2, 2, bytes([17]*12), association) as buffer:
             pixels = buffer.pixels()

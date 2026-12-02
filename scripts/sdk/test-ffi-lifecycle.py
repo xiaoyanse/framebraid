@@ -10,14 +10,15 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dll-dir", type=Path, required=True)
     args = parser.parse_args()
-    camera = c.CDLL(str((args.dll_dir / "am_camera.dll").resolve()))
-    vision = c.CDLL(str((args.dll_dir / "am_vision.dll").resolve()))
+    camera = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     missing_camera = a.bind(camera, "amc_")
     missing_vision = a.bind(vision, "amv_")
     layouts = json.loads((SDK / "abi/layout-win-x64.json").read_text())

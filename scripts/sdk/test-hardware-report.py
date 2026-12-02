@@ -2,7 +2,6 @@
 import argparse
 import ctypes as c
 import json
-import os
 from pathlib import Path
 import sys
 import threading
@@ -11,6 +10,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import add_dll_directory, library_path
 CONTRACT = json.loads((ROOT / "sdk/abi/decode-hardware-report-v1.schema.json").read_text(encoding="utf-8"))
 
 
@@ -59,8 +59,8 @@ def snapshot(lib, owner):
 
 
 def main(args):
-    directory = os.add_dll_directory(str(Path(args.dll_dir).resolve()))
-    lib = c.CDLL(str(Path(args.dll_dir).resolve() / "am_camera.dll"))
+    directory = add_dll_directory(str(Path(args.dll_dir).resolve()))
+    lib = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
     assert not a.bind(lib, "amc_", require_all=True)
     assert lib.amc_get_abi_version() == 0x10001
     paths = (c.c_char_p * 1)(str(Path(args.runtime_dir).resolve()).encode())

@@ -19,6 +19,7 @@ spec = importlib.util.spec_from_file_location("probe_test", Path(__file__).with_
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, h = t.a, t.h
+from library_names import library_path
 
 
 def main(args):
@@ -28,7 +29,7 @@ def main(args):
               "tiny_status": "pending", "fresh_default_context_status": "ok",
               "scope": "probe SDK buffers; native FFmpeg/network memory is separate"}
     (work / "target-card.json").write_text(json.dumps(target, indent=2), encoding="utf-8")
-    dll = args.dll_dir.resolve() / "am_camera.dll"
+    dll = library_path(args.dll_dir.resolve(), "camera")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amc_")
     params = h.sized(a.amc_init_params_t)

@@ -42,14 +42,16 @@ def smoke(old, dll_dir, runtime_dir, model_path):
     sys.path.insert(0, old)
     import amrt_sdk as a
     from safe_sdk import CameraContext, RgbBuffer, VisionContext, sized
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk/bindings/python"))
+    from library_names import library_path
 
     dll_dir = Path(dll_dir)
-    with CameraContext(dll_dir / "am_camera.dll"):
+    with CameraContext(library_path(dll_dir, "camera")):
         pass
     preprocess = sized(a.am_raw_preprocess_t)
     preprocess.target_w = preprocess.target_h = 2
     preprocess.resize = a.AM_RESIZE_STRETCH
-    with VisionContext(dll_dir / "am_vision.dll", [runtime_dir]) as vision:
+    with VisionContext(library_path(dll_dir, "vision"), [runtime_dir]) as vision:
         with vision.load_model(model_path) as model, RgbBuffer(2, 2, bytes([1, 2, 3] * 4)) as rgb:
             rid, result = rgb.pixels().infer(model, preprocess=preprocess)
             with result:

@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import library_name
 
 
 def invoke(command, env=None):
@@ -93,8 +94,8 @@ def main():
         if not compiler:
             raise RuntimeError("MSVC environment did not expose cl.exe")
         for suffix, extension, flags, libraries in [
-                ("c", "c", [], ["am_vision.dll.lib"]),
-                ("cpp", "cpp", ["/std:c++17", "/EHsc"], ["am_camera.dll.lib", "am_vision.dll.lib"])]:
+                ("c", "c", [], [library_name("vision", "windows") + ".lib"]),
+                ("cpp", "cpp", ["/std:c++17", "/EHsc"], [library_name("camera", "windows") + ".lib", library_name("vision", "windows") + ".lib"])]:
             executable = output / ("inference_"+suffix+".exe")
             invoke([compiler, "/nologo", "/utf-8", "/W4", "/WX", *flags, "/I"+str(SDK/"include"),
                     str(SDK/("examples/inference."+extension)), "/Fe:"+str(executable),

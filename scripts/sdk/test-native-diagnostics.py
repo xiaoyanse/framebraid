@@ -2,7 +2,6 @@
 import argparse
 import ctypes as c
 import json
-import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import add_dll_directory, library_path
 
 DLLS = ("avutil-61.dll", "swresample-7.dll", "swscale-10.dll", "avcodec-63.dll", "avformat-63.dll")
 
@@ -62,8 +62,8 @@ def child(args):
                 shutil.copyfile(fixture, runtime / name)
         elif args.case == "valid":
             runtime = Path(args.runtime_dir).resolve()
-        directory = os.add_dll_directory(str(Path(args.dll_dir).resolve()))
-        lib = c.CDLL(str(Path(args.dll_dir).resolve() / "am_camera.dll"))
+        directory = add_dll_directory(str(Path(args.dll_dir).resolve()))
+        lib = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
         a.bind(lib, "amc_")
         params = sized(a.amc_init_params_t)
         params.abi_version = a.AM_ABI_VERSION

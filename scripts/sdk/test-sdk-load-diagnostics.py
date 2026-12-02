@@ -16,13 +16,14 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
 from safe_sdk import SdkError, VisionContext, CameraContext, copied_error, sized
 from load_diagnostics import SdkLoadError, load_library
 
 
 class LoaderTests(unittest.TestCase):
     def test_missing_exports_are_rejected_before_initialization(self):
-        path = Path("incompatible/am_vision.dll").resolve()
+        path = library_path("incompatible", "vision").resolve()
         with patch("safe_sdk.load_library", return_value=SimpleNamespace()):
             with self.assertRaisesRegex(RuntimeError, "deploy matching SDK and bindings") as caught:
                 VisionContext(path, shared_frames=True)
@@ -34,7 +35,7 @@ class LoaderTests(unittest.TestCase):
     def test_missing_file_preserves_system_exception(self):
         with tempfile.TemporaryDirectory() as folder:
             with self.assertRaises(SdkLoadError) as caught:
-                load_library(Path(folder) / "am_vision.dll")
+                load_library(library_path(folder, "vision"))
             self.assertIn("SDK file is missing", str(caught.exception))
             self.assertIsInstance(caught.exception.__cause__, OSError)
             self.assertIn("process", str(caught.exception))
@@ -134,7 +135,7 @@ def main():
     invalid_runtime = output / "missing-runtime"
     if args.dll_dir:
         if args.runtime_dir:
-            with VisionContext(args.dll_dir.resolve() / "am_vision.dll", [args.runtime_dir], True) as vision:
+            with VisionContext(library_path(args.dll_dir.resolve(), "vision"), [args.runtime_dir], True) as vision:
                 try:
                     vision.load_model(output / "does-not-exist.onnx")
                 except SdkError as error:
@@ -143,7 +144,7 @@ def main():
                 else:
                     raise AssertionError("Missing model was accepted")
         for kind, context in [("camera", CameraContext), ("vision", VisionContext)]:
-            path = args.dll_dir.resolve() / ("am_" + kind + ".dll")
+            path = library_path(args.dll_dir.resolve(), kind)
             with context(path, shared_frames=True) as instance:
                 if kind == "camera":
                     try:

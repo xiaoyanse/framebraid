@@ -10,6 +10,7 @@ sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "sdk/bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
 
 
 def check(code, expected=0):
@@ -74,7 +75,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dll-dir", type=Path, required=True)
     args = parser.parse_args()
-    dll = args.dll_dir.resolve() / "am_camera.dll"
+    dll = library_path(args.dll_dir.resolve(), "camera")
     lib = c.CDLL(str(dll))
     a.bind(lib, "amc_", require_all=True)
     rows = [run(lib, budget) for budget in (15, 47, 48)]

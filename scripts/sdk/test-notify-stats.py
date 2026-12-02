@@ -14,6 +14,7 @@ spec = importlib.util.spec_from_file_location("tensor_test", Path(__file__).with
 t = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(t)
 a, base, size, check = t.a, t.base, t.size, t.check
+from library_names import library_path
 
 
 def submit(vision, model):
@@ -173,7 +174,7 @@ if __name__ == "__main__":
     parser.add_argument("--runtime-dir", type=Path, required=True)
     parser.add_argument("--sample-dir", type=Path, required=True)
     args = parser.parse_args()
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     missing = a.bind(vision, "amv_")
     ctx = base.initialize(vision, args.runtime_dir)
     model = t.load(vision, ctx, args.sample_dir/"image.onnx")

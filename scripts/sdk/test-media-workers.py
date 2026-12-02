@@ -14,6 +14,7 @@ from local_paths import local_path
 t = module("test-camera-capture.py")
 tables = module("test-capture-tables.py")
 a, check, size = t.a, t.check, t.size
+from library_names import library_path
 
 
 class Gate(t.Fixture):
@@ -246,7 +247,7 @@ def main(args):
     target=dict(metric="MET-2 M-OBS/M-RECOVER",worker_limit=1,independent_contexts=2,
                 baseline=args.observe_baseline,timing="actual worker blocked at Digest fixture before HTTP result")
     (out/"target-card.json").write_bytes((json.dumps(target,indent=2)+"\n").encode())
-    dll=args.dll_dir.resolve()/"am_camera.dll"; lib=c.CDLL(str(dll))
+    dll=library_path(args.dll_dir.resolve(), "camera"); lib=c.CDLL(str(dll))
     missing=a.bind(lib,"amc_",require_all=not args.observe_baseline)
     if args.observe_baseline: assert set(missing)=={"amc_get_worker_budget","amc_set_worker_budget"}
     else:
