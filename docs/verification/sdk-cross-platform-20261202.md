@@ -201,6 +201,25 @@ FFmpeg 运行库按平台文件名（`libavutil.so.61` 等）直接装载，不�
 
 **装载卸载循环中止**：此前同一循环（当时视觉初始化因平板缺配套依赖早退，ONNX Runtime 没有真正装载）20 轮全部通过；补上配套库后第 20 轮中止。触发条件是每轮装载 ONNX Runtime 及其配套库；安卓 bionic 的线程键数量上限很小，卸载不归还。Linux（glibc）上同性质的 400 轮并发装载关闭是通过的，但线程键是否同样在漏、只是上限更大，要实测。取证进行中，定性与合同落点随后补记。
 
+### 官方示例在 Linux 与安卓上的编译与运行（`b2e1ccc`）
+
+`lifecycle.c` 此前在哪个平台都跑不通：在 Linux 与安卓上它断言共享帧特性初始化成功，而这两个平台按合同返回不支持码（6）；在 Windows x64 上它最后一条断言要求初始化错误消息整串等于状态名，而消息早已附带详情文本——用改动前的源码在 Windows 上重建，失败在这一行（断言中止），属示例的既有缺陷。`shared_frame.c` 与 `inference.cpp` 同样无条件请求共享帧。
+
+改法只动示例与说明，不动 SDK：三个共享帧示例在初始化返回不支持时打印一行说明并以 3 退出；`lifecycle.c` 接受可选的 ONNX Runtime 目录——不带参数仍是仅共享帧路径（Windows x64 行为不变），带目录时不带共享帧标志跑完整生命周期检查，参数多于一个以 2 退出并打印用法；abi 不支持用例改为断言消息非空并打印（Windows 报状态名，Linux 报带取值范围的说明文字）。示例说明新增「Linux 与安卓」一节（gcc/g++ 与 NDK clang 的编译命令、rpath 与 `-static-libstdc++` 的原因、四个平台的退出码表），接入说明加一句指向。
+
+编译与链接上查到两处安卓特有的事，已写进说明：安卓可执行文件默认只在系统目录找共享库，不带 rpath 链接出来的程序在设备上报 `CANNOT LINK EXECUTABLE`（实测退出码 1）——链接时用 `-Wl,-rpath` 写入设备上两个 `.so` 的部署目录即可，不必装进系统目录；NDK 的 clang++ 默认要求 `libc++_shared.so`，示例加 `-static-libstdc++` 静态链入，去掉这份运行期依赖。
+
+| 用例 | Windows x64 | Linux x86_64 容器 | Linux ARM64 真机 | 安卓 RK3588 平板 |
+| --- | --- | --- | --- | --- |
+| `lifecycle`（不带参数） | 0 | 3 | 3 | 3 |
+| `lifecycle <运行库目录>` | 0 | 0 | 0 | 0 |
+| `lifecycle a b` | 2 | 2 | 2 | 2 |
+| `shared_frame` | 0 | 3 | 3 | 3 |
+| `inference_cpp <运行库目录> <模型>` | 0 | 3 | 3 | 3 |
+| `inference.c`、`lifecycle.cpp` | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+
+七条用例在合入前的同一份终态上四个平台各跑一遍，编译全部通过，告警口径与 Windows 相同：Windows x64 用 MSVC `/W4 /WX`，动态库是主干 `fc2e78f` 的构建；Linux x86_64 容器 gcc/g++ 12.2；Linux ARM64 真机 gcc/g++ 11.4.0；安卓用 NDK r27 的 `aarch64-linux-android30-clang`，两个 `.so` 与运行库就是上面安卓交付形态读数用的那一批。带运行库目录的 `lifecycle` 与两个不涉共享帧的示例在四个平台都通过；三个共享帧用例只在 Windows x64 通过，其余平台按合同以 3 退出并带说明。合入后的主干静态十门 0。本节只覆盖 C 与 C++ 示例，C# 与 Python 示例不在内。读数：`.local/tests/b5a-examples/`（`win`、`container`、`arm64`、`android` 与复核目录 `pm-verify`）。
+
 ## 功能探路读数（探针，未入库构建）
 
 以下读数采于第一批源码的工作区构建，运行库文件名尚未按平台取值（FFmpeg 目录以 Windows 风格文件名的软链提供），属探路性质，不替代第 3 组的正式验证。
@@ -213,7 +232,7 @@ FFmpeg 运行库按平台文件名（`libavutil.so.61` 等）直接装载，不�
 
 ONNX Runtime 的来源：Linux aarch64 取自官方 PyPI wheel 的 1.24.1；安卓取自 Maven Central 的官方包 `onnxruntime-android-1.24.1.aar`（公布的 SHA-1 与下载件一致）。
 
-官方 C 生命周期示例 `sdk/examples/lifecycle.c` 两个新平台都能编译，但按现状跑不通，原因在示例而不在库：它请求了共享帧，而新平台按合同对这一请求返回不支持码（6）；另外它断言初始化错误消息整串等于状态名，而消息早已附带详情文本——这条断言在 Windows 上对重建的 DLL 同样失败，属既有缺陷。两项登记在任务清单第 4 组。
+官方 C 生命周期示例 `sdk/examples/lifecycle.c` 两个新平台都能编译，但按现状跑不通，原因在示例而不在库：它请求了共享帧，而新平台按合同对这一请求返回不支持码（6）；另外它断言初始化错误消息整串等于状态名，而消息早已附带详情文本——这条断言在 Windows 上对重建的 DLL 同样失败，属既有缺陷。两项登记在任务清单第 4 组，已在 `b2e1ccc` 修掉，见「第四批（续）」的官方示例一节。
 
 ## 未验与边界
 
@@ -225,7 +244,7 @@ ONNX Runtime 的来源：Linux aarch64 取自官方 PyPI wheel 的 1.24.1；安�
 - Linux x86_64 只有容器，没有真机；显卡路径无设备可验。
 - Jetson 的 CUDA 推理与硬解、RK3588 的 NPU 推理不在本包。
 - 本机没有 OpenSpec 命令行工具，立项文件未经 `openspec validate` 校验。
-- 合同文档的「平台」一节、官方 C 生命周期示例的两条断言、Linux 与安卓的打包，仍在任务清单第 4 组。
+- 合同文档的「平台」一节、Linux 与安卓的打包，仍在任务清单第 4 组（官方 C 生命周期示例的两条断言已修，见「第四批（续）」）。
 
 ## 文档核对
 
@@ -235,8 +254,10 @@ ONNX Runtime 的来源：Linux aarch64 取自官方 PyPI wheel 的 1.24.1；安�
 
 第三批同样不改对外支持口径，上述三处文档仍不改，理由同前。随代码同步的文档：合同文档（能力位按平台、Linux 上的独立解码器、初始化失败恢复里的预检与已装载运行库检测、类型附录的调用约定）、`CHANGELOG.md` 的 Unreleased、本记录、任务清单与交付状态页；运行库构建说明（`sdk/runtime/ffmpeg-build/README.md`）补了「Linux 与安卓」一节；来源指纹台账更新了改动的源码文件条目。第四批开头的基线脚本改造随本记录一并登记。
 
+官方示例这一笔（`b2e1ccc`）同样不改对外支持口径。随代码同步的文档：`sdk/examples/README.md` 新增「Linux 与安卓」一节（编译、链接与运行方式，四个平台的退出码表），`sdk/INTEGRATION.md` 加一句指向；`CHANGELOG.md` 的 Unreleased、本记录、任务清单与交付状态页。
+
 ## 证据位置
 
 `.local/hardware/probe/`（本地，不入库）：设备清单读数、探路脚本、各轮检查与测试日志；`.local/hardware/probe/functional/` 与 `android/functional/` 为功能探针源码与读数；Windows 动态库层门读数在 `.local/hardware/probe/host-dll/`。第二批的读数：Windows 三段验证在 `main-b2-core`、`main-b2-baseline`、`main-b2-scripts` 及其更正复跑目录；Linux 真机三轮在 `.local/tests/linux-gates5/`（`gates5` 为按交付形态的首轮，`gates5-b`、`gates5-c` 为探查轮）。
 
-第三批的读数：Linux 真机各轮在 `.local/tests/linux-gates6/` 至 `linux-gates12/`，x86 容器各轮在 `.local/tests/x86-gates-c/` 至 `x86-gates-h/`（容器侧的 `out/` 下有每门的日志、环境、导出计数）；Windows 上脚本与动态库层的新旧对照在主检出 `.local/evidence`、`.local/tests` 的各轮目录（`fc2e78f` 合入后的动态库层对照在 `.local/tests/win-dllcmp-fc2e78f/`），各工作树里代理的读数归档在 `.local/archive/cross-platform/wt-logs-20261203/`；运行库构建记录与日志在 `.local/evidence/ffmpeg-unix-runtime/`，解码驻留门的更正读数在 `.local/evidence/decoder-retained-check/`。第四批的读数见「第四批」一节末尾。第四批续的读数：ARM64 真机冷跑与补跑在 `.local/tests/linux-verify13/`，容器的持续集成预检在 `.local/tests/x86-ci-b5b/` 与 `x86-ci-main849/`，安卓平板的交付形态读数与独立解码取证在 `.local/tests/android-b4/`、`android-b6/`。Windows 既有失败的取证读数见 [Windows 资源与节拍门取证记录](sdk-w1-windows-gates-20261203.md) 末尾。
+第三批的读数：Linux 真机各轮在 `.local/tests/linux-gates6/` 至 `linux-gates12/`，x86 容器各轮在 `.local/tests/x86-gates-c/` 至 `x86-gates-h/`（容器侧的 `out/` 下有每门的日志、环境、导出计数）；Windows 上脚本与动态库层的新旧对照在主检出 `.local/evidence`、`.local/tests` 的各轮目录（`fc2e78f` 合入后的动态库层对照在 `.local/tests/win-dllcmp-fc2e78f/`），各工作树里代理的读数归档在 `.local/archive/cross-platform/wt-logs-20261203/`；运行库构建记录与日志在 `.local/evidence/ffmpeg-unix-runtime/`，解码驻留门的更正读数在 `.local/evidence/decoder-retained-check/`。第四批的读数见「第四批」一节末尾。第四批续的读数：ARM64 真机冷跑与补跑在 `.local/tests/linux-verify13/`，容器的持续集成预检在 `.local/tests/x86-ci-b5b/` 与 `x86-ci-main849/`，安卓平板的交付形态读数与独立解码取证在 `.local/tests/android-b4/`、`android-b6/`，官方示例的四个平台读数在 `.local/tests/b5a-examples/`。Windows 既有失败的取证读数见 [Windows 资源与节拍门取证记录](sdk-w1-windows-gates-20261203.md) 末尾。
