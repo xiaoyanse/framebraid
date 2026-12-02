@@ -18,6 +18,10 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import library_path
+host_spec = importlib.util.spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = importlib.util.module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
 spec = importlib.util.spec_from_file_location("shared_test", Path(__file__).with_name("test-shared-frames.py"))
 shared = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(shared)
@@ -298,7 +302,7 @@ def rejected_inputs(vision, runtime, directory):
 def child_inference(args):
     message = json.loads(sys.stdin.readline())
     # 子进程只加载推理DLL；共享凭据不传本地句柄或指针。
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(vision, "amv_")
     ctx = initialize(vision, args.runtime_dir)
     models = [load(vision, ctx, args.model_dir/"yolo26n-pose.onnx", "pose-yolo26-e2e-coco17-v1")[0],
@@ -341,9 +345,7 @@ def child_inference(args):
     assert uids[0] != uids[1]
     shared.close(vision, pool, False, True)
     shared.close(vision, ctx, False)
-    kernel = c.WinDLL("kernel32")
-    kernel.GetModuleHandleW.argtypes, kernel.GetModuleHandleW.restype = [c.c_wchar_p], c.c_void_p
-    assert not kernel.GetModuleHandleW("am_camera.dll")
+    assert not host.module_loaded("camera")
     print(json.dumps({"models": 2, "sameFrame": assoc.frame_id, "rawMatchesOrdinary": True,
                       "onlyVisionDllLoaded": True, "rawSha256": hashes}))
 
@@ -468,8 +470,8 @@ def main():
     if args.child:
         child_inference(args)
         return
-    camera = c.CDLL(str((args.dll_dir/"am_camera.dll").resolve()))
-    vision = c.CDLL(str((args.dll_dir/"am_vision.dll").resolve()))
+    camera = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(camera, "amc_")
     missing = a.bind(vision, "amv_")
     ctx = initialize(vision, args.runtime_dir)

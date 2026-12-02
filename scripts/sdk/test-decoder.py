@@ -2,7 +2,6 @@
 import argparse
 import ctypes as c
 import json
-import os
 from pathlib import Path
 import sys
 sys.dont_write_bytecode = True
@@ -13,18 +12,18 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import add_dll_directory, library_path
 from importlib.util import spec_from_file_location, module_from_spec
+host_spec = spec_from_file_location("host_platform", Path(__file__).with_name("host_platform.py"))
+host = module_from_spec(host_spec)
+host_spec.loader.exec_module(host)
 spec = spec_from_file_location("shared_test", Path(__file__).with_name("test-shared-frames.py"))
 shared = module_from_spec(spec)
 spec.loader.exec_module(shared)
 
 
 def qpc_ms():
-    kernel = c.WinDLL("kernel32")
-    counter, frequency = c.c_int64(), c.c_int64()
-    assert kernel.QueryPerformanceCounter(c.byref(counter))
-    assert kernel.QueryPerformanceFrequency(c.byref(frequency))
-    return counter.value * 1000 // frequency.value
+    return host.sdk_clock_ms()
 
 
 def check(code, expected=0):
@@ -101,9 +100,9 @@ def bframes(camera, args, codec, filename):
 
 
 def main(args):
-    dll_directory = os.add_dll_directory(str(Path(args.dll_dir).resolve()))
-    camera = c.CDLL(str(Path(args.dll_dir).resolve() / "am_camera.dll"))
-    vision = c.CDLL(str(Path(args.dll_dir).resolve() / "am_vision.dll"))
+    dll_directory = add_dll_directory(Path(args.dll_dir).resolve())
+    camera = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
+    vision = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "vision")))
     a.bind(camera, "amc_")
     a.bind(vision, "amv_")
     rows = []

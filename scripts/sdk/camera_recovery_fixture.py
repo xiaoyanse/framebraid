@@ -23,6 +23,7 @@ def module(name):
 
 t = module("test-camera-transport.py")
 lifecycle = module("test-module-lifecycle.py")
+host = module("host_platform.py")
 a, sized, checked, close = t.a, t.sized, t.checked, t.close
 
 
@@ -76,13 +77,7 @@ def resources(k):
 
 
 def sdk_clock_ms():
-    k = c.WinDLL("kernel32")
-    for name in ["QueryPerformanceCounter", "QueryPerformanceFrequency"]:
-        fn = getattr(k, name)
-        fn.argtypes, fn.restype = [c.POINTER(c.c_int64)], c.c_int
-    counter, frequency = c.c_int64(), c.c_int64()
-    assert k.QueryPerformanceCounter(c.byref(counter)) and k.QueryPerformanceFrequency(c.byref(frequency))
-    return counter.value * 1000 // frequency.value
+    return host.sdk_clock_ms()
 
 
 class Stream:

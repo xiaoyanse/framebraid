@@ -5,6 +5,7 @@ import json
 import os
 from pathlib import Path
 import socket
+import shutil
 import subprocess
 import sys
 import time
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
+from library_names import add_dll_directory, library_path
 import importlib.util
 _report_spec = importlib.util.spec_from_file_location("hardware_report_check", Path(__file__).with_name("test-hardware-report.py"))
 _report_module = importlib.util.module_from_spec(_report_spec)
@@ -71,11 +73,15 @@ def nal_types(data, codec):
     return types
 
 
+def ffmpeg_library_name(base, major):
+    return "{}-{}.dll".format(base, major) if sys.platform == "win32" else "lib{}.so.{}".format(base, major)
+
+
 def native_child(args):
     """直接读取锁定 FFmpeg 63 前缀，与 ffprobe 核对真实 AVStream.time_base 布局。"""
-    directory = os.add_dll_directory(str(Path(args.runtime_dir).resolve()))
-    libraries = [c.CDLL(str(Path(args.runtime_dir).resolve() / name)) for name in
-                 ["avutil-61.dll", "swresample-7.dll", "swscale-10.dll", "avcodec-63.dll", "avformat-63.dll"]]
+    directory = add_dll_directory(Path(args.runtime_dir).resolve())
+    libraries = [c.CDLL(str(Path(args.runtime_dir).resolve() / ffmpeg_library_name(base, major))) for base, major in
+                 [("avutil", 61), ("swresample", 7), ("swscale", 10), ("avcodec", 63), ("avformat", 63)]]
     util, codec, fmt = libraries[0], libraries[3], libraries[4]
     class Rational(c.Structure):
         _fields_ = [("num", c.c_int), ("den", c.c_int)]
@@ -170,10 +176,10 @@ def native_child(args):
 
 
 def child(args):
-    directory = os.add_dll_directory(str(Path(args.dll_dir).resolve()))
-    lib = c.CDLL(str(Path(args.dll_dir).resolve() / "am_camera.dll"))
+    directory = add_dll_directory(Path(args.dll_dir).resolve())
+    lib = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
     a.bind(lib, "amc_")
-    util=c.CDLL(str(Path(args.runtime_dir).resolve()/"avutil-61.dll"))
+    util=c.CDLL(str(Path(args.runtime_dir).resolve()/ffmpeg_library_name("avutil", 61)))
     util.av_log_get_level.restype=c.c_int
     original_log_level=util.av_log_get_level()
     params = sized(a.amc_init_params_t)
@@ -410,7 +416,11 @@ if __name__ == "__main__":
     parser.add_argument("--work-dir", default=str(ROOT / ".local/tests/sdk-transport"))
     parser.add_argument("--decode-policy", choices=("prefer", "software"), default="prefer")
     parser.add_argument("--require-hardware", action="store_true")
-    parser.add_argument("--mediamtx", default=str(Path(os.environ.get("TEMP", ".")) / "p08-mediamtx/mediamtx.exe"))
+    if sys.platform == "win32":
+        mediamtx_default = str(Path(os.environ.get("TEMP", ".")) / "p08-mediamtx/mediamtx.exe")
+    else:
+        mediamtx_default = shutil.which("mediamtx")
+    parser.add_argument("--mediamtx", default=mediamtx_default)
     parser.add_argument("--child", action="store_true")
     parser.add_argument("--url")
     parser.add_argument("--codec", type=int)
@@ -418,5 +428,7 @@ if __name__ == "__main__":
     parser.add_argument("--native-layout-only", action="store_true")
     parser.add_argument("--only-codec", choices=("h264", "h265", "mjpeg"))
     args = parser.parse_args()
+    if args.mediamtx is None and not args.child:
+        parser.error("mediamtx executable not found on PATH; pass --mediamtx explicitly")
     result = (native_child(args) if args.native_layout_only else child(args)) if args.child else main(args)
     print(json.dumps(result, ensure_ascii=False))

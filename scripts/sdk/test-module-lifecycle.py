@@ -21,6 +21,7 @@ a, base, size, check = t.a, t.base, t.size, t.check
 spec = importlib.util.spec_from_file_location("decoder_test", Path(__file__).with_name("test-decoder.py"))
 decoder = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(decoder)
+from library_names import library_name, library_path
 
 
 class ThreadEntry(c.Structure):
@@ -220,18 +221,18 @@ def camera_cycle(camera, args):
 
 def child(args):
     k = windows()
-    path = str((args.dll_dir/"am_vision.dll").resolve())
+    path = str(library_path(args.dll_dir, "vision").resolve())
     # 测量期间不在内存中积累测试记录，避免把测试器自身增长算成SDK泄漏。
     record_file = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
     for index in range(args.reload_cycles):
-        assert not k.GetModuleHandleW("am_vision.dll")
+        assert not k.GetModuleHandleW(library_name("vision"))
         vision = c.CDLL(path)
         a.bind(vision, "amv_")
         stress = index < 3
         if not args.binding_only:
             cycle(vision, args, k, stress)
-        assert not k.GetModuleHandleW("am_camera.dll")
-        camera = c.CDLL(str((args.dll_dir/"am_camera.dll").resolve()))
+        assert not k.GetModuleHandleW(library_name("camera"))
+        camera = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
         a.bind(camera, "amc_")
         codec_args = argparse.Namespace(runtime_dir=args.ffmpeg_dir, samples_dir=args.codec_sample_dir,
                                         reference_dir=args.codec_reference_dir)
@@ -241,11 +242,11 @@ def child(args):
         if not stress and not args.binding_only:
             camera_cycle(camera, args)
         assert k.FreeLibrary(camera._handle), c.get_last_error()
-        assert not k.GetModuleHandleW("am_camera.dll")
+        assert not k.GetModuleHandleW(library_name("camera"))
         del camera
         handle = vision._handle
         assert k.FreeLibrary(handle), c.get_last_error()
-        assert not k.GetModuleHandleW("am_vision.dll"), "SDK module still loaded"
+        assert not k.GetModuleHandleW(library_name("vision")), "SDK module still loaded"
         del vision
         record = {"reload": index+1, **resources(k), "workersAfterClose": 0,
                         "concurrentLoadInferClose": 0 if args.binding_only else (40 if stress else 1), "sdkModuleUnmapped": True,

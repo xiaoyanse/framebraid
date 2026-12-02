@@ -30,7 +30,23 @@ def deadline_observation(samples, budget_ms):
 def process_resources():
     import ctypes as c
     import os
+    import sys
     if os.name != "nt":
+        if sys.platform.startswith("linux"):
+            rss = anon = handles = None
+            try:
+                for line in Path("/proc/self/status").read_text(encoding="utf-8").splitlines():
+                    if line.startswith("VmRSS:"):
+                        rss = int(line.split(":", 1)[1].split()[0]) * 1024
+                    elif line.startswith("RssAnon:"):
+                        anon = int(line.split(":", 1)[1].split()[0]) * 1024
+            except (OSError, ValueError, IndexError):
+                pass
+            try:
+                handles = len(os.listdir("/proc/self/fd"))
+            except OSError:
+                pass
+            return dict(private_bytes=anon, working_set_bytes=rss, handles=handles)
         return dict(private_bytes=None, working_set_bytes=None, handles=None)
     class Counters(c.Structure):
         _fields_ = [("size", c.c_uint32), ("faults", c.c_uint32)] + [
