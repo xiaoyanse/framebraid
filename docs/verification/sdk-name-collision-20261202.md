@@ -1,6 +1,6 @@
 # 新名称公开查重记录（2026-12-02）
 
-来源：决策人 2026-12-02 令——名称查重直接开始，作为启用改名的前置。对象是[命名定案](../ROADMAP.md)里的产品线名 Applied Machine Vision（简称 AMV，标语 Machine Vision, Applied.）与两个 SDK 名 AM-Capture（落地文件 `am_capture.dll`）、AM-Vision（落地文件 `am_vision.dll`）。只读检索，不改源码、规则与已发布制品；名称是否调整待决策人定，定案前公开名称与文件名不变。
+来源：决策人 2026-12-02 令——名称查重直接开始，作为启用改名的前置。对象是[命名定案](../ROADMAP.md)里的产品线名 Applied Machine Vision（简称 AMV，标语 Machine Vision, Applied.）与两个 SDK 名 AM-Capture（落地文件 `am_capture.dll`）、AM-Vision（落地文件 `am_vision.dll`）。只读检索，不改源码、规则与已发布制品。决策人同日同意调整方向（AM-Capture 照用、AM-Vision 只留作文件名、产品线名与标语更换），具体名称经第二轮查重后另定；定案前公开名称与文件名不变。
 
 ## 结论
 
