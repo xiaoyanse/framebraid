@@ -1,4 +1,9 @@
-"""真实Media DLL索引预算/合并失败恢复；仅本机Digest合成图服务。"""
+"""真实Media DLL索引预算/合并失败恢复；仅本机Digest合成图服务。
+
+提交记账含两笔本机私有布局（非公开ABI常量）：源句柄表常驻首槽+抓拍请求槽；
+自fa063f8源句柄表上账起，提交能成功的最小控制额度是两笔之和（SUBMIT_MINIMUM），
+低于它的额度在提交处即被拒，"提交成功、取图失败"档位相应右移。
+"""
 import argparse
 import ctypes as c
 import hashlib
@@ -15,6 +20,21 @@ from local_paths import local_path
 t = module("test-camera-capture.py")
 a, size, check = t.a, t.size, t.check
 from library_names import library_path
+
+SOURCE_SLOT_BYTES = 16
+REQUEST_SLOT_BYTES = 80
+SUBMIT_MINIMUM = SOURCE_SLOT_BYTES + REQUEST_SLOT_BYTES
+# 以下为本机私有布局实测值（主干构建与 v0.8.6 读数一致），非公开 ABI 常量。
+SUBSCRIPTION_META_BYTES = 1240      # continuous.rs metadata_bytes(1)：Subscription 本体+队列槽16+120×8 节拍窗
+CONSUMER_TABLE_SLOT_BYTES = 24      # consumers 表首格 ((u64,u32),usize)
+SUBSCRIPTION_TABLE_SLOT_BYTES = 16  # subscriptions 表首格 (usize,Weak)
+FLIGHT_TABLE_SLOT_BYTES = 16        # Flight 表首格 (u64,Arc<Flight>)
+FLIGHT_BODY_BYTES = 64              # Flight 本体 size_of
+RECENT_CACHE_SLOT_BYTES = 24        # recent 缓存首格 ((u64,u32),Arc)；成功节拍才需要
+STARVED_CONTROL_BYTES = (SOURCE_SLOT_BYTES + SUBSCRIPTION_META_BYTES
+                         + SUBSCRIPTION_TABLE_SLOT_BYTES + CONSUMER_TABLE_SLOT_BYTES
+                         + FLIGHT_TABLE_SLOT_BYTES + FLIGHT_BODY_BYTES)
+HEALTHY_CONTROL_BYTES = STARVED_CONTROL_BYTES + 96  # 最近缓存首格24+Flight本体64=88，按表格16字节粒度上取整
 
 
 def context(lib):
@@ -59,9 +79,9 @@ def request(lib, source):
     return lib.amc_capture_async(source, c.byref(req), c.byref(rid)), rid.value
 
 
-def request_budgets(lib, port, baseline):
+def request_budgets(lib, port):
     rows = []
-    for budget in (72, 80, 65536):
+    for budget in (72, SUBMIT_MINIMUM-1, SUBMIT_MINIMUM, 65536):
         ctx = context(lib)
         source = None
         try:
@@ -74,25 +94,14 @@ def request_budgets(lib, port, baseline):
             control(lib, ctx, budget)
             before = t.Fixture.requests
             code, rid = request(lib, source)
-            rejected = budget == 72 and not baseline
+            rejected = budget < SUBMIT_MINIMUM
             check(code, a.AM_ERR_SDK_RESOURCE_EXHAUSTED if rejected else 0)
             assert bool(rid) != rejected
             if rid:
                 assert rid & 0xffffffffffff == 1
-                if baseline and budget < 65536:
-                    # 极小额度无法另分配图片输出包装或query快照，仅观察准入/HTTP和终态。
-                    until = time.monotonic()+3
-                    while True:
-                        terminal = lib.amc_captured_image_ack(ctx,rid)
-                        if terminal != a.AM_ERR_SDK_TRY_AGAIN:
-                            check(terminal)
-                            break
-                        assert time.monotonic()<until
-                        time.sleep(.001)
-                else:
-                    fetch(lib, ctx, rid, a.AM_ERR_SDK_RESOURCE_EXHAUSTED if budget == 80 else 0)
+                fetch(lib, ctx, rid, a.AM_ERR_SDK_RESOURCE_EXHAUSTED if budget == SUBMIT_MINIMUM else 0)
             after = t.Fixture.requests
-            if budget < 65536 and not baseline:
+            if budget < 65536:
                 assert after == before, (budget, before, after)
             if budget == 65536:
                 code, second = request(lib, source)
@@ -101,7 +110,7 @@ def request_budgets(lib, port, baseline):
                 fetch(lib, ctx, second)
             rows.append(dict(control_bytes=budget, submit_status=code, request_id=rid,
                              physical_http=after-before,
-                             terminal_status=(None if baseline else (8 if budget==80 else 0)) if rid else None,
+                             terminal_status=(8 if budget==SUBMIT_MINIMUM else 0) if rid else None,
                              existing_source_survives_new_source_limit=(budget==65536)))
         finally:
             if source:
@@ -120,31 +129,55 @@ def subscription(lib, source, interval=60000):
     return sub
 
 
-def cache_failure(lib, port, maximum):
+def starved_ticks(lib, port):
     ctx, source, sub = context(lib), None, None
     try:
         source = t.open_source(lib, ctx, port)
-        control(lib, ctx, maximum)
+        control(lib, ctx, HEALTHY_CONTROL_BYTES)
         before = t.Fixture.requests
         sub = subscription(lib, source, 30)
         until = time.monotonic() + 3
         while True:
             value = size(a.am_capture_stats_t)
             check(lib.amc_capture_sub_get_stats(sub, c.byref(value)))
-            if value.consecutive_failures >= 2 and t.Fixture.requests >= before+2:
+            if t.Fixture.requests - before >= 2 and value.consecutive_failures == 0:
                 break
             assert time.monotonic() < until, (value.consecutive_failures, t.Fixture.requests-before)
             time.sleep(.01)
-        attempts, failures = t.Fixture.requests-before, value.consecutive_failures
+        healthy_http, healthy_failures = t.Fixture.requests - before, value.consecutive_failures
+        starved_base = t.Fixture.requests
+        control(lib, ctx, STARVED_CONTROL_BYTES)
+        until = time.monotonic() + 3
+        while True:
+            value = size(a.am_capture_stats_t)
+            check(lib.amc_capture_sub_get_stats(sub, c.byref(value)))
+            if value.consecutive_failures >= 2:
+                break
+            assert time.monotonic() < until, (value.consecutive_failures, t.Fixture.requests-starved_base)
+            time.sleep(.01)
+        starved_http = t.Fixture.requests - starved_base
+        assert starved_http <= 1, starved_http
+        # 收紧额度后稳态占用1336、余40字节，转出一帧要为输出包装记一笔控制字节
+        # （crates/camera-ffi/src/captures/images.rs:120-126），已排在队列里的那帧也
+        # 转不出而返回资源耗尽——这本身就是饿住的可观测形态。
         image = c.POINTER(a.am_captured_image_t)()
         code = lib.amc_capture_sub_pull(sub, 0, c.byref(image))
-        assert code in (a.AM_ERR_SDK_TRY_AGAIN, a.AM_ERR_SDK_DEADLINE_EXCEEDED) and not image
+        assert code in (a.AM_ERR_SDK_TRY_AGAIN, a.AM_ERR_SDK_DEADLINE_EXCEEDED,
+                        a.AM_ERR_SDK_RESOURCE_EXHAUSTED) and not image
+        starved_pull_status = code
         t.close_object(lib, sub)
         sub = None
         image = t.captured(lib, source)
         assert c.string_at(image.contents.encoded, image.contents.encoded_size) == t.Fixture.image
         check(lib.amc_image_release(image))
-        return dict(cache_failures=failures, actual_http_attempts=attempts,
+        return dict(healthy_control_bytes=HEALTHY_CONTROL_BYTES,
+                    starved_control_bytes=STARVED_CONTROL_BYTES,
+                    healthy_http_attempts=healthy_http,
+                    healthy_consecutive_failures=healthy_failures,
+                    starved_http_growth=starved_http,
+                    starved_consecutive_failures=value.consecutive_failures,
+                    starved_pull_status=starved_pull_status,
+                    recovery_in_place="not-offered: queue policy only tightens",
                     no_stuck_flight=True, healthy_single_capture_after_stop=True)
     finally:
         if sub:
@@ -176,10 +209,11 @@ def closed_handles(lib, port):
 def main(args):
     out = local_path(args.output.resolve(), "evidence", fresh=True)
     out.mkdir(parents=True)
-    target = dict(metric="MET-2 M-RECOVER/S5", control_bytes=[72,80,65536],
-                  cache_control_bytes=args.cache_control_bytes,
-                  scope="Windows x64 measured private layouts; encoded JPEG, no FFmpeg runtime; not public ABI size constants",
-                  baseline=args.observe_baseline)
+    control_bytes = [72, SUBMIT_MINIMUM-1, SUBMIT_MINIMUM, 65536]
+    target = dict(metric="MET-2 M-RECOVER/S5", control_bytes=control_bytes,
+                  healthy_control_bytes=HEALTHY_CONTROL_BYTES,
+                  starved_control_bytes=STARVED_CONTROL_BYTES,
+                  scope="Windows x64 measured private layouts; encoded JPEG, no FFmpeg runtime; not public ABI size constants")
     (out/"target-card.json").write_bytes((json.dumps(target,indent=2)+"\n").encode())
     dll = library_path(args.dll_dir.resolve(), "camera")
     lib = c.CDLL(str(dll))
@@ -190,10 +224,9 @@ def main(args):
     thread.start()
     try:
         result = dict(dll_sha256=hashlib.sha256(dll.read_bytes()).hexdigest(),
-                      budgets=request_budgets(lib,server.server_address[1],args.observe_baseline))
-        if not args.observe_baseline:
-            result["cache"] = cache_failure(lib,server.server_address[1],args.cache_control_bytes)
-            result["closed_handles"] = closed_handles(lib,server.server_address[1])
+                      budgets=request_budgets(lib,server.server_address[1]))
+        result["starved_ticks"] = starved_ticks(lib,server.server_address[1])
+        result["closed_handles"] = closed_handles(lib,server.server_address[1])
         (out/"result.json").write_bytes((json.dumps(result,indent=2)+"\n").encode())
         print(json.dumps(result))
     finally:
@@ -207,6 +240,4 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     for name in ("dll-dir","output"):
         parser.add_argument("--"+name,type=Path,required=True)
-    parser.add_argument("--observe-baseline",action="store_true")
-    parser.add_argument("--cache-control-bytes",type=int,default=1360)
     main(parser.parse_args())
