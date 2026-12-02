@@ -285,6 +285,27 @@ FFmpeg 运行库按平台文件名（`libavutil.so.61` 等）直接装载，不�
 
 读数：`.local/tests/b7-verify/`（`windows/`、`x86/`、`arm64/`、`android/`）。PM 复跑：在平板上重跑了能力位、抓拍管线四个模式、单元测试与第一批检查程序的四个模式，退出码与读数和代理一致（`android/agent-final/` 是代理的原始读数）；x86 的能力位另起容器复跑，相同。文档核对：CHANGELOG 与交付状态页随本笔登记；双语 README、接入说明与支持说明不改——对外支持范围未变（仍只登记 Windows x64），安卓的能力条文在接口合同里。
 
+### 安卓上的原生装载诊断（`593f9d5` 的交叉编译产物）
+
+任务清单要求装载诊断的五类场景（缺库、缺组件、版本不符、装载失败）在 Linux 与安卓上取正式读数。Linux 两个平台由三十一门清单里的原生装载诊断门覆盖（缺库、缺组件、坏文件、缺导出符号与对照）；「版本不符」那条路径只有单元测试覆盖。安卓上没有 Python，所以用 C 检查程序把六个相机用例和两个视觉用例各取一遍（夹具在平板上现造；检查程序复刻该门的流程：创建解码器取错误 → 同一上下文开一个指向回环无服务地址的源读异步错误 → 检查错误结构里不带凭据、URL 路径与夹具目录）。
+
+| 情形 | 夹具 | 读数（RK3588 平板） |
+| --- | --- | --- |
+| 缺库 | 空的运行库目录 | 解码器创建返回不支持码（6）；来源 `camera.ffmpeg.libavutil.so`；「FFmpeg missing libavutil.so; deploy the complete matched shared libraries for this platform and pass their directory through runtime_dirs_utf8.」 |
+| 缺组件 | 只放第一个组件、内容是非镜像字节 | 来源 `camera.ffmpeg.libswresample.so`；「FFmpeg missing libswresample.so; …」 |
+| 坏文件 | 五个组件都是非镜像字节 | 来源 `camera.ffmpeg.libavutil.so`；「FFmpeg shared libraries could not be loaded; …」（安卓的装载失败不带系统错误码） |
+| 缺导出符号 | 五个组件都是不导出任何符号的空共享库 | 来源 `camera.ffmpeg`；「FFmpeg required exported symbol missing; use the complete matched runtime (avutil 61, swresample 7, swscale 10, avcodec 63, avformat 63), not renamed shared libraries.」 |
+| 主版本不符 | 五个组件都是同一份导出五个版本函数的替身，avutil 报主版本 58 | 来源 `camera.ffmpeg.libavutil.so`；「FFmpeg ABI major version mismatch: libavutil.so reports major 58, required 61. Deploy a matched runtime through runtime_dirs_utf8.」 |
+| 对照 | 正式运行库 | 解码器创建成功，H.264 12/12 帧、对参考最大误差 0 |
+| 视觉库：运行库是文本文件 | — | 初始化返回 1028，错误消息 `vision.runtimeLoadFailed` |
+| 视觉库：运行库是零导出的共享库 | — | 同上 |
+
+五个相机失败用例的 `fault_class` 都是资源类，错误码等于返回码；源上的异步错误与上下文上的读数一致；用户名、口令、URL 路径与夹具目录都不出现在错误结构的任何字段里。
+
+夹具的一处更正：第一轮「主版本不符」只把 libavutil 换成替身，读到的却是通用的装载失败文案——装载器在五个组件全部装载成功之后才查版本，真实的 libswresample 依赖 libavutil 的导出符号，替身被按名字解析到之后 swresample 先装载失败，走不到版本检查。换成五个组件同为替身的夹具后读数与合同一致（PM 换夹具重跑）。三十一门里的原生装载诊断门此前没有这一条用例，Windows 与 Linux 没有用真实动态库端到端走过这条路径；补用例的改动另行登记。
+
+读数：`.local/tests/b8-diag/`（`agent-final/` 是代理的原始读数，`pm-verify/` 与根下 `pm-*.txt` 是 PM 的复跑——PM 在平板上把八个用例全部重跑，退出码都是 0）。
+
 ## 功能探路读数（探针，未入库构建）
 
 以下读数采于第一批源码的工作区构建，运行库文件名尚未按平台取值（FFmpeg 目录以 Windows 风格文件名的软链提供），属探路性质，不替代第 3 组的正式验证。
@@ -301,7 +322,7 @@ ONNX Runtime 的来源：Linux aarch64 取自官方 PyPI wheel 的 1.24.1；安�
 
 ## 未验与边界
 
-- 安卓：交付形态读数已取（见「第四批（续）」）——CPU 推理、装载诊断与两处修复通过，安卓版 FFmpeg 已在平板上装载；独立解码器、解码类与抓拍类能力位都已放开，并在正式构建上取到读数（`9384cbc`、`593f9d5`）；两个库默认带不可卸载标记，装载卸载循环通过。还没有证据的：原生装载诊断里「缺组件、版本不符」等情形（取证中）；测试可执行文件在平板上只重跑了相机库那一个（129 / 0 / 25），全量没有重跑。
+- 安卓：交付形态读数已取（见「第四批（续）」）——CPU 推理、装载诊断与两处修复通过，安卓版 FFmpeg 已在平板上装载；独立解码器、解码类与抓拍类能力位都已放开，并在正式构建上取到读数（`9384cbc`、`593f9d5`）；两个库默认带不可卸载标记，装载卸载循环通过；原生装载诊断的六种相机情形与两种视觉坏运行库都有读数。还没有证据的：测试可执行文件在平板上只重跑了相机库那一个（129 / 0 / 25），全量与结构布局断言在取证中。
 - 编码器、推流、存档三组导出在非 Windows x64 平台上仍返回不支持码（独立解码器已在 Linux 开放）；编码档运行库（带 x264）与传输层加密待定，放开的顺序排在运行库之后。
 - 新平台上模块生命周期脚本取不到读数（资源读数只调 Windows 接口）。Windows 上这条门抓到的卸载泄漏已定位并修复（`a53bd5b`，见 [Windows 资源与节拍门取证记录](sdk-w1-windows-gates-20261203.md)「根因与修复」）：卸载钩子登记在不被调用的节里，从第一版起就没有执行过；修复只在未发布的主干上，已发布的 v0.8.6 仍带这个问题——同一进程里反复装卸两个库的宿主受影响，装载一次常驻的用法不受影响。资源读数分支的移植可以接着做。性能基线按平台记录——Windows x64、Linux ARM64、Linux x86_64 三份已入库，安卓的随平板取读数时补。
 - 本机缺五类模型档案：依赖它们的推理脚本（`test-inference.py` 的完整路径、`test-tensors.py`）在 Windows 上也跑不全。
