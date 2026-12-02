@@ -1,6 +1,6 @@
 # 新名称公开查重记录（2026-12-02）
 
-来源：决策人 2026-12-02 令——名称查重直接开始，作为启用改名的前置。对象是[命名定案](../ROADMAP.md)里的产品线名 Applied Machine Vision（简称 AMV，标语 Machine Vision, Applied.）与两个 SDK 名 AM-Capture（落地文件 `am_capture.dll`）、AM-Vision（落地文件 `am_vision.dll`）。只读检索，不改源码、规则与已发布制品。决策人同日同意调整方向（AM-Capture 照用、AM-Vision 只留作文件名、产品线名与标语更换），具体名称经第二轮查重后另定；定案前公开名称与文件名不变。
+来源：决策人 2026-12-02 令——名称查重直接开始，作为启用改名的前置。对象是[命名定案](../ROADMAP.md)里的产品线名 Applied Machine Vision（简称 AMV，标语 Machine Vision, Applied.）与两个 SDK 名 AM-Capture（落地文件 `am_capture.dll`）、AM-Vision（落地文件 `am_vision.dll`）。只读检索，不改源码、规则与已发布制品。决策人同日同意调整方向（AM-Capture 照用、AM-Vision 只留作文件名、产品线名与标语更换），具体名称经第二轮查重后另定；定案前公开名称与文件名不变。第二轮（调整方向后的新名称查重与选定）见文末。
 
 ## 结论
 
@@ -38,6 +38,26 @@
 - 检索结果随时间变化，本记录只代表检索日的情况。
 - 决定结论的四处命中（AM-Flow 产品页、GitHub 账号、AM360、Fisher Smith）与 AMVT 公司页已直读复核；其余条目是单通道检索。
 - 产品线名的替换候选本次未检索。SDK 名的替换方向（保留 AM- 前缀）有三个候选在软件包仓库与 GitHub 上初筛无占用，不进公开文档——未注册的候选名先不对外。
+
+## 第二轮：调整方向后的新名称（2026-12-02）
+
+决策人同意调整方向后，按同一套放弃标准对替换名再查一轮，给出三套完整命名，由决策人选定一套。决定性结论逐条直读来源页复核；软件包仓库与 GitHub 用接口查询。
+
+| 名称 | 结论 | 依据 |
+| --- | --- | --- |
+| Applied Machine Perception（选定，产品线名） | 通过 | 未检出同名在营公司或产品；四库与 GitHub 账号无同名；同形域名未解析到站点。搜索会落到通用的「机器感知」页面 |
+| AM-Percept（选定，推理 SDK 名） | 通过 | 四库与 GitHub 账号无同名；未检出同名产品或公司；近义命中只有神经科学文献里 apparent motion percept 的缩写 |
+| AM-Infer（备选推理 SDK 名） | 通过 | 四库与 GitHub 账号无同名；未检出同名产品或公司；同形域名是一个无关的个人页 |
+| Astra Machine Vision、Amber Machine Vision、Anvil Machine Vision（备选产品线名） | 通过 | 精确检索零命中；四库与 GitHub 账号无同名；同形域名未解析到站点 |
+| AM-Capture | 维持可用 | 第一轮结论不变 |
+
+出局名单（命中放弃标准 b）：Apex Machine Vision（波兰一家同名机器视觉代理商在营）；Aurora Machine Vision（斑马技术的 Aurora 机器视觉软件主导检索）；Atlas Machine Vision（LUCID 的 Atlas 相机系列主导检索）；Applied Machine Intelligence（已有同名公司）；AM-Sight（amsight GmbH，增材制造质量管理软件）；AM-Insight（AM Insight Asia 等多家）。
+
+标语逐字检索：「Perception, applied.」只出现在更长的学术与职位名称里，无品牌使用；「Clarity, captured.」与 Eventide 的宣传活动同名，弃用。
+
+**选定（决策人 2026-12-02）**：产品线 Applied Machine Perception（应用机器感知，简称 AM，只在内部使用），标语 Perception, applied. / 机器感知，应用为本；采集 SDK AM-Capture，推理 SDK AM-Percept。DLL 文件名不变。
+
+未核实项：中文名与中文标语没能在国内搜索引擎完成检索（返回页面无法解析）；官方商标库人工核查仍是正式启用的前置。
 
 ## 证据位置
 

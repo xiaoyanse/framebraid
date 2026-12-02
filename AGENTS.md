@@ -5,7 +5,7 @@
 - 一个仓库管理 Media SDK 与 Vision SDK；无任务、工位、报警、PLC、数据库或 UI 业务依赖。
 - 七个 crate 的历史提取指纹保留原字节；FrameBraid 为公开参考源，AM-RT 现按完整 Git 提交固定消费（过渡期，见交付定位），升级仍须独立评审，按该方式接入期间不在两仓分别修核心。授权修复通过 `sdk-source-revisions.json` 绑定原清单摘要、评审基线、变更前后指纹及原因；不覆盖原始 `sdk-source-manifest.json`。
 - 交付定位（2026-12-02 用户裁定）：交付物与对外合同只有两个 DLL（`am_camera.dll`、`am_vision.dll`）、C 头文件、Python/C# 绑定与校验清单；Rust 源码公开仅供参考、不建议直接使用，不为「把 crate 当依赖链接」的用法承诺兼容、评审或修复。下游过渡方式是把所用发布版的源码复制进自己仓库自行维护（源码包随发布页提供，下游自行下载）；DLL 线功能补齐后再统一切换 DLL，下游需要而 DLL 线缺的能力按需经 C ABI 合同补进。
-- 命名定案（2026-12-02 用户定，细则见 `docs/ROADMAP.md`）：产品线 Applied Machine Vision（简称 AMV），Media SDK 定名 AM-Capture、Vision SDK 定名 AM-Vision；落地时 `am_camera.dll` 更名 `am_capture.dll`，`am_vision.dll`、`amc_`/`amv_` 导出前缀与 crate 名不变；随 DLL 统一版一并落地，启用前先查重，未落地前公开文档保持现名。
+- 命名定案（2026-12-02 用户定，同日查重后调整；细则见 `docs/ROADMAP.md`）：产品线 Applied Machine Perception（应用机器感知，简称 AM，只在内部使用），Media SDK 定名 AM-Capture、Vision SDK 定名 AM-Percept；落地时 `am_camera.dll` 更名 `am_capture.dll`，`am_vision.dll`、`amc_`/`amv_` 导出前缀与 crate 名不变；随 DLL 统一版一并落地，正式启用前完成官方商标库人工核查，未落地前公开文档保持现名。
 - 自有代码 Apache-2.0，保留第三方许可；不得自动发布、创建远程、推送或打标签。
 - 公开署名使用 GitHub 用户名 xiaoyanse，不自动公开登录邮箱。README.md 为英文入口、README.zh-CN.md 为中文入口；能力、限制、命令与验证状态同步维护，文档入口见 docs/README.md。
 - 开源准备和实际发布分开，发布前按 docs/RELEASE_CHECKLIST.md 核对；历史设计/提取清单不改写为新验收，不把 Debug 证据或旧宿主制品当作 FrameBraid Release。
