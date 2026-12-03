@@ -21,6 +21,31 @@ mod pipeline;
 mod sampling;
 #[cfg(test)]
 pub(super) mod tests;
+
+fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoError) {
+    let fault = match error {
+        IoError::Resource => AM_FAULT_RESOURCE,
+        IoError::Unsupported | IoError::Invalid => AM_FAULT_DECODE,
+        IoError::Tls(reason) => {
+            source.record_failure(
+                AM_ERR_CAMERA_UNREACHABLE,
+                am_sdk_support::diagnostics::Detail::dynamic(
+                    reason.message(),
+                    c"camera.rtsp",
+                    AM_FAULT_TLS as u32,
+                ),
+            );
+            AM_FAULT_TLS
+        }
+        _ => AM_FAULT_NETWORK,
+    };
+    source.report(
+        AM_SRC_RECONNECT_WAIT as u32,
+        fault as u32,
+        c"camera.streamInterrupted",
+    );
+}
+
 #[derive(Clone, Copy)]
 struct SessionStamp {
     revision: u64,
@@ -419,16 +444,7 @@ impl Hub {
                 }
                 continue;
             }
-            let fault = match error {
-                IoError::Resource => AM_FAULT_RESOURCE,
-                IoError::Unsupported | IoError::Invalid => AM_FAULT_DECODE,
-                _ => AM_FAULT_NETWORK,
-            };
-            source.report(
-                AM_SRC_RECONNECT_WAIT as u32,
-                fault as u32,
-                c"camera.streamInterrupted",
-            );
+            report_rtsp_reconnect_failure(&source, error);
             attempts = attempts.saturating_add(1);
             source.reconnect_attempts.store(attempts, Ordering::Release);
             let policy = match source.reconnect.lock() {

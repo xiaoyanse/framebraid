@@ -5,6 +5,74 @@ static API: OnceLock<Arc<FfmpegApi>> = OnceLock::new();
 static CONVERSIONS: AtomicU64 = AtomicU64::new(0);
 
 #[test]
+fn rtsp_reconnect_failure_records_tls_details_on_the_source_handle() {
+    use am_camera_core::media::sdk_io::TlsReason;
+    use am_sdk_support::diagnostics::snapshot;
+
+    let ctx = crate::open_shared_camera_ctx(&amc_init_params_t {
+        abi_version: AM_ABI_VERSION,
+        ..Default::default()
+    });
+    let desc = am_source_desc_t {
+        kind: AM_SRC_RTSP_URL as u32,
+        url_utf8: c"rtsps://127.0.0.1/fixture".as_ptr(),
+        ..Default::default()
+    };
+    let mut handle = std::ptr::null_mut();
+    assert_eq!(
+        unsafe { crate::sources::api::amc_source_open(ctx as _, &desc, &mut handle) },
+        0
+    );
+    let key = handle as usize;
+    let entry = crate::sources::get(key).unwrap();
+    let source = &entry.data::<crate::sources::Source>().unwrap().shared;
+
+    report_rtsp_reconnect_failure(source, IoError::Network);
+    assert_eq!(
+        source.fault.load(Ordering::Acquire),
+        AM_FAULT_NETWORK as u32
+    );
+    assert!(snapshot(domain(), key).unwrap().1.is_none());
+
+    for (reason, message) in [
+        (
+            TlsReason::UntrustedIssuer,
+            c"tls: certificate issuer not trusted",
+        ),
+        (
+            TlsReason::HostnameMismatch,
+            c"tls: certificate hostname mismatch",
+        ),
+        (TlsReason::Handshake, c"tls: handshake failed"),
+    ] {
+        report_rtsp_reconnect_failure(source, IoError::Tls(reason));
+        assert_eq!(
+            source.state_code.load(Ordering::Acquire),
+            AM_SRC_RECONNECT_WAIT as u32
+        );
+        assert_eq!(source.fault.load(Ordering::Acquire), AM_FAULT_TLS as u32);
+        let (code, detail) = snapshot(domain(), key).unwrap();
+        let detail = detail.unwrap();
+        assert_eq!(code, AM_ERR_CAMERA_UNREACHABLE);
+        assert_eq!(detail.fault_class, AM_FAULT_TLS as u32);
+        assert_eq!(detail.message, message);
+        assert_eq!(detail.source, c"camera.rtsp");
+    }
+
+    source.received(1);
+    assert_eq!(source.fault.load(Ordering::Acquire), AM_FAULT_NONE as u32);
+    assert_eq!(
+        snapshot(domain(), key).unwrap().1.unwrap().message,
+        c"tls: handshake failed"
+    );
+    drop(entry);
+    domain().close(key, 2000).unwrap();
+    domain().destroy(key).unwrap();
+    domain().close(ctx, 2000).unwrap();
+    domain().destroy(ctx).unwrap();
+}
+
+#[test]
 fn subscription_metadata_rejects_before_exceeding_control_bytes() {
     let (domain, source, hub, _) = fixture();
     let cost = std::mem::size_of::<Subscription>() + 8 * std::mem::size_of::<Item>();
