@@ -1,7 +1,7 @@
 use super::{
     nal::{Framing, MAX_PACKET},
     tls_log::{TlsClassifyGuard, TlsLogClass},
-    validate_url, IoError, TlsReason,
+    validate_url, IoBudget, IoError, TlsReason,
 };
 use crate::{
     credentials::Secret,
@@ -35,6 +35,7 @@ pub struct Packet {
 }
 struct Interrupt {
     stop: Arc<AtomicBool>,
+    budget: IoBudget,
     deadline: Cell<Instant>,
 }
 impl Interrupt {
@@ -46,14 +47,7 @@ impl Interrupt {
         if self.stop.load(Ordering::Acquire) {
             return Err(IoError::Closed);
         }
-        let remaining = self
-            .deadline
-            .get()
-            .saturating_duration_since(Instant::now());
-        if remaining.is_zero() {
-            return Err(IoError::Timeout);
-        }
-        Ok(remaining)
+        self.budget.remaining_at(self.deadline.get())
     }
 
     fn result(&self, rc: i32, tls: TlsLogClass) -> Result<(), IoError> {
@@ -75,7 +69,7 @@ impl Interrupt {
 unsafe extern "C" fn interrupt(ptr: *mut core::ffi::c_void) -> core::ffi::c_int {
     // SAFETY：Box 地址固定，FFmpeg 仅在 Reader 当前同步调用中访问。
     let state = unsafe { &*ptr.cast::<Interrupt>() };
-    i32::from(state.stop.load(Ordering::Acquire) || Instant::now() >= state.deadline.get())
+    i32::from(state.check().is_err())
 }
 // FFmpeg 63 AVStream：公开前缀的 codecpar 后依次为 priv_data/time_base。
 #[repr(C)]
@@ -138,7 +132,7 @@ impl Reader {
         url: &str,
         secret: &Secret,
         stop: Arc<AtomicBool>,
-        timeout: Duration,
+        budget: impl Into<IoBudget>,
         mut reserve: impl FnMut(usize) -> Result<(), IoError>,
         file: bool,
     ) -> Result<Self, IoError> {
@@ -147,8 +141,7 @@ impl Reader {
         if !file {
             validate_url(url, false)?;
         }
-        if timeout.is_zero()
-            || url.len() > 16 * 1024
+        if url.len() > 16 * 1024
             || url.chars().any(char::is_control)
             || secret.username.len() + secret.password.len() > 8192
             || secret
@@ -159,9 +152,9 @@ impl Reader {
         {
             return Err(IoError::Invalid);
         }
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .ok_or(IoError::Invalid)?;
+        let budget = budget.into();
+        let (deadline, timeout) = budget.start()?;
+        let single_probe = matches!(budget, IoBudget::Until { .. });
         let (address, rtsps) = if file {
             (CString::new(url).map_err(|_| IoError::Invalid)?, false)
         } else {
@@ -184,6 +177,7 @@ impl Reader {
             packet: std::ptr::null_mut(),
             interrupt: Box::new(Interrupt {
                 stop,
+                budget,
                 deadline: Cell::new(deadline),
             }),
             timeout,
@@ -224,33 +218,33 @@ impl Reader {
                     return Err(IoError::Resource);
                 }
             }
-            if rtsps {
-                // RTSP 的原生 timeout 会经 TLS 传给底层 TCP；默认 0 会使连接轮询
-                // 来不及切换候选地址。此值也用于后续 socket I/O，保持完整的单次
-                // 操作预算；打开阶段的剩余时间由 interrupt_callback 约束。
-                let micros = timeout.as_micros().clamp(1, i32::MAX as u128);
-                let value = format!("{micros}\0");
-                if (reader.api.av_dict_set)(
-                    &mut options,
-                    c"timeout".as_ptr(),
-                    value.as_ptr().cast(),
-                    0,
-                ) < 0
-                {
-                    (reader.api.av_dict_free)(&mut options);
-                    return Err(IoError::Resource);
-                }
-            }
             let opened: Result<_, IoError> = (|| {
                 let window = if rtsps {
-                    let window = TlsClassifyGuard::install(reader.api.clone(), || {
-                        reader.interrupt.remaining()
-                    })?;
-                    reader.check()?;
-                    window
+                    TlsClassifyGuard::install(reader.api.clone(), || reader.interrupt.remaining())?
                 } else {
                     None
                 };
+                if rtsps || single_probe {
+                    // 单次探测给原生 TCP 用排队后的剩余时间。持续流源仍为后续
+                    // socket I/O 保留配置的完整操作预算。
+                    let native_timeout = if single_probe {
+                        reader.interrupt.remaining()?
+                    } else {
+                        timeout
+                    };
+                    let micros = native_timeout.as_micros().clamp(1, i32::MAX as u128);
+                    let value = format!("{micros}\0");
+                    if (reader.api.av_dict_set)(
+                        &mut options,
+                        c"timeout".as_ptr(),
+                        value.as_ptr().cast(),
+                        0,
+                    ) < 0
+                    {
+                        return Err(IoError::Resource);
+                    }
+                    reader.check()?;
+                }
                 let rc = (reader.api.avformat_open_input)(
                     &mut reader.fmt,
                     address.as_ptr(),
@@ -493,6 +487,7 @@ mod tests {
         let now = Instant::now();
         let state = Interrupt {
             stop: Arc::new(AtomicBool::new(true)),
+            budget: IoBudget::Relative(Duration::from_secs(30)),
             deadline: Cell::new(now),
         };
         let tls = TlsLogClass::Untrusted;

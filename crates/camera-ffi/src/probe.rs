@@ -3,7 +3,7 @@ use crate::frames::{camera_state, CameraState, ControlCharge};
 use crate::reader::BudgetedReader;
 use am_camera_core::{
     credentials::Secret,
-    media::sdk_io::{self, IoError},
+    media::sdk_io::{self, IoBudget, IoError},
 };
 use am_sdk_support::{args, buffers::Buffer, clock, context::Context, Result};
 use std::{
@@ -13,7 +13,7 @@ use std::{
     hash::{BuildHasher, Hash, Hasher},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
-        Arc, Mutex, OnceLock,
+        Arc, Mutex, MutexGuard, OnceLock, TryLockError,
     },
     time::{Duration, Instant},
 };
@@ -34,6 +34,16 @@ struct Observation {
     expires: Instant,
 }
 impl Observation {
+    fn io_failure(error: IoError) -> Self {
+        Self::failed(match error {
+            IoError::Timeout => AM_PROBE_TIMEOUT,
+            IoError::Auth => AM_PROBE_AUTH_FAILED,
+            IoError::Unsupported | IoError::Invalid => AM_PROBE_UNSUPPORTED,
+            IoError::Resource | IoError::Closed => AM_PROBE_PENDING,
+            IoError::Network | IoError::Tls(_) => AM_PROBE_UNREACHABLE,
+        })
+    }
+
     fn failed(status: i32) -> Self {
         let observed = clock::monotonic_ms();
         Self {
@@ -101,8 +111,20 @@ impl Buffer for ProbeResult {
     }
 }
 
-fn probe(state: &Arc<CameraState>, url: &str, secret: &Secret, timeout: Duration) -> Observation {
-    let result = if url.starts_with("http://") || url.starts_with("https://") {
+fn probe(state: &Arc<CameraState>, url: &str, secret: &Secret, budget: IoBudget) -> Observation {
+    budget
+        .remaining()
+        .and_then(|_| probe_io(state, url, secret, budget))
+        .unwrap_or_else(Observation::io_failure)
+}
+
+fn probe_io(
+    state: &Arc<CameraState>,
+    url: &str,
+    secret: &Secret,
+    budget: IoBudget,
+) -> std::result::Result<Observation, IoError> {
+    if url.starts_with("http://") || url.starts_with("https://") {
         let charge = state
             .charge(4 * 1024 * 1024, false)
             .map_err(|_| IoError::Resource);
@@ -110,7 +132,7 @@ fn probe(state: &Arc<CameraState>, url: &str, secret: &Secret, timeout: Duration
             sdk_io::capture(
                 url,
                 secret,
-                timeout,
+                budget,
                 4 * 1024 * 1024,
                 16 * 1024 * 1024,
                 false,
@@ -125,14 +147,16 @@ fn probe(state: &Arc<CameraState>, url: &str, secret: &Secret, timeout: Duration
             })
         })
     } else if url.starts_with("rtsp://") || url.starts_with("rtsps://") {
-        match crate::decoder::config::runtime(state) {
+        let runtime = crate::decoder::config::runtime(state);
+        budget.remaining()?;
+        match runtime {
             Ok(api) => BudgetedReader::open(
                 state.clone(),
                 api,
                 url,
                 secret,
                 Arc::new(AtomicBool::new(false)),
-                timeout,
+                budget,
                 false,
             )
             .and_then(|reader| {
@@ -154,16 +178,29 @@ fn probe(state: &Arc<CameraState>, url: &str, secret: &Secret, timeout: Duration
         }
     } else {
         Err(IoError::Unsupported)
-    };
-    result.unwrap_or_else(|error| {
-        Observation::failed(match error {
-            IoError::Timeout => AM_PROBE_TIMEOUT,
-            IoError::Auth => AM_PROBE_AUTH_FAILED,
-            IoError::Unsupported | IoError::Invalid => AM_PROBE_UNSUPPORTED,
-            IoError::Resource | IoError::Closed => AM_PROBE_PENDING,
-            IoError::Network | IoError::Tls(_) => AM_PROBE_UNREACHABLE,
-        })
-    })
+    }
+}
+
+fn acquire_probe_run<'a>(
+    run: &'a Mutex<()>,
+    budget: &IoBudget,
+) -> Result<std::result::Result<MutexGuard<'a, ()>, IoError>> {
+    if matches!(budget, IoBudget::Relative(_)) {
+        return run.lock().map(Ok).map_err(|_| AM_ERR_SDK_INTERNAL_ERROR);
+    }
+    loop {
+        let remaining = match budget.remaining() {
+            Ok(remaining) => remaining,
+            Err(error) => return Ok(Err(error)),
+        };
+        match run.try_lock() {
+            Ok(guard) => return Ok(Ok(guard)),
+            Err(TryLockError::Poisoned(_)) => return Err(AM_ERR_SDK_INTERNAL_ERROR),
+            Err(TryLockError::WouldBlock) => {
+                std::thread::sleep(remaining.min(Duration::from_millis(10)));
+            }
+        }
+    }
 }
 
 #[no_mangle]
@@ -172,6 +209,7 @@ pub unsafe extern "C" fn amc_probe_streams(
     req: *const am_probe_request_t,
     out: *mut *mut am_probe_result_t,
 ) -> i32 {
+    let entered = Instant::now();
     status(domain(), ctx as usize, || unsafe {
         am_sdk_support::callbacks::reject_reentry()?;
         args::pointer(out)?;
@@ -180,6 +218,24 @@ pub unsafe extern "C" fn amc_probe_streams(
         let state = camera_state(ctx as usize)?;
         let plan = planning::Plan::read(req)?;
         let req = plan.request;
+        let timeout = Duration::from_millis(u64::from(if req.timeout_ms == 0 {
+            5000
+        } else {
+            req.timeout_ms
+        }));
+        let budget = if req.candidate_count == 1 {
+            let context = state.ctx.clone();
+            IoBudget::Until {
+                deadline: entered
+                    .checked_add(timeout)
+                    .ok_or(AM_ERR_SDK_INVALID_ARGUMENT)?,
+                cancelled: Arc::new(move || {
+                    context.state.load(Ordering::Acquire) != AM_LIFECYCLE_RUNNING as u32
+                }),
+            }
+        } else {
+            IoBudget::Relative(timeout)
+        };
         let cache = cache(&state)?;
         let generation = cache.generation.load(Ordering::Acquire);
         let mut charge = planning::reserve(&state, &cache, plan.reservation())?;
@@ -205,15 +261,19 @@ pub unsafe extern "C" fn amc_probe_streams(
         }
         // 全进程至多四个探测工作线程；并发调用排队，不随候选或调用量膨胀线程。
         static RUN: OnceLock<Mutex<()>> = OnceLock::new();
-        let _run = RUN
-            .get_or_init(Mutex::default)
-            .lock()
-            .map_err(|_| AM_ERR_SDK_INTERNAL_ERROR)?;
-        let timeout = Duration::from_millis(u64::from(if req.timeout_ms == 0 {
-            5000
+        let _run = if miss_count == 0 && req.candidate_count == 1 {
+            None
         } else {
-            req.timeout_ms
-        }));
+            match acquire_probe_run(RUN.get_or_init(Mutex::default), &budget)? {
+                Ok(guard) => Some(guard),
+                Err(error) => {
+                    // 只有单候选调用可在全局队列到期或取消。
+                    values[misses[0]] = Some(Observation::io_failure(error));
+                    miss_count = 0;
+                    None
+                }
+            }
+        };
         let width = state.metrics.threads.limit()?.min(4) as usize;
         if width == 0 && miss_count != 0 {
             return Err(AM_ERR_SDK_RESOURCE_EXHAUSTED);
@@ -222,25 +282,32 @@ pub unsafe extern "C" fn amc_probe_streams(
             let results = std::thread::scope(|scope| {
                 let mut threads: [Option<(usize, std::thread::ScopedJoinHandle<'_, Observation>)>;
                     4] = std::array::from_fn(|_| None);
+                let mut result: [Option<(usize, Observation)>; 4] = std::array::from_fn(|_| None);
                 for (slot, &index) in group.iter().enumerate() {
                     let url = references[index]
                         .to_str()
                         .map_err(|_| AM_ERR_SDK_UTF8_INVALID)?;
                     let state = &state;
                     let secret = &secret;
+                    if let Err(error) = budget.remaining() {
+                        result[slot] = Some((index, Observation::io_failure(error)));
+                        continue;
+                    }
+                    let budget = budget.clone();
                     let handle = state
                         .metrics
                         .threads
                         .spawn_scoped(scope, "am-sdk-probe", move || {
-                            probe(state, url, secret, timeout)
+                            probe(state, url, secret, budget)
                         })
                         .map_err(|_| AM_ERR_SDK_RESOURCE_EXHAUSTED)?;
                     threads[slot] = Some((index, handle));
                 }
-                let mut result: [Option<(usize, Observation)>; 4] = std::array::from_fn(|_| None);
-                for (slot, (index, handle)) in threads.into_iter().flatten().enumerate() {
-                    result[slot] =
-                        Some((index, handle.join().map_err(|_| AM_ERR_SDK_INTERNAL_ERROR)?));
+                for (slot, thread) in threads.into_iter().enumerate() {
+                    if let Some((index, handle)) = thread {
+                        result[slot] =
+                            Some((index, handle.join().map_err(|_| AM_ERR_SDK_INTERNAL_ERROR)?));
+                    }
                 }
                 Ok::<_, i32>(result)
             })?;
