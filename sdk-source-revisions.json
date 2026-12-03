@@ -1878,8 +1878,8 @@
     {
       "path": "crates/camera-ffi/src/encode/frame_gpu/tests.rs",
       "previousSha256": null,
-      "sha256": "ae76e09ad1a7c842a4be5fc6060ab94cab21cad62b187305dbafa6e16155c4f0",
-      "reason": "补登记（2026-12-02）：encode/frame_gpu/tests.rs 为 2669c8e（sdk-abi19 U3-C，2026-11-22）新建的测试源文件，创建时遗漏纳入受控清单——主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；测试专用（cfg(test)），不进任何发布制品"
+      "sha256": "f5ace9d3a70fecce0c16262b6c6f54160518ec5d107b6fc40d20ddf2f709f3d1",
+      "reason": "补登记（2026-12-02）：encode/frame_gpu/tests.rs 为 2669c8e（sdk-abi19 U3-C，2026-11-22）新建的测试源文件，创建时遗漏纳入受控清单——主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；测试专用（cfg(test)），不进任何发布制品；修订（2026-12-03）：测试期望按平台取值——自 10e65ae 起 amc_frame_encode_gpu 在非 Windows x64 平台校验完 ctx 即返回 sdk.notSupported（合同口径：读取 gpu 引用之前返回不支持），本测试此前把空 gpu 引用固定期望为参数错误，自该提交起在 Linux 持续集成作业上失败；只改测试期望，不改实现"
     },
     {
       "path": "crates/vision/src/gpu/filter.rs",

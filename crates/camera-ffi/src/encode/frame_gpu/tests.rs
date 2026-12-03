@@ -189,32 +189,34 @@ fn frame_encode_gpu_rejects_invalid_ctx_and_references() {
     );
     let guard = export_ctx();
     let ctx = guard.0 as *mut amc_context_t;
+    // 合同：非 Windows x64 平台在读取 gpu 引用之前就返回不支持（校验完 ctx 即返回）。
+    let gpu_export_supported = cfg!(all(windows, target_arch = "x86_64"));
+    let mut rejected = |gpu: *const am_gpu_frame_ref_t| unsafe {
+        super::amc_frame_encode_gpu(
+            ctx,
+            gpu,
+            &opts,
+            sink.as_mut_ptr(),
+            sink.len() as u64,
+            &mut written,
+        )
+    };
     assert_eq!(
-        unsafe {
-            super::amc_frame_encode_gpu(
-                ctx,
-                std::ptr::null(),
-                &opts,
-                sink.as_mut_ptr(),
-                sink.len() as u64,
-                &mut written,
-            )
-        },
-        AM_ERR_SDK_NULL_ARGUMENT
+        rejected(std::ptr::null()),
+        if gpu_export_supported {
+            AM_ERR_SDK_NULL_ARGUMENT
+        } else {
+            AM_ERR_SDK_NOT_SUPPORTED
+        }
     );
     let dead_gpu = gpu_ref(std::ptr::null_mut());
     assert_eq!(
-        unsafe {
-            super::amc_frame_encode_gpu(
-                ctx,
-                &dead_gpu,
-                &opts,
-                sink.as_mut_ptr(),
-                sink.len() as u64,
-                &mut written,
-            )
-        },
-        AM_ERR_SDK_INVALID_ARGUMENT
+        rejected(&dead_gpu),
+        if gpu_export_supported {
+            AM_ERR_SDK_INVALID_ARGUMENT
+        } else {
+            AM_ERR_SDK_NOT_SUPPORTED
+        }
     );
 }
 
