@@ -327,7 +327,9 @@ AM_API am_status_t amc_source_set_loop(amc_source_t* src, uint32_t enabled);
 **状态机（B13）**：`WAITING_CREDENTIALS → CONNECTING → LIVE →（断流）RECONNECT_WAIT → … → CLOSING → CLOSED`；LIVE/RECONNECT_WAIT 期间**最终认证失败**（凭据被明确拒绝且重试耗尽；正常 Digest challenge 握手**不算**最终失败）→ `AUTH_WAITING`（停止重试，等 `credentials_set`/provider 更新后自动重连）。`am_source_status_t` 完整定义见附录 §2.4，要点：
 
 - `source_id`（uint64，ctx 内唯一，B12：帧/包/结果关联的源身份）、`generation`（源代次）、`config_generation`（码流/分辨率配置代次）。
-- `fault_class`（`am_fault_class_e`，B13 分型）：NONE / NETWORK / AUTH / RESOURCE / KEYFRAME_WAIT / DECODE——网络故障、资源不足、等待关键帧、解码失败分开上报，不笼统"断流"；假活（输入活跃但解码停顿）经 fault_class=KEYFRAME_WAIT/DECODE 与 last_frame_at_ms 组合可辨。
+- `fault_class`（`am_fault_class_e`，B13 分型）：NONE / NETWORK / AUTH / RESOURCE / KEYFRAME_WAIT / DECODE / TLS——网络故障、资源不足、等待关键帧、解码失败分开上报，不笼统"断流"；假活（输入活跃但解码停顿）经 fault_class=KEYFRAME_WAIT/DECODE 与 last_frame_at_ms 组合可辨。
+- **AM_FAULT_TLS（传输安全失败，2026-12-03 兼容新增，值 6）**：证书签发者不受信、主机名不匹配、证书过期/未生效、TLS 握手失败归此类，与网络故障在 fault_class 上可区分。**适用来源**：`rtsps://` 流源（TLS 由 FFmpeg 运行库执行，平台运行库各异；证书策略与信任库属部署方配置，SDK 不内建信任库）与 `https://` MJPEG 流源（SDK 内建 rustls 客户端）；ISAPI HTTPS 抓拍走同一 rustls 客户端，属同步单发请求、无源状态机与重连循环，证书失败在请求级错误快照的 `fault_class` 上报。**FILE 源不产生本类别**：仅接受本地路径，本地 demux 无传输安全层。SDK 不提供跳过/放宽证书校验的入口，传输安全失败不自动回退明文（是否重试、换证书或改明文地址由部署方决定）。
+- **重连期间的可观测性（合同先行，实现随后登记）**：RECONNECT_WAIT 期间 `amc_source_get_status` 的 `fault_class` 反映当前失败类别（含 TLS），配合 `reconnect_attempts` 可辨"反复重连中"。`amc_get_last_error`（源句柄）口径：源工作线程在每次重连失败归类时，把当前失败（传输失败码 + 脱敏文案 + fault_class=TLS）写入对象级错误快照——重连期间即可读到当前失败的类别与文案，不必等到最终失败；重连成功回 LIVE 后该记录按既有"最近一次失败"语义保留，至下一次失败覆盖。这是 last_error 语义的兼容扩展，既有"最近一次以该句柄失败的调用"记录路径不变；旧绑定按未知枚举值整数透传处理 fault_class 字段，不崩溃。
 - 重连退避默认 1s 起、上限 30s（§9-O8 统一后口径，包络上限 60s）；退避期间 close 可打断（不无限阻塞）。
 - **软件回退预算准入（B13）**：硬解失败转软解须先通过本资源域解码字节预算准入（§6），超限返回 `sdk.resourceExhausted`（fault_class=RESOURCE），不静默把全部路挤到 CPU。
 
@@ -1453,7 +1455,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | camera.credentialRequired / camera.credentialInvalid | 未注入（WAITING_CREDENTIALS 前调用需认证接口）/凭据格式非法 | M |
 | camera.authFailed | 认证失败（与超时区分） | M（换凭据后） |
 | camera.authFinalFailed | 最终认证失败：明确凭据拒绝且重试耗尽；进入 AUTH_WAITING 等凭据更新（正常 Digest challenge 不算，B13） | M（新凭据后） |
-| camera.timeout / camera.unreachable | 网络超时/不可达（fault_class=NETWORK） | R |
+| camera.timeout / camera.unreachable | 网络超时/不可达（fault_class=NETWORK；传输安全失败按 §2.4 记 fault_class=TLS 并以文案区分具体原因） | R |
 | camera.probePending / camera.probeExpired | 探测进行中/缓存过期 | R |
 | camera.codecUnsupported | 编码/封装未支持：含厂商私有流、任意切碎字节流、H.265 误标 H.264 等（N01/B01） | M |
 | camera.pixelFormatUnsupported | 像素格式未支持（含高位深直出请求，§9-O4） | M |
