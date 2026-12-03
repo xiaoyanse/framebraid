@@ -20,6 +20,12 @@
 
 7. **新平台加密先通过实际读取链路**：优先验证现有 `rtsps://` 相机源，不以独立 FFmpeg HTTPS 探针代替 SDK 验收。三目标均用回环夹具验证可信证书与正确主机名能送帧，未知 CA、主机名不匹配和握手失败均拒绝且不退回明文，连接超时、取消与关闭遵循既有预算。先查明各平台信任库来源，并用回环夹具验证 TLS 选项确实生效。固定提交的 FFmpeg 会把 `rtsps://` 映射到 TLS，并从 RTSP 解复用器向底层传递 `tls_verify`、`ca_file` 和 `verifyhost`；现有 SDK 打开选项未显式配置这些字段，Android 的可用信任库也未验证。不靠关闭校验跑通用例。不将此项扩为 RTMPS 写入；ISAPI/MJPEG 的 HTTPS 仍走既有独立链路。
 
+### 加密档的装载与材料闭包
+
+Linux x86_64 受验 ELF 路径为 FFmpeg `libavformat` → GnuTLS → libtasn1、Nettle、Hogweed、GMP，Hogweed 也依赖 GMP。该构建用 Debian 12 的系统 GMP 6.2.1，容器装载核实了解析结果。另有钉死的 GMP 6.3.0 源码路线，Linux ARM64 以目标上的实际探测和 ELF 结果登记。SONAME 链接须在暂存目录内解析到匹配的带版本文件。只登记 `DT_NEEDED` 无法证明能装载到该文件。
+
+加密档材料核对逐个候选记录 ELF、来源、配置、直接与传递依赖及内置代码。系统 GMP 与源码 GMP 要分别登记宿主支持边界与对应源码、许可材料义务。GnuTLS 的内置 libunistring 配置和传递依赖一并审阅。正式材料清单与路线选择待审核，构建时输出的 FFmpeg 许可串用于核对该组件。[TLS 链许可材料](../../../sdk/third-party/README.md#transport-encryption-chain-tls-profile--传输层加密档的-tls-链)
+
 ## Risks / Trade-offs
 
 - 结构布局随平台不同（字符符号性、句柄宽度、共享帧的内核对象）：每个平台补布局断言，不以 x86_64 Windows 的断言代替。
