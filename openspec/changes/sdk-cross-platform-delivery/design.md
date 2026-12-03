@@ -29,7 +29,7 @@ Linux x86_64 受验 ELF 路径为 FFmpeg `libavformat` → GnuTLS → libtasn1�
 ## Risks / Trade-offs
 
 - 结构布局随平台不同（字符符号性、句柄宽度、共享帧的内核对象）：每个平台补布局断言，不以 x86_64 Windows 的断言代替。
-- 运行库许可与移植：GnuTLS 仅取得 ARM64 解码档实验读数。换完整 GMP 后 FFmpeg 构建和 HTTPS 可信／不可信对照可用，但运行时多出传递依赖；编码档、安卓信任库与实际 RTSPS 拉流均无合格证据。后端是否采用取决于三目标构建、信任链和分发许可闭包验收，不能仅凭 configure 成功决定。
+- 运行库许可与移植：Linux ARM64 探路已验证完整 GMP 下的 FFmpeg HTTPS 可信／不可信对照。Android ARM64 候选已取得 [NDK 交叉构建、ELF 闭包和 C 探针交叉链接证据](../../../sdk/runtime/ffmpeg-build/README.md#android-arm64-加密链交叉构建验证)。Android 候选未配置默认信任锚，APK/设备装载、SDK RTSPS 读取和分发仍待验证与决策。
 - 安卓差异（装载命名空间、线程优先级、无系统 FFmpeg）：交叉编译只能证明可构建，可用性以平板上的实跑为准。
 - 英伟达 Jetson 设备的系统 FFmpeg 是旧版本，不能直接用；必须用随包运行库，诊断信息要能指出组件与版本不符。
 

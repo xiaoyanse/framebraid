@@ -90,3 +90,13 @@ if [ "$build_rc" -ne 0 ]; then exit "$build_rc"; fi
 - 等 #24 与 #26 前置满足后，用其入库夹具跑同一候选的 SDK RTSPS。记录可信且主机名匹配出帧、不信任签发者、主机名不匹配、适用的过期证书、超时、取消、关闭、夹具侧明文零回退，以及独立的明文 RTSP 成功对照。逐项记环境、退出码、耗时和脱敏日志。
 
 本机准备的是命令与验收清单。Linux ARM64 正式配方构建和上述 SDK 回环仍待执行。[TLS 链许可材料](../../third-party/README.md#transport-encryption-chain-tls-profile--传输层加密档的-tls-链)
+
+### Android ARM64 加密链交叉构建验证
+
+使用 Debian x86_64 容器、NDK r27c（Clang 18.0.3）和目标 `aarch64-linux-android30`，用冻结的源码归档串行构建 GMP 6.3.0、libtasn1 4.21.0、Nettle/Hogweed 3.10.2、GnuTLS 3.8.14，再构建 FFmpeg `303510f9d1` 的 TLS 解码档。目标 `pkg-config` 搜索路径只收录本轮 AArch64 依赖。Nettle 与 Hogweed 用 Android 的无版本 `lib*.so` 文件名和 SONAME 链接。GnuTLS 的默认信任库未配置。
+
+检查中发现 GnuTLS 的 libtool 链接即使配置 `--disable-rpath` 仍生成构建目录的绝对 RUNPATH。候选只重新链接 GnuTLS，从实际链接命令去掉两个指向该目录的 `-rpath` 参数，保留 SONAME、NEEDED、原版本脚本和 1999 个导出名称。其余已构建的共享库复用。
+
+最终十个 AArch64 ELF 的 SONAME 均与 `lib*.so` 文件名一致，直接依赖全在候选闭包或 Android 系统库内，未发现 RPATH/RUNPATH。FFmpeg 配置启用 GnuTLS、TLS、HTTPS、RTSP 解复用，保留 LGPL 2.1+ 配置。用同一 NDK 对 `avformat_license` 和 `avformat_network_init` 的调用做交叉链接，检查产出解释器为 `/system/bin/linker64`，并确认入口依赖 `libavformat.so`。本轮 ELF 的 `PT_LOAD` 对齐为 4 KiB。
+
+候选构建和交叉链接证据已取得。正式 `android-arm64 --profile tls` 入口仍显式拒绝。设备上的 APK/动态装载命名空间、实际信任锚与 SDK RTSPS 行为等待验证。需要支持 16 KiB 页设备时，还要核对构建与 APK 对齐。
