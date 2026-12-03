@@ -78,6 +78,14 @@ v0.3.2 起最低形态：
 
 附件形态不得低于上一正式版；缺项须当版登记原因，不得静默缩水。zip 打包前必须过排除检查（下节），上传前必须核对附件字节大小与本地一致。
 
+新平台附件清单（2026-12-03 定，随之后获准的正式版本启用；v0.8.7 不适用）：
+
+- [ ] Linux x86_64 与 Linux ARM64 各一件 `FrameBraid-SDK-<linux-x64|linux-arm64>-<ver>.tar.gz`：`tar.gz` 保留可执行位与符号链接；`sdk/` 目录内容与 Windows 包同构——`libam_camera.so`、`libam_vision.so`、`include/`、`bindings/`、`INTEGRATION.md`、`RELEASE-NOTES.md`、`SHA256SUMS.txt`、`build-record.json`、`LICENSE`。
+- [ ] 安卓 ARM64 一件 `FrameBraid-SDK-android-arm64-<ver>.zip`：`jniLibs/arm64-v8a/` 下两个 `.so`（安卓原生库的标准消费路径），其余与 Linux 包同构。
+- [ ] 运行库另发档包、不进 SDK 包（与 Windows 口径一致）：每平台每档一件，档包内必须带该档的许可文本与运行库构建记录。
+- [ ] `build-record.json` 按平台记录目标三元组与工具链（安卓含 NDK 版本），校验按平台取库名。
+- [ ] 新平台不再附裸二进制与顶层 `SHA256SUMS.txt`：`tar.gz` 内的校验和承担同一职责，发布页附件数因此少于 Windows 的六件，登记时写明原因。
+
 ### Package hygiene / 打包排除检查（发布前必跑）
 
 - 禁入公开包：`__pycache__/`、`*.pyc`、`.exp`/`.lib`（导入库另有交付渠道时）、`.local/`、`.omc/`、IDE/临时文件。

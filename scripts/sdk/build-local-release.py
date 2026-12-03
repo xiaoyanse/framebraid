@@ -1,11 +1,13 @@
-"""记录干净提交的真实 Cargo Release 构建与输入指纹，输出放仓内忽略的 .local 分类。"""
+"""记录指定平台干净提交的真实 Cargo Release 构建与输入指纹，输出放仓内忽略的 .local 分类。"""
 
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
+from build_record_platforms import TARGET_TRIPLES, output_subdir, sdk_library_names, target_triple
 from local_paths import local_path
 
 
@@ -20,13 +22,6 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def sdk_dll_names():
-    data = json.loads((ROOT / "sdk/bindings/library-names.json").read_text(encoding="utf-8"))
-    windows = data["platforms"]["windows"]
-    return [windows["prefix"] + library["stem"] + windows["extension"]
-            for library in data["libraries"].values()]
-
-
 def inputs():
     names = git("ls-files").splitlines()
     selected = [name for name in names if name.startswith(("crates/", "src/")) or
@@ -35,9 +30,43 @@ def inputs():
              "sha256": digest(ROOT / name)} for name in selected]
 
 
+def ndk_version():
+    root = os.environ.get("ANDROID_NDK_HOME") or os.environ.get("NDK_HOME")
+    if not root:
+        raise RuntimeError("安卓构建记录需要 ANDROID_NDK_HOME 或 NDK_HOME 指向 NDK 目录")
+    properties = {}
+    for line in (Path(root) / "source.properties").read_text(encoding="utf-8").splitlines():
+        key, sep, value = line.partition("=")
+        if sep:
+            properties[key.strip()] = value.strip()
+    revision = properties.get("Pkg.Revision")
+    if not revision:
+        raise RuntimeError(f"NDK source.properties 缺少 Pkg.Revision：{root}")
+    return revision
+
+
+def toolchain_info(platform):
+    if platform == "windows":
+        return {}
+    if platform == "android-arm64":
+        return {"ndkVersion": ndk_version()}
+    try:
+        first = subprocess.run(["ldd", "--version"], capture_output=True, text=True,
+                               check=False).stdout.splitlines()
+        if first and first[0].strip():
+            return {"glibcVersion": first[0].strip()}
+        version = subprocess.check_output(["getconf", "GNU_LIBC_VERSION"], text=True).strip()
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise RuntimeError("无法读取 glibc 版本：主机缺少 ldd 与 getconf，或调用失败") from error
+    if not version:
+        raise RuntimeError("无法读取 glibc 版本")
+    return {"glibcVersion": version}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", type=Path, required=True)
+    parser.add_argument("--platform", default="windows", choices=sorted(TARGET_TRIPLES))
     args = parser.parse_args()
     if git("status", "--porcelain"):
         raise ValueError("Build record requires a clean committed checkout")
@@ -46,9 +75,12 @@ if __name__ == "__main__":
         raise ValueError("Refuse existing build log")
     commit = git("rev-parse", "HEAD")
     before = inputs()
-    command = ["cargo", "build", "--release", "--workspace", "--locked", "--offline", "--features",
-               "am-camera-ffi/shared-frames,am-vision-ffi/shared-frames"]
-    import os
+    triple = target_triple(args.platform)
+    command = ["cargo", "build", "--release"]
+    if args.platform != "windows":
+        command += ["--target", triple]
+    command += ["--workspace", "--locked", "--offline", "--features",
+                "am-camera-ffi/shared-frames,am-vision-ffi/shared-frames"]
     target = local_path(os.environ.get("CARGO_TARGET_DIR", ROOT / ".local/build/current"), "build")
     os.environ["CARGO_TARGET_DIR"] = str(target)
     start = time.monotonic()
@@ -60,13 +92,16 @@ if __name__ == "__main__":
     if before != inputs() or git("rev-parse", "HEAD") != commit or git("status", "--porcelain"):
         raise ValueError("Source changed during build")
     compiler = subprocess.check_output(["rustc", "-vV"], text=True)
-    binaries = [{"file": name, "bytes": (target / "release" / name).stat().st_size,
-                 "sha256": digest(target / "release" / name)}
-                for name in sdk_dll_names()]
+    artifacts = target / output_subdir(args.platform)
+    binaries = [{"file": name, "bytes": (artifacts / name).stat().st_size,
+                 "sha256": digest(artifacts / name)}
+                for name in sdk_library_names(args.platform)]
     data = {"schemaVersion": 1, "configuration": "release", "exitCode": 0,
             "sourceCommit": commit, "command": command, "compiler": compiler,
             "elapsedSeconds": round(time.monotonic() - start, 3),
             "buildTimingScope": "Actual Cargo invocation; may reuse unchanged compilation artifacts",
+            "platform": args.platform, "targetTriple": triple,
+            "toolchain": toolchain_info(args.platform),
             "buildInputs": before, "binaries": binaries}
     record.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"sourceCommit": commit, "binaries": binaries}))
