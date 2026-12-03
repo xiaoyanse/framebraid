@@ -1,10 +1,11 @@
-"""独立存档门：合成帧实调 amc_archive_*（单文件与分段）并写后用文件源读回断言；--expect-unsupported 用解码档运行库验证封装器缺失按合同返回不支持；不用样本文件、模型、摄像头与 FFmpeg CLI。"""
+"""独立存档门：合成帧实调 amc_archive_*（单文件与分段）并写后用文件源读回断言；--expect-unsupported 用解码档运行库验证封装器缺失按合同返回不支持；--read-runtime-dir 在正向跑完后另起子进程，用给定运行库（如解码档）读回父进程写出的单文件存档，并先断言该运行库下写入入口不支持；不用样本文件、模型、摄像头与 FFmpeg CLI。"""
 import argparse
 import ctypes as c
 import gc
 import importlib.util
 import json
 from pathlib import Path
+import subprocess
 import sys
 import time
 
@@ -212,10 +213,9 @@ def run_positive(lib, runtime_dir, work_dir, report):
     close_context(lib, ctx)
 
 
-def run_expect_unsupported(lib, runtime_dir, work_dir, report):
-    ctx = init_context(lib, runtime_dir)
+def assert_write_entry_unsupported(lib, ctx, probe_path):
     arch = c.POINTER(a.amc_archive_t)()
-    code = lib.amc_archive_open(ctx, str(work_dir / "archive-negative.mp4").encode(), c.byref(archive_config()), 0, c.byref(arch))
+    code = lib.amc_archive_open(ctx, str(probe_path).encode(), c.byref(archive_config()), 0, c.byref(arch))
     assert code == a.AM_ERR_SDK_NOT_SUPPORTED and not arch, {
         "expected": a.AM_ERR_SDK_NOT_SUPPORTED, "observed": code}
     info = sized(a.am_error_info_t)
@@ -223,12 +223,47 @@ def run_expect_unsupported(lib, runtime_dir, work_dir, report):
     details = {"code": info.code, "message": info.message_utf8.decode(),
                "source": info.source_utf8.decode(), "faultClass": info.fault_class}
     assert details["message"].startswith(REASON_MUXER_MISSING) and "mp4" in details["message"], details
+    return {"entry": "amc_archive_open", "code": code, "handleNull": not arch, "details": details}
+
+
+def run_expect_unsupported(lib, runtime_dir, work_dir, report):
+    ctx = init_context(lib, runtime_dir)
+    observed = assert_write_entry_unsupported(lib, ctx, work_dir / "archive-negative.mp4")
     assert not list(work_dir.iterdir()), [p.name for p in work_dir.iterdir()]
-    report["unsupported"] = {"entry": "amc_archive_open", "code": code,
+    report["unsupported"] = {"entry": observed["entry"], "code": observed["code"],
                              "reasonExpected": REASON_MUXER_MISSING,
-                             "reasonStringPresent": details["message"].startswith(REASON_MUXER_MISSING),
-                             "details": details}
+                             "reasonStringPresent": observed["details"]["message"].startswith(REASON_MUXER_MISSING),
+                             "details": observed["details"]}
     close_context(lib, ctx)
+
+
+def run_decode_readback(lib, runtime_dir, work_dir, report, readback_file):
+    # 同一进程只装一份 FFmpeg 运行库，读回换库必须换进程。
+    ctx = init_context(lib, runtime_dir)
+    report["writeEntryUnsupported"] = assert_write_entry_unsupported(lib, ctx, work_dir / "write-entry-probe.mp4")
+    assert not list(work_dir.iterdir()), [p.name for p in work_dir.iterdir()]
+    report["readbackFile"] = str(readback_file)
+    report["readback"] = read_back(lib, ctx, readback_file)
+    close_context(lib, ctx)
+
+
+def decode_runtime_readback(args, out, work, report):
+    cmd = [sys.executable, "-B", str(Path(__file__).resolve()),
+           "--dll-dir", args.dll_dir, "--runtime-dir", args.read_runtime_dir,
+           "--output", str(out / "readback-decode"), "--work", str(work / "readback-decode"),
+           "--readback-file", str(work / "archive-single.mp4")]
+    proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    child_report = {}
+    child_result = out / "readback-decode" / "result.json"
+    if proc.returncode == 0 and child_result.is_file():
+        child_report = json.loads(child_result.read_text(encoding="utf-8"))
+    report["decodeRuntimeReadback"] = {"runtimeDir": str(Path(args.read_runtime_dir).resolve()),
+                                       "exitCode": proc.returncode,
+                                       "readback": child_report.get("readback"),
+                                       "writeEntryUnsupported": child_report.get("writeEntryUnsupported")}
+    if proc.returncode != 0:
+        tail = "\n".join((proc.stderr or "").strip().splitlines()[-15:])
+        raise AssertionError(f"decode-runtime readback child failed: exit={proc.returncode}\n{tail}")
 
 
 def main(args):
@@ -237,6 +272,8 @@ def main(args):
     work = local_path(args.work, "tests", fresh=True)
     work.mkdir(parents=True)
     assert Path(args.runtime_dir).is_absolute(), args.runtime_dir
+    if args.read_runtime_dir:
+        assert Path(args.read_runtime_dir).is_absolute(), args.read_runtime_dir
     report = {"platform": sys.platform, "runtimeDir": str(Path(args.runtime_dir).resolve()),
               "workDir": str(work), "expectUnsupported": args.expect_unsupported,
               "config": {"width": WIDTH, "height": HEIGHT, "bitrateKbps": BITRATE_KBPS, "gop": GOP_SIZE,
@@ -244,7 +281,9 @@ def main(args):
                          "segmentFrames": SEGMENT_FRAMES, "expectedSegmentFiles": EXPECTED_SEGMENT_FILES}}
     dll_directory, lib = open_library(args)
     try:
-        if args.expect_unsupported:
+        if args.readback_file:
+            run_decode_readback(lib, args.runtime_dir, work, report, Path(args.readback_file))
+        elif args.expect_unsupported:
             run_expect_unsupported(lib, args.runtime_dir, work, report)
         else:
             run_positive(lib, args.runtime_dir, work, report)
@@ -255,6 +294,8 @@ def main(args):
         assert report["exitResources"]["sdkWorkers"] == 0, report["exitResources"]
     finally:
         dll_directory.close()
+    if args.read_runtime_dir:
+        decode_runtime_readback(args, out, work, report)
     (out / "result.json").write_bytes((json.dumps(report, indent=2) + "\n").encode("utf-8"))
     print(json.dumps(report))
 
@@ -266,5 +307,11 @@ if __name__ == "__main__":
     parser.add_argument("--output", required=True, help="结果 JSON 目录（必须还不存在，在 .local/evidence 下）")
     parser.add_argument("--work", required=True, help="存档产物目录（必须还不存在，在 .local/tests 下）")
     parser.add_argument("--expect-unsupported", action="store_true", help="解码档运行库：存档入口必须返回不支持")
+    parser.add_argument("--read-runtime-dir", help="解码档运行库目录，只读回用（绝对路径，与 --expect-unsupported 互斥）")
+    parser.add_argument("--readback-file", help="内部用：子进程读回的父进程单文件存档路径")
     args = parser.parse_args()
+    if args.read_runtime_dir and args.expect_unsupported:
+        parser.error("--read-runtime-dir 不能与 --expect-unsupported 同时使用")
+    if args.readback_file and (args.expect_unsupported or args.read_runtime_dir):
+        parser.error("--readback-file 为内部参数，不能与模式参数组合使用")
     main(args)
