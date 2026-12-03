@@ -1,4 +1,4 @@
-"""隔离子进程验证工作线程回收与Windows DLL卸载重载；不连接设备。"""
+"""隔离子进程验证工作线程回收与动态库生命周期：Windows 真卸载重载（卸载后模块不再映射）；Linux 两个 SDK 库带不可卸载标记，dlclose 只减引用计数、卸载后仍驻留，再装载是同一实例；不连接设备。"""
 import argparse
 import ctypes as c
 import gc
@@ -10,6 +10,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 
@@ -193,7 +194,25 @@ def camera_cycle(camera, args):
     base.shared.close(camera, ctx, True)
 
 
+def vision_use(vision, args, k, stress):
+    if not args.binding_only:
+        cycle(vision, args, k, stress)
+
+
+def camera_use(camera, args, stress):
+    codec_args = argparse.Namespace(runtime_dir=args.ffmpeg_dir, samples_dir=args.codec_sample_dir,
+                                    reference_dir=args.codec_reference_dir)
+    codecs = [decoder.bframes(camera, codec_args, codec, name)
+              for codec, name in [(a.AM_CODEC_H264, "multi-h264.mp4"),
+                                  (a.AM_CODEC_H265, "multi-h265.mp4")]] if stress and not args.binding_only else []
+    if not stress and not args.binding_only:
+        camera_cycle(camera, args)
+    return codecs
+
+
 def child(args):
+    if sys.platform.startswith("linux"):
+        return linux_child(args)
     k = windows()
     path = str(library_path(args.dll_dir, "vision").resolve())
     # 测量期间不在内存中积累测试记录，避免把测试器自身增长算成SDK泄漏。
@@ -203,18 +222,11 @@ def child(args):
         vision = c.CDLL(path)
         a.bind(vision, "amv_")
         stress = index < 3
-        if not args.binding_only:
-            cycle(vision, args, k, stress)
+        vision_use(vision, args, k, stress)
         assert not k.GetModuleHandleW(library_name("camera"))
         camera = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
         a.bind(camera, "amc_")
-        codec_args = argparse.Namespace(runtime_dir=args.ffmpeg_dir, samples_dir=args.codec_sample_dir,
-                                        reference_dir=args.codec_reference_dir)
-        codecs = [decoder.bframes(camera, codec_args, codec, name)
-                  for codec, name in [(a.AM_CODEC_H264, "multi-h264.mp4"),
-                                      (a.AM_CODEC_H265, "multi-h265.mp4")]] if stress and not args.binding_only else []
-        if not stress and not args.binding_only:
-            camera_cycle(camera, args)
+        codecs = camera_use(camera, args, stress)
         assert k.FreeLibrary(camera._handle), c.get_last_error()
         assert not k.GetModuleHandleW(library_name("camera"))
         del camera
@@ -249,6 +261,111 @@ def child(args):
     print(json.dumps(report))
 
 
+def linux_resources():
+    gc.collect()
+    return {"privateBytes": host.linux_private_bytes(), "processHandles": host.linux_descriptor_count(),
+            "sdkWorkers": len(workers())}
+
+
+def linux_record(index, same_instance):
+    return {"reload": index, **linux_resources(),
+            "sdkModuleResident": host.module_loaded("vision"), "cameraModuleResident": host.module_loaded("camera"),
+            "sameInstance": same_instance,
+            "ortDependencyResident": host.module_map_lines(name=host.onnxruntime_library_name()) > 0}
+
+
+def linux_plateau(records, warmup):
+    tail = records[warmup:]
+    growth = tail[-1]["privateBytes"] - tail[0]["privateBytes"]
+    block = max(1, len(tail)//4)
+    first = sum(r["privateBytes"] for r in tail[:block])/block
+    last = sum(r["privateBytes"] for r in tail[-block:])/block
+    assert growth <= 8*1024*1024 and last-first <= 4*1024*1024, (growth, last-first)
+    assert max(r["processHandles"] for r in tail)-min(r["processHandles"] for r in tail) <= 8
+    assert all(r["sdkWorkers"] == 0 for r in records)
+    return {"warmupCycles": warmup, "measuredCycles": len(tail),
+            "privateGrowthBytes": growth, "lastMinusFirstBlockBytes": last-first,
+            "privateRangeBytes": max(r["privateBytes"] for r in tail)-min(r["privateBytes"] for r in tail),
+            "handleRange": max(r["processHandles"] for r in tail)-min(r["processHandles"] for r in tail)}
+
+
+def linux_unload(lib, key):
+    assert host.close_library(lib._handle) == 0
+    assert host.module_loaded(key), "SDK module was unmapped by dlclose: the no-delete marker is missing"
+
+
+def linux_thread_round(args, shared):
+    vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
+    a.bind(vision, "amv_")
+    vision_use(vision, args, None, False)
+    camera = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
+    a.bind(camera, "amc_")
+    camera_use(camera, args, False)
+    shared["vision"], shared["camera"] = vision, camera
+
+
+def linux_child(args):
+    assert args.linux_segment in ("thread", "main"), args.linux_segment
+    if args.linux_segment == "main":
+        # 测量期间不在内存中积累测试记录，避免把测试器自身增长算成SDK泄漏。
+        record_file = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
+        previous = {}
+        for index in range(args.reload_cycles):
+            vision = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
+            a.bind(vision, "amv_")
+            stress = index < 3
+            vision_use(vision, args, None, stress)
+            camera = c.CDLL(str(library_path(args.dll_dir, "camera").resolve()))
+            a.bind(camera, "amc_")
+            camera_use(camera, args, stress)
+            handles = {"vision": vision._handle, "camera": camera._handle}
+            same_instance = None if not previous else all(previous[key] == handles[key] for key in handles)
+            if previous:
+                assert same_instance, (index+1, previous, handles)
+            linux_unload(camera, "camera")
+            del camera
+            linux_unload(vision, "vision")
+            del vision
+            record_file.write(json.dumps(linux_record(index+1, same_instance))+"\n")
+            previous = handles
+        record_file.seek(0)
+        main_records = [json.loads(line) for line in record_file]
+        record_file.close()
+        main_plateau = linux_plateau(main_records, args.warmup_cycles)
+        report = {"bindingOnlyControl": args.binding_only,
+                  "linuxCpuModuleLifecycle": {"cycles": main_records, "plateau": main_plateau},
+                  "profileRegistryExercised": bool(args.model_dir and not args.binding_only),
+                  "scope": "Linux CPU ORT; both SDK libraries stay resident after dlclose (NODELETE) and reload reuses the same instance; finite reload test is not 7x24 or acceleration acceptance"}
+        print(json.dumps(report))
+        return
+    if args.thread_cycles:
+        assert args.thread_cycles > 5, "thread segment needs more than its 5 warmup cycles"
+    record_file = tempfile.TemporaryFile(mode="w+t", encoding="utf-8")
+    previous = {}
+    for index in range(args.thread_cycles):
+        shared = {}
+        loader = threading.Thread(target=linux_thread_round, args=(args, shared))
+        loader.start()
+        loader.join()
+        expected_workers(None, 0)
+        camera, vision = shared["camera"], shared["vision"]
+        handles = {"vision": vision._handle, "camera": camera._handle}
+        same_instance = None if not previous else all(previous[key] == handles[key] for key in handles)
+        if previous:
+            assert same_instance, (index+1, previous, handles)
+        linux_unload(camera, "camera")
+        del camera
+        linux_unload(vision, "vision")
+        del vision
+        record_file.write(json.dumps(linux_record(index+1, same_instance))+"\n")
+        previous = handles
+    record_file.seek(0)
+    thread_records = [json.loads(line) for line in record_file]
+    record_file.close()
+    fragment = {"cycles": thread_records, "plateau": linux_plateau(thread_records, 5)} if args.thread_cycles else None
+    print(json.dumps({"linuxThreadModuleLifecycle": fragment}))
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--dll-dir", type=Path, required=True)
@@ -259,13 +376,33 @@ if __name__ == "__main__":
     parser.add_argument("--codec-sample-dir", type=Path, required=True)
     parser.add_argument("--codec-reference-dir", type=Path, help="可选的预生成解码参考，避免测试机依赖FFmpeg CLI")
     parser.add_argument("--reload-cycles", type=int, default=100)
+    parser.add_argument("--thread-cycles", type=int, default=40, help="Linux 工作线程段轮数，0 时该段报告为 null")
     parser.add_argument("--warmup-cycles", type=int, default=10)
     parser.add_argument("--binding-only", action="store_true", help="仅装载绑定的对照组，不作为功能验收")
+    parser.add_argument("--linux-segment", choices=("thread", "main"), help="Linux 上与 --child 同用，按段执行")
     parser.add_argument("--child", action="store_true")
     args = parser.parse_args()
     assert 3 <= args.warmup_cycles < args.reload_cycles <= 1000
+    assert 0 <= args.thread_cycles <= 1000
     if args.child:
         child(args)
+    elif sys.platform.startswith("linux"):
+        # 工作线程形态只有在主线程从未装载过两个库的进程里才是真实用法，两段必须分进程跑。
+        fragments = {}
+        for segment in ("thread", "main"):
+            command = [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:], "--child", "--linux-segment", segment]
+            result = subprocess.run(command, capture_output=True, text=True, timeout=180)
+            if result.returncode:
+                print(result.stdout)
+                print(result.stderr, file=sys.stderr)
+                raise SystemExit(f"module lifecycle child failed: {result.returncode}")
+            fragments[segment] = json.loads(result.stdout.strip())
+        report = {"bindingOnlyControl": fragments["main"]["bindingOnlyControl"],
+                  "linuxCpuModuleLifecycle": fragments["main"]["linuxCpuModuleLifecycle"],
+                  "linuxThreadModuleLifecycle": fragments["thread"]["linuxThreadModuleLifecycle"],
+                  "profileRegistryExercised": fragments["main"]["profileRegistryExercised"],
+                  "scope": fragments["main"]["scope"]}
+        print(json.dumps(report))
     else:
         command = [sys.executable, str(Path(__file__).resolve()), *sys.argv[1:], "--child"]
         result = subprocess.run(command, capture_output=True, text=True, timeout=180)

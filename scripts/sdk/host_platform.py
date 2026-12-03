@@ -1,4 +1,4 @@
-"""宿主平台助手：取与 SDK 单调时钟同基的整数毫秒，检测本进程是否已装载 SDK 动态库，按平台给出初始化特性位与「共享帧、硬件解码是否有实现」，枚举本进程线程名；不加载任何 SDK 动态库。"""
+"""宿主平台助手：取与 SDK 单调时钟同基的整数毫秒，检测本进程是否已装载 SDK 动态库，按平台给出初始化特性位与「共享帧、硬件解码是否有实现」，枚举本进程线程名，在 Linux 上按 /proc 取私有字节与描述符读数并用 dlclose 关闭装载句柄；不加载任何 SDK 动态库。"""
 import ctypes
 import os
 import platform
@@ -43,6 +43,21 @@ def sdk_clock_ms():
     raise RuntimeError("SDK monotonic clock unavailable on %r" % (sys.platform,))
 
 
+def module_map_lines(key=None, name=None):
+    """本进程地址空间里文件名主体等于给定库的映射行数；name 直接给装载名（library_names 之外的依赖，如 ONNX Runtime）。"""
+    # maps 里的库常带版本后缀（libavcodec.so.63），按「.so 之前的主体」比对才能命中。
+    body = (library_name(key) if name is None else name).split(".so")[0]
+    matches = 0
+    with open("/proc/self/maps", encoding="utf-8", errors="replace") as maps:
+        for line in maps:
+            fields = line.split(None, 5)
+            if len(fields) < 6:
+                continue
+            if os.path.basename(fields[5].strip()).split(".so")[0] == body:
+                matches += 1
+    return matches
+
+
 def module_loaded(key):
     name = library_name(key)
     if sys.platform == "win32":
@@ -51,10 +66,43 @@ def module_loaded(key):
         kernel.GetModuleHandleW.restype = ctypes.c_void_p
         return bool(kernel.GetModuleHandleW(name))
     if sys.platform.startswith("linux"):
-        suffix = "/" + name
-        with open("/proc/self/maps", encoding="utf-8", errors="replace") as maps:
-            return any(line.rstrip().endswith(suffix) for line in maps)
+        return module_map_lines(key) > 0
     raise RuntimeError("SDK module check unavailable on %r" % (sys.platform,))
+
+
+def linux_private_bytes():
+    """本进程私有字节（smaps_rollup 的 Private_Clean + Private_Dirty）；读不到就失败，不换口径。"""
+    try:
+        rollup = Path("/proc/self/smaps_rollup").read_text(encoding="utf-8")
+    except OSError as error:
+        raise RuntimeError("private bytes reading needs /proc/self/smaps_rollup (Linux): {}".format(error)) from error
+    total_kib = 0
+    for line in rollup.splitlines():
+        label, _, value = line.partition(":")
+        if label in ("Private_Clean", "Private_Dirty"):
+            total_kib += int(value.split()[0])
+    return total_kib * 1024
+
+
+def linux_descriptor_count():
+    """本进程打开的文件描述符数（/proc/self/fd 条目数）。"""
+    return len(os.listdir("/proc/self/fd"))
+
+
+_dlclose = None
+
+
+def close_library(handle):
+    """dlclose 一个装载句柄并返回其返回值；只有 Linux 提供这个卸载口径。"""
+    global _dlclose
+    if not sys.platform.startswith("linux"):
+        raise RuntimeError("native library close is only available on Linux")
+    if _dlclose is None:
+        libc = ctypes.CDLL(None)
+        libc.dlclose.argtypes = [ctypes.c_void_p]
+        libc.dlclose.restype = ctypes.c_int
+        _dlclose = libc.dlclose
+    return _dlclose(handle)
 
 
 class _ThreadEntry(ctypes.Structure):
