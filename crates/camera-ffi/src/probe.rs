@@ -161,7 +161,7 @@ fn probe(state: &Arc<CameraState>, url: &str, secret: &Secret, timeout: Duration
             IoError::Auth => AM_PROBE_AUTH_FAILED,
             IoError::Unsupported | IoError::Invalid => AM_PROBE_UNSUPPORTED,
             IoError::Resource | IoError::Closed => AM_PROBE_PENDING,
-            IoError::Network => AM_PROBE_UNREACHABLE,
+            IoError::Network | IoError::Tls(_) => AM_PROBE_UNREACHABLE,
         })
     })
 }

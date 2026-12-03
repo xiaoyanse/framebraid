@@ -72,6 +72,21 @@ impl SharedSource {
     pub fn secret(&self) -> Result<Secret> {
         self.credentials.secret()
     }
+    /// 源工作线程把当前失败写入全部句柄键的对象级错误快照（合同 §2.4
+    /// last_error 写入方扩展）：同步入口作用域内经线程局部随本次失败落盘，
+    /// 后台工作线程无作用域时直接更新。
+    pub fn record_failure(&self, code: i32, detail: am_sdk_support::diagnostics::Detail) {
+        if let Ok(sources) = self.sources.lock() {
+            for source in sources.values().filter_map(Weak::upgrade) {
+                am_sdk_support::diagnostics::record(
+                    domain(),
+                    source.key.load(Ordering::Acquire),
+                    code,
+                    detail,
+                );
+            }
+        }
+    }
     pub fn credential_version(&self) -> u32 {
         self.credentials.version()
     }

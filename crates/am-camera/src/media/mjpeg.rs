@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::multipart::{parse_boundary, MultipartParser, Output, StreamFormatError};
 use super::sdk_io::http::{network, remaining};
-use super::sdk_io::IoError;
+use super::sdk_io::{tls_classify, IoError};
 
 /// 无 boundary 进展判定窗（窗内累计字节超阈值即断流重连）。
 const NO_PROGRESS_WINDOW: Duration = Duration::from_secs(15);
@@ -105,12 +105,12 @@ impl MjpegStream {
             remaining(deadline)?;
             // 读超时（reqwest read timeout）→ NoData 语义。
             let count = self.response.read(&mut chunk).map_err(|e| {
-                if e.kind() == std::io::ErrorKind::TimedOut
-                    || e.get_ref()
-                        .and_then(|e| e.downcast_ref::<reqwest::Error>())
-                        .is_some_and(reqwest::Error::is_timeout)
-                {
+                if e.kind() == std::io::ErrorKind::TimedOut {
                     IoError::Timeout
+                } else if let Some(error) =
+                    e.get_ref().and_then(|e| e.downcast_ref::<reqwest::Error>())
+                {
+                    tls_classify::classify(error)
                 } else {
                     IoError::Network
                 }
