@@ -343,7 +343,7 @@ strings remain SDK-owned until module unload. A target triple does not imply pla
 协商。提交号加 dirty 标记不是修改后源码的精确摘要，不能取代制品清单；旧版已发布 DLL
 仍保留旧行为，本地修复不会自动更新下载包或宿主程序。
 
-**DLL 文件属性（v0.8.6 起）**：两个 DLL 带 Windows 文件属性（右键→属性→详细信息）——文件版本与产品版本取自包版本并补足四段（如 `0.8.6.0`），文件描述为 `FrameBraid Media SDK` / `FrameBraid Vision SDK`，产品名称 `FrameBraid SDK`，版权取自仓根 `NOTICE`，原始文件名为实际文件名；不写公司名。属性在链接期嵌入，仅供人工识别手上是哪一版；程序判断兼容性仍以 `amc_get_version_info` / `amv_get_version_info` 与能力查询为准。v0.8.5 及更早发布版的 DLL 没有文件属性。构建两个 DLL 需要 Windows SDK 自带的资源编译器 `rc.exe`，缺失时构建直接失败、不产出无属性的 DLL。
+**DLL 文件属性（v0.8.6 起）**：两个 DLL 带 Windows 文件属性（右键→属性→详细信息）——文件版本与产品版本取自包版本并补足四段（如 `0.8.7.0`），文件描述为 `FrameBraid Media SDK` / `FrameBraid Vision SDK`，产品名称 `FrameBraid SDK`，版权取自仓根 `NOTICE`，原始文件名为实际文件名；不写公司名。属性在链接期嵌入，仅供人工识别手上是哪一版；程序判断兼容性仍以 `amc_get_version_info` / `amv_get_version_info` 与能力查询为准。v0.8.5 及更早发布版的 DLL 没有文件属性。构建两个 DLL 需要 Windows SDK 自带的资源编译器 `rc.exe`，缺失时构建直接失败、不产出无属性的 DLL。
 
 ## 3. 模型由调用方提供
 

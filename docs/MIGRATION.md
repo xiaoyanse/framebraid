@@ -148,3 +148,23 @@ Staying put keeps 1.8 behavior — residency unused is invisible (full readback 
 **未验项与缺陷披露 / Unverified items and defect disclosures**：ABI 1.9 的接口随 v0.8.4（2026-11-21，仅源码版）定版，Windows 二进制自 v0.8.6（2026-12-02）起提供；`amc_frame_encode_gpu` 在 v0.8.4 只有公开头声明、自 v0.8.6 起有实现。发布状态以 [RELEASE_STATUS](RELEASE_STATUS.md) 为准。计数合同定稿验证：[sdk-abi19-u3b-count-contract-20261120](verification/sdk-abi19-u3b-count-contract-20261120.md)；UV 修复缺陷披露（影响边界自 v0.3.0 起 CUDA 直传每帧色保真+登记残差+跨域框漂预算重定依据）：[sdk-abi19-uvfix-20261120](verification/sdk-abi19-uvfix-20261120.md)。
 
 The ABI 1.9 interface was finalized with v0.8.4 (2026-11-21, source-only); Windows binaries on ABI 1.9 ship from v0.8.6 (2026-12-02), and `amc_frame_encode_gpu` — declared without an implementation in v0.8.4 — is implemented from v0.8.6 on. Release status follows [RELEASE_STATUS](RELEASE_STATUS.md). Count-contract finalization verification: [sdk-abi19-u3b-count-contract-20261120](verification/sdk-abi19-u3b-count-contract-20261120.md); UV-fix defect disclosure (impact boundary spanning every CUDA-direct frame since v0.3.0, registered residual, and the re-anchored cross-domain box-drift budget rationale): [sdk-abi19-uvfix-20261120](verification/sdk-abi19-uvfix-20261120.md).
+
+## v0.8.6 → v0.8.7（2026-12-03 修复版；C ABI 1.9 不变，`AM_ABI_VERSION` 65545 不变）
+
+**变了什么 / What changed**：无 ABI、接口、布局或导出变化——三个 C 头文件自 v0.8.6 以来零改动。升级方式是直接替换两个 DLL，头文件与绑定的接口不变（Python 与 C# 绑定源码有更新：按平台取库名、装载可移植；Windows 上调用方的装载行为不变，无需改代码）。行为变化三处，均为缺陷修复、自首个公开快照起就在：①Windows 卸载泄漏修复——两个库的卸载钩子登记在不被调用的节里、从未执行，同一进程里反复装载、卸载两个库的宿主每轮泄漏句柄域表；装载一次常驻的用法不受影响。②Windows 上装载 FFmpeg 运行库组件时依赖改从运行库目录解析——`LoadLibraryExW` 先找被装载库所在目录，再找程序目录与系统目录，不再看 PATH 与当前目录；运行库放在独立目录、不改 PATH 的部署此前装不齐组件（解码、录像写、推流入口都受影响）；**这组搜索标志需要 Windows 8 / Server 2012 及以上**（Windows 7 须装 KB2533623）——在这两个版本上先确认系统版本或安装补丁再升级。③FILE 源读回不再丢首包——此前读回 SDK 写出的录像时首包（起头关键帧）丢失、下一包被错标成关键帧；依赖录像起头完整性的使用方（时间戳对齐、起头即解、逐包审计）自动受益。
+
+**谁受影响 / Who is affected**：同一进程反复装卸两个库的 Windows 宿主（泄漏停止）；把运行库放独立目录且不改 PATH 的部署（装载恢复可用）；经 FILE 源读回 SDK 录像的使用方（首包恢复）。其余调用方零改动。
+
+**怎么迁 / How to migrate**：替换两个 DLL 即完成；无参数、结构或枚举变化。仅 Windows 7 / Server 2008 R2 需先装 KB2533623（或升级系统）。
+
+**不迁会怎样 / If you don't migrate**：留在 v0.8.6 即继续带着三处修复前的行为——反复装卸持续泄漏、独立目录部署的编码档运行库装不齐、FILE 读回缺首包。
+
+## v0.8.6 → v0.8.7 (2026-12-03 fix release; C ABI 1.9 unchanged, `AM_ABI_VERSION` 65545)
+
+What changed: no ABI, interface, layout or export change — the three C headers have zero changes since v0.8.6. Upgrade by replacing the two DLLs; the header and binding interfaces are unchanged (the Python and C# binding sources are updated — per-platform library names and portable loading; on Windows the loading behavior for callers is unchanged, no code changes needed). Three behavior changes, all defect fixes present since the first public snapshot: (1) the Windows unload-hook leak — the hooks were registered in a never-called section, so hosts that repeatedly load and unload the two libraries in one process leaked handle-domain tables every round; a load-once-resident host is unaffected. (2) FFmpeg runtime components resolve their dependencies from the runtime directory on Windows — `LoadLibraryExW` searches the loaded library's own directory first, then the application and system directories; PATH and the current directory are no longer consulted. Deployments keeping the runtime in its own directory without touching PATH previously could not load the encode-profile components (decode, archive write and stream push were affected); **these search flags require Windows 8 / Server 2012 or later** (Windows 7 with KB2533623) — check the OS level or install the hotfix before upgrading on those. (3) FILE-source read-back no longer drops the first packet — previously the first packet (the IDR that starts the recording) was lost and the next packet was mislabelled as a keyframe; consumers relying on the recording's beginning (timestamp alignment, decode-from-start, per-packet audits) benefit automatically.
+
+Who is affected: Windows hosts that repeatedly load/unload the two libraries in one process (the leak stops); deployments keeping the runtime in its own directory without PATH changes (loading works again); consumers reading SDK recordings back through a FILE source (first packet restored). Everyone else: no changes.
+
+How to migrate: replace the two DLLs; no parameter, structure or enum changes. Only on Windows 7 / Server 2008 R2, install KB2533623 (or upgrade) first.
+
+If you don't migrate: staying on v0.8.6 keeps the pre-fix behavior of all three — repeated load/unload keeps leaking, an own-directory encode runtime fails to load, and FILE read-back misses the first packet.
