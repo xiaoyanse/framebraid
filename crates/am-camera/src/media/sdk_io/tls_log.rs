@@ -26,9 +26,10 @@
 //!   （一次 open，连接预算上限）予以缓解；接线时各打开路径是否装窗口由
 //!   下一段按此登记。
 //! - 重入禁令：同一线程嵌套 install 是接线错误（std Mutex 不可重入 = 死锁）。
-//!   持锁者线程登记使 debug 构建立即 panic 指认；release 构建该错误会阻塞。
-//!   回调体只格式化+分类+写原子，不存在回到 install 的路径；接线约定窗口
-//!   只在一次有界 open 的调用帧内使用，任何早退靠 RAII 卸载。
+//!   持锁者线程登记使命中时立即返回 `IoError::Resource`（与 quiet::Guard::new
+//!   同惯例），两种构建都不挂起；回调体只格式化+分类+写原子，不存在回到
+//!   install 的路径；接线约定窗口只在一次有界 open 的调用帧内使用，任何
+//!   早退靠 RAII 卸载。
 //! - 双重失败（CA 不受信且主机名不符）证书链检查先行，GnuTLS 只报不受信，
 //!   分类为 Untrusted 是正确结果；识别不出的后端（OpenSSL/mbedTLS 等）归
 //!   None，调用方归 Network，不硬归类。
@@ -38,6 +39,7 @@ use std::sync::{
     Arc, Mutex, MutexGuard, OnceLock,
 };
 
+use super::IoError;
 use crate::media::ffmpeg_lib::FfmpegApi;
 
 /// 打开窗口内捕获到的 TLS 失败类别。
@@ -114,13 +116,18 @@ struct CallbackWindow {
 }
 
 impl CallbackWindow {
-    fn acquire(set_callback: SetCallbackFn, formatter: FormatLineFn) -> Self {
+    fn acquire(set_callback: SetCallbackFn, formatter: FormatLineFn) -> Result<Self, IoError> {
         let current = std::thread::current().id();
         let holder_id = *holder().lock().unwrap_or_else(|error| error.into_inner());
-        debug_assert!(
-            holder_id.as_ref() != Some(&current),
-            "nested install on same thread would deadlock (wiring error)"
-        );
+        if holder_id.as_ref() == Some(&current) {
+            // 同线程嵌套 install 是接线错误：std Mutex 不可重入，直接 lock 会死锁。
+            // 检测在取串行锁之前，两种构建都立即返回明确错误，不挂起。
+            return Err(IoError::Resource);
+        }
+        // 毒化接管安全论证：毒化只能由持锁线程 panic 造成，而 panic 展开时
+        // CallbackWindow 的 Drop 仍会执行（卸回调、installed 与 holder 复位），
+        // 且本函数取锁后到返回前没有 panic 点；等后来者读到毒化锁时，窗口
+        // 状态已被前一个持有者清干净，into_inner 接管后看到的是一致状态。
         let mut slot = slot().lock().unwrap_or_else(|error| error.into_inner());
         CAPTURED.store(CAPTURE_NONE, Ordering::Release);
         FORMATTER.store(formatter as usize, Ordering::Release);
@@ -130,10 +137,10 @@ impl CallbackWindow {
         }
         slot.installed = true;
         *holder().lock().unwrap_or_else(|error| error.into_inner()) = Some(current);
-        Self {
+        Ok(Self {
             set_callback,
             _slot: slot,
-        }
+        })
     }
 
     fn class(&self) -> TlsLogClass {
@@ -162,7 +169,8 @@ impl Drop for CallbackWindow {
 }
 
 /// 打开窗口内的 TLS 类别捕获：install → 调用方做 avformat_open_input →
-/// drop 时卸载。install 阻塞直到拿到进程级串行锁。
+/// drop 时卸载。install 阻塞直到拿到进程级串行锁；同线程已持窗口时返回
+/// `IoError::Resource`（嵌套 install 是接线错误，不挂起）。
 #[cfg_attr(not(test), allow(dead_code))]
 pub(super) struct TlsClassifyGuard {
     _api: Arc<FfmpegApi>,
@@ -171,9 +179,9 @@ pub(super) struct TlsClassifyGuard {
 
 impl TlsClassifyGuard {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub fn install(api: Arc<FfmpegApi>) -> Self {
-        let window = CallbackWindow::acquire(api.av_log_set_callback, api.av_log_format_line);
-        Self { _api: api, window }
+    pub fn install(api: Arc<FfmpegApi>) -> Result<Self, IoError> {
+        let window = CallbackWindow::acquire(api.av_log_set_callback, api.av_log_format_line)?;
+        Ok(Self { _api: api, window })
     }
 
     /// 本次窗口捕获到的类别；多行命中取第一行（首个因果事件）。
@@ -354,7 +362,8 @@ mod tests {
     fn install_drop_pairs_registration() {
         let _lock = test_lock();
         {
-            let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+            let window =
+                CallbackWindow::acquire(fake_set_callback, fake_format_untrusted).expect("acquire");
             assert_ne!(FAKE_CB.load(Ordering::Acquire), 0);
             assert!(window._slot.installed);
         }
@@ -371,7 +380,8 @@ mod tests {
     fn early_return_uninstalls() {
         let _lock = test_lock();
         fn early_path() -> bool {
-            let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+            let window =
+                CallbackWindow::acquire(fake_set_callback, fake_format_untrusted).expect("acquire");
             assert_ne!(FAKE_CB.load(Ordering::Acquire), 0);
             let bail = true;
             if bail {
@@ -392,10 +402,12 @@ mod tests {
     #[test]
     fn two_windows_serialize_on_process_mutex() {
         let _lock = test_lock();
-        let holder = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        let holder = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted)
+            .expect("holder acquire");
         let (tx, rx) = std::sync::mpsc::channel();
         let waiter = std::thread::spawn(move || {
-            let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+            let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted)
+                .expect("waiter acquire");
             tx.send(window.class()).expect("send after acquire");
         });
         assert!(
@@ -415,19 +427,28 @@ mod tests {
     }
 
     #[test]
-    #[cfg(debug_assertions)]
-    #[should_panic(expected = "nested install on same thread")]
-    fn nested_install_on_same_thread_panics_in_debug() {
+    fn nested_install_on_same_thread_returns_resource_without_hanging() {
         let _lock = test_lock();
-        let _window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
-        let _nested = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted)
+            .expect("first acquire");
+        let started = std::time::Instant::now();
+        let nested = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        assert!(
+            started.elapsed() < std::time::Duration::from_secs(2),
+            "嵌套 install 必须立即返回，不得挂起"
+        );
+        assert!(matches!(nested, Err(IoError::Resource)));
+        drop(window);
+        let again = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        assert!(again.is_ok(), "窗口释放后同线程应可再次获取");
     }
 
     #[test]
     fn callback_pipeline_captures_first_class_and_resets_window() {
         let _lock = test_lock();
         CAPTURED.store(CAPTURE_HANDSHAKE, Ordering::Release);
-        let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        let window =
+            CallbackWindow::acquire(fake_set_callback, fake_format_untrusted).expect("acquire");
         assert_eq!(
             window.class(),
             TlsLogClass::None,
@@ -449,7 +470,8 @@ mod tests {
         }
         assert_eq!(window.class(), TlsLogClass::Untrusted);
         drop(window);
-        let window = CallbackWindow::acquire(fake_set_callback, fake_format_hostname);
+        let window = CallbackWindow::acquire(fake_set_callback, fake_format_hostname)
+            .expect("acquire hostname");
         unsafe {
             tls_log_callback(
                 std::ptr::null_mut(),
@@ -475,7 +497,8 @@ mod tests {
         }
         assert_eq!(CAPTURED.load(Ordering::Acquire), before);
         {
-            let window = CallbackWindow::acquire(fake_set_callback, fake_format_invalid_utf8);
+            let window = CallbackWindow::acquire(fake_set_callback, fake_format_invalid_utf8)
+                .expect("acquire invalid utf8");
             unsafe {
                 tls_log_callback(
                     std::ptr::null_mut(),
@@ -501,7 +524,7 @@ mod tests {
         let api = Arc::new(FfmpegApi::load_from_detailed(&dir).expect("运行库装载失败"));
         let _ = unsafe { (api.avformat_network_init)() };
         let before = test_lines_seen().load(Ordering::Acquire);
-        let guard = TlsClassifyGuard::install(api.clone());
+        let guard = TlsClassifyGuard::install(api.clone()).expect("install window");
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = listener.local_addr().expect("addr").port();
         let server = std::thread::spawn(move || {
