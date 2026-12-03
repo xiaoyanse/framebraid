@@ -16,6 +16,10 @@
 
 五个 FFmpeg DLL 是组件数量，并非 FFmpeg 5.x。两套运行库目录不能合并，不依赖开发机全局 PATH 兜底。OpenVINO/CUDA provider、插件及驱动不包含在 CPU 包中。
 
+## Linux 与安卓运行库
+
+Linux x86_64、Linux ARM64 与 Android arm64 使用同一份代码，库文件名为 `libam_camera.so` / `libam_vision.so`。FFmpeg 运行库同样分解码档与编码档两档：只做解码与推理用解码档（LGPL）；编码、存档写、推流三个入口必须用编码档（GPL，含 libx264），给解码档时三个入口返回 `sdk.notSupported`。构建方法见 [构建方法](ffmpeg-build/README.md)；各平台验证状态以[交付状态](../../docs/RELEASE_STATUS.md)为准。
+
 ## 依赖不可用时的提示
 
 - SDK 本身未加载：由调用方装载层报告。Python `SdkLoadError`、C# `SdkLoadException` 保留原始异常、路径和可用系统码，区分文件不存在、位数/PE 格式不匹配、传递依赖与导出不匹配；不把 Windows 126 一律认定为缺 VC++。C/C++ 调用方同样须检查系统装载结果，不能调用尚未加载的 SDK。

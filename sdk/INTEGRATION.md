@@ -311,6 +311,12 @@ SDK DLL 搜索与上述运行库目录是两件事。Python 用 SDK DLL 绝对�
 
 **无 ORT 的例外：** 双 SDK 编入共享帧功能，并显式启用 `AM_INIT_SHARED_FRAMES` 时，vision 可以在不传任何运行库目录的情况下只执行共享池 attach/borrow/return。它不能加载模型或执行推理。只要传了运行库目录，就按该目录严格初始化，错误不静默降级。相机 FFmpeg 在需要解码或取流时检查，不能把仅创建相机上下文成功当成 FFmpeg 已可用。
 
+### Linux 与安卓
+
+Linux 与安卓使用同一份 SDK 代码，库文件名为 `libam_camera.so` / `libam_vision.so`；FFmpeg 等运行库组件名见 [ABI 合同 §11](../docs/design/dual-dll-abi.md)。运行库目录的传法与 Windows 相同：经初始化参数 `runtime_dirs_utf8` 显式传入**绝对目录**，宿主不需要修改 PATH。运行库分解码档与编码档两档（构建见 [FFmpeg 运行库构建](runtime/ffmpeg-build/README.md)）；许可边界与分发义务见[运行库许可选择指引](../docs/RUNTIME-LICENSING.md)。
+
+编码、存档写、推流三个入口（`amc_encoder_create` / `amc_archive_open` / `amc_stream_open`）2026-12-03 起已放开到 Linux 与安卓，Windows x64 返回码与行为不变。给解码档运行库时三个入口返回 `sdk.notSupported`，并经 `amc_get_last_error` 说明缺什么：缺编码器时详情为「FFmpeg encoder is not available in the loaded runtime: libx264. Deploy the encode runtime through runtime_dirs_utf8.」，缺封装器时为「FFmpeg muxer is not available in the loaded runtime: flv」或「… mp4. …」。`amc_frame_encode_gpu` 在非 Windows x64 平台先返回 `sdk.notSupported`，不访问纹理指针。各平台验证状态以[交付状态](../docs/RELEASE_STATUS.md)为准。
+
 ### 2.1 运行时版本与构建身份
 
 在初始化运行库之前即可调用 `amc_get_version_info` / `amv_get_version_info`。
@@ -496,7 +502,7 @@ v0.3.0 起公开的三组扩展入口。合同语义以 [ABI 设计](../docs/des
 - **错误处理**：`receive` 无包且未排干 → `sdk.tryAgain`（同解码器语义）；drain 后再 encode → `sdk.drained`。输出队列满不丢包：移交失败的包暂存，下一次 encode/receive 释放空间后自动补投，可重试取回同一包。RTMP 连接/重连受总预算（15s）约束，单段截止不越预算终点；网络 IO（握手/写入/关闭 flush）经 avio_open2 安装与 fmt 同源的中断回调——单段 5s 截止与停止信号均可中断阻塞段（对端黑洞/停读不再无限占住调用线程），退避等待同样可被停止信号唤醒；预算耗尽或取消返回 `camera.timeout`；断线按既有退避（1s×2ⁿ 封顶 30s）重试。MP4 finish 错误如实上抛，不误报保存成功。
 - **推流状态导出（ABI 1.7，v0.8.x RTMP 环节）**：`amc_stream_get_status` 只读快照 `am_stream_status_t`——连接状态（最近一次 open/write 成功=CONNECTED；write 因连接失败返回错误后=DISCONNECTED）、累计重连尝试（含 open 阶段退避重试，成功首连不计）、累计推送编码包载荷字节、最近一次实际等待的退避档（1s×2ⁿ 封顶 30s；从未退避=0）、最近一次失败的稳定错误码（成功不清除，会话内保持）。观察值以调用边界为准：write（含重连）进行中并发查询返回 `sdk.tryAgain`（可重试非错误，同并发 write 语义）。不调用该导出行为与 1.6 完全一致。
 - **回环验证拓扑（真机门）**：`.local/tools/mediamtx-h2/rtmp-gate.yml`（MediaMTX 仅 RTMP 监听 127.0.0.1:11935，`paths: all_others`；MediaMTX v1.21.3 不支持命令行覆盖且 MTX_* 环境变量无法定义 paths，RTMP 验证必须显式配置文件）。门 `rtmp_loopback_gate_pushes_valid_stream_and_exports_status`（ignore 清单制度，`run-camera-gates.ps1` 批 RTMP）：SDK x264 推流 → ffprobe 断言 h264/尺寸/flv + ffmpeg 2 秒接收窗口 → 杀服务端触发断线重连臂（write 预算耗尽 `camera.timeout`、并发 get_status 观察 tryAgain、状态字段全导出）→ 重启服务端续推。实测口径：本机 FFmpeg 运行库对拒连端口的失败暴露最迟为单段中断 5s（服务端在线时发布路径在数据流动约 1-2s 后 available，早于此的读取按 no-stream 拒绝属服务端正常行为）。多路门 `rtmp_multi_lane_gate_pushes_concurrent_streams`（同批调度；路数 `AM_SDK_RTMP_GATE_LANES`，默认 4、范围 2..=8）：单 ctx N 路并发会话对同实例不同路径 `live/lane{N}`，每路互不相同编码尺寸为串流断言载体——逐路 ffprobe（h264+本路宽高+flv+单视频流）+并行 2s 接收窗口+逐路状态导出（CONNECTED/字节独立累计/零重连）。实测 4/6/8 路全绿（8 路为门尺寸表容量而非系统上限：MediaMTX 默认会话无上限、SDK 每路 256B 控制元数据 8 路仅占 64KiB 池 2KiB），互不串流端到端实证。网络 IO 可中断性门（`run-camera-gates.ps1` 批 F05，am-camera 侧三臂，纯本地 TCP 黑洞不依赖 MediaMTX）：握手黑洞 15s 预算内有界 Timeout、tcp:// 载波写背压 5s 单段截止报 Io、open 段停止信号 <2s 返回；未修复基线（ee84099）同形黑洞握手挂起不归——可证伪对照见 `.local/evidence/sdk-fixc-20261116/`。
-- **已知限制**：Windows x64 限定（其他平台 notSupported）。RTMP 已按回环真机门验证（单路断线重连臂+多路并发推流+网络 IO 黑洞可中断性三臂；MediaMTX v1.21.3 回环拓扑，见[交付状态](../docs/RELEASE_STATUS.md)；跨机/公网 RTMP 服务端、rtmps/rtmpt URL 前缀、小时级长稳与 >8 路并发仍按交付状态如实登记——黑洞写背压臂以 tcp:// 为载波（同 URLContext 中断层）未另造 RTMP 服务端背压形态；FFI 前缀校验仍限 `rtmp://`）。能力位不含编码位，运行库是否含 libx264 以实际 create/open 调用结果为准。Python/C# 高层封装未覆盖，经 `amrt_sdk.py` 函数表或 P/Invoke 调用。
+- **已知限制**：原为 Windows x64 限定；2026-12-03 起三入口在 Windows x64、Linux 与安卓放开，非 Windows x64 平台给解码档运行库时返回 `sdk.notSupported`（见上文「Linux 与安卓」节）。RTMP 已按回环真机门验证（单路断线重连臂+多路并发推流+网络 IO 黑洞可中断性三臂；MediaMTX v1.21.3 回环拓扑，见[交付状态](../docs/RELEASE_STATUS.md)；跨机/公网 RTMP 服务端、rtmps/rtmpt URL 前缀、小时级长稳与 >8 路并发仍按交付状态如实登记——黑洞写背压臂以 tcp:// 为载波（同 URLContext 中断层）未另造 RTMP 服务端背压形态；FFI 前缀校验仍限 `rtmp://`）。能力位不含编码位，运行库是否含 libx264 以实际 create/open 调用结果为准。Python/C# 高层封装未覆盖，经 `amrt_sdk.py` 函数表或 P/Invoke 调用。
 
 ## 8. 从源码构建与材料
 

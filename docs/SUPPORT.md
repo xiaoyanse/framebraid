@@ -24,7 +24,7 @@ For the current Windows x64 release (v0.8.6), see the [release validation record
 
 | Area / 方面 | Current scope / 当前范围 | Limits / 限制 |
 | --- | --- | --- |
-| Platform / 平台 | Windows x64 | Linux/macOS/mobile and other architectures separately verified / 其他平台架构另验 |
+| Platform / 平台 | Windows x64; Linux x86_64, Linux ARM64 and Android arm64 code-enabled (encode, archive-write and streaming entries) / Windows x64；Linux x86_64、Linux ARM64 与 Android arm64 代码已放开（编码、存档写、推流三入口） | New-platform verification is tracked in [RELEASE_STATUS](RELEASE_STATUS.md) (the 37-gate list is green on Windows x64, on a Linux ARM64 device and in a Linux x86_64 container; Android arm64 is covered by a five-case C check, not by the full list); macOS/mobile and other architectures separately verified / 新平台验证状态以 [RELEASE_STATUS](RELEASE_STATUS.md) 为准（三十七门清单在 Windows x64、Linux ARM64 真机与 Linux x86_64 容器全绿；安卓 arm64 是 C 检查程序五用例，不是整组）；macOS 等其他平台另验 |
 | Build / 构建 | Two DLL targets are delivered; Rust sources are published for reference / 交付双 DLL 目标；Rust 源码公开仅供参考 | Local Windows Release candidate verified within recorded scope / 本地 Windows Release 已限定范围验证 |
 | Languages / 语言 | Recorded C/C++17/C#/Python calls / 已记录实调 | Java not delivered / 不交付 Java |
 | Media / 媒体 | ISAPI, RTSP H.264/H.265/MJPEG, standalone H.264/H.265 | Camera/FPS/recovery depend on workload and configuration / 相机、帧率、恢复依负载配置 |

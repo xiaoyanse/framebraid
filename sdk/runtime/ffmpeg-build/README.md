@@ -39,3 +39,24 @@ python3 scripts/sdk/build-ffmpeg-runtime-unix.py \
 ```
 
 与 Windows 构建的差别：不含 HTTPS/TLS（协议只有 file、tcp、udp、rtp、http），不含硬件解码，线程后端为 pthreads，输出为带主版本号的 `lib<组件>.so.<主版本>` 及两级符号链接。安卓运行库不能在 Linux 主机上装载，版本取自已安装头文件里的版本宏。这些运行库是否随发布包交付以[当前验证状态](../../../docs/RELEASE_STATUS.md)为准。
+
+### 编码档（Linux 与安卓）
+
+`--profile encode`（默认仍为 decode，解码档构建不变）在解码档之上启用 GPL 与 libx264：编码器 libx264、封装器 mp4 与 flv、协议 rtmp；nonfree 与 version3 保持关闭。两档都不带传输层加密（无 tls/https）；编码、存档写、推流三个入口必须使用编码档运行库，给解码档时按合同返回不支持。许可串为「GPL version 2 or later」（GPL-2.0-or-later）。
+
+```sh
+python3 scripts/sdk/build-ffmpeg-runtime-unix.py \
+  --profile encode \
+  --x264-archive <x264 源码归档> \
+  --source-archive /path/ffmpeg-303510f9d1.tar.gz \
+  --target linux-arm64 \
+  --output-root /path/fb-ffmpeg-arm64-encode --jobs 4
+```
+
+安卓交叉构建取 `--target android-arm64` 另加 `--ndk <NDK 目录>`，宿主 PATH 上须有 pkg-config。
+
+x264 来源钉死为提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`（X264_BUILD 164，归档 SHA-256 `090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689`），编成带位置无关代码的静态库链入 libavcodec，不产出共享库、不加白名单、不带 rpath。FFmpeg 源码归档与 Windows 构建、解码档为同一份（提交 `303510f9d1`，SHA-256 `5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a`）。
+
+构建后断言分两组：`config.h` 组五项（`CONFIG_GPL`、`CONFIG_LIBX264`、`HAVE_PTHREADS` 为 1，`CONFIG_NONFREE`、`CONFIG_VERSION3` 为 0），`config_components.h` 组四项（`CONFIG_RTMP_PROTOCOL`、`CONFIG_MP4_MUXER`、`CONFIG_FLV_MUXER`、`CONFIG_LIBX264_ENCODER` 为 1）——组件开关宏在这一 FFmpeg 提交的构建里写在 `config_components.h`，不在 `config.h`，编码档下该文件缺失直接报错；两份配置头都随构建拷到输出根目录留档。装载冒烟只在 Linux 两个目标做：不设 `LD_LIBRARY_PATH`，按绝对路径装载后读版本，并核编码器与两个封装器可找到；安卓目标在 glibc 宿主上不做装载冒烟，由两组配置宏断言覆盖。安卓交叉的链接行不带 `-lpthread`（bionic 没有独立的 libpthread，线程接口在 libc 里）。
+
+输出为五个共享库与构建记录；随构建留档的许可文本：FFmpeg 的 `COPYING.GPLv2`、`COPYING.LGPLv2.1` 与 `LICENSE.md`，x264 的 `COPYING`（落盘名 `x264-COPYING`）。Windows 的编码档运行库仍是既有做法（MSYS2 预编译的 `libx264-165.dll`），未随本节改动。
