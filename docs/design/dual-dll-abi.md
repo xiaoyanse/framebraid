@@ -250,7 +250,7 @@ AM_API am_status_t amc_query_capability(amc_context_t* ctx, amc_capability_t* ou
 
 `amc_capability_t`（完整定义见附录 §2.1）要点：`feature_bits` 含 `AMC_CAP_ENCODED_H264 | AMC_CAP_ENCODED_H265 | AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265 | AMC_CAP_DECODE_MJPEG | AMC_CAP_DECODER_STANDALONE | AMC_CAP_CAPTURE_ISAPI | AMC_CAP_CAPTURE_CONTINUOUS | AMC_CAP_PUSH | AMC_CAP_PULL | AMC_CAP_REUSE | AMC_CAP_SCALE | AMC_CAP_BSF_ANNEXB | AMC_CAP_BSF_LENGTH_PREFIX | AMC_CAP_SHARED_FRAME_POOL`；`pixel_formats` 为 AM_PF_* 位集（首版集合 §9-O4）；含 max_sources / max_decoders / max_subscribers_per_source / 帧字节预算。能力位=0 不冒充支持（B01：H.265 与连续抓图均显式位）。**封装格式支持范围与能力位对齐（P7）**：Annex B 与长度前缀各占一位独立声明，位=0 即该封装不可用（首版长度前缀位=0，仅 Annex B），请求未开位的封装返回 `camera.codecUnsupported`。**共享帧池三态（SDK-DEC-07）**：`shared_pool_state` 区分 `可用 / 未启用 / 未编入 / 平台不支持` 四值（附录 §1.6 枚举）——能力位只表达「本构建具备该能力」，三态说明当前为何不可用；任一不可用状态下调共享帧池接口按对应错误明确拒绝，不得偷偷退化成其他有损策略。
 
-**按平台的能力位（跨平台交付，2026-12-02 起；兼容新增，Windows x64 位集与数值逐位不变，既有 ABI 不变）**：`amc_query_capability` 按平台如实报告已取证的能力。Windows x64 报全量（位集与像素格式位同既有行为）。Linux（x86_64 与 ARM64）报抓拍管线与独立解码器：`AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265 | AMC_CAP_DECODE_MJPEG | AMC_CAP_CAPTURE_ISAPI | AMC_CAP_CAPTURE_CONTINUOUS | AMC_CAP_PUSH | AMC_CAP_PULL | AMC_CAP_REUSE | AMC_CAP_SCALE | AMC_CAP_DECODER_STANDALONE | AMC_CAP_BSF_ANNEXB`；像素格式位集与 Windows 相同——`AM_PF_RGBA8`/`AM_PF_RGB8`/`AM_PF_BGR8`/`AM_PF_NV12` 四位，数值 15。Linux 不报编码（`AMC_CAP_ENCODED_H264`/`AMC_CAP_ENCODED_H265`）、长度前缀封装（`AMC_CAP_BSF_LENGTH_PREFIX`）与共享帧池（共享帧池未在非 Windows 平台编入，`shared_pool_state` 按三态如实报「平台不支持」）。「优先硬解」（`AM_DHW_PREFER_HW`）在 Linux 上按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（`hw_accelerated` 为 0、后端名 `ffmpeg-cpu`），不以配置值冒充（§2.8）。安卓（ARM64，RK3588 平板实测）报抓拍管线与独立解码器：`AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265 | AMC_CAP_DECODE_MJPEG | AMC_CAP_CAPTURE_ISAPI | AMC_CAP_CAPTURE_CONTINUOUS | AMC_CAP_PUSH | AMC_CAP_PULL | AMC_CAP_REUSE | AMC_CAP_SCALE | AMC_CAP_DECODER_STANDALONE | AMC_CAP_BSF_ANNEXB`；像素格式位集与 Windows 相同，数值 15。安卓不报编码（`AMC_CAP_ENCODED_H264`/`AMC_CAP_ENCODED_H265`）、长度前缀封装（`AMC_CAP_BSF_LENGTH_PREFIX`）与共享帧池（共享帧池未在安卓编入，`shared_pool_state` 如实报「平台不支持」）。「优先硬解」在安卓上同样按软件解码执行并如实报告（同 Linux）。其它平台只报平台无关的位。
+**按平台的能力位（跨平台交付，2026-12-02 起；兼容新增，Windows x64 位集与数值逐位不变，既有 ABI 不变）**：`amc_query_capability` 按平台如实报告已取证的能力。Windows x64 报全量（位集与像素格式位同既有行为）。Linux（x86_64 与 ARM64）报抓拍管线与独立解码器：`AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265 | AMC_CAP_DECODE_MJPEG | AMC_CAP_CAPTURE_ISAPI | AMC_CAP_CAPTURE_CONTINUOUS | AMC_CAP_PUSH | AMC_CAP_PULL | AMC_CAP_REUSE | AMC_CAP_SCALE | AMC_CAP_DECODER_STANDALONE | AMC_CAP_BSF_ANNEXB`；像素格式位集与 Windows 相同——`AM_PF_RGBA8`/`AM_PF_RGB8`/`AM_PF_BGR8`/`AM_PF_NV12` 四位，数值 15。Linux 不报编码（`AMC_CAP_ENCODED_H264`/`AMC_CAP_ENCODED_H265`）、长度前缀封装（`AMC_CAP_BSF_LENGTH_PREFIX`）与共享帧池（共享帧池未在非 Windows 平台编入，`shared_pool_state` 按三态如实报「平台不支持」）。「优先硬解」（`AM_DHW_PREFER_HW`）在 Linux 上按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（`hw_accelerated` 为 0、后端名 `ffmpeg-cpu`），不以配置值冒充（§2.8）。安卓（ARM64，RK3588 平板实测）报抓拍管线与独立解码器：`AMC_CAP_DECODE_H264 | AMC_CAP_DECODE_H265 | AMC_CAP_DECODE_MJPEG | AMC_CAP_CAPTURE_ISAPI | AMC_CAP_CAPTURE_CONTINUOUS | AMC_CAP_PUSH | AMC_CAP_PULL | AMC_CAP_REUSE | AMC_CAP_SCALE | AMC_CAP_DECODER_STANDALONE | AMC_CAP_BSF_ANNEXB`；像素格式位集与 Windows 相同，数值 15。安卓不报编码（`AMC_CAP_ENCODED_H264`/`AMC_CAP_ENCODED_H265`）、长度前缀封装（`AMC_CAP_BSF_LENGTH_PREFIX`）与共享帧池（共享帧池未在安卓编入，`shared_pool_state` 如实报「平台不支持」）。「优先硬解」在安卓上同样按软件解码执行并如实报告（同 Linux）。其它平台只报平台无关的位。能力位语义澄清（2026-12-03）：`AMC_CAP_ENCODED_H264` / `AMC_CAP_ENCODED_H265` 表示编码流订阅（源侧已编码的 H.264 / H.265 流，§2.5），不表示 SDK 的帧编码器；SDK 帧编码器没有能力位，是否可用以 `amc_encoder_create` 的实际返回为准（§2.12 的平台补充、[运行库许可说明](../RUNTIME-LICENSING.md)）。
 
 ### 2.2 凭据（宿主注入，DLL 不持久化；B04 连接前认证）
 
@@ -647,6 +647,8 @@ AM_API am_status_t amc_stream_get_status(amc_stream_t* stream, am_stream_status_
   累计推送编码包载荷字节、最近一次实际等待的退避档（1s×2^n 封顶 30s；从未退避=0）、
   最近一次失败的 `am_status_t` 稳定码（成功不清除，重启会话归零）；观察值以调用边界
   为准（write 进行中的中间态不可见，并发返回 tryAgain），不承诺与网络对端状态强一致
+
+**平台补充——Linux 与安卓（跨平台交付，2026-12-03；合同先行，实现与读数随后登记）**：Linux（x86_64 与 ARM64）与安卓（ARM64）上，`amc_encoder_create`、`amc_archive_open`、`amc_stream_open` 及各自的配套入口可用；此前这三个入口在非 Windows x64 一律返回 `sdk.notSupported`。走的仍是本节的同一条代码路径——`libx264` 经 FFmpeg 的 H.264 软件编码、MP4 与 FLV 封装、FFmpeg 原生 RTMP；线程与预算的计入口径、队列、所有权、关闭与失败回退、重连退避与状态导出都与 Windows 相同，本节各条照用。运行库由宿主提供，须是含 libx264 与 mp4 / flv 封装器、rtmp 协议的编码档；给的是解码档时，三个入口都返回 `sdk.notSupported`——编码器缺失的原因是 `media.ffmpegEncoderMissing`，封装器缺失的原因是 `media.ffmpegMuxerMissing`。后一项是本次的更正：此前运行库缺封装器时存档写与推流返回 `sdk.internalError`，与[运行库许可说明](../RUNTIME-LICENSING.md)写的「返回 sdk.notSupported」不一致；更正对所有平台生效，Windows x64 只在运行库缺封装器时返回码改变，随包运行库下行为不变。推流地址只接受明文 `rtmp://`，`rtmps://` 等其它前缀在所有平台都返回 `camera.urlInvalid`；新平台的运行库不带 HTTPS / TLS，是否带由决策人另定。GPU 帧编码导出（`amc_frame_encode_gpu`）仍只在 Windows x64 可用，在 Linux 与安卓上返回 `sdk.notSupported`（此前没有入口守卫，传入非空纹理指针会被直接解引用；实现随后登记）。编码字节不保证跨平台一致（各平台的 x264 与 FFmpeg 按各自工具链构建，汇编优化路径不同），验收比对在同一平台内进行。
 
 ## 3. am_vision.dll 函数清单
 
@@ -1562,9 +1564,9 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 
 **候选值定稿口径（P 系列同步条，2026-10-25）**：档案表（§4.2 冻结样本及 SHA）、能力位（附录 §6.1）、常量与错误码数值、资源预算默认值四类候选值在**冻结评审时定稿**；定稿属设计冻结——运行时行为与数值合理性另行经 SDK-G1～G3 运行验收验证，不因数值定稿即宣称运行通过（运行验收另行验证）。
 
-**Linux 上的独立解码器（跨平台交付，2026-12-02；「其他平台产物规则单列」（附录 §5）的平台补充）**：Linux（x86_64 与 ARM64）上 `amc_decoder_create` 入口可用（§2.8），只做软件解码；`AM_DHW_PREFER_HW` 在没有硬件解码器的平台上按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（同 §2.1 按平台的能力位）；返回码与 Windows 同一套（§2.8 提交二分、§7 错误码与脱敏）。编码器、推流与存档入口（§2.12）在 Linux 上仍按各自入口守卫如实返回不支持，待对应运行库与证据齐备后另行评估放开。
+**Linux 上的独立解码器（跨平台交付，2026-12-02；「其他平台产物规则单列」（附录 §5）的平台补充）**：Linux（x86_64 与 ARM64）上 `amc_decoder_create` 入口可用（§2.8），只做软件解码；`AM_DHW_PREFER_HW` 在没有硬件解码器的平台上按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（同 §2.1 按平台的能力位）；返回码与 Windows 同一套（§2.8 提交二分、§7 错误码与脱敏）。编码器、推流与存档入口（§2.12）在 Linux 上仍按各自入口守卫如实返回不支持，待对应运行库与证据齐备后另行评估放开。（2026-12-03 追记：合同已先行放开，见 §2.12 的平台补充；实现与读数随后登记，登记之前以本句描述的现状为准。）
 
-**安卓上的独立解码器与抓拍管线（跨平台交付，2026-12-03；「其他平台产物规则单列」（附录 §5）的平台补充）**：安卓（ARM64）上 `amc_decoder_create` 入口可用（§2.8），只做软件解码；`AM_DHW_PREFER_HW` 按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（`hw_accelerated` 为 0、后端名 `ffmpeg-cpu`）；返回码与 Windows 同一套（§2.8 提交二分、§7 错误码与脱敏）。抓拍、连续取图、编码订阅的推与拉、MJPEG 流源与连接复用在安卓上同样可用（§2.4、§2.5、§2.7），返回码与 Linux 同一套。编码器、推流与存档入口（§2.12）在安卓上仍按各自入口守卫如实返回不支持。
+**安卓上的独立解码器与抓拍管线（跨平台交付，2026-12-03；「其他平台产物规则单列」（附录 §5）的平台补充）**：安卓（ARM64）上 `amc_decoder_create` 入口可用（§2.8），只做软件解码；`AM_DHW_PREFER_HW` 按软件解码执行，`amc_decoder_get_info` 如实报未启用硬件解码（`hw_accelerated` 为 0、后端名 `ffmpeg-cpu`）；返回码与 Windows 同一套（§2.8 提交二分、§7 错误码与脱敏）。抓拍、连续取图、编码订阅的推与拉、MJPEG 流源与连接复用在安卓上同样可用（§2.4、§2.5、§2.7），返回码与 Linux 同一套。编码器、推流与存档入口（§2.12）在安卓上仍按各自入口守卫如实返回不支持。（2026-12-03 追记：合同已先行放开，见 §2.12 的平台补充；实现与读数随后登记，登记之前以本句描述的现状为准。）
 
 ## 10. 能力归属分层（N03）与交付依赖闭包（B15）
 
@@ -1595,6 +1597,28 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 **与 sdk/README 现状衔接**：README 已记录的限制——仓内 `../crates/*` 引用、workspace 继承、相机测试与独立快照限制——列为 **SDK-G0 前待办**（6.2 实施首项），G0 在不含主仓的干净目录验证，避免主仓路径意外兜底。本文仅登记合同与清单口径，不勾选实施任务。
 
 **线程总预算尾注（§6/终审 §6.3）**：总线程预算同时计入外部工作线程与 FFmpeg/ORT 内部线程（intra/inter-op）；机器能力默认值+调用方可配置上限+预算内调度为首版口径，复杂自动调参列后续。
+
+## 11. 平台（跨平台交付，2026-12-03）
+
+C ABI 只有一份：函数签名、结构布局、枚举值、错误码、调用线程与所有权规则在所有平台相同，附录 §5 的细则不变。平台之间只有下表所列几处不同，其余一律按正文各节执行。本节是平台条文的汇总入口，不新增合同承诺；每格括号内给出依据（正文节号或代码位置），与正文有出入时以正文为准。
+
+| 条目 | Windows x64 | Linux（x86_64 与 ARM64） | 安卓（ARM64） |
+|---|---|---|---|
+| 库文件名 | `am_camera.dll` / `am_vision.dll`（§1.3；单源 `sdk/bindings/library-names.json`） | `libam_camera.so` / `libam_vision.so`，导出符号名与 Windows 相同（附录 §5 跨平台交付补充；单源同左） | `libam_camera.so` / `libam_vision.so`（单源同左） |
+| 调用约定与导出名 | 构建时 `AM_API` 展开为 `__declspec(dllexport)`；Windows x64 单一调用约定（`sdk/include/am_sdk_types.h:8-9`；附录 §5） | `AM_API` 展开为空；导出名 `amc_`/`amv_` 不加修饰、与 Windows 相同（`sdk/include/am_sdk_types.h:10-11`；附录 §5） | 同 Linux（`sdk/include/am_sdk_types.h:10-11`；附录 §5） |
+| 运行库文件名（宿主提供） | FFmpeg 五组件为 `<组件>-<主版本>.dll`，onnxruntime 为 `onnxruntime.dll`（FFmpeg 规则单源 `crates/am-camera/src/media/ffmpeg_names.rs:91-94`；ORT `crates/vision/src/backend.rs:29`） | FFmpeg 五组件为 `lib<组件>.so.<主版本>`，onnxruntime 为 `libonnxruntime.so`（单源同左；ORT `crates/vision/src/backend.rs:33`） | FFmpeg 五组件为 `lib<组件>.so`、不带主版本号，onnxruntime 为 `libonnxruntime.so`（单源同左） |
+| 模块寿命（卸载后是否真正卸载） | 不带不可卸载标记，可安全卸载/重载（§1.1 模块与依赖寿命及其平台补充） | 默认带不可卸载标记：`dlclose` 只递减引用计数、不卸载，再次装载得同一实例；彻底重置须重启进程（glibc TLS 描述符代次缺陷实测定性；§1.1 平台补充——Linux） | 与 Linux 相同（bionic 不回收 TLS 键实测定性；§1.1 平台补充——安卓） |
+| 共享帧池（`shared_pool_state` 与接口返回） | 已编入；`shared_pool_state` 按「可用 / 未启用 / 未编入 / 平台不支持」四值如实报告（§2.1 共享帧池三态；附录 §1.6；接口族合同 §5.7 与共享帧专项设计） | 未编入：`shared_pool_state` 报 `AM_SFP_PLATFORM_UNSUPPORTED`（平台不支持），共享帧池各入口返回 `sdk.notSupported`（§2.1 按平台的能力位；`crates/sdk-support/src/context.rs:57-59`、`crates/sdk-support/src/shared/api.rs:16-21`） | 同 Linux |
+| 解码（软件 / 硬件、「优先硬解」） | 软解与硬解；`AM_DHW_PREFER_HW` 为默认，硬解失败回退软解须过预算准入（§2.8） | `amc_decoder_create` 可用、只做软解；`AM_DHW_PREFER_HW` 按软解执行，`amc_decoder_get_info` 如实报未启用硬解（`hw_accelerated` 为 0、后端名 `ffmpeg-cpu`）（§2.1 按平台的能力位；§9 Linux 平台补充） | 同 Linux（§2.1 按平台的能力位；§9 安卓平台补充） |
+| 编码、存档写、推流 | 可用（§2.12） | 可用（合同先行，实现与读数随后登记，见 §2.12 平台补充） | 可用（合同先行，实现与读数随后登记，见 §2.12 平台补充） |
+| GPU 帧相关入口（GPU 帧订阅、GPU 帧编码导出） | GPU 帧订阅入口与 GPU 帧池创建、句柄借用/归还/查询导出统一返回 `sdk.notSupported`（GPU 帧交付未接线；`crates/camera-ffi/src/subscriptions/mod.rs:134-136`、`crates/camera-ffi/src/decoder/gpu_pool.rs:305-307`、`:313-318`）；GPU 帧编码导出 `amc_frame_encode_gpu` 可用（§2.12） | 订阅与池类入口与 Windows 同一守卫、返回 `sdk.notSupported`（代码位置同左）；平台只软解、不产生 GPU 帧（§2.1 按平台的能力位）；`amc_frame_encode_gpu` 返回 `sdk.notSupported`（§2.12 平台补充；此前没有入口守卫，实现随后登记） | 同 Linux |
+| 能力位（`AMC_CAP_ENCODED_H264` / `AMC_CAP_ENCODED_H265` 为编码流订阅位（§2.5），不代表 SDK 编码器（§2.12）） | 全量位集与像素格式位，同既有行为（§2.1 按平台的能力位） | 报抓拍管线与独立解码器位集，像素格式位与 Windows 相同；不报编码订阅位、长度前缀封装与共享帧池（§2.1 按平台的能力位） | 同 Linux（§2.1 按平台的能力位） |
+| 装载失败与缺组件的返回 | 与其他平台同一套装载诊断：缺库、缺组件、坏文件、缺导出符号、主版本不符等附可定位详情返回，版本类失败带检测值与期望线（§7 尾段；诊断键与文案单源 `crates/camera-ffi/src/decoder/diagnostics.rs:10-70`） | 同一套装载诊断（ORT 装载预检各平台一致，§3.1）；运行库是解码档时，编码、存档写、推流三入口返回 `sdk.notSupported`——编码器缺失的原因是 `media.ffmpegEncoderMissing`，封装器缺失的原因是 `media.ffmpegMuxerMissing`（§2.12 平台补充） | 同 Linux |
+
+两条说明：
+
+1. 运行库目录必须是绝对路径：FFmpeg 运行库按登记目录的绝对路径装载、依赖库从同目录解析（`crates/am-camera/src/media/ffmpeg_lib.rs:2`、`:408`）；目录经 init 的 `runtime_dirs` 显式传入（附录 §1；正文 §1.2、§10.2）。
+2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。新平台是否补带 HTTPS / TLS 的运行库由决策人另行决定，见任务清单。
 
 ---
 
