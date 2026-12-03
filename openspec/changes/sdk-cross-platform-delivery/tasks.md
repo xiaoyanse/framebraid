@@ -28,12 +28,14 @@
 - [ ] 运行库获取脚本：FFmpeg 取与 Windows 包同一提交的共享包，配方分两档——解码档沿用 Windows 精简档案的配置（不含 x264、不含传输层加密，LGPL 2.1+），新平台先做；编码档带 x264（GPL 2.0+，Windows 随包的是这一档），随后补；是否带传输层加密由决策人另定。覆盖 x86_64 与 ARM64 Linux。ONNX Runtime 取官方对应平台包（Linux 取 PyPI 发布的 wheel，安卓取 Maven Central 的 AAR）。来源、版本与校验值登记，许可清单按平台补齐。
   - 进展（2026-12-03）：解码档脚本已入库（`ce8a14d`，`build-ffmpeg-runtime-unix.py`），linux-x64、linux-arm64、android-arm64 三个目标各有一份构建记录；x86_64 必须带 x86 汇编构建（禁用汇编的那份色彩转换对参考误差 3，超出容差）。未做：编码档、传输层加密、ONNX Runtime 的来源与校验值登记、许可清单按平台补齐。
   - 进展（2026-12-03 续）：编码档部分完成——脚本、x264 来源钉死与三个平台的构建都已落地，见下方「运行库获取脚本补编码档」条目（`fcc2f68`，两处修复 `cd14e4d`、`86dd24b`）。本条剩余：传输层加密（待决策人另定）、ONNX Runtime 的来源与校验值登记、许可清单按平台补齐。
+  - 进展（2026-12-03，第七批）：ONNX Runtime 的来源与校验值已登记、按平台的许可清单已补——`sdk/third-party/README.md` 新增「Linux 与安卓」一节（三个目标的包文件名、官方来源、公布校验值与取用库指纹，许可文本，FFmpeg 与 x264 的来源钉死，按平台组件与系统前置表，未闭合项）；新增两份原始许可文本 `sdk/third-party/ffmpeg/COPYING.GPLv2` 与 `sdk/third-party/x264/COPYING`（逐字节拷贝）。核对读数：三个包的公布摘要与本地重算一致（安卓 AAR 上游只公布 SHA-1 与 MD5，SHA-256 为本地重算）；取用库与各平台验证时部署的库逐字节一致（Linux ARM64 那份按设备在用库的哈希到 PyPI 反查，cp312 一次命中）；两份 CPU wheel 的许可文本逐字节一致；Rust 依赖三个新目标各 120 包全在现有清单里；四个平台的 SDK 两个库直接依赖全是系统库。未闭合：安卓 ONNX Runtime 的第三方声明待正式分发前核对；Windows `libx264-165.dll` 来源未到包级（Windows 既有缺口，归打包任务）。本条只剩传输层加密（待决策人另定）。
 - [x] 安卓版 FFmpeg 用 NDK 构建（LGPL 配置）的脚本与可复现记录（`ce8a14d`；NDK r27c，构建记录见验证记录第三批一节；产物在平板上的装载见第 3 组）。
 - [x] Windows 装载运行库组件时依赖从运行库目录解析：LoadLibraryExW 第三参由 0 改为 `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS`，依赖在被装载库所在目录、应用目录与系统目录里找，不再看 PATH 与当前目录；需要 Windows 8 / Server 2012 及以上（Windows 7 须装 KB2533623）；`amc_init` 本就拒绝非绝对运行库目录，无需另做相对路径处理。（`dac971a`；2026-12-03）
   - 读数（真实退出码）：修复前不设 PATH 装载编码档运行库返回 101（`media.ffmpegLibraryLoadFailed`），运行库目录进 PATH 后为 0；修复后不设 PATH 为 0；解码门对编码档运行库修复前在 `amc_decoder_create` 返回 6、修复后为 0。对照读数在 `.local/tests/e3-pm/`，登记在验证记录第五批一节。
 - [x] 运行库获取脚本补编码档：`build-ffmpeg-runtime-unix.py` 增 `--profile encode` 与 `--x264-archive`（encode 必填、decode 拒收）；编码档＝解码档＋GPL 与 libx264（编码器 libx264、封装器 mp4 与 flv、协议 rtmp；继续关 nonfree 与 version3，不带 aac、mov、tls、https）；x264 钉在提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`（X264_BUILD 164），归档 SHA-256 与钉源不符即拒；编成带位置无关代码的静态库链入 libavcodec，不产出共享库、不加白名单、不带 rpath；构建后断言许可串与九个配置宏（config.h 五项＋config_components.h 四项），Linux 两目标另做装载冒烟（按绝对路径装载读版本、核编码器与两个封装器可找到），安卓目标在 glibc 宿主上不做装载冒烟；配方、许可串、宏清单与 x264 常量收进新模块 `ffmpeg_unix_profiles.py`。两处修复：编码档自检找错文件——组件开关宏在 config_components.h、不在 config.h（`cd14e4d`，编码档下该文件缺失直接报错，两份配置头都随构建留档）；安卓交叉构建链接行去掉 `-lpthread`（`86dd24b`，bionic 没有这个库，其余目标链接行不变）。单测 41 例通过（真实退出码 0）。（`fcc2f68`；2026-12-03）
   - 三平台（linux-x64、linux-arm64、android-arm64）编码档运行库均已建成，构建记录、两份配置头与许可文本留档 `.local/runtimes/ffmpeg-*-encode/`；构建记录入库归「打包」任务，本批不提交记录文件；安卓交叉用 NDK 27.2.12479018（clang 18.0.3、API 30），宿主须有 pkg-config。
-- [ ] vision 侧经依赖库装载运行库的几处不带搜索标志（与相机库修复前同性质）；ORT 包没有同目录的静态依赖，未处理，登记。（2026-12-03）
+- [x] vision 侧经依赖库装载运行库的几处不带搜索标志：核实后无需修改。（2026-12-03）
+  - 核实：不带搜索标志的装载点装的都是系统库或自成一体的库——`dxgi.dll`、`d3d11.dll`（`crates/vision/src/engine/ov_remote.rs`、`gpu/interop.rs`）、`nvcuda.dll`（`gpu/driver_sys.rs`）、按目录路径取的 `cudart64_*.dll`（`gpu/cuda_sys.rs`）。实测 CUDA 版 ONNX Runtime 运行库目录里的 `cudart64_12.dll` 导入表只有系统 DLL（api-ms-win-core-* 一类），没有同目录依赖，按默认搜索规则就能解析；ORT 核心库的预检装载（`sdk/runtime/windows.rs`）与 OpenVINO 组件（`engine/ov_sys.rs`）本来就带搜索标志；ORT CPU 核心库没有同目录的静态依赖。相机库修复前的那个情形（依赖落在运行库目录之外解析不到）在这些点上不成立，不改代码。
 
 ## 3. 各平台功能证据（先软解与 CPU 推理）
 
@@ -84,6 +86,7 @@
 - [ ] 接入文档、支持说明、双语 README、CHANGELOG Unreleased、交付状态页同步，中英文一致。（进展 2026-12-03：CHANGELOG Unreleased、交付状态页已随第一至三批登记；双语 README、接入文档、支持说明的平台口径核对后不改——对外支持范围未变，理由记在验证记录）
   - 进展（2026-12-03，第五批续）：第五批各条的 CHANGELOG Unreleased 条目已随本批各提交入库（本批未发版）；第五批读数、两个修复（Windows 装载、文件源首包）与三道新门的验证记录与交付状态页登记随后随文档批落地，含中英文一致性核对。
   - 进展（2026-12-03，第五批登记）：已落地——验证记录新增「第五批」一节（改动范围、Windows x64、两处修复的红绿对照、Linux ARM64 真机与 x86_64 容器同表、安卓五用例、编码档运行库、遗留与边界、证据位置），交付状态页的平台表四个平台行各补第五批读数、「未验」一段改写，合同 §11 说明 2 与 §2.12 平台补充各加一处带日期追记（原文不改写）；双语 README、接入与支持说明的平台口径见 `264bbb5`。平板上的工作目录与前几批留下的一并回收，设备侧留编译缓存与运行库。
+  - 进展（2026-12-03，第七批登记）：运行库来源与按平台许可清单的登记已入库——第三方材料说明新增「Linux 与安卓」一节、两份原始许可文本、NOTICE 两段追记、许可指引与运行库说明的指向、验证记录第七批一节、CHANGELOG 一条。
 - [x] 持续集成增加 Linux x86_64 容器作业（格式、静态检查、工作区测试、两个 `.so` 的发布构建）。（2026-12-03，`3349889`：矩阵加 `ubuntu-latest`，四步命令不变）
   - 读数：上线前的本机预检查出一条自第二批起在所有非 Windows 平台都失败的工作区测试并已修（`8493204`）；合入后在 x86 容器里按作业原样跑，工作区测试 518 / 0 / 92、发布构建 0。远端首次带该作业的运行（提交 `0fa23d4`，运行号 46952259350）通过：Windows 作业 19 个套件 635 通过 / 0 失败 / 92 忽略，Ubuntu 作业 19 个套件 518 通过 / 0 失败 / 92 忽略，两个作业的格式检查、静态检查与发布构建步骤通过，生成物一致性作业通过。
 - [ ] 打包：Linux 与安卓包的目录形态、校验清单与构建记录；是否对外发布二进制由决策人另定。

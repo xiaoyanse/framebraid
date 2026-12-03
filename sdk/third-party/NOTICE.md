@@ -10,9 +10,13 @@ FFmpeg 由 SDK 在运行时动态加载。实际选用的运行库及其许可�
 
 源码、配方和第三方静态依赖范围必须与具体运行库匹配；原 BtbN 档案的完整静态依赖材料尚未闭合时，不作正式外发使用。
 
+2026-12-03 起 Linux 与安卓同样提供两档运行库（解码档 LGPL-2.1-or-later；编码档 GPL-2.0-or-later，x264 以位置无关静态库链入 libavcodec），原始许可文本在本目录（含 `ffmpeg/COPYING.GPLv2` 与 `x264/COPYING`），来源与校验值见 [材料说明](README.md) 的「Linux 与安卓」一节。
+
 ## ONNX Runtime
 
 Copyright (c) Microsoft Corporation。按随附 MIT LICENSE 使用；第三方版权和条款按档案从指定 wheel 的原始 onnxruntime/ThirdPartyNotices.txt 取得，二进制分发时须附上。当前 CPU 核心来源于 `onnxruntime-openvino==1.24.1` 的指定 Windows cp312 wheel，不因此包含 OpenVINO provider 或 CUDA 运行时。
+
+2026-12-03 起，Linux 两个目标取自 PyPI 的 manylinux wheel 1.24.1（cp312），安卓取自 Maven Central 的 `onnxruntime-android-1.24.1.aar`；都是 MIT；安卓包不带许可文本，分发时须随附；来源、校验值与第三方声明的指纹见 [材料说明](README.md)。
 
 ## 编译器运行时和系统前置
 

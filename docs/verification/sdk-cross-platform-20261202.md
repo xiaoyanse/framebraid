@@ -13,6 +13,7 @@
 - 第四批续：持续集成增加了 Linux 作业；工作区测试补跑查出一条漏网的平台相关断言并已修，Linux 两个平台的工作区测试是 520 通过 / 0 失败 / 92 忽略。安卓已有交付形态读数：CPU 推理、装载诊断与两处修复都通过；独立解码器与解码类能力位已放开（`9384cbc`），抓拍类能力位随后放开（`593f9d5`，安卓与 Linux 报同一组位集，40956 / 15）；装载卸载循环在安卓上中止已定性为平台固有的线程键行为并处置——两个库带不可卸载标记（`2048baf`）。Windows 上的模块生命周期门抓到一处真实卸载泄漏，已定位并修复（`a53bd5b`，见 Windows 取证记录）。Jetson 的 CUDA 推理与硬解、RK3588 的 NPU 推理不在本批。（2026-12-03 更正：本条此前写的「独立解码器的正式放开的变更待做」「装载卸载循环在取证」早已过时——前者 `9384cbc` 已放开，后者 `2048baf` 已处置，当时漏改。）
 - 第五批（2026-12-03）：编码、存档写与推流三入口放开 Linux 与安卓，三平台编码档运行库建成，Windows 装载修复与文件源丢首包修复；同一份 37 门清单在 Windows x64、Linux ARM64 真机、Linux x86_64 容器整组通过，安卓是 C 检查程序五用例（见「第五批」一节）。
 - 第六批（2026-12-03）：存档读回评估——写录像要编码档，读录像只要解码档；存档门加解码档读回臂，Windows x64、Linux ARM64 真机、Linux x86_64 容器三处读回读数一致，安卓未单独测（见「第六批」一节）。另：「不带凭据的源只订解码帧不出帧」诊断为按设计，合同 §2.6 补了文字（见「第五批」一节的「遗留与边界」）。
+- 第七批（2026-12-03）：运行库来源登记与按平台许可清单——三个目标的 ONNX Runtime 包、官方公布校验值与取用库指纹，FFmpeg/x264 的来源钉死与新增两份原始许可文本，按平台组件与系统前置表，登记进第三方材料说明与相关文档；纯文档与许可文本，不改代码、ABI 与制品（见「第七批」一节）。
 
 ## 硬件与环境
 
@@ -472,6 +473,7 @@ Windows x64 零变化（字节对照）：同一份源码连编两次本身有 1
 - 待诊断：RTSP 源不带凭据时，只订解码帧的订阅返回成功却静默不拨号；编码流订阅则返回 `camera.credentialRequired`。
   - 2026-12-03 诊断：按设计，不是缺陷。解码帧订阅不是需认证接口，入口不校验凭据；源按合同 §2.4 停在等凭据态、不发起网络连接，拨号线程在取不到凭据时等待。读数（Windows x64，主干发布库；探针一次性、不入库）：无凭据只订解码帧，订阅返回 0，5.1 秒内 0 帧，源状态是等凭据态，`amc_get_last_error` 没有错误记录，服务端零连接；同一订阅存活期间 `amc_credentials_set` 后 5 秒内出帧 122 帧、源状态转 LIVE，服务端出现读取连接；同条件下编码流订阅返回 501 `camera.credentialRequired`；带凭据的基线 5 秒 120 帧。合同 §2.6 据此补了一句（只补文字）。证据 `.local/tests/e6-nodial/`（探针、读数与服务端日志）。
 - vision 侧经依赖库装载运行库的几处不带搜索标志（与修复前的相机库同性质）；ORT 包没有同目录的静态依赖，未处理，登记。
+  - 2026-12-03 核实：无需修改。不带搜索标志的装载点装的都是系统库或自成一体的库——`dxgi.dll`、`d3d11.dll`、`nvcuda.dll` 与按目录路径取的 `cudart64_*.dll`；实测 CUDA 版 ONNX Runtime 运行库目录里的 `cudart64_12.dll` 导入表只有系统 DLL（api-ms-win-core-* 一类），没有同目录依赖。ORT 核心库的预检装载与 OpenVINO 组件本来就带搜索标志，ORT CPU 核心库没有同目录的静态依赖。相机库修复前的那个情形在这些点上不成立。
 - 两个修复（Windows 装载、文件源丢首包）自首个公开快照起就在，所有已发布版本都带；未发版，下个发布版才到使用方手里。
 - 安卓推流正向只断言了状态与字节（断线对照臂与色块比对臂没做，见上）；平板上的工作目录已回收（2026-12-03：本轮与前几批留下的五个目录，逐个核过内容与归属后清掉，宿主机留有同样的运行库归档）。
 - 待决策人：新平台的二进制是否对外发布；新平台运行库是否带 HTTPS / TLS（不带则新平台拉不了加密视频源）。
@@ -499,6 +501,35 @@ Windows：`.local/tests/win-gates-e5b/`（副本 `.local/tests/e4-pm/win-gates-e
 没测的：安卓没有单独取这一臂的读数——与 Linux ARM64 是同一份代码、同一份 FFmpeg 与 x264 来源，安卓的存档用例对编码档运行库读回 45 包；如实记未单独测。x86 容器这一轮仍不在保证安静的窗口，解码基线计时门的读数继续按参考值记。
 
 证据位置：Windows `.local/evidence/e6-pm-arch-{b,c}/`（主干复跑）与 `.local/evidence/e6-archive-readback-agent/`（实施时的六次读数与两组对照）；Linux ARM64 `.local/tests/e6-pm/arm64/`（读数与逐门退出码，已脱敏）；Linux x86_64 `.local/tests/x86-gates-e6/out/`（逐门日志与 summary.txt）。
+
+## 第七批：运行库来源登记与按平台许可清单（入库版本，未发版）
+
+做了什么（2026-12-03，纯文档与两份原始许可文本，不改代码、ABI 与制品）：`sdk/third-party/README.md` 新增「Linux 与安卓」一节，登记三个目标（Linux x86_64、Linux ARM64、Android arm64）的 ONNX Runtime 包文件名、官方来源、公布校验值与取用库成员指纹，许可与声明文本（含「安卓包不带许可文本，分发须随附」），FFmpeg 与 x264 的来源钉死与许可文本，按平台组件与系统前置表，以及未闭合项；新增两份原始许可文本 `sdk/third-party/ffmpeg/COPYING.GPLv2` 与 `sdk/third-party/x264/COPYING`；`sdk/third-party/NOTICE.md` 的 FFmpeg 与 ONNX Runtime 两节各追加一段（带日期）；`docs/RUNTIME-LICENSING.md` 的「Linux 与安卓」一节补一个登记指向要点；`sdk/runtime/README.md` 的「Linux 与安卓运行库」段补指向；`CHANGELOG.md` 的 Unreleased 补一条。材料锁与 profiles 不在本批改动范围。
+
+核对读数（本机重算，逐个与官方公布值对照）：
+
+- 三个包的公布摘要与本地重算一致：Linux x86_64 wheel `onnxruntime-1.24.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl` 整包 17,098,191 字节，PyPI 公布 SHA-256 `34b6119526eda12613f0d0498e2ae59563c247c370c9cef74c2fc93133dde157` 与本地重算及目录内 sha256.txt 记录三方一致；Linux ARM64 wheel `onnxruntime-1.24.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl` 整包 15,016,224 字节，公布 SHA-256 `780add442ce2d4175fafb6f3102cdc94243acffa3ab16eacc03dd627cc7b1b54` 与本地重算一致；安卓 AAR `onnxruntime-android-1.24.1.aar` 40,806,767 字节，Maven Central 公布 SHA-1 `b9eb4ff98f80c0a3efc7904139490082d6041112` 与本地重算一致（Maven 对此件只公布 SHA-1 与 MD5，登记的 SHA-256 `133134e2b01ffb91f8f66d46a3149f7fe402ac2e3e2d1df4f8fc679e999689f6` 为本地重算值）。
+- 取用库与各平台验证时实际部署的库逐字节一致：x86_64 wheel 内 `onnxruntime/capi/libonnxruntime.so.1.24.1` 22,052,768 字节、SHA-256 `94ac52f650e195b784587e1cb7d25b4bf074048b50fa9a7127795b2ed34db22e`，与已部署库一致；安卓 AAR 内 `jni/arm64-v8a/libonnxruntime.so` 25,763,824 字节、SHA-256 `71592ea77d4e6aed7877bbc3139a15cb77785c7d2a5b273c2832c3e56aca91b4`，与已部署库一致（AAR 另含 Java 用的 `libonnxruntime4j_jni.so` 111,976 字节，未部署、不在登记的取用范围；AAR 里没有 `libc++_shared.so`）；ARM64 wheel 内成员 18,559,840 字节、SHA-256 `31d6df98d3a2942ce10472109f988037f330dad6cb1c19e214fd2b1327315ee0`，与 ARM64 设备上在用库的哈希一致（按 cp312 一次命中，其余 Python ABI 的 wheel 未下载）。
+- 两份 CPU wheel（x86_64 与 ARM64）的许可文本逐字节一致：MIT `onnxruntime/LICENSE` 1,073 字节、SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`，`onnxruntime/ThirdPartyNotices.txt` 325,054 字节、SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`；LICENSE 与仓内 `sdk/third-party/onnxruntime/LICENSE`（1,094 字节、CRLF、`c250d6278f0b47a6439fb7592b08b58a55eb9f535aa49a1db63211c3f982b674`）行尾归一后同哈希，即文本逐字一致、仅行尾不同；本节的 ThirdPartyNotices 指纹与历史材料锁登记的 Windows wheel 那份（`fb0af774…`，外部材料）不是同一个值，各随各的二进制分发。安卓 AAR 内无任何许可文本。
+- 三个目标编码档随构建留档的许可文本逐字节一致（三目录加两份 bundle 解包件共 20 份互比全同）：FFmpeg `COPYING.GPLv2` 18,092 字节、`COPYING.LGPLv2.1` 26,517 字节、`LICENSE.md` 4,352 字节、`x264-COPYING` 17,992 字节；其中 LGPLv2.1 与 LICENSE.md 和仓内 `sdk/third-party/ffmpeg/` 既有同名件同哈希。x264 文本与钉死源码包（提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`，整包 SHA-256 `090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689`）内的 `COPYING` 成员同哈希。
+- 两份新增原始文本（逐字节拷贝，`cmp` 与 `sha256sum` 对账一致）：`sdk/third-party/ffmpeg/COPYING.GPLv2` 18,092 字节、SHA-256 `8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643`；`sdk/third-party/x264/COPYING` 17,992 字节、SHA-256 `32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670`。
+
+四个平台 SDK 两个库与 ONNX Runtime 的直接依赖（Windows/安卓用 llvm-objdump 23.1.5 看 DLL Name 与 NEEDED，Linux 两平台用设备与容器里的 readelf -d；FFmpeg 各档只互相依赖加系统 C 库，随包的非系统件只有 FFmpeg 五件与 ONNX Runtime 一件）：
+
+| 平台 | SDK 两个库 | ONNX Runtime |
+| --- | --- | --- |
+| Windows x64 | 全部系统 DLL（bcryptprimitives、kernel32、ws2_32、bcrypt、ntdll、advapi32、VCRUNTIME140、api-ms-win-crt 等），无第三方 DLL 导入——FFmpeg 与 ORT 运行时动态装载，不进导入表 | 本轮未取 NEEDED 读数；VC 运行库按既有口径不随包分发 |
+| Linux x86_64 | `libam_camera.so`：libgcc_s.so.1、libc.so.6、ld-linux-x86-64.so.2；`libam_vision.so`：libgcc_s.so.1、libm.so.6、libc.so.6、ld-linux-x86-64.so.2 | libdl.so.2、librt.so.1、libpthread.so.0、libstdc++.so.6、libm.so.6、libgcc_s.so.1、libc.so.6、ld-linux-x86-64.so.2；依赖宿主的 libstdc++ 与 libgcc_s，不随包分发 |
+| Linux ARM64 真机 | 两库同为 libgcc_s.so.1、libm.so.6、libc.so.6（另有加载器 ld-linux-aarch64.so.1） | 设备在用份：libdl.so.2、librt.so.1、libpthread.so.0、libstdc++.so.6、libm.so.6、libgcc_s.so.1、libc.so.6、ld-linux-aarch64.so.1；依赖宿主的 libstdc++ 与 libgcc_s，不随包分发 |
+| Android arm64 | `libam_camera.so`：libdl.so、libc.so；`libam_vision.so`：libdl.so、libm.so、libc.so | libdl.so、liblog.so、libandroid.so、libm.so、libc.so；不需要 libc++_shared.so，与 AAR 不带该文件一致 |
+
+FFmpeg 直接依赖按档：安卓两档五个库只依赖包内其余 FFmpeg 库加 bionic 的 libm/libc（无 libdl/liblog/libandroid，无第三方 so）；Linux x86_64 解码档（带与不带汇编的 NEEDED 完全一致）与编码档依赖 glibc 的 libm.so.6/libc.so.6；ARM64 编码档每库多一条 ld-linux-aarch64.so.1；设备上解码档 `libavcodec.so.63` 为 libavutil.so.61、libc.so.6、ld-linux-aarch64.so.1，编码档另加 libm.so.6。x264 以 PIC 静态库链入 libavcodec，不出现独立 NEEDED。
+
+Rust 依赖覆盖结论：`cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none` 四目标全部退出码 0；x86_64-pc-windows-msvc 122 包，x86_64-unknown-linux-gnu、aarch64-unknown-linux-gnu、aarch64-linux-android 各 120 包，包集合（去掉 workspace 成员行后的名+版本）与 `rust/inventory.json` 的 149 条登记比对缺失全 0；三个 unix 目标的包集合完全相同；Windows 目标多 `windows-link 0.2.1` 与 `windows-sys 0.61.2`；当前 `Cargo.lock` 的 SHA-256（`ce613c16d3f946a06691b0d9ce49f6031ffd807b56fa5cd35f73138dbfed5801`）与 inventory 登记一致。
+
+没闭合的（与第三方材料说明「Open items」一节一致）：Windows 编码档 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）；安卓 ONNX Runtime 的第三方声明待正式分发前对安卓构建再核一次；Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）；Unix 运行库还没有机器可读的材料档案（形式由打包任务定）；传输层加密待决策人。
+
+证据位置：事实与哈希采集在 `.local/tests/e6-register/`（整包与成员哈希、包内成员清单、许可文本提取与对照、PyPI 与 Maven 元数据、四目标 cargo tree 输出与集合比对、20 份许可文本互比）；`.local/tests/e6-pm/arm64-needed.txt`（ARM64 真机 readelf NEEDED，已脱敏）；`.local/tests/e6-pm/x86-needed.txt`（x86_64 容器发布库 readelf NEEDED）。
 
 ## 功能探路读数（探针，未入库构建）
 

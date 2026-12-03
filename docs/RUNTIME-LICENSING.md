@@ -44,8 +44,9 @@ If your distribution cannot accept GPL, substitute the LGPL minimal build's same
 - **编码档：GPL-2.0-or-later。** 在解码档之上启用 GPL 与 libx264；与 Windows 随包的独立 `libx264-165.dll` 不同，这里的 libx264 编成位置无关静态库链入 libavcodec，不单独产出 x264 共享库。分发带编码档运行库的包时，按 GPL 对整个 FFmpeg 二进制履行义务，并随包提供 x264 与 FFmpeg 的对应源码和许可文本。
 - 编码、存档写、推流三个入口必须用编码档；给解码档时入口返回 `sdk.notSupported`，不静默降级。SDK 自身 Apache-2.0 与 GPL 运行库一并分发时的组合边界沿上文「分发义务要点」既有口径。
 - **两档都不含传输层加密（无 tls/https 协议）。** 各平台验证状态见 [交付状态](RELEASE_STATUS.md)。
+- ONNX Runtime 在三个目标的包、校验值与许可文本，以及 x264 的许可文本，登记在[第三方材料](../sdk/third-party/README.md)的「Linux 与安卓」一节；分发安卓运行库须随附 MIT 许可与第三方声明（安卓包本身不带）。
 
-Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-later; the encode profile is GPL-2.0-or-later with libx264 statically linked (position-independent) into libavcodec rather than shipped as a separate DLL — distributing it triggers the GPL obligations for the whole FFmpeg binary along with the matching x264 and FFmpeg sources and license texts. The three encode entry points require the encode profile, and neither profile carries TLS.
+Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-later; the encode profile is GPL-2.0-or-later with libx264 statically linked (position-independent) into libavcodec rather than shipped as a separate DLL — distributing it triggers the GPL obligations for the whole FFmpeg binary along with the matching x264 and FFmpeg sources and license texts. The three encode entry points require the encode profile, and neither profile carries TLS. The ONNX Runtime packages, checksums and license texts for the three targets, along with the x264 license text, are registered in the "Linux and Android" section of the third-party materials README; distributing the Android runtime must attach the MIT license and the third-party notices (the AAR itself carries none).
 
 ## Decision record / 决策与登记
 

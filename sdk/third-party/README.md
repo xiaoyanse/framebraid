@@ -51,6 +51,61 @@ For new runtimes, capture their own source, build configuration, dependency noti
 
 新构建须登记自身源码、配置、依赖许可和来源，再审档案，不以泛指上游网址或只有哈希代替向接收者提供对应源码。
 
+## Linux 与安卓 / Linux and Android
+
+The Linux x86_64, Linux ARM64 and Android arm64 runtimes follow the same delivery model as Windows: FFmpeg ships in two profiles (decode: LGPL-2.1-or-later; encode: GPL-2.0-or-later with libx264 statically linked) and ONNX Runtime ships as the MIT CPU core only. This section registers the package names, published checksums, taken library members and per-platform third-party components recorded on 2026-12-03. It is documentation only: binary fingerprints, build records and machine-readable material archives for these targets are still open items (see below).
+
+Linux x86_64、Linux ARM64 与 Android arm64 的运行库沿用 Windows 的交付口径：FFmpeg 两档（解码档 LGPL-2.1-or-later；编码档 GPL-2.0-or-later，libx264 静态链入），ONNX Runtime 只带 MIT CPU 核心。本节登记 2026-12-03 采集的包文件名、官方公布校验值、取用库成员指纹与按平台第三方组件，仅为文档登记；这三个目标的二进制指纹、构建记录与机器可读材料档案仍是未闭合项（见下）。
+
+### ONNX Runtime packages / 推理运行库的包
+
+| Target / 目标 | Package / 包文件名 | Official source / 官方来源 | Version / 版本 | Size (bytes) / 大小 | Archive checksum / 归档摘要 | Taken library / 取用的库文件 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Linux x86_64 | `onnxruntime-1.24.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl` | PyPI（公布 SHA-256） | 1.24.1 | 17,098,191 | PyPI 公布 SHA-256 `34b6119526eda12613f0d0498e2ae59563c247c370c9cef74c2fc93133dde157` ＝ 本地重算 | 包内 `onnxruntime/capi/libonnxruntime.so.1.24.1`，22,052,768 字节，SHA-256 `94ac52f650e195b784587e1cb7d25b4bf074048b50fa9a7127795b2ed34db22e` |
+| Linux ARM64 | `onnxruntime-1.24.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl` | PyPI（公布 SHA-256） | 1.24.1 | 15,016,224 | PyPI 公布 SHA-256 `780add442ce2d4175fafb6f3102cdc94243acffa3ab16eacc03dd627cc7b1b54` ＝ 本地重算 | 包内 `onnxruntime/capi/libonnxruntime.so.1.24.1`，18,559,840 字节，SHA-256 `31d6df98d3a2942ce10472109f988037f330dad6cb1c19e214fd2b1327315ee0` |
+| Android arm64 | `onnxruntime-android-1.24.1.aar` | Maven Central `com/microsoft/onnxruntime/onnxruntime-android/1.24.1/` | 1.24.1 | 40,806,767 | Maven 公布 SHA-1 `b9eb4ff98f80c0a3efc7904139490082d6041112` ＝ 本地重算；SHA-256 为本地重算值 `133134e2b01ffb91f8f66d46a3149f7fe402ac2e3e2d1df4f8fc679e999689f6`（上游未公布） | 包内 `jni/arm64-v8a/libonnxruntime.so`，25,763,824 字节，SHA-256 `71592ea77d4e6aed7877bbc3139a15cb77785c7d2a5b273c2832c3e56aca91b4` |
+
+Each taken library is byte-for-byte identical to the library actually deployed for platform validation; the Linux ARM64 member hash matches the library in use on the ARM64 device. The wheels additionally contain `libonnxruntime_providers_shared.so` and the AAR contains the Java-side `libonnxruntime4j_jni.so`; neither is deployed and neither is part of this registration. The Android package contains no `libc++_shared.so`, and the taken library does not need it.
+
+三个取用库与各平台验证时实际部署的库逐字节一致（Linux ARM64 那份与设备上在用库的哈希一致）。wheel 里另有 `libonnxruntime_providers_shared.so`、AAR 里另有 Java 用的 `libonnxruntime4j_jni.so`，都没有部署、不在登记的取用范围。安卓包里没有 `libc++_shared.so`，取用库也不需要它。
+
+### License texts / 许可与声明文本
+
+Both CPU wheels (Linux x86_64 and Linux ARM64) carry the same MIT `onnxruntime/LICENSE` (1,073 bytes, SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`) and the same `onnxruntime/ThirdPartyNotices.txt` (325,054 bytes, SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`). The LICENSE text is word-for-word identical to [onnxruntime/LICENSE](onnxruntime/LICENSE) in this directory; only line endings differ (the repository copy is CRLF, 1,094 bytes). The notices fingerprint registered here differs from the Windows-wheel notices fingerprint recorded in the historical materials lock (`fb0af774…`) — each wheel ships with its own copy and they are not interchangeable. The Android AAR carries no license text at all: distributing the Android runtime must attach the MIT license and the third-party notices, and the notices must be re-verified against the actual Android build before formal distribution (open item below).
+
+两个 CPU wheel（Linux x86_64 与 Linux ARM64）带同一份 MIT `onnxruntime/LICENSE`（1,073 字节，SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`）与同一份 `onnxruntime/ThirdPartyNotices.txt`（325,054 字节，SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`）。LICENSE 文本与本目录 [onnxruntime/LICENSE](onnxruntime/LICENSE) 逐字一致、仅行尾不同（仓内件为 CRLF，1,094 字节）。本节登记的 ThirdPartyNotices 指纹与历史材料锁里 Windows wheel 那份指纹（`fb0af774…`）不同——各随各的二进制分发，不可互替。安卓 AAR 本身不带任何许可文本：分发安卓运行库必须随附 MIT 许可与第三方声明，正式分发前须对安卓构建自己的声明再核一次（未闭合项见下）。
+
+### FFmpeg and x264 / FFmpeg 与 x264
+
+Both Unix profiles are built from the same FFmpeg commit `303510f9d1` source archive used on Windows (archive SHA-256 `5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a`) and the pinned x264 source (commit `c24e06c2e184345ceb33eb20a15d1024d9fd3497`, source archive SHA-256 `090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689`, X264_BUILD 164; x264 is linked as a position-independent static library into libavcodec). Build entry: [FFmpeg runtime build](../runtime/ffmpeg-build/README.md). The decode profile is LGPL-2.1-or-later; the encode profile is GPL-2.0-or-later. This directory now adds the two original texts `ffmpeg/COPYING.GPLv2` (18,092 bytes, SHA-256 `8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643`) and `x264/COPYING` (17,992 bytes, SHA-256 `32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670`); together with `ffmpeg/COPYING.LGPLv2.1` and `ffmpeg/LICENSE.md.original` they form the license texts for the two Unix profiles. The decode archives themselves carry no license texts; neither does the Android AAR above.
+
+Unix 两档与 Windows 用同一 FFmpeg 提交 `303510f9d1` 的源码归档（SHA-256 `5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a`）与钉死的 x264 源码（提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`，源码包 SHA-256 `090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689`，X264_BUILD 164；x264 以位置无关静态库链入 libavcodec）。构建入口：[FFmpeg 运行库构建](../runtime/ffmpeg-build/README.md)。解码档 LGPL-2.1-or-later；编码档 GPL-2.0-or-later。本目录新增两份原始文本 `ffmpeg/COPYING.GPLv2`（18,092 字节，SHA-256 `8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643`）与 `x264/COPYING`（17,992 字节，SHA-256 `32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670`），与 `ffmpeg/COPYING.LGPLv2.1`、`ffmpeg/LICENSE.md.original` 一起构成 Unix 两档运行库的许可文本。解码档归档本身不带许可文本；上节的安卓 AAR 同样不带。
+
+### Per-platform components / 按平台的第三方组件与系统前置
+
+| Component / 组件 | Windows x64 | Linux x86_64 | Linux ARM64 | Android arm64 |
+| --- | --- | --- | --- | --- |
+| FFmpeg 解码档 | BtbN `ffmpeg-N-127941-g303510f9d1-win64-lgpl-shared.zip`（提交 `303510f9d1`）；文本：仓内 `sdk/third-party/ffmpeg/`（LGPLv3 `da7eabb7…`、GPLv3 `8ceb4b9e…`、LICENSE.md.original `e6dc72d5…`）+ profile 期望「LGPL version 2.1 or later」 | `ffmpeg-decode-profile-unix/linux-x64-runtime.tgz`（同提交）；LGPL-2.1-or-later；归档内不带许可文本 | 同一构建路线（设备在用份已核）；LGPL-2.1-or-later；主机上单独的 arm64 解码档归档未取到读数 | `android-arm64-runtime.tgz`（同提交）；LGPL-2.1-or-later；归档内不带许可文本 |
+| FFmpeg 编码档 | 五 DLL（avcodec/avformat/avutil/swresample/swscale，lock artifact `ffmpeg-encode-gpl-build`）+ MSYS2 预编译 `libx264-165.dll`（仅二进制指纹）；文本：lock texts 的 ffmpeg 三件（GPLv3、LGPLv3、LICENSE.md.original） | `x64-encode-bundle.tgz`；GPL-2.0-or-later；随构建留档 GPLv2 / LGPLv2.1 / LICENSE.md / x264-COPYING 四件 | `arm64-encode-bundle.tgz`；GPL-2.0-or-later；同上四件 | `runtime/` 目录直出；GPL-2.0-or-later；同上四件 |
+| x264 | `libx264-165.dll`（build 165，来源 MSYS2 预编译，仅二进制指纹，无许可文本登记） | 源码 `c24e06c2` build 164，PIC 静态链入 libavcodec；GPL-2.0-or-later（文本 x264-COPYING `32b1062f…`） | 同左，文本同哈希 | 同左，文本同哈希 |
+| ONNX Runtime | CPU：`onnxruntime_openvino-1.24.1` wheel → `onnxruntime.dll`（`66e62f7b…`）；DML：`onnxruntime-directml-1.24.4` → 3 DLL；MIT，LICENSE 在仓（`c250d627…`，CRLF），ThirdPartyNotices 为外部材料 | PyPI cp312 manylinux wheel（整包 `34b61195…`）；MIT，包内 LICENSE+TPN（`2f07c727…`/`0e07b95f…`） | PyPI cp312 aarch64 wheel（整包 `780add44…`）；MIT，两份文本与 x64 完全同哈希 | Maven `onnxruntime-android-1.24.1.aar`（公布 SHA-1 `b9eb4ff9…`）；MIT（上游）；AAR 内无许可文本 |
+| Rust 依赖 | 122 包（多 `windows-link 0.2.1`、`windows-sys 0.61.2`） | 120 包 | 120 包 | 120 包 |
+| 系统前置 | SDK 两个库的直接依赖全是系统 DLL；VC 运行库按既有口径不随包分发 | SDK 两个库的直接依赖全是系统库；ONNX Runtime 依赖宿主的 `libstdc++.so.6` 与 `libgcc_s.so.1`，不随包分发 | 同左（SDK 库另需加载器 `ld-linux-aarch64.so.1`） | SDK 两个库的直接依赖全是系统库；ONNX Runtime 依赖系统的 `liblog.so` 与 `libandroid.so` |
+
+The package sets resolved for all four targets are covered by [rust/inventory.json](rust/inventory.json) (zero missing): the three new targets resolve 120 packages each including build dependencies, while the Windows target resolves 122 and additionally carries `windows-link 0.2.1` and `windows-sys 0.61.2`. Re-check with `cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none` and compare the name-plus-version set against the inventory. On all four platforms the two SDK libraries depend only on system libraries; the non-system files shipped alongside are the five FFmpeg libraries and the single ONNX Runtime library.
+
+四个目标解析出的包集合全部被 [rust/inventory.json](rust/inventory.json) 覆盖（缺失 0）：三个新目标各 120 包（含构建依赖），Windows 目标 122 包，多出 `windows-link 0.2.1` 与 `windows-sys 0.61.2`。复核命令：`cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none`，输出去掉带本地路径的 workspace 成员行后取「名+版本」集合与清单比对。四个平台的 SDK 两个库直接依赖全是系统库；随包的非系统件只有 FFmpeg 五件与 ONNX Runtime 一件。
+
+### Open items / 未闭合项
+
+Five items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); the Android ONNX Runtime third-party notices must be re-verified against the actual Android build before formal distribution; binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and transport-layer encryption awaits the decision maker.
+
+- Windows 编码档的 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）。
+- 安卓 ONNX Runtime 的第三方声明待正式分发前核对（对安卓构建自己的声明再核一次）。
+- Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）。
+- Unix 运行库还没有机器可读的材料档案（形式由打包任务定，本节只是文档登记）。
+- 传输层加密待决策人。
+
 ## Distribution gates / 分发检查
 
 Resolved Windows Cargo dependency originals and the reproducible inventory are
