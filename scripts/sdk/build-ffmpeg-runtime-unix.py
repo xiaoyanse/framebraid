@@ -1,17 +1,16 @@
-"""Linux/安卓主机构建 FFmpeg decode/encode 两档共享运行库；配方与断言单源在 ffmpeg_unix_profiles，构建记录与 Windows 脚本同形。"""
+"""Linux/安卓主机构建 FFmpeg decode/encode/tls 三档共享运行库；配方与断言单源在 ffmpeg_unix_profiles，TLS 链构建在 ffmpeg_tls_chain。"""
 import argparse
 import ctypes
-import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
 import platform
 import shutil
-import subprocess
 import sys
-import tarfile
 
+import ffmpeg_unix_build_steps as steps
+import ffmpeg_tls_chain as tls_chain
 import ffmpeg_unix_profiles as profiles
 
 TARGETS = ("linux-x64", "linux-arm64", "android-arm64")
@@ -23,18 +22,6 @@ def load_reference():
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
-
-
-def sha256_stream(handle):
-    hasher = hashlib.sha256()
-    for chunk in iter(lambda: handle.read(1048576), b""):
-        hasher.update(chunk)
-    return hasher.hexdigest()
-
-
-def digest(path):
-    with Path(path).open("rb") as handle:
-        return sha256_stream(handle)
 
 
 def target_configure_args(target, profile, prefix, tools=None, disable_x86asm=False,
@@ -50,52 +37,6 @@ def target_configure_args(target, profile, prefix, tools=None, disable_x86asm=Fa
                     "--ranlib=" + str(tools["ranlib"]), "--strip=" + str(tools["strip"]),
                     pkg_config_flag]
     return options
-
-
-def command_output(description, command):
-    completed = subprocess.run([str(item) for item in command], capture_output=True, text=True)
-    if completed.returncode != 0:
-        raise ValueError(f"{description}失败（退出码 {completed.returncode}）：{completed.stderr.strip()}")
-    return completed.stdout
-
-
-def run_step(description, command, log_path, cwd, env=None):
-    with Path(log_path).open("wb") as log:
-        completed = subprocess.run([str(item) for item in command], stdout=log,
-                                   stderr=subprocess.STDOUT, cwd=str(cwd), env=env)
-    if completed.returncode != 0:
-        raise ValueError(f"{description}失败（退出码 {completed.returncode}），日志：{log_path}")
-
-
-def extract_source(archive, source_root, resume, top_dir):
-    source_root.mkdir(parents=True, exist_ok=True)
-    dest = source_root.resolve()
-    source_dir = source_root / top_dir
-    with tarfile.open(archive) as package:
-        if resume and source_dir.is_dir():
-            for member in package:
-                if member.isfile():
-                    actual = (dest / member.name).resolve()
-                    if not actual.is_relative_to(dest):
-                        raise ValueError("源码成员越界：" + member.name)
-                    if not actual.is_file():
-                        raise ValueError("续建源码缺失文件：" + member.name)
-                    if digest(actual) != sha256_stream(package.extractfile(member)):
-                        raise ValueError("续建源码已变化：" + member.name)
-            return source_dir
-        members = package.getmembers()
-        for member in members:
-            if not (member.isfile() or member.isdir()):
-                raise ValueError("源码归档含非常规成员：" + member.name)
-            if not (dest / member.name).resolve().is_relative_to(dest):
-                raise ValueError("源码成员越界：" + member.name)
-        try:
-            package.extractall(source_root, members=members, filter="data")
-        except TypeError:
-            package.extractall(source_root, members=members)
-    if not (source_dir / "configure").is_file():
-        raise ValueError("源码根目录不符合冻结归档")
-    return source_dir
 
 
 def write_android_wrappers(tools_dir, clang, clangxx, sysroot, api):
@@ -148,7 +89,7 @@ def clear_stale(path):
         raise ValueError("runtime 目录含同名子目录：" + path.name)
 
 
-def stage_runtime(target, install_lib, runtime_dir):
+def stage_runtime(target, install_lib, runtime_dir, extra_names=()):
     runtime_dir.mkdir(exist_ok=True)
     real_names = []
     for library in profiles.LIBRARIES:
@@ -165,6 +106,7 @@ def stage_runtime(target, install_lib, runtime_dir):
     if target != "android-arm64":
         for library in profiles.LIBRARIES:
             expected += [f"lib{library}.so.{profiles.LIBRARIES[library]}", f"lib{library}.so"]
+    expected += list(extra_names)
     actual = sorted(path.name for path in runtime_dir.iterdir())
     if actual != sorted(expected):
         raise ValueError("runtime 目录内容与预期不符：" + "、".join(actual))
@@ -185,9 +127,9 @@ def load_native_library(path, library):
 
 def build_x264(args, root, tools):
     archive = args.x264_archive.resolve(strict=True)
-    if digest(archive) != profiles.X264_SHA256:
+    if steps.digest(archive) != profiles.X264_SHA256:
         raise ValueError("x264 源码归档 SHA-256 不匹配；禁止混配版本")
-    source_dir = extract_source(archive, root / "x264-source", args.resume,
+    source_dir = steps.extract_source(archive, root / "x264-source", args.resume,
                                 "x264-" + profiles.X264_COMMIT)
     prefix = str(root / "x264-install")
     build_dir = root / "x264-build"
@@ -195,11 +137,11 @@ def build_x264(args, root, tools):
     android = args.target == "android-arm64"
     env = dict(os.environ, **(profiles.x264_cross_env(tools) if android else {}))
     options = profiles.x264_configure_args(prefix, android=android)
-    steps = (("x264 configure", "x264-configure.log", [source_dir / "configure"] + options),
-             ("x264 编译", "x264-build.log", ["make", "-j", str(args.jobs)]),
-             ("x264 安装", "x264-install.log", ["make", "install"]))
-    for description, log_name, command in steps:
-        run_step(description, command, root / log_name, build_dir, env=env)
+    for description, log_name, command in (
+            ("x264 configure", "x264-configure.log", [source_dir / "configure"] + options),
+            ("x264 编译", "x264-build.log", ["make", "-j", str(args.jobs)]),
+            ("x264 安装", "x264-install.log", ["make", "install"])):
+        steps.run_step(description, command, root / log_name, build_dir, env=env)
     return prefix, source_dir
 
 
@@ -229,6 +171,9 @@ def build(args):
     if args.target is None or args.source_archive is None or args.output_root is None:
         raise ValueError("缺少 --target / --source-archive / --output-root 之一")
     profiles.check_x264_arg(args.profile, args.x264_archive)
+    profiles.check_tls_archive_arg(args.profile, args.tls_archives)
+    profiles.check_tls_target(args.profile, args.target)
+    profiles.check_tls_x86asm(args.profile, args.disable_x86asm)
     if not 1 <= args.jobs <= 32:
         raise ValueError("jobs 范围 1～32")
     target = args.target
@@ -237,10 +182,11 @@ def build(args):
     if required_machine and machine != required_machine:
         raise ValueError(f"{target} 只支持 {required_machine} 主机原生构建，不支持交叉")
     if target == "linux-x64" and not args.disable_x86asm and not (shutil.which("nasm") or shutil.which("yasm")):
-        raise ValueError("x86 汇编需要 PATH 上有 nasm 或 yasm，或改用 --disable-x86asm")
+        hint = "" if args.profile == "tls" else "，或改用 --disable-x86asm"
+        raise ValueError("x86 汇编需要 PATH 上有 nasm 或 yasm" + hint)
     reference = load_reference()
     archive = args.source_archive.resolve(strict=True)
-    if digest(archive) != reference.SOURCE_SHA256:
+    if steps.digest(archive) != reference.SOURCE_SHA256:
         raise ValueError("FFmpeg 源码归档 SHA-256 不匹配；禁止混配版本")
     root = args.output_root.resolve()
     repo_root = Path(__file__).resolve().parents[2]
@@ -251,6 +197,7 @@ def build(args):
     compiler_command = ["gcc", "--version"]
     readelf_command = ["readelf"]
     tools = x264_prefix = x264_source_dir = extra_options = configure_env = None
+    chain_info = None
     if target == "android-arm64":
         if args.ndk is None:
             raise ValueError("android-arm64 必须提供 --ndk")
@@ -259,7 +206,12 @@ def build(args):
         compiler_command = [clang, "--version"]
     elif shutil.which("readelf") is None:
         raise ValueError("缺少 readelf")
-    source_dir = extract_source(archive, root / "source", args.resume,
+    if args.profile == "tls":
+        chain_info = tls_chain.build_tls_chain(args.tls_archives.resolve(strict=True),
+                                               root, args.jobs)
+        configure_env = dict(os.environ,
+                             PKG_CONFIG_PATH=str(Path(chain_info["prefix"]) / "lib" / "pkgconfig"))
+    source_dir = steps.extract_source(archive, root / "source", args.resume,
                                 "FFmpeg-" + reference.SOURCE_COMMIT)
     build_dir = root / "build"
     build_dir.mkdir(exist_ok=True)
@@ -282,10 +234,10 @@ def build(args):
     resume = args.resume and (build_dir / "config.h").is_file() and options_file.is_file()
     options_file.write_text(json.dumps(options, indent=2) + "\n", encoding="utf-8")
     if not resume:
-        run_step("configure", [source_dir / "configure"] + options,
-                 root / "configure.log", build_dir, env=configure_env)
-    run_step("编译", ["make", "-j", str(args.jobs)], root / "build.log", build_dir, env=configure_env)
-    run_step("安装", ["make", "install"], root / "install.log", build_dir, env=configure_env)
+        steps.run_step("configure", [source_dir / "configure"] + options,
+                       root / "configure.log", build_dir, env=configure_env)
+    steps.run_step("编译", ["make", "-j", str(args.jobs)], root / "build.log", build_dir, env=configure_env)
+    steps.run_step("安装", ["make", "install"], root / "install.log", build_dir, env=configure_env)
     config_text = (build_dir / "config.h").read_text(encoding="utf-8")
     tokens = profiles.profile_config_tokens(args.profile)
     if missing_tokens := profiles.missing_config_tokens(config_text, tokens):
@@ -304,22 +256,41 @@ def build(args):
     configuration_string = profiles.config_macro_string(config_text, "FFMPEG_CONFIGURATION")
     install_lib = root / "install/lib"
     runtime_dir = root / "runtime"
-    stage_runtime(target, install_lib, runtime_dir)
+    staged_chain = {}
+    if args.profile == "tls":
+        staged_chain = tls_chain.stage_tls_chain(Path(chain_info["prefix"]) / "lib", runtime_dir,
+                                                 chain_info["gmpRoute"] == "source")
+        extra_names = list(staged_chain.values()) + tls_chain.chain_symlink_names(staged_chain)
+    else:
+        extra_names = ()
+    stage_runtime(target, install_lib, runtime_dir, extra_names=extra_names)
+    if args.profile == "tls":
+        tls_chain.preload_chain_libraries(runtime_dir, staged_chain)
     smoke_runtime(target, runtime_dir, args.profile)
     sonames = {f"lib{library}.so" if target == "android-arm64"
                else f"lib{library}.so.{profiles.LIBRARIES[library]}" for library in profiles.LIBRARIES}
+    if args.profile == "tls":
+        sonames |= set(tls_chain.chain_symlink_names(staged_chain))
+        sonames.add(f"libgmp.so.{profiles.GMP_SONAME_MAJOR}")
     binaries = []
+    ffmpeg_imports = {}
     for library in profiles.LIBRARIES:
         path = runtime_file_name(target, install_lib, library)
-        machine_value = profiles.readelf_machine(command_output("readelf -h", readelf_command + ["-h", path]))
+        machine_value = profiles.readelf_machine(steps.command_output("readelf -h", readelf_command + ["-h", path]))
         if machine_value != profiles.EXPECTED_MACHINES[target]:
             raise ValueError(f"{library} 目标架构不符：期望 {profiles.EXPECTED_MACHINES[target]}，实际 {machine_value}")
-        imports = profiles.parse_needed(command_output("readelf -d", readelf_command + ["-d", path]))
+        imports = profiles.parse_needed(steps.command_output("readelf -d", readelf_command + ["-d", path]))
         unexpected = profiles.unexpected_imports(target, imports, sonames)
         if unexpected:
             raise ValueError("存在意外的编译器运行库动态依赖：" + "、".join(unexpected))
-        binaries.append({"group": "ffmpeg", "file": path.name, "sha256": digest(path),
+        ffmpeg_imports[library] = imports
+        binaries.append({"group": "ffmpeg", "file": path.name, "sha256": steps.digest(path),
                          "bytes": path.stat().st_size, "directImports": imports})
+    if args.profile == "tls":
+        if "libgnutls.so.30" not in ffmpeg_imports["avformat"]:
+            raise ValueError("tls 档 avformat 的 NEEDED 缺少 libgnutls.so.30")
+        binaries += tls_chain.inspect_chain_binaries(target, readelf_command, runtime_dir,
+                                                     staged_chain)
     versions, licenses, library_configurations = {}, {}, {}
     if target == "android-arm64":
         include_root = root / "install/include"
@@ -336,11 +307,15 @@ def build(args):
         for library in profiles.LIBRARIES:
             versions[library], licenses[library], library_configurations[library] = load_native_library(
                 runtime_file_name(target, install_lib, library), library)
+    if args.profile == "tls" and licenses["avformat"] != expected_license:
+        raise ValueError(f"运行时许可不符：期望 {expected_license}，实际 {licenses['avformat']}")
     for source_path, copy_name in profiles.license_copies(args.profile, source_dir, x264_source_dir):
         shutil.copy2(source_path, root / copy_name)
+    if args.profile == "tls":
+        tls_chain.copy_license_texts(chain_info["sourceDirs"], staged_chain, root)
     shutil.copy2(build_dir / "config.h", root / "config.h")
     shutil.copy2(build_dir / "config_components.h", root / "config_components.h")
-    compiler_line = command_output("编译器版本查询", compiler_command).splitlines()[0]
+    compiler_line = steps.command_output("编译器版本查询", compiler_command).splitlines()[0]
     toolchain = {"ndk": revision, "clang": compiler_line} if revision else {"gcc": compiler_line}
     record = {"schemaVersion": 1, "profile": "ffmpeg-sdk-" + args.profile + "-" + target,
               "target": target,
@@ -354,7 +329,12 @@ def build(args):
               "scope": profiles.scope_text(args.profile),
               "buildHost": {"machine": machine, "system": platform.system(),
                             "pythonVersion": platform.python_version()},
-              **(profiles.encode_record_fields() if args.profile == "encode" else {})}
+              **(profiles.encode_record_fields() if args.profile == "encode" else {}),
+              **(profiles.tls_record_fields(chain_info["gmpRoute"],
+                                            chain_info["systemGmpVersion"])
+                 if args.profile == "tls" else {})}
+    if args.profile == "tls":
+        record["tlsChainConfigure"] = chain_info["configure"]
     if target == "linux-x64":
         record["x86Assembly"] = not args.disable_x86asm
     record_path = root / "build-record.json"
@@ -374,6 +354,7 @@ def make_parser():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--disable-x86asm", action="store_true")
     parser.add_argument("--x264-archive", type=Path)
+    parser.add_argument("--tls-archives", type=Path)
     parser.add_argument("--resume", action="store_true", help="仅复用相同 configure 参数且源码未改的本次构建目录")
     return parser
 
