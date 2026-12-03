@@ -1,8 +1,8 @@
-"""Unix 运行库 decode/encode 两档配方与断言常量单源；纯数据与纯函数，不含构建执行代码。"""
+"""Unix 运行库 decode/encode/tls 三档配方与断言常量单源；纯数据与纯函数，不含构建执行代码。"""
 from pathlib import Path
 import re
 
-PROFILES = ("decode", "encode")
+PROFILES = ("decode", "encode", "tls")
 LIBRARIES = {"avutil": 61, "swresample": 7, "swscale": 10, "avcodec": 63, "avformat": 63}
 LINUX_ALLOWED_IMPORTS = ("libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1")
 ANDROID_ALLOWED_IMPORTS = ("libc.so", "libm.so", "libdl.so", "liblog.so")
@@ -11,7 +11,8 @@ EXPECTED_MACHINES = {"linux-x64": "Advanced Micro Devices X86-64",
 
 DECODE_LICENSE = "LGPL version 2.1 or later"
 ENCODE_LICENSE = "GPL version 2 or later"
-LICENSE_IDS = {"decode": "LGPL-2.1-or-later", "encode": "GPL-2.0-or-later"}
+LICENSE_IDS = {"decode": "LGPL-2.1-or-later", "encode": "GPL-2.0-or-later",
+               "tls": "LGPL-2.1-or-later"}
 
 DECODE_CONFIG_TOKENS = ("#define CONFIG_GPL 0", "#define CONFIG_NONFREE 0",
                         "#define CONFIG_VERSION3 0", "#define HAVE_PTHREADS 1")
@@ -20,6 +21,10 @@ ENCODE_CONFIG_TOKENS = ("#define CONFIG_GPL 1", "#define CONFIG_LIBX264 1",
                         "#define HAVE_PTHREADS 1")
 ENCODE_COMPONENT_TOKENS = ("#define CONFIG_RTMP_PROTOCOL 1", "#define CONFIG_MP4_MUXER 1",
                            "#define CONFIG_FLV_MUXER 1", "#define CONFIG_LIBX264_ENCODER 1")
+TLS_CONFIG_TOKENS = ("#define CONFIG_GPL 0", "#define CONFIG_GNUTLS 1",
+                     "#define CONFIG_NONFREE 0", "#define CONFIG_VERSION3 0",
+                     "#define HAVE_PTHREADS 1")
+TLS_COMPONENT_TOKENS = ("#define CONFIG_TLS_PROTOCOL 1", "#define CONFIG_HTTPS_PROTOCOL 1")
 
 DECODE_STATIC_ARGS = (
     "--enable-shared", "--disable-static", "--disable-autodetect",
@@ -36,6 +41,8 @@ DECODE_STATIC_ARGS = (
 DECODE_PROTOCOL_ARG = "--enable-protocol=file,tcp,udp,rtp,http"
 ENCODE_PROTOCOL_ARG = "--enable-protocol=file,tcp,udp,rtp,http,rtmp"
 ENCODE_EXTRA_ARGS = ("--enable-libx264", "--enable-encoder=libx264", "--enable-muxer=mp4,flv")
+TLS_PROTOCOL_ARG = "--enable-protocol=file,tcp,udp,rtp,http,https,tls"
+TLS_EXTRA_ARGS = ("--enable-gnutls",)
 
 X264_COMMIT = "c24e06c2e184345ceb33eb20a15d1024d9fd3497"
 X264_SHA256 = "090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689"
@@ -48,10 +55,53 @@ X264_LICENSE_COPY_NAME = "x264-COPYING"
 DECODE_LICENSE_FILES = ("COPYING.LGPLv2.1", "LICENSE.md")
 ENCODE_LICENSE_FILES = DECODE_LICENSE_FILES + ("COPYING.GPLv2",)
 
+GNUTLS_VERSION = "3.8.14"
+GNUTLS_SHA256 = "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a"
+NETTLE_VERSION = "3.10.2"
+NETTLE_SHA256 = "fe9ff51cb1f2abb5e65a6b8c10a92da0ab5ab6eaf26e7fc2b675c45f1fb519b5"
+LIBTASN1_VERSION = "4.21.0"
+LIBTASN1_SHA256 = "1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87"
+GMP_VERSION = "6.3.0"
+GMP_SHA256 = "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
+TLS_ARCHIVE_NAMES = {"gnutls": "gnutls-3.8.14.tar.xz", "nettle": "nettle_3.10.2.orig.tar.gz",
+                     "libtasn1": "libtasn1-4.21.0.tar.gz", "gmp": "gmp-6.3.0.tar.xz"}
+TLS_ARCHIVE_SHA256 = {"gnutls": GNUTLS_SHA256, "nettle": NETTLE_SHA256,
+                      "libtasn1": LIBTASN1_SHA256, "gmp": GMP_SHA256}
+TLS_SOURCE_TOP_DIRS = {"gnutls": "gnutls-3.8.14", "nettle": "nettle-3.10.2",
+                       "libtasn1": "libtasn1-4.21.0", "gmp": "gmp-6.3.0"}
+TLS_REQUIRED_ARCHIVES = ("libtasn1", "nettle", "gnutls")
+SYSTEM_GMP_MIN = (6, 2)
+TLS_CHAIN_LIBRARIES = {"libtasn1": 6, "libnettle": 8, "libhogweed": 6, "libgnutls": 30}
+GMP_SONAME_MAJOR = 10
+TLS_LICENSE_SOURCE_OF = {"libtasn1": "libtasn1", "libnettle": "nettle",
+                         "libhogweed": "nettle", "libgnutls": "gnutls", "libgmp": "gmp"}
+GNUTLS_TRUST_STORE = "/etc/ssl/certs/ca-certificates.crt"
+
+LGPL_TEXT_SHA256 = {"v2": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+                    "v3": "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"}
+TLS_LICENSE_TEXTS = {
+    "gnutls": ("COPYING.LESSERv2", "gnutls-COPYING.LESSERv2", LGPL_TEXT_SHA256["v2"]),
+    "nettle": ("COPYING.LESSERv3", "nettle-COPYING.LESSERv3", LGPL_TEXT_SHA256["v3"]),
+    "libtasn1": ("COPYING.LESSERv2", "libtasn1-COPYING.LESSERv2", LGPL_TEXT_SHA256["v2"]),
+}
+GMP_LICENSE_TEXT = ("COPYING.LESSERv3", "gmp-COPYING.LESSERv3", LGPL_TEXT_SHA256["v3"])
+TLS_LICENSE_NOTES = {
+    "gnutls": "库按 LGPLv2.1+ 分发（随附源码树 COPYING.LESSERv2 文本）；源码树另有 COPYING（GPLv3）",
+    "nettle": "库按 LGPLv3+ 分发（随附源码树 COPYING.LESSERv3 文本）；源码树另有 GPLv2/GPLv3 文本",
+    "hogweed": "随 nettle 源码构建，来源与许可同 nettle",
+    "libtasn1": "库按 LGPLv2.1+ 分发（随附源码树 COPYING.LESSERv2 文本）；源码树另有 COPYING（GPLv3）",
+    "gmp": "库按 LGPLv3+ 分发（随附源码树 COPYING.LESSERv3 文本）；源码树另有 GPL 文本",
+}
+
 
 def profile_configure_args(profile, prefix):
     options = list(DECODE_STATIC_ARGS)
     options.append("--prefix=" + prefix)
+    if profile == "tls":
+        protocol_index = options.index(DECODE_PROTOCOL_ARG)
+        options[protocol_index] = TLS_PROTOCOL_ARG
+        options[protocol_index + 1:protocol_index + 1] = list(TLS_EXTRA_ARGS)
+        return options
     if profile != "encode":
         return options
     options[options.index("--disable-gpl")] = "--enable-gpl"
@@ -62,15 +112,79 @@ def profile_configure_args(profile, prefix):
 
 
 def profile_config_tokens(profile):
-    return ENCODE_CONFIG_TOKENS if profile == "encode" else DECODE_CONFIG_TOKENS
+    if profile == "encode":
+        return ENCODE_CONFIG_TOKENS
+    if profile == "tls":
+        return TLS_CONFIG_TOKENS
+    return DECODE_CONFIG_TOKENS
 
 
 def profile_component_tokens(profile):
-    return ENCODE_COMPONENT_TOKENS if profile == "encode" else ()
+    if profile == "encode":
+        return ENCODE_COMPONENT_TOKENS
+    if profile == "tls":
+        return TLS_COMPONENT_TOKENS
+    return ()
 
 
 def expected_license(profile):
     return ENCODE_LICENSE if profile == "encode" else DECODE_LICENSE
+
+
+def tls_chain_configure_args(component, prefix):
+    options = ["--prefix=" + str(prefix), "--libdir=" + str(prefix) + "/lib"]
+    if component == "gnutls":
+        options += ["--with-included-unistring", "--without-p11-kit", "--without-idn",
+                    "--disable-guile", "--disable-doc", "--disable-tools", "--disable-cxx",
+                    "--disable-libdane", "--with-default-trust-store-file=" + GNUTLS_TRUST_STORE]
+    elif component == "nettle":
+        options += ["--disable-documentation", "--disable-example"]
+    elif component == "libtasn1":
+        options += ["--disable-doc"]
+    return options
+
+
+def parse_gmp_version(text):
+    parts = text.strip().split(".")
+    if not parts or not all(part.isdigit() for part in parts):
+        raise ValueError("libgmp 版本无法解析：" + text)
+    return tuple(int(part) for part in parts)
+
+
+def gmp_route(version_text):
+    if version_text is None:
+        return "source"
+    return "system" if parse_gmp_version(version_text) >= SYSTEM_GMP_MIN else "source"
+
+
+def tls_license_text_target(component):
+    if component == "gmp":
+        return GMP_LICENSE_TEXT
+    return TLS_LICENSE_TEXTS[component]
+
+
+def check_x264_arg(profile, x264_archive):
+    if profile == "encode" and x264_archive is None:
+        raise ValueError("encode 档必须提供 --x264-archive")
+    if profile != "encode" and x264_archive is not None:
+        raise ValueError(f"{profile} 档不接受 --x264-archive")
+
+
+def check_tls_archive_arg(profile, tls_archives):
+    if profile == "tls" and tls_archives is None:
+        raise ValueError("tls 档必须提供 --tls-archives")
+    if profile != "tls" and tls_archives is not None:
+        raise ValueError(f"{profile} 档不接受 --tls-archives")
+
+
+def check_tls_target(profile, target):
+    if profile == "tls" and target == "android-arm64":
+        raise ValueError("tls 档不支持 android-arm64：TLS 链的安卓交叉构建未经验证，仅限 Linux 两目标")
+
+
+def check_tls_x86asm(profile, disable_x86asm):
+    if profile == "tls" and disable_x86asm:
+        raise ValueError("tls 档禁止 --disable-x86asm：x86_64 目标必须带 x86 汇编构建")
 
 
 def license_id(profile):
@@ -81,6 +195,9 @@ def scope_text(profile):
     if profile == "encode":
         return ("H264/HEVC/MJPEG 传输与软解；libx264 编码、MP4/FLV 封装与 RTMP 推流；"
                 "无程序、无传输层加密、无硬件编解码")
+    if profile == "tls":
+        return ("H264/HEVC/MJPEG 传输与软解；GnuTLS 传输层加密（TLS/HTTPS 协议）；"
+                "无程序、无硬件解码")
     return "H264/HEVC/MJPEG 传输与软解；无程序、无传输层加密、无硬件解码"
 
 
@@ -92,11 +209,25 @@ def license_copies(profile, ffmpeg_source_dir, x264_source_dir=None):
     return entries
 
 
-def check_x264_arg(profile, x264_archive):
-    if profile == "encode" and x264_archive is None:
-        raise ValueError("encode 档必须提供 --x264-archive")
-    if profile == "decode" and x264_archive is not None:
-        raise ValueError("decode 档不接受 --x264-archive")
+def tls_record_fields(gmp_route, system_gmp_version=None):
+    entries = [
+        {"name": "libtasn1", "version": LIBTASN1_VERSION, "sha256": LIBTASN1_SHA256,
+         "licenseFile": TLS_LICENSE_TEXTS["libtasn1"][1], "license": TLS_LICENSE_NOTES["libtasn1"]},
+        {"name": "nettle", "version": NETTLE_VERSION, "sha256": NETTLE_SHA256,
+         "licenseFile": TLS_LICENSE_TEXTS["nettle"][1], "license": TLS_LICENSE_NOTES["nettle"]},
+        {"name": "hogweed", "version": NETTLE_VERSION, "sha256": NETTLE_SHA256,
+         "licenseFile": TLS_LICENSE_TEXTS["nettle"][1], "license": TLS_LICENSE_NOTES["hogweed"]},
+        {"name": "gnutls", "version": GNUTLS_VERSION, "sha256": GNUTLS_SHA256,
+         "licenseFile": TLS_LICENSE_TEXTS["gnutls"][1], "license": TLS_LICENSE_NOTES["gnutls"]},
+    ]
+    if gmp_route == "source":
+        entries.append({"name": "gmp", "version": GMP_VERSION, "sha256": GMP_SHA256,
+                        "licenseFile": GMP_LICENSE_TEXT[1], "license": TLS_LICENSE_NOTES["gmp"]})
+    else:
+        entries.append({"name": "gmp", "version": system_gmp_version, "sha256": None,
+                        "licenseFile": None,
+                        "license": "系统 libgmp-dev 提供，不随运行库分发（LGPLv3+）"})
+    return {"tlsChain": entries, "gmpRoute": gmp_route}
 
 
 def x264_configure_args(prefix, android=False):

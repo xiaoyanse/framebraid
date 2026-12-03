@@ -81,6 +81,19 @@ Both Unix profiles are built from the same FFmpeg commit `303510f9d1` source arc
 
 Unix 两档与 Windows 用同一 FFmpeg 提交 `303510f9d1` 的源码归档（SHA-256 `5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a`）与钉死的 x264 源码（提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`，源码包 SHA-256 `090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689`，X264_BUILD 164；x264 以位置无关静态库链入 libavcodec）。构建入口：[FFmpeg 运行库构建](../runtime/ffmpeg-build/README.md)。解码档 LGPL-2.1-or-later；编码档 GPL-2.0-or-later。本目录新增两份原始文本 `ffmpeg/COPYING.GPLv2`（18,092 字节，SHA-256 `8177f97513213526df2cf6184d8ff986c675afb514d4e68a404010521b880643`）与 `x264/COPYING`（17,992 字节，SHA-256 `32b1062f7da84967e7019d01ab805935caa7ab7321a7ced0e30ebe75e5df1670`），与 `ffmpeg/COPYING.LGPLv2.1`、`ffmpeg/LICENSE.md.original` 一起构成 Unix 两档运行库的许可文本。解码档归档本身不带许可文本；上节的安卓 AAR 同样不带。
 
+### Transport-encryption chain (tls profile) / 传输层加密档的 TLS 链
+
+Since 2026-12-03 the Unix runtime build scripts can also build a transport-encryption profile (`tls`): the decode configuration plus the `https,tls` protocols and GnuTLS, built and asserted by `scripts/sdk/build-ffmpeg-runtime-unix.py` with the chain logic in `scripts/sdk/ffmpeg_tls_chain.py` and the pinned constants in `scripts/sdk/ffmpeg_unix_profiles.py`. The chain sources are pinned by archive SHA-256 and each shipped license text is verified against a pinned text hash at build time. The FFmpeg license string stays `LGPL version 2.1 or later`. Recorded facts: `libavformat` directly imports `libgnutls.so.30`; the gnutls runtime closure is libtasn1, libnettle, libhogweed and libgmp; nettle must be built against full GMP (a mini-gmp build leaves unresolved `mpz_inits` references and FFmpeg linking fails). When the host provides `libgmp-dev` >= 6.2 the chain uses the system libgmp and does not distribute it (registered as a host prerequisite); otherwise GMP 6.3.0 is built from the pinned source below. GnuTLS is configured with `--with-included-unistring --without-p11-kit --without-idn` and bakes `/etc/ssl/certs/ca-certificates.crt` as the default trust store. Android arm64 is explicitly refused by the script for this profile (no verified Android cross-build exists). This registration is documentation only: the distribution license-closure review for the TLS chain has NOT been performed and no redistributability conclusion is asserted here.
+
+自 2026-12-03 起 Unix 运行库构建脚本可另建传输层加密档（`tls`）：解码档配置加 `https,tls` 协议与 GnuTLS，由 `scripts/sdk/build-ffmpeg-runtime-unix.py` 构建并断言，链构建逻辑在 `scripts/sdk/ffmpeg_tls_chain.py`，钉死常量在 `scripts/sdk/ffmpeg_unix_profiles.py`。链源码按归档 SHA-256 钉死，随分发件的每份许可文本在构建时按钉死文本哈希校验。FFmpeg 许可串仍为 `LGPL version 2.1 or later`。登记的事实：`libavformat` 直接依赖 `libgnutls.so.30`；gnutls 运行时闭包为 libtasn1、libnettle、libhogweed 与 libgmp；nettle 必须用完整 GMP 构建（mini-gmp 版本留有未解析的 `mpz_inits` 引用，FFmpeg 链接必败）。宿主有 `libgmp-dev` >= 6.2 时链用系统 libgmp 且不随运行库分发（登记为主机前置）；否则用下方钉死的 GMP 6.3.0 源码构建。GnuTLS 以 `--with-included-unistring --without-p11-kit --without-idn` 配置，默认信任库烘焙为 `/etc/ssl/certs/ca-certificates.crt`。安卓 arm64 对该档被脚本显式拒绝（没有经验证的安卓交叉构建）。本节仅文档登记：TLS 链的分发许可闭包评审未做，不在此断言可分发结论。
+
+| Component / 组件 | Version / 版本 | Source archive / 源码包 | Archive SHA-256 / 归档摘要 | Shipped license text / 随分发件许可文本 | Text SHA-256 / 文本摘要 |
+| --- | --- | --- | --- | --- | --- |
+| GnuTLS | 3.8.14 | `gnutls-3.8.14.tar.xz` | `7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a` | 源码树 `COPYING.LESSERv2`（LGPLv2.1+，另含 GPLv3 文本） | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |
+| Nettle（含 libhogweed） | 3.10.2 | `nettle_3.10.2.orig.tar.gz` | `fe9ff51cb1f2abb5e65a6b8c10a92da0ab5ab6eaf26e7fc2b675c45f1fb519b5` | 源码树 `COPYING.LESSERv3`（LGPLv3+，另含 GPLv2/GPLv3 文本） | `a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c` |
+| libtasn1 | 4.21.0 | `libtasn1-4.21.0.tar.gz` | `1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87` | 源码树 `COPYING.LESSERv2`（LGPLv2.1+，另含 GPLv3 文本） | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |
+| GMP（系统前置或源码构建） | 6.3.0（源码构建路线） | `gmp-6.3.0.tar.xz` | `a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898` | 源码构建时随分发 `COPYING.LESSERv3`（LGPLv3+）；系统路线不随分发 | `a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c` |
+
 ### Per-platform components / 按平台的第三方组件与系统前置
 
 | Component / 组件 | Windows x64 | Linux x86_64 | Linux ARM64 | Android arm64 |
@@ -98,14 +111,14 @@ The package sets resolved for all four targets are covered by [rust/inventory.js
 
 ### Open items / 未闭合项
 
-Four items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and the transport-encryption runtime profile is not yet built — the decision to add it was taken on 2026-12-03 and its TLS backend, dependency closure and redistribution obligations are being verified before adoption (tracked in the cross-platform change and its encryption issue).
+Four items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and for the transport-encryption profile the controlled build script and the source pins above landed on 2026-12-03, while the distribution license-closure review of the TLS chain, the Linux ARM64 device build and the Android story remain open (tracked in the cross-platform change and its encryption issue).
 
 Known risk, accepted 2026-12-03 (decision maker): the ONNX Runtime source repository was unreachable that day (web, API, raw and clone endpoints all returned 404, anonymous and authenticated alike, while control repositories and the official site responded) and its cause is not externally determinable. The binaries in use come from PyPI and Maven Central, which remain reachable, and their published or recomputed checksums are registered above; they continue to be used. What is affected is only the path of verifying bytes against an upstream tag — re-check reachability before any version upgrade, and keep recording wheel-member hashes as the provenance for license texts.
 
 - Windows 编码档的 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）。
 - Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）。
 - Unix 运行库还没有机器可读的材料档案（形式由打包任务定，本节只是文档登记）。
-- 传输层加密档运行库尚未建成：2026-12-03 已决定给新平台补上，TLS 后端、依赖闭包与分发义务正在核实、核实后才采用（见跨平台变更与加密事项）。
+- 传输层加密档：2026-12-03 受控构建脚本与上方来源钉死登记已落地（见「传输层加密档的 TLS 链」一节）；分发许可闭包评审、Linux ARM64 真机构建与安卓路线仍未闭合（见跨平台变更与加密事项）。
 - 已知风险（2026-12-03 决策人接受）：ONNX Runtime 上游源码仓库当日不可达（网页、API、raw、克隆通道匿名与登录态全部 404，对照仓与官网正常），原因从外部无法判定。在用的二进制取自 PyPI 与 Maven Central，两处可达、公布或重算的校验值已登记在上文，继续使用；受影响的只是「按上游标签核对字节」这条路径——升级版本前先复核可达性，许可文本继续以 wheel 成员哈希作为来源依据。
 
 ## Distribution gates / 分发检查
