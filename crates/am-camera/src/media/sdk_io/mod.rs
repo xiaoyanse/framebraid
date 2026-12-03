@@ -2,6 +2,7 @@
 mod digest;
 pub(crate) mod http;
 mod nal;
+mod open_options;
 mod quiet;
 mod rtsp;
 #[cfg(test)]

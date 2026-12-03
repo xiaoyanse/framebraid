@@ -252,14 +252,20 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/mod.rs",
       "previousSha256": "9ffebd6aa0082b136524436ac07fe0b64859478261df18b621ae0da4e7295cc4",
-      "sha256": "8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2",
-      "reason": "R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)"
+      "sha256": "b09bef8ffaf87261a8647f0f37de3fbb377349c37254426bab88f796131c8b84",
+      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/nal.rs",
       "previousSha256": "a5363ffc037e76ebb56bb5fceec8afbd8993176fc4c5e8d1fcfa25eef02bca04",
       "sha256": "580874a441a30db8565a28c03b119ed63c81b2326115287521d641a9c1256bf2",
       "reason": "R3配置及framing分配前预留、Reader与包寿命拆账、探测复用预算和通知实际条目字节；兼容新增Rust预算入口，C ABI不变; previous SHA-256 0f454d2da4b10d4f…: FILE stage-1 final fix: Framing is_avcc chain-self-consistent detection (4-byte BE length < 0x200000 masquerades as 00 00 01 start code — proven on MP4/H.264), gate.started=true for file sources (non-IDR I-frames pass at file start), first packet random-access KEYFRAME; test-only cleanup for strict Clippy at GPU ROI integration"
+    },
+    {
+      "path": "crates/am-camera/src/media/sdk_io/open_options.rs",
+      "previousSha256": null,
+      "sha256": "b3dc7b361131f3bf188b010b58dfeba4bf891d9c14ca2befa26aa056263a6e3b",
+      "reason": "FILE source first-packet loss fix: new module single-sourcing the avformat_open_input open option lists; FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/quiet.rs",
@@ -270,8 +276,8 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/rtsp.rs",
       "previousSha256": "2b58e9388876c08c0bac992a6983f9e8ef55087f0e09e89c576840bd7edddced",
-      "sha256": "d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5",
-      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green"
+      "sha256": "8e48a43914da99cf11b4ce676e7d4139ba2f704c462561608e030be34167dbd0",
+      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5: audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/tests.rs",

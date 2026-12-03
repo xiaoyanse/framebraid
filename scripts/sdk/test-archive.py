@@ -21,7 +21,6 @@ import host_platform as host
 
 WIDTH, HEIGHT, BITRATE_KBPS, GOP_SIZE = 320, 240, 2500, 10
 FPS_NUM, FPS_DEN, WRITE_FRAMES, SEGMENT_FRAMES = 30, 1, 45, 20
-MIN_READBACK_PACKETS = 30  # 写入时不取包；读回按合同口径保守下限
 EXPECTED_SEGMENT_FILES = (WRITE_FRAMES + SEGMENT_FRAMES - 1) // SEGMENT_FRAMES
 REASON_MUXER_MISSING = "FFmpeg muxer is not available in the loaded runtime"
 PULL_TIMEOUT_MS, READBACK_DEADLINE_S, SUBSCRIBE_DEADLINE_S = 1000, 30, 10
@@ -159,18 +158,27 @@ def read_back(lib, ctx, path):
     assert state.value == a.AM_LIFECYCLE_CLOSED, state.value
     checked(lib.amc_object_destroy(source))
     pts = [row["pts"] for row in packets]
-    assert all(x <= y for x, y in zip(pts, pts[1:])), pts
     idr_positions = [index for index, row in enumerate(packets) if 5 in row["nals"]]
+    keyflagged = [index for index, row in enumerate(packets) if row["flags"] & a.AM_PKT_KEYFRAME]
+    keyflagged_without_idr = [i for i in keyflagged if 5 not in packets[i]["nals"]]
+    first_nals = packets[0]["nals"]
+    # 先汇读数再断言：首个失败断言携带完整读数快照，红证据一次取全。
+    readout = {"packets": len(packets),
+               "ptsMonotonic": all(x <= y for x, y in zip(pts, pts[1:])),
+               "ptsFirstLast": [pts[0], pts[-1]],
+               "idrPositions": idr_positions, "idrGap": GOP_SIZE,
+               "firstPacketNals": first_nals,
+               "keyframeFlagged": keyflagged,
+               "keyframeFlaggedWithoutIdr": keyflagged_without_idr,
+               "flagsFirst": packets[0]["flags"]}
+    assert readout["ptsMonotonic"], pts
+    assert readout["packets"] == WRITE_FRAMES, readout
+    assert pts[0] == 0, pts
+    assert {7, 8, 5} <= set(first_nals), first_nals
     assert idr_positions, pts
     assert all(b - a == GOP_SIZE for a, b in zip(idr_positions, idr_positions[1:])), idr_positions
-    keyflagged = [index for index, row in enumerate(packets) if row["flags"] & a.AM_PKT_KEYFRAME]
-    return {"packets": len(packets), "minPackets": MIN_READBACK_PACKETS,
-            "ptsMonotonic": True, "ptsFirstLast": [pts[0], pts[-1]],
-            "idrPositions": idr_positions, "idrGap": GOP_SIZE,
-            "firstPacketNals": packets[0]["nals"],
-            "keyframeFlagged": keyflagged,
-            "keyframeFlaggedWithoutIdr": [i for i in keyflagged if 5 not in packets[i]["nals"]],
-            "flagsFirst": packets[0]["flags"]}
+    assert not keyflagged_without_idr, keyflagged_without_idr
+    return readout
 
 
 def check_boxes(path):
@@ -195,7 +203,6 @@ def run_positive(lib, runtime_dir, work_dir, report):
     report["single"] = write_session(lib, ctx, pixel, str(single_path), 0)
     report["single"]["boxes"] = check_boxes(single_path)
     report["single"]["readback"] = read_back(lib, ctx, single_path)
-    assert report["single"]["readback"]["packets"] >= MIN_READBACK_PACKETS, report["single"]["readback"]
     segmented = write_session(lib, ctx, pixel, str(work_dir / "archive-seg-%d.mp4"), SEGMENT_FRAMES)
     files = sorted(work_dir.glob("archive-seg-*.mp4"))
     assert len(files) == EXPECTED_SEGMENT_FILES, [f.name for f in files]

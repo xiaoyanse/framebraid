@@ -179,14 +179,7 @@ impl Reader {
                 opaque: (&mut *reader.interrupt as *mut Interrupt).cast(),
             };
             let mut options = std::ptr::null_mut();
-            for (key, value) in [
-                (c"rtsp_transport", c"tcp"),
-                (c"fflags", c"nobuffer"),
-                (c"probesize", c"32768"),
-                (c"analyzeduration", c"500000"),
-                (c"max_delay", c"0"),
-                (c"reorder_queue_size", c"0"),
-            ] {
+            for &(key, value) in super::open_options::open_options(file) {
                 if (reader.api.av_dict_set)(&mut options, key.as_ptr(), value.as_ptr(), 0) < 0 {
                     (reader.api.av_dict_free)(&mut options);
                     return Err(IoError::Resource);
