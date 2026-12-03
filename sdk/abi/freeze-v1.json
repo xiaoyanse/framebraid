@@ -17,8 +17,8 @@
     },
     {
       "path": "sdk/include/am_sdk_types.h",
-      "sha256": "ab965aabff41b202770d776c3923396667c8b2022613e1cab2271dd620c05822",
-      "bytes": 91312
+      "sha256": "fd4d493fcb96844dd968555a9aad69aa3bc39e1f5db6d2e7f4f18b698671ae30",
+      "bytes": 91810
     },
     {
       "path": "sdk/abi/constants.json",
