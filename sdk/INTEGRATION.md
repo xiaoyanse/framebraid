@@ -478,6 +478,7 @@ Python SDK 异常有 `code/message/source/retryable/fault_class`；C# 有 `Statu
 - HTTPS MJPEG 与 ISAPI HTTPS 走 rustls。按 [ABI 合同 §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型) 的固定文案核对签发者、目标主机名、有效期、其他证书拒绝或握手失败。同步抓拍的详情在源句柄上读取，异步请求快照按请求 ID 查询并经 `amc_request_snapshot_release` 释放。
 - RTSPS 走部署方配置的带 TLS 的 FFmpeg 运行库。Linux x86_64 的 GnuTLS 原生探针可区分不受信与主机名不匹配，当前 SDK 接线候选的 Linux 回环待验。PR #24 本地候选 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b` 的 Windows x64 独立回环中，随包 Schannel 在不受信夹具和同时使用不受信证书的错名夹具上均报 `tls: certificate issuer not trusted`，重连源错误快照为 `camera.unreachable`（506）、`AM_FAULT_TLS`（6）。可信链下的独立错名和 RTSPS 过期证书文案待验。能够识别的其他握手失败报 `tls: handshake failed`。`amc_probe_streams` 的证书拒绝结果为 `AM_PROBE_UNREACHABLE`，需要具体诊断时读流源错误详情。两代候选的回环读数、预算偏差和待验项见[交付状态](../docs/RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
 - 宿主与 SDK 共用同一 FFmpeg 运行库实例时，注意 RTSPS 流源与探测的一次 `avformat_open_input` 会临时替换进程全局日志回调。窗口内日志仅用于分类，结束后恢复 FFmpeg 默认回调，宿主此前设置的回调不会恢复。运行库未导出 `av_log_default_callback` 时跳过该窗口。多个 RTSPS 打开彼此串行。每次打开均受该请求自身预算约束，预算包含排队等待和实际打开，排队期间也须响应取消和关闭。普通 RTSP 和本地文件打开不进入该窗口。
+- PR #25 已确定 `amc_probe_streams` 单候选同步调用的预算合同，待实现与验收。预算从 API 入口起算，包含 SDK 准备、线程调度及排队等待，原生打开只使用剩余预算。截止后禁止发起新的打开或延长预算。已进入随包 FFmpeg 的打开由中断回调通知退出，同步调用等待原生调用退出并清理后，以候选状态 `AM_PROBE_TIMEOUT` 返回。计划在指定的 Windows x64 随包 DLL 合成回环中以 `1200 ms` 配置预算，独立验收 API 调用到返回不超过 `1350 ms`。该上限仅适用于此次指定回环，跨平台或任意负载的硬实时性不在该验收范围内。[ABI §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)、[验收计划与历史读数](../docs/RELEASE_STATUS.md#pr-25-单候选同步探测预算)。
 
 ## 7A. v0.3 扩展能力接入（E1 / M5 / S5）
 
