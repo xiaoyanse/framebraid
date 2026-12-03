@@ -119,6 +119,29 @@ def stats(lib, pool):
     return value
 
 
+def wait_reclaim(lib, pool, timeout_ms=2000):
+    first = stats(lib, pool)
+    outcome = {"outstandingBorrows": first.outstanding_borrows,
+               "finalOutstandingBorrows": first.outstanding_borrows, "waitedMs": 0}
+    if first.outstanding_borrows == 0:
+        return outcome
+    start = time.monotonic()
+    deadline = start + timeout_ms / 1000
+    while True:
+        if time.monotonic() >= deadline:
+            final = stats(lib, pool)
+            outcome["finalOutstandingBorrows"] = final.outstanding_borrows
+            outcome["waitedMs"] = -1
+            outcome["statsSnapshot"] = {key: (list(value) if isinstance(value, c.Array) else value)
+                                        for key, _ in final._fields_ for value in [getattr(final, key)]}
+            return outcome
+        time.sleep(.001)
+        if stats(lib, pool).outstanding_borrows == 0:
+            outcome["finalOutstandingBorrows"] = 0
+            outcome["waitedMs"] = round((time.monotonic() - start) * 1000, 3)
+            return outcome
+
+
 def desc_json(desc):
     return {key: (list(value) if key == "identity_tag" else value)
             for key, _ in desc._fields_ for value in [getattr(desc, key)]}
@@ -270,9 +293,11 @@ def run(args, camera, vision):
         assert stats(camera, pool).outstanding_borrows == 1  # 此时缓存已核验的真实进程对象。
         time.sleep(.03)
         publish(camera, pool, pixel, a.AM_ERR_SDK_QUEUE_FULL)  # 活读者停顿不能强制回收。
+        # 合同只保证回收的安全依据（已核验退出），不保证下一次统计即归零，故按上限轮询。
         process.kill()
         process.wait(timeout=5)
-        assert stats(camera, pool).outstanding_borrows == 0
+        reclaim = wait_reclaim(camera, pool)
+        assert reclaim["finalOutstandingBorrows"] == 0, reclaim
         assert publish(camera, pool, pixel) == 2
     finally:
         if process.poll() is None:
@@ -280,6 +305,7 @@ def run(args, camera, vision):
             process.wait(timeout=5)
     close(camera, pool, True, True)
     close(camera, ctx, True)
+    result["consumerExitReclaim"] = {key: value for key, value in reclaim.items() if key != "statsSnapshot"}
     result["verifiedConsumerExitReclaimed"] = True
     result["aliveSlowConsumerPreserved"] = True
 
