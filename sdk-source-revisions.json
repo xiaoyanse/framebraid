@@ -246,14 +246,14 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/http.rs",
       "previousSha256": "aae6ff0df8b1d113d1f37468120e40ca7e03ca8d437b2763d7e66f1cd9a9c468",
-      "sha256": "0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447",
-      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network"
+      "sha256": "feb874e107b136ca3a0b816b78e8f224e3a240133f13c137bef74da60d4c647d",
+      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network Issue #14 PR #24 API-entry deadline, prior SHA-256 0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447: Carry the single-candidate deadline through HTTP preparation and request retries."
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/mod.rs",
       "previousSha256": "9ffebd6aa0082b136524436ac07fe0b64859478261df18b621ae0da4e7295cc4",
-      "sha256": "64d2da85d8ae35e7f470f6fd0327fc4d0ebf2494fb30aee6f491adee2b965a5a",
-      "reason": "Issue14 TLS 两线合并登记（2026-12-04，PR #21 与 PR #19 并入主干时按合并后文件重算）：在线 A 版本上追加 mod tls_log 声明行（TLS 日志类别捕获设施的模块注册，其余内容与线 A 版本逐行相同）；previous SHA-256 72bc0f1d147e57c6ae0e42510437fe5810f8e91e6f9386c07971c946db098422: FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)；2026-12-04（Issue #14 线 A）：IoError 末尾追加 Tls(TlsReason) 变体（既有七变体顺序与语义不变），新增 TlsReason 五值枚举与脱敏固定文案 message()"
+      "sha256": "34693e260bf2c57f1f2933ce3793b5ae38f10c709ff69f66fa2f05b673b59107",
+      "reason": "Issue14 TLS 两线合并登记（2026-12-04，PR #21 与 PR #19 并入主干时按合并后文件重算）：在线 A 版本上追加 mod tls_log 声明行（TLS 日志类别捕获设施的模块注册，其余内容与线 A 版本逐行相同）；previous SHA-256 72bc0f1d147e57c6ae0e42510437fe5810f8e91e6f9386c07971c946db098422: FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)；2026-12-04（Issue #14 线 A）：IoError 末尾追加 Tls(TlsReason) 变体（既有七变体顺序与语义不变），新增 TlsReason 五值枚举与脱敏固定文案 message() Issue #14 PR #24 API-entry deadline, prior SHA-256 64d2da85d8ae35e7f470f6fd0327fc4d0ebf2494fb30aee6f491adee2b965a5a: Carry an API-entry deadline and cancellation through single-candidate network I/O."
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/nal.rs",
@@ -276,8 +276,8 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/rtsp.rs",
       "previousSha256": "2b58e9388876c08c0bac992a6983f9e8ef55087f0e09e89c576840bd7edddced",
-      "sha256": "a8331aa1841abf5da54b11b50744bbd63fc730a92ea827a4ddaca652dec297cf",
-      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5: audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green Issue #14 PR #24, prior SHA-256 8e48a43914da99cf11b4ce676e7d4139ba2f704c462561608e030be34167dbd0: Capture RTSPS handshake class only during open with the existing budget applied to FFmpeg TCP timeout, and preserve interrupt/return-code priority. Issue #14 PR #24 review repair, prior SHA-256 fc2b5c92804e280f10a62fda606d0e180f91dd01e2eb77fe60ec8f396a563d88: Check cancellation and remaining open time before FFmpeg, keeping its native timeout for later TCP I/O."
+      "sha256": "d1e23251eae617ebcd2fb9d44e9e391ef92f8f909d9329bdc2aa17a567f7b70b",
+      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5: audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green Issue #14 PR #24, prior SHA-256 8e48a43914da99cf11b4ce676e7d4139ba2f704c462561608e030be34167dbd0: Capture RTSPS handshake class only during open with the existing budget applied to FFmpeg TCP timeout, and preserve interrupt/return-code priority. Issue #14 PR #24 review repair, prior SHA-256 fc2b5c92804e280f10a62fda606d0e180f91dd01e2eb77fe60ec8f396a563d88: Check cancellation and remaining open time before FFmpeg, keeping its native timeout for later TCP I/O. Issue #14 PR #24 API-entry deadline, prior SHA-256 a8331aa1841abf5da54b11b50744bbd63fc730a92ea827a4ddaca652dec297cf: Cap the native single-probe open at the remaining API-entry budget and preserve stream I/O timeouts."
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/tests.rs",
@@ -528,8 +528,8 @@
     {
       "path": "crates/camera-ffi/src/probe.rs",
       "previousSha256": "6f760a9de14fa8822b394de33ed3d0230c1000a54ce574597f95a3de09b278b0",
-      "sha256": "7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报）"
+      "sha256": "eac84e0a8ea52e8741f4f9dad245f9176af938c027915a6764fd0c6d3b18b94b",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报） Issue #14 PR #24 API-entry deadline, prior SHA-256 7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0: Start the single-candidate deadline at the C ABI entry, including gate and worker scheduling."
     },
     {
       "path": "crates/camera-ffi/src/probe/planning.rs",
@@ -546,14 +546,14 @@
     {
       "path": "crates/camera-ffi/src/probe/tests.rs",
       "previousSha256": null,
-      "sha256": "b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged"
+      "sha256": "77711df3040b2eeafa3031adc66b689423d52c15f174cf0424433290f184f91a",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged Issue #14 PR #24 API-entry deadline, prior SHA-256 b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a: Exercise one request deadline across the process gate and verify cancellation precedence."
     },
     {
       "path": "crates/camera-ffi/src/reader.rs",
       "previousSha256": null,
-      "sha256": "c12d86cdd4b24207a2ed4ffb396bfd09342298f5a06ae32cbfad4f2ea21ace13",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green"
+      "sha256": "728e16282a93f5a7b7d1cc0b33bf41e1ee8b8817153215e5e4acf20bab69d5eb",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green Issue #14 PR #24 API-entry deadline, prior SHA-256 c12d86cdd4b24207a2ed4ffb396bfd09342298f5a06ae32cbfad4f2ea21ace13: Pass the caller budget to the shared FFmpeg reader without resetting the deadline."
     },
     {
       "path": "crates/camera-ffi/src/reader/tests.rs",

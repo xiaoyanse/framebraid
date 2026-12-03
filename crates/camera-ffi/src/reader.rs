@@ -4,13 +4,12 @@ use am_camera_core::{
     credentials::Secret,
     media::{
         ffmpeg_lib::FfmpegApi,
-        sdk_io::{IoError, Packet, Reader, StreamInfo},
+        sdk_io::{IoBudget, IoError, Packet, Reader, StreamInfo},
     },
 };
-use std::{
-    sync::{atomic::AtomicBool, Arc},
-    time::Duration,
-};
+use std::sync::{atomic::AtomicBool, Arc};
+#[cfg(test)]
+use std::time::Duration;
 #[cfg(test)]
 mod tests;
 
@@ -29,7 +28,7 @@ impl BudgetedReader {
         url: &str,
         secret: &Secret,
         stop: Arc<AtomicBool>,
-        timeout: Duration,
+        budget: impl Into<IoBudget>,
         file: bool,
     ) -> Result<Self, IoError> {
         let mut pending = None;
@@ -38,7 +37,7 @@ impl BudgetedReader {
             url,
             secret,
             stop,
-            timeout,
+            budget,
             |bytes| {
                 pending = Some(
                     state
