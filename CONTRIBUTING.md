@@ -12,9 +12,19 @@ A contribution does not authorize a release or expand the verified support scope
 
 Open an issue here for a reusable SDK capability, upstream defect or public contract change. A downstream fix, integration or site acceptance belongs in the consumer's repository. If both repositories have work to do, link the issues where both audiences can see them. Share only the sanitized technical details on this public repository.
 
-The maintainers track issue status in the shared GitHub Project. OpenSpec records the implementation plan and acceptance criteria. Existing roadmap entries remain available at their original locations until an issue has been linked and checked. See the [project workflow](.github/project-workflow.md).
+Record the outcome, acceptance criteria, dependencies and evidence in the Issue. The private GitHub Project’s Status field is the sole record of changing progress. The team doing the work records ownership when useful, so intake can leave the assignee blank and let that team decide. Unreconciled roadmap entries remain available at their original locations. See the [project workflow](.github/project-workflow.md).
 
-SDK 通用能力、上游缺陷和公开合同变更登记在本仓。下游副本修复、接入和现场验收由使用方仓库负责。两边都需行动时各自登记并按可见范围互相引用，公开仓仅保留脱敏技术信息。维护者在统一 GitHub Project 跟踪状态，OpenSpec 保留实施计划和验收范围，未对账的旧条目仍可从原位置查找。详见[项目开发管理规范](.github/project-workflow.md)。
+SDK 通用能力、上游缺陷和公开合同变更登记在本仓。下游副本修复、接入和现场验收由使用方仓库负责。两边都需行动时各自登记并按可见范围互相引用，公开仓仅保留脱敏技术信息。Issue 记录目标、验收条件、依赖和证据，动态进度只更新私有 GitHub Project 的 Status。由实际承担开发的团队自行登记归属，个人负责人按需填写，统一登记时留空。未对账的旧条目仍可从原位置查找。详见[项目开发管理规范](.github/project-workflow.md)。
+
+## Issues, specifications and PRs / Issue、规格与 PR
+
+For a small change covered by the current contract, use an Issue and a linked PR. Correcting a quick-start command without changing the SDK contract is one example.
+
+For complex work, link the applicable specification from the Issue first. Reuse or extend an existing OpenSpec change when it covers the work. Start a new OpenSpec change under the [SDK OpenSpec workflow](openspec/README.md) when the current specifications and changes leave a gap. For a change to the C ABI or support for a new platform, start with the [C ABI contract](docs/design/dual-dll-abi.md) or the [cross-platform delivery specification](openspec/changes/sdk-cross-platform-delivery/specs/cross-platform-delivery/spec.md). Record the affected export or platform, bindings, runtime requirements, and how compatibility and supported behavior will be verified.
+
+小改用 Issue 和关联 PR，例如修正快速接入的示例命令，且公开合同保持原样。
+
+复杂工作先从 Issue 链接适用的现有规格。有覆盖该范围的 OpenSpec change 时优先复用，按需补充；现有规格和 change 留有缺口时，按 [SDK OpenSpec 流程](openspec/README.md)新建 change。涉及 C ABI 或新增平台时，先读 [C ABI 合同](docs/design/dual-dll-abi.md)或[跨平台交付规格](openspec/changes/sdk-cross-platform-delivery/specs/cross-platform-delivery/spec.md)，写清受影响的导出或平台、绑定、运行库要求和兼容性验收。
 
 ## Scope / 范围
 
@@ -48,7 +58,7 @@ The delivered form is the two DLLs with C headers and Python/C# bindings; check 
 | Public function, structure, constant or behavior / 公开函数、结构、常量或行为 | Applicable `docs/design/dual-dll-abi*.md`; parameters/defaults, results/errors, ownership, callback threads, queues and recovery; generator inputs plus affected C headers, Rust ABI and Python/C# bindings / 对应合同、语义、生成源和受影响的各语言产物 |
 | Feature, backend, input format or model profile / 能力、后端、输入格式或模型档案 | Capability reporting, applicable delivery/shared-frame/profile contracts, `docs/SUPPORT.md`, representative validation / 能力查询、对应设计/档案、支持边界与代表性验证 |
 | User-facing workflow or configuration / 调用流程或配置 | English/Chinese README and quick starts, `sdk/INTEGRATION.md`, runnable examples and dependency/error guidance / 中英文入口、接入、示例与依赖/错误说明 |
-| Any functional change / 所有功能变更 | `CHANGELOG.md`; the linked issue and Project state when applicable, plus `docs/RELEASE_STATUS.md` for actual verification / 变更记录、关联 Issue 和适用的 Project 状态，实测另写交付状态 |
+| Any functional change / 所有功能变更 | `CHANGELOG.md`; the linked Issue and actual verification in `docs/RELEASE_STATUS.md` / 变更记录、关联 Issue 与交付状态中的实际验证 |
 | Release candidate / 发布候选 | Matching SDK/ABI versions, source commit, freeze digest, platform/features/dependencies, bindings/docs, artifact checksums, `sdk/RELEASE-NOTES.md` and release checklist; compatibility and migration notes / 同一候选的版本、源码、合同、制品及迁移关系 |
 
 Update only affected documents; explain why a listed item is not applicable rather than
