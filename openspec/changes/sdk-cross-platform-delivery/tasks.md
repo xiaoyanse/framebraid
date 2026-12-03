@@ -33,6 +33,7 @@
   - ARM64 探路（2026-12-03）：GnuTLS + 完整 GMP 配方可构建 FFmpeg 解码档；显式传可信 CA 后 FFmpeg 能从 HTTPS 回环夹具读出 20 包，不信任该证书时拒绝。仅设置 `SSL_CERT_FILE` 或把 CA 参数放进 URL 查询串没有使夹具通过。未跑 SDK RTSPS，不能据此选定正式后端。
 - [ ] 加密运行库配方与分发核对：固定候选来源和逐件校验值，检查解码、编码用途的实际依赖闭包、装载方式和许可义务；不以 FFmpeg 单独的许可串代替。Windows 配方不改，保留明文能力回归对照。
 - [ ] 加密读取验收：Linux x86_64 容器、Linux ARM64 与安卓 ARM64 真机各用 SDK 相机源验证 RTSPS，可信且主机名匹配时取得帧；不信任、主机名错误、超时和取消按合同失败，不回退明文。探针读数与 SDK 结果分开登记；RTMPS 不计本项。
+  - 进展（2026-12-03，Linux x86_64 容器）：GnuTLS 候选运行库（FFmpeg `303510f9d1` + GnuTLS 3.8.14 / Nettle 3.10.2 / 完整 GMP）建成，`CONFIG_GPL 0 / NONFREE 0 / VERSION3 0 / GNUTLS 1`，`avformat` 的 NEEDED 含 `libgnutls.so.30`，`avformat_license()` 仍为 `LGPL version 2.1 or later`。SDK 发布构建上实施轮与独立复跑两轮读数一致——可信 10 帧 LIVE；签发者不受信与主机名不匹配各 0 帧、5 次重连、夹具侧 0 个 RTSP 请求、明文口 0 事件；取消两式关闭 1 ms / 10 ms；明文负对照 10 帧。信任走系统信任锚（SDK 不传 `ca_file`），容器内实测可用。读数见 Issue #12 评论。未验：ARM64 真机与安卓；候选构建带 `--disable-x86asm`（镜像无 nasm），正式配方须补汇编；分发许可闭包未核。旁证：证书校验失败与网络故障在 `fault_class` 上不可区分，另立 Issue #14。
 - [x] 安卓版 FFmpeg 用 NDK 构建（LGPL 配置）的脚本与可复现记录（`ce8a14d`；NDK r27c，构建记录见验证记录第三批一节；产物在平板上的装载见第 3 组）。
 - [x] Windows 装载运行库组件时依赖从运行库目录解析：LoadLibraryExW 第三参由 0 改为 `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS`，依赖在被装载库所在目录、应用目录与系统目录里找，不再看 PATH 与当前目录；需要 Windows 8 / Server 2012 及以上（Windows 7 须装 KB2533623）；`amc_init` 本就拒绝非绝对运行库目录，无需另做相对路径处理。（`dac971a`；2026-12-03）
   - 读数（真实退出码）：修复前不设 PATH 装载编码档运行库返回 101（`media.ffmpegLibraryLoadFailed`），运行库目录进 PATH 后为 0；修复后不设 PATH 为 0；解码门对编码档运行库修复前在 `amc_decoder_create` 返回 6、修复后为 0。对照读数在 `.local/tests/e3-pm/`，登记在验证记录第五批一节。
