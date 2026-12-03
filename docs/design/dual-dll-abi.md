@@ -1617,7 +1617,7 @@ C ABI 只有一份：函数签名、结构布局、枚举值、错误码、调�
 
 两条说明：
 
-1. 运行库目录必须是绝对路径：FFmpeg 运行库按登记目录的绝对路径装载、依赖库从同目录解析（`crates/am-camera/src/media/ffmpeg_lib.rs:2`、`:408`）；目录经 init 的 `runtime_dirs` 显式传入（附录 §1；正文 §1.2、§10.2）。
+1. 运行库目录必须是绝对路径：FFmpeg 运行库按登记目录的绝对路径装载，依赖库先从被装载库所在目录解析，再找程序目录与系统目录，不查 PATH（`crates/am-camera/src/media/ffmpeg_lib.rs:2`、`:328`、`:416`；2026-12-03 追记：Windows 的装载调用此前不带搜索标志，自跨平台第五批起补齐）；目录经 init 的 `runtime_dirs` 显式传入（附录 §1；正文 §1.2、§10.2）。
 2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。新平台是否补带 HTTPS / TLS 的运行库由决策人另行决定，见任务清单。
 
 ---

@@ -1,6 +1,7 @@
 //! FFmpeg LGPL 动态库装载（P08 1.1）：对齐 vendor/snap7 模式。
-//! libloading 以绝对路径加载（LOAD_WITH_ALTERED_SEARCH_PATH），依赖 DLL 从同目录解析；
-//! 五个 DLL 全部显式装载后忘记句柄，进程生命周期不卸载；失败给可读错误码不 panic。
+//! Windows 原生装载带 SEARCH_DLL_LOAD_DIR|SEARCH_DEFAULT_DIRS：依赖 DLL 从被装载库所在目录、
+//! 应用目录与系统目录解析，不依赖 PATH；五个 DLL 全部显式装载后忘记句柄，进程生命周期不卸载；
+//! 失败给可读错误码不 panic。
 use std::path::PathBuf;
 use std::sync::OnceLock;
 
@@ -324,12 +325,19 @@ fn load_library(
         ));
     }
     filename.push(0);
+    // 这组标志让依赖先从被装载库所在目录解析：libx264 等未显式装载的依赖不查 PATH 也找得到。
+    const LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR: u32 = 0x0000_0100;
+    const LOAD_LIBRARY_SEARCH_DEFAULT_DIRS: u32 = 0x0000_1000;
     let mut previous_mode = 0;
     // libloading 0.9把OS码藏在私有WindowsError中；在原生装载瞬间捕获，
     // 不能在错误模式恢复后重读GetLastError，也不能解析本地化错误文本。
     let (handle, os_code) = unsafe {
         let changed = SetThreadErrorMode(1, &mut previous_mode) != 0;
-        let handle = LoadLibraryExW(filename.as_ptr(), 0, 0);
+        let handle = LoadLibraryExW(
+            filename.as_ptr(),
+            0,
+            LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS,
+        );
         let code = if handle == 0 {
             Some(GetLastError() as i32)
         } else {

@@ -305,6 +305,8 @@ New-Item -ItemType Directory -Path $WORK -Force | Out-Null
 | camera | `runtime_dirs_utf8 = [FFMPEG_DIR]` | `avcodec-63`、`avformat-63`、`avutil-61`、`swresample-7`、`swscale-10` 对应 DLL |
 | vision | `runtime_dirs_utf8 = [ORT_DIR]` | 自备 `onnxruntime.dll`（CPU 线；版本矩阵见 [SUPPORT](../docs/SUPPORT.md)） |
 
+运行库组件自带的依赖要放在运行库目录里。Windows 上 SDK 装载运行库组件时，依赖先从被装载库所在目录找，再找程序目录与系统目录，不查 PATH——编码档里 `avcodec-63.dll` 依赖的 `libx264-165.dll` 就是这样被找到的。v0.8.6 及更早的版本装载时不带这组搜索标志，编码档运行库目录须放进 PATH 或与程序放同一目录才能装载。
+
 SDK DLL 搜索与上述运行库目录是两件事。Python 用 SDK DLL 绝对路径；C# 的 P/Invoke 将 SDK DLL 放到程序目录或仅为当前进程设置 DLL 搜索 PATH；C/C++ 可将两 DLL 放在 EXE 旁。FFmpeg 与 ORT 目录仍由初始化参数传入，不要将它们混成一个目录或随意换成其他版本。运行库档案的许可边界（纯解码/推理用 LGPL minimal 档案即可、编码推流需要 GPL 构建、各自分发义务）见[运行库许可选择指引](../docs/RUNTIME-LICENSING.md)。
 
 **无 ORT 的例外：** 双 SDK 编入共享帧功能，并显式启用 `AM_INIT_SHARED_FRAMES` 时，vision 可以在不传任何运行库目录的情况下只执行共享池 attach/borrow/return。它不能加载模型或执行推理。只要传了运行库目录，就按该目录严格初始化，错误不静默降级。相机 FFmpeg 在需要解码或取流时检查，不能把仅创建相机上下文成功当成 FFmpeg 已可用。
