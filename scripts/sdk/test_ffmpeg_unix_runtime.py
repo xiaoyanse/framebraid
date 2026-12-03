@@ -56,6 +56,21 @@ CONFIG_SAMPLE = """
 #define HAVE_PTHREADS 1
 """
 
+ENCODE_CONFIG_SAMPLE = """
+#define CONFIG_GPL 1
+#define CONFIG_LIBX264 1
+#define CONFIG_NONFREE 0
+#define CONFIG_VERSION3 0
+#define HAVE_PTHREADS 1
+"""
+
+ENCODE_COMPONENTS_SAMPLE = """
+#define CONFIG_RTMP_PROTOCOL 1
+#define CONFIG_FLV_MUXER 1
+#define CONFIG_MP4_MUXER 1
+#define CONFIG_LIBX264_ENCODER 1
+"""
+
 GOLDEN_DECODE_ARGS = [
     "--enable-shared", "--disable-static", "--disable-autodetect",
     "--disable-gpl", "--disable-nonfree", "--disable-version3",
@@ -214,23 +229,32 @@ class AssertionProfileTests(unittest.TestCase):
                          "H264/HEVC/MJPEG 传输与软解；libx264 编码、MP4/FLV 封装与 RTMP 推流；"
                          "无程序、无传输层加密、无硬件编解码")
 
-    def test_config_tokens_per_profile(self):
-        self.assertEqual(profiles.profile_config_tokens("decode"), profiles.DECODE_CONFIG_TOKENS)
-        encode_tokens = profiles.profile_config_tokens("encode")
-        self.assertEqual(len(encode_tokens), 9)
-        for token in ("#define CONFIG_GPL 1", "#define CONFIG_LIBX264 1",
-                      "#define CONFIG_NONFREE 0", "#define CONFIG_VERSION3 0",
-                      "#define HAVE_PTHREADS 1", "#define CONFIG_RTMP_PROTOCOL 1",
-                      "#define CONFIG_MP4_MUXER 1", "#define CONFIG_FLV_MUXER 1",
-                      "#define CONFIG_LIBX264_ENCODER 1"):
-            self.assertIn(token, encode_tokens)
+    def test_tokens_per_profile(self):
+        self.assertEqual(profiles.profile_config_tokens("encode"), (
+            "#define CONFIG_GPL 1", "#define CONFIG_LIBX264 1",
+            "#define CONFIG_NONFREE 0", "#define CONFIG_VERSION3 0", "#define HAVE_PTHREADS 1"))
+        self.assertEqual(profiles.profile_component_tokens("decode"), ())
+        self.assertEqual(profiles.profile_component_tokens("encode"),
+                         ("#define CONFIG_RTMP_PROTOCOL 1", "#define CONFIG_MP4_MUXER 1",
+                          "#define CONFIG_FLV_MUXER 1", "#define CONFIG_LIBX264_ENCODER 1"))
 
-    def test_encode_tokens_missing_are_reported(self):
-        text = CONFIG_SAMPLE.replace("#define CONFIG_GPL 0", "#define CONFIG_GPL 1") \
-            + "#define CONFIG_LIBX264 1\n"
+    def test_encode_config_header_passes_and_reports(self):
+        self.assertEqual(profiles.missing_config_tokens(ENCODE_CONFIG_SAMPLE,
+                                                       profiles.ENCODE_CONFIG_TOKENS), [])
+        text = ENCODE_CONFIG_SAMPLE.replace("#define HAVE_PTHREADS 1\n", "")
         self.assertEqual(profiles.missing_config_tokens(text, profiles.ENCODE_CONFIG_TOKENS),
-                         ["#define CONFIG_RTMP_PROTOCOL 1", "#define CONFIG_MP4_MUXER 1",
-                          "#define CONFIG_FLV_MUXER 1", "#define CONFIG_LIBX264_ENCODER 1"])
+                         ["#define HAVE_PTHREADS 1"])
+
+    def test_component_macros_asserted_from_components_header(self):
+        self.assertEqual(profiles.missing_component_tokens(
+            ENCODE_COMPONENTS_SAMPLE, profiles.profile_component_tokens("encode")), [])
+        text = ENCODE_COMPONENTS_SAMPLE.replace("#define CONFIG_MP4_MUXER 1\n", "")
+        self.assertEqual(profiles.missing_component_tokens(
+            text, profiles.profile_component_tokens("encode")), ["#define CONFIG_MP4_MUXER 1"])
+
+    def test_missing_components_header_is_an_error(self):
+        with self.assertRaisesRegex(ValueError, "禁止降级"):
+            profiles.missing_component_tokens(None, profiles.profile_component_tokens("encode"))
 
     def test_license_files_per_profile(self):
         self.assertEqual(profiles.license_copies("decode", "/ff"),

@@ -17,9 +17,9 @@ DECODE_CONFIG_TOKENS = ("#define CONFIG_GPL 0", "#define CONFIG_NONFREE 0",
                         "#define CONFIG_VERSION3 0", "#define HAVE_PTHREADS 1")
 ENCODE_CONFIG_TOKENS = ("#define CONFIG_GPL 1", "#define CONFIG_LIBX264 1",
                         "#define CONFIG_NONFREE 0", "#define CONFIG_VERSION3 0",
-                        "#define HAVE_PTHREADS 1", "#define CONFIG_RTMP_PROTOCOL 1",
-                        "#define CONFIG_MP4_MUXER 1", "#define CONFIG_FLV_MUXER 1",
-                        "#define CONFIG_LIBX264_ENCODER 1")
+                        "#define HAVE_PTHREADS 1")
+ENCODE_COMPONENT_TOKENS = ("#define CONFIG_RTMP_PROTOCOL 1", "#define CONFIG_MP4_MUXER 1",
+                           "#define CONFIG_FLV_MUXER 1", "#define CONFIG_LIBX264_ENCODER 1")
 
 DECODE_STATIC_ARGS = (
     "--enable-shared", "--disable-static", "--disable-autodetect",
@@ -63,6 +63,10 @@ def profile_configure_args(profile, prefix):
 
 def profile_config_tokens(profile):
     return ENCODE_CONFIG_TOKENS if profile == "encode" else DECODE_CONFIG_TOKENS
+
+
+def profile_component_tokens(profile):
+    return ENCODE_COMPONENT_TOKENS if profile == "encode" else ()
 
 
 def expected_license(profile):
@@ -153,6 +157,12 @@ def readelf_machine(readelf_output):
 
 def missing_config_tokens(config_text, tokens):
     return [token for token in tokens if token not in config_text]
+
+
+def missing_component_tokens(component_text, tokens):
+    if component_text is None:
+        raise ValueError("编码档缺少 config_components.h；禁止降级跳过")
+    return [token for token in tokens if token not in component_text]
 
 
 def config_macro_string(config_text, macro):

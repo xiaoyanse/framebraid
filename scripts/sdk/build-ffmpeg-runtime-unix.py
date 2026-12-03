@@ -290,6 +290,13 @@ def build(args):
     tokens = profiles.profile_config_tokens(args.profile)
     if missing_tokens := profiles.missing_config_tokens(config_text, tokens):
         raise ValueError("构建策略未生效：" + "、".join(missing_tokens))
+    component_tokens = profiles.profile_component_tokens(args.profile)
+    if component_tokens:
+        components_path = build_dir / "config_components.h"
+        component_text = (components_path.read_text(encoding="utf-8")
+                          if components_path.is_file() else None)
+        if missing_tokens := profiles.missing_component_tokens(component_text, component_tokens):
+            raise ValueError("组件策略未生效：" + "、".join(missing_tokens))
     expected_license = profiles.expected_license(args.profile)
     license_line = profiles.config_macro_string(config_text, "FFMPEG_LICENSE")
     if license_line != expected_license:
@@ -332,6 +339,7 @@ def build(args):
     for source_path, copy_name in profiles.license_copies(args.profile, source_dir, x264_source_dir):
         shutil.copy2(source_path, root / copy_name)
     shutil.copy2(build_dir / "config.h", root / "config.h")
+    shutil.copy2(build_dir / "config_components.h", root / "config_components.h")
     compiler_line = command_output("编译器版本查询", compiler_command).splitlines()[0]
     toolchain = {"ndk": revision, "clang": compiler_line} if revision else {"gcc": compiler_line}
     record = {"schemaVersion": 1, "profile": "ffmpeg-sdk-" + args.profile + "-" + target,
