@@ -9,7 +9,7 @@
 - 功能层在第一批只有探针读数：两个新平台上装载、初始化、查询、关闭各两轮通过，官方 C 推理示例各完成一次 CPU 推理。
 - 第二批（库名单源、运行库装载名按平台取值、脚本改经共享助手装载）已在 Windows x64 上回归：静态十门、静态检查、测试 519 通过 / 0 失败、发布构建、动态库层核心门与八项基线场景门全部 0，Windows 对外文本与行为零变化。Linux ARM64 真机上发布构建 0、导出 104 与 67，四个功能脚本不改即可通过；探查确认抓拍管线与 CPU 推理在 Linux 上能跑通，其余脚本的可移植性缺陷与入口守卫排入第三批（见「第三批的依据」）。
 - 第三批（脚本可移植、能力位按平台、Linux 开放独立解码器、运行库构建脚本）已按同一份三十一门清单在三个环境取读数：Windows x64 行为与对外文本零变化；Linux ARM64 真机从 13 项通过到 29 项，Linux x86_64 容器从 18 项到 29 项，两个平台逐门对应。第四批把性能基线改成按平台记录后，两个平台整组复跑都是 30 项通过，只剩模块生命周期一项未取读数。软解、抓拍、节拍、并发装载与关闭、CPU 推理、不支持能力的明确返回码、装载诊断都已有交付形态的读数。新平台上查出两处产品缺口并已修（见「第三批」）。
-- FFmpeg 解码档运行库已有构建脚本与三个目标的构建记录（x86_64 那份须带 x86 汇编）；编码档与传输层加密仍待定。
+- FFmpeg 解码档运行库已有构建脚本与三个目标的构建记录（x86_64 那份须带 x86 汇编）；编码档与传输层加密仍待定。（2026-12-03 追记：编码档已在三个目标上建成并随第五批取到读数，见「第五批」一节；传输层加密仍待定。）
 - 第四批续：持续集成增加了 Linux 作业；工作区测试补跑查出一条漏网的平台相关断言并已修，Linux 两个平台的工作区测试是 520 通过 / 0 失败 / 92 忽略。安卓已有交付形态读数：CPU 推理、装载诊断与两处修复都通过；独立解码器与解码类能力位已放开（`9384cbc`），抓拍类能力位随后放开（`593f9d5`，安卓与 Linux 报同一组位集，40956 / 15）；装载卸载循环在安卓上中止已定性为平台固有的线程键行为并处置——两个库带不可卸载标记（`2048baf`）。Windows 上的模块生命周期门抓到一处真实卸载泄漏，已定位并修复（`a53bd5b`，见 Windows 取证记录）。Jetson 的 CUDA 推理与硬解、RK3588 的 NPU 推理不在本批。（2026-12-03 更正：本条此前写的「独立解码器的正式放开的变更待做」「装载卸载循环在取证」早已过时——前者 `9384cbc` 已放开，后者 `2048baf` 已处置，当时漏改。）
 
 ## 硬件与环境
@@ -145,7 +145,7 @@ FFmpeg 运行库按平台文件名（`libavutil.so.61` 等）直接装载，不�
 
 `build-ffmpeg-runtime-unix.py` 用与 Windows 构建同一份冻结源码归档（提交 `303510f9d1`，SHA-256 不符即拒绝）构建 linux-x64、linux-arm64、android-arm64 三个目标，配方沿用解码档：只开 H.264/HEVC/MJPEG 的解码器、解析器与解复用器、五个网络协议（不含 HTTPS/TLS）与必要的码流过滤器，关闭自动探测、GPL、nonfree 与 version3；产出后逐库核对架构、主版本、许可串与直接依赖白名单。三次真实构建均退出码 0 并各生成构建记录（x86_64 在 Debian 容器用 gcc 12.2，安卓用 NDK r27c 的 clang 18，ARM64 在真机上用 gcc 11.4）。PM 用入库后的脚本在 ARM64 真机上独立重建一次，输出路径与代理那次相同时五个库逐字节相同。构建记录与日志在本机 `.local/evidence/ffmpeg-unix-runtime/`，运行库打包在 `.local/runtimes/ffmpeg-decode-profile-unix/`。
 
-带汇编重建的 x86_64 运行库（容器里装 nasm 2.16.01，记录 `x86Assembly: true`）在容器里复跑的读数见上表最后一行。安卓那份运行库还没有在平板上装载过。编码档（带 x264）与传输层加密仍待定。三份运行库都没有随发布包交付，是否对外发布二进制由决策人另定。
+带汇编重建的 x86_64 运行库（容器里装 nasm 2.16.01，记录 `x86Assembly: true`）在容器里复跑的读数见上表最后一行。安卓那份运行库还没有在平板上装载过。编码档（带 x264）与传输层加密仍待定。三份运行库都没有随发布包交付，是否对外发布二进制由决策人另定。（2026-12-03 追记：编码档三个目标已建成，见「第五批」一节的「编码档运行库」小节；是否对外发布二进制仍待决策人。）
 
 ### 更正
 
@@ -408,6 +408,75 @@ Windows x64 零变化（字节对照）：同一份源码连编两次本身有 1
 
 读数：`.local/tests/f2-pm/`（`win/lifecycle2.out` 与 `lifecycle2-binding.out`、`x86-pm-summary2.txt`、`arm64-lifecycle-readings.txt`、`x86-gates-summary.txt` 与 `x86-gates-summary-b.txt`、`x86-g65-run.out` 与 `x86-g65-run-1..3.out`、`arm64-gates-summary.txt`、`arm64-run2.out`）。
 
+## 第五批：编码、存档写与推流三入口放开 Linux 与安卓，编码档运行库与两处修复（入库版本，未发版）
+
+改动范围（代码与脚本截至 `86dd24b`；合同更正 `7e9a5e2` 属前一批）：
+
+- `fcc2f68`（构建）：Linux 与安卓运行库构建脚本增加编码档（`--profile decode/encode`、`--x264-archive`）。
+- `dac971a`（修复）：Windows 装载运行库组件时依赖从运行库目录解析（证据链见下面「两处修复的红绿对照」）。
+- `10e65ae`（功能）：`amc_encoder_create`、`amc_archive_open`、`amc_stream_open` 三个入口放开 Linux 与安卓，合同先行（`4a25a7b` / `7e9a5e2`）。三个入口的编译期守卫改用同一个谓词 `software_encode_supported`（Windows x64、Linux、安卓放行），Windows x64 的返回码与守卫位置不变；C ABI、导出、布局不变。解码档运行库下三个入口返回 `sdk.notSupported`，`amc_get_last_error` 的详情写明缺的是哪一样、附部署指引（缺编码器来源 avcodec，缺封装器来源 avformat）；此前缺编码器时详情只有状态名、缺封装器返回 `sdk.internalError`。`amc_frame_encode_gpu` 在非 Windows x64 先返回 `sdk.notSupported`（此前没有守卫，传入非空纹理指针会被直接解引用）。
+- `454ad9c`（测试）：三道新门 `test-encoder.py`、`test-archive.py`、`test-stream.py`（支撑模块 `stream_loopback.py`）；每道门有对编码档运行库的正向模式与对解码档运行库的不支持模式。
+- `cd14e4d`（修复）：构建脚本编码档自检找错文件，见下面「编码档运行库」小节。
+- `5a72f31`（修复）：文件源读回不再丢首包（打开选项抽成 `sdk_io/open_options.rs` 按源类型取值；存档门读回断言收紧），证据链见下面「两处修复的红绿对照」。
+- `86dd24b`（修复）：构建脚本安卓交叉构建去掉 `-lpthread`，见下面「编码档运行库」小节。
+
+### Windows x64（发布库：主干 `86dd24b` 工作区带共享帧特性重出，库代码与 `5a72f31` 一致）
+
+整组门清单 37 门（原 31 门 + 三入口正向 3 + 不支持模式 3）在这批发布库上全部退出码 0，存档门读回 45 包、首包 pts 0（`.local/evidence/wg-124649/archive/result.json`）。三道门六式另有一次逐式取读数，用的是文件源修复入库前的发布库：正向三式通过——编码门 35 帧合成画面 → 35 个 Annex B 包；不支持三式返回 6 与合同详情（编码器 libx264、封装器 flv）；那一次存档门的读回断言还没收紧，读回是修复前形态——44 包、首包 pts 3000、包 0 带关键帧标志却无 IDR（`.local/evidence/gates-main-arch-pos/result.json`）——文件源丢首包随后由 `5a72f31` 修复。默认单测：am-camera 95 例、am-camera-ffi 134 例通过；全仓 clippy 零告警。
+
+### 两处修复的红绿对照
+
+**Windows 装载修复（`dac971a`）**。修复前装载运行库组件的 `LoadLibraryExW` 第三参为 0，FFmpeg 组件间的依赖解析落到程序目录与系统目录、不查运行库目录，不设 PATH 时组件装载失败；修复改为 `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS`（需要 Windows 8 / Server 2012 及以上，Windows 7 须装 KB2533623；`amc_init` 本就拒绝非绝对运行库目录）。证据链（真实退出码）：红——改前不设 PATH，封装器上下文创建测试失败（`red-mux-ctx.out`，退出码 101，`media.ffmpegLibraryLoadFailed`）；对照——改前把运行库目录放进 PATH 则通过（`control-mux-ctx-path.out`，退出码 0），证明缺的是依赖解析、不是组件本身；绿——改后不设 PATH 通过（`green-mux-ctx.out`，退出码 0）。解码门对编码档运行库：改前退出码 1、`amc_decoder_create` 返回 6（`nopath-decoder-s5.out`），改后退出码 0（`after2-decoder-s5.out`）；探针改前返回 6、详情是装载失败（Windows 错误 126，`nopath-plain.out`），改后退出码 0（`after2-nopath-plain.out`）。
+
+**文件源丢首包修复（`5a72f31`）**。读取器给 FILE 源打开输入时照搬了 RTSP 的低延迟选项 `fflags=nobuffer`：FFmpeg 回放探测流信息期间读掉的包不回来，文件的首包（录像起头的 IDR）丢失；读取器又把打开后读到的第一个包当作文件起点强制标成关键帧，于是第二个包（P 帧）被错标——SDK 自己写出的 45 帧存档读回只有 44 包。修复把打开选项清单抽成按源类型取值的纯函数：FILE 源不带 `fflags=nobuffer`，RTSP 清单逐项逐序不变（probesize 32768、analyzeduration 500000、max_delay 0、reorder_queue_size 0、rtsp_transport tcp）；文件起点与定位之后的随机访问处理不动。证据链：收紧后的存档门对修复前的库为红——`454ad9c` 的相机库（带同一特性在独立编译目录重出，与修复后的库哈希不同）退出码 1，落盘读数（`fh-gate-arch-red.out`）44 包、首尾 pts 3000 与 132000、首包 NAL 7/8/1/1/1、IDR 位置 9/19/29/39、错标包 [0]；对修复后的库为绿（`fh-arch-green/result.json`）——45 包、首包 pts 0、首包 NAL 7/8/6/5/5/5、IDR 在 0/10/20/30/40、没有带关键帧标志却无 IDR 的包。系统 ffprobe 对照（同一个 45 帧存档，`filehead-ffprobe-compare.txt`）：带 nobuffer 44 包；同样的探测上限去掉 nobuffer 45 包；默认选项 45 包；nobuffer 配更大探测上限仍 44 包——丢包与探测上限无关，就是 nobuffer。
+
+### Linux ARM64 真机与 Linux x86_64 容器：同一份 37 门清单
+
+| 环境 | 构建与整组 | 读数要点 |
+| --- | --- | --- |
+| Linux ARM64 真机（Jetson Orin Nano Super，aarch64，Ubuntu 22.04，6 核） | 主干快照 `5a72f31` 在设备上发布构建（29 秒，告警 0）后跑同一份清单：37 门全部退出码 0 | 编码门 35 包、IDR 在 0/10/20/30、SPS 320×240、编码 81 毫秒；存档门读回 45 包、首包 pts 0、首包 NAL 7/8/6/5/5/5、三段文件在位；推流门 110 帧写出、读回 20 帧 320×240、最差块均值偏差 1（容差 12），断线对照臂写返回 505（15040 毫秒）、状态 DISCONNECTED、4 次尝试、退避 8000 毫秒；三道不支持模式返回 6 与合同详情 |
+| Linux x86_64 容器（Debian bookworm，glibc 2.36，解码档运行库带 x86 汇编） | 主干快照 `86dd24b` 在容器里发布构建（9 秒）后跑同一份清单：37 门全部退出码 0（含解码基线那道计时门；跑的时候主机不保证安静，计时门的读数按参考值记） | 编码门 35 包、IDR 在 0/10/20/30、SPS 320×240、编码 23 毫秒；存档门读回 45 包、首包 pts 0、首包 NAL 7/8/6/5/5/5、没有错标包、三段文件在位；推流门通过（37 秒，含断线对照臂）；三道不支持模式返回 6 与合同详情（mp4 / flv） |
+
+### 安卓（RK3588 平板，安卓 12，arm64-v8a）
+
+这轮不是整组门清单：平板上没有 Python，检查程序是 C 写的（按公开 C 头动态装载，经 adb 跑，不入库），五个用例——编码、存档、推流、解码档运行库不支持、地址规则——全部退出码 0。两个动态库按主干 `5a72f31` 的代码交叉构建（NDK r27c，API 30），编码档与解码档运行库各一份推到平板；推流正向借主机侧回环服务器（经 adb 的反向端口转发，平板上看到的是 127.0.0.1）。编译告警 0。
+
+| 用例 | 读数 |
+| --- | --- |
+| 编码 | 35 包、首包 NAL 7/8/6/5/5/5、IDR 在 0/10/20/30、pts 0 到 34 单调、关闭态 CLOSED |
+| 存档 | 45 帧写成单文件（ftyp 在第 4 字节、moov 在第 193966 字节）；FILE 源加编码流订阅读回 45 包、首包 pts 0、IDR 在 0/10/20/30/40、没有带关键帧标志却无 IDR 的包 |
+| 推流 | 60 帧按约 33 毫秒节拍写出、已写字节 231612、状态 CONNECTED、重连 0、退避 0、最近失败 0 |
+| 解码档运行库不支持 | 三个入口各返回 6、句柄为空，详情与合同逐字一致（libx264 / mp4 / flv） |
+| 地址规则 | rtmps:// 打开推流返回 500 |
+
+这轮没做的两臂：断线对照臂与读回画面的色块逐帧比对臂（Windows / Linux 两平台的推流门里有）；推流正向只断言了状态与字节。
+
+### 编码档运行库（三个目标，均已建成）
+
+脚本沿用解码档那份（`scripts/sdk/build-ffmpeg-runtime-unix.py`），编码档用法：`--profile encode --x264-archive <x264 归档> --source-archive <FFmpeg 归档> --target … --output-root …`（安卓另加 `--ndk`）。FFmpeg 提交 `303510f9d1`、归档 SHA-256 `5a106344…f2a`（与 Windows 构建同一份）；x264 提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`、X264_BUILD 164、归档 SHA-256 `090d730e…6689`，编成带位置无关代码的静态库链入 libavcodec——不产出共享库、不加白名单、不带 rpath。编码档 = 解码档 + GPL 与 libx264：编码器 libx264、封装器 mp4 与 flv、协议 rtmp；继续关 nonfree 与 version3；不带 aac、mov、tls、https（两档都不带传输层加密）。许可串「GPL version 2 or later」，记录许可标识 GPL-2.0-or-later；随构建留档 FFmpeg 的 COPYING.GPLv2 与 COPYING.LGPLv2.1、LICENSE.md，x264 的 COPYING（落盘名 x264-COPYING）。
+
+构建后断言分两组：config.h 组五项（CONFIG_GPL、CONFIG_LIBX264、HAVE_PTHREADS 为 1，CONFIG_NONFREE、CONFIG_VERSION3 为 0）与 config_components.h 组四项（CONFIG_RTMP_PROTOCOL、CONFIG_MP4_MUXER、CONFIG_FLV_MUXER、CONFIG_LIBX264_ENCODER 为 1）；Linux 两个目标另做装载冒烟（不设 LD_LIBRARY_PATH，按绝对路径装载后读版本，编码档核编码器与两个封装器可找到）；安卓目标在 glibc 宿主上不做装载冒烟。安卓交叉：NDK 27.2.12479018、clang 18.0.3、API 30；宿主须有 pkg-config；链接行不带 `-lpthread`。
+
+脚本的两处修复及其暴露过程：
+
+- `cd14e4d`：编码档的四个组件开关宏在 FFmpeg 提交 `303510f9d1` 构建后写在 `config_components.h`，不在 `config.h`；脚本到 `config.h` 里找——ARM64 真机与 Linux x86_64 容器的第一次实建都是编译成功后在自检这一步退出 1（configure 汇总里编码器、封装器与协议都在）。修复后断言分上述两组；编码档下该文件缺失直接报错、不降级不跳过；`config_components.h` 两档都随 `config.h` 拷到输出根目录留档；`--resume` 续建同样走这两步。
+- `86dd24b`：安卓交叉构建给 FFmpeg 的链接行原样带了 `-lx264 -lm -lpthread -ldl`，bionic 没有 libpthread（线程接口在 libc 里），FFmpeg 的 configure 在编译器自检就失败（链接器报找不到 `-lpthread`）。链接选项改为按目标取值：安卓交叉只带 `-lx264 -lm -ldl`，其余目标的链接行不变。
+
+留档位置：`.local/runtimes/ffmpeg-linux-x64-encode/`、`.local/runtimes/ffmpeg-linux-arm64-encode/`、`.local/runtimes/ffmpeg-android-arm64-encode/`（各含构建记录、两份配置头与许可文本）。构建记录入库归「打包」任务，这一批不提交记录文件。Windows 的编码档运行库仍是既有做法（MSYS2 预编译的 libx264-165.dll），未改。
+
+### 遗留与边界
+
+- 仓内 `crates/am-camera/src/media/rtsp.rs` 的 open_input（老读取器，只剩测试在用，不在两个 DLL 的导出路径上）对本地文件同样套 `fflags=nobuffer`：同性质的丢首包问题，未修，登记为遗留；下游在自己维护的副本上处理。
+- 待诊断：RTSP 源不带凭据时，只订解码帧的订阅返回成功却静默不拨号；编码流订阅则返回 `camera.credentialRequired`。
+- vision 侧经依赖库装载运行库的几处不带搜索标志（与修复前的相机库同性质）；ORT 包没有同目录的静态依赖，未处理，登记。
+- 两个修复（Windows 装载、文件源丢首包）自首个公开快照起就在，所有已发布版本都带；未发版，下个发布版才到使用方手里。
+- 安卓推流正向只断言了状态与字节（断线对照臂与色块比对臂没做，见上）；平板上的工作目录已回收（2026-12-03：本轮与前几批留下的五个目录，逐个核过内容与归属后清掉，宿主机留有同样的运行库归档）。
+- 待决策人：新平台的二进制是否对外发布；新平台运行库是否带 HTTPS / TLS（不带则新平台拉不了加密视频源）。
+
+### 证据位置
+
+Windows：`.local/tests/win-gates-e5b/`（副本 `.local/tests/e4-pm/win-gates-e5b-exits.txt`）与 `.local/evidence/wg-124649/`（整组门），`.local/evidence/gates-main-{enc,arch,str}-{pos,neg}/`（三道门六式），`.local/tests/e3-pm/`（装载修复链与首包红的落盘读数、ffprobe 对照），`.local/evidence/fh-arch-green/`（首包绿）。Linux ARM64：`.local/tests/e4-pm/arm64/`。Linux x86_64：`.local/tests/x86-gates-e4/`。安卓：`.local/evidence/e4-android/`（五用例输出、result.json、build.log、mediamtx.log、archive-single.mp4）；检查程序与驱动在 `.local/tests/e4-android/`（不入库）。编码档运行库：`.local/runtimes/` 下的三个 `*-encode/` 目录。
+
 ## 功能探路读数（探针，未入库构建）
 
 以下读数采于第一批源码的工作区构建，运行库文件名尚未按平台取值（FFmpeg 目录以 Windows 风格文件名的软链提供），属探路性质，不替代第 3 组的正式验证。
@@ -425,7 +494,7 @@ ONNX Runtime 的来源：Linux aarch64 取自官方 PyPI wheel 的 1.24.1；安�
 ## 未验与边界
 
 - 安卓：交付形态读数已取（见「第四批（续）」）——CPU 推理、装载诊断与两处修复通过，安卓版 FFmpeg 已在平板上装载；独立解码器、解码类与抓拍类能力位都已放开，并在正式构建上取到读数（`9384cbc`、`593f9d5`）；两个库默认带不可卸载标记，装载卸载循环通过；原生装载诊断的六种相机情形与两种视觉坏运行库都有读数；全量单元测试与结构布局断言也有读数（见「安卓全量单元测试与结构布局断言」一节）。
-- 编码器、推流、存档三组导出在非 Windows x64 平台上仍返回不支持码（独立解码器已在 Linux 开放）；编码档运行库（带 x264）与传输层加密待定，放开的顺序排在运行库之后。
+- 编码器、推流、存档三组导出在非 Windows x64 平台上仍返回不支持码（独立解码器已在 Linux 开放）；编码档运行库（带 x264）与传输层加密待定，放开的顺序排在运行库之后。（2026-12-03 追记：三组导出已在 Linux 与安卓放开、编码档运行库已建成，见「第五批」一节；传输层加密仍待定。）
 - 新平台上模块生命周期门的资源读数分支已补（`64d5d5a`，只动测试工具，读数见「模块生命周期门补 Linux 资源读数分支」一节）：Linux ARM64 真机整组全部退出码 0（31 条，含这一门与能力位门），Linux x86_64 容器这一门退出码 0、整组 30 项通过，未过的解码基线门是计时门，主机有负载时的读数按环境噪声分账，待机器安静后复跑整组。Windows 上这条门抓到的卸载泄漏已定位并修复（`a53bd5b`，见 [Windows 资源与节拍门取证记录](sdk-w1-windows-gates-20261203.md)「根因与修复」）：卸载钩子登记在不被调用的节里，从第一版起就没有执行过；修复只在未发布的主干上，已发布的 v0.8.6 仍带这个问题——同一进程里反复装卸两个库的宿主受影响，装载一次常驻的用法不受影响。性能基线按平台记录——Windows x64、Linux ARM64、Linux x86_64 三份已入库，安卓的随平板取读数时补。
 - Linux 上两个库带不可卸载标记后的 1000 轮慢增长（四场景累计 0.43～0.82MB、末 10 轮无变化）是否有净增长，要更长序列才能判定。
 - 本机缺五类模型档案：依赖它们的推理脚本（`test-inference.py` 的完整路径、`test-tensors.py`）在 Windows 上也跑不全。
