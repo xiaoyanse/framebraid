@@ -10,9 +10,9 @@ FrameBraid 自有代码采用 Apache-2.0，不改写 FFmpeg、ONNX Runtime、编
 
 - Original license texts, the historical [materials lock](materials-lock.json), and the reviewed [minimal runtime profile](profiles/minimal-20261026.json).
 - No runtime DLLs, FFmpeg source archive, controlled build-materials archive or model weights.
-- ONNX Runtime's matching ThirdPartyNotices is an external material identified by archive member and SHA-256 in the profile; it is **not currently a local file** in this checkout.
+- ONNX Runtime's ThirdPartyNotices for the Android runtime is now a local file, [onnxruntime/ThirdPartyNotices.txt](onnxruntime/ThirdPartyNotices.txt) (added 2026-12-03, taken from the members of the PyPI `onnxruntime` 1.24.1 CPU wheels); the Windows-wheel copy registered in the profile stays an external material identified by archive member and SHA-256.
 
-包含许可原文、历史锁及受控档案，不附运行库、FFmpeg 源码/构建材料大包或模型。ORT ThirdPartyNotices 的归档成员和指纹已登记，但原文当前在仓库外，不能声称此目录已自足分发所有运行库材料。
+包含许可原文、历史锁及受控档案，不附运行库、FFmpeg 源码/构建材料大包或模型。安卓运行库随附的 ORT ThirdPartyNotices 已于 2026-12-03 取自 PyPI `onnxruntime` 1.24.1 CPU wheel 成员入库；profile 登记的 Windows wheel 那份仍是归档成员＋指纹的外部材料，不在此目录。
 
 The Windows release package physically includes the matching FFmpeg source/build archives and ORT ThirdPartyNotices under `licenses/`. The source-only checkout remains separate; see [current candidate status](../../docs/RELEASE_STATUS.md).
 
@@ -71,9 +71,9 @@ Each taken library is byte-for-byte identical to the library actually deployed f
 
 ### License texts / 许可与声明文本
 
-Both CPU wheels (Linux x86_64 and Linux ARM64) carry the same MIT `onnxruntime/LICENSE` (1,073 bytes, SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`) and the same `onnxruntime/ThirdPartyNotices.txt` (325,054 bytes, SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`). The LICENSE text is word-for-word identical to [onnxruntime/LICENSE](onnxruntime/LICENSE) in this directory; only line endings differ (the repository copy is CRLF, 1,094 bytes). The notices fingerprint registered here differs from the Windows-wheel notices fingerprint recorded in the historical materials lock (`fb0af774…`) — each wheel ships with its own copy and they are not interchangeable. The Android AAR carries no license text at all: distributing the Android runtime must attach the MIT license and the third-party notices, and the notices must be re-verified against the actual Android build before formal distribution (open item below).
+Both CPU wheels (Linux x86_64 and Linux ARM64) carry the same MIT `onnxruntime/LICENSE` (1,073 bytes, SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`) and the same `onnxruntime/ThirdPartyNotices.txt` (325,054 bytes, SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`). The LICENSE text is word-for-word identical to [onnxruntime/LICENSE](onnxruntime/LICENSE) in this directory; only line endings differ (the repository copy is CRLF, 1,094 bytes). The notices fingerprint registered here differs from the Windows-wheel notices fingerprint recorded in the historical materials lock (`fb0af774…`) — each wheel ships with its own copy and they are not interchangeable. The Android AAR carries no license text at all (the Maven coordinate publishes only the aar, sources.jar, javadoc.jar and pom, with a one-line MIT declaration in the pom), so distribution of the Android runtime must attach the MIT license and the third-party notices instead. As of 2026-12-03 this directory carries both texts for the Android runtime: [onnxruntime/LICENSE](onnxruntime/LICENSE) (CRLF, 1,094 bytes) and [onnxruntime/ThirdPartyNotices.txt](onnxruntime/ThirdPartyNotices.txt) (LF, 325,054 bytes, SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`), both taken from the members of the PyPI `onnxruntime` 1.24.1 CPU wheels, whose x64 and ARM64 builds carry byte-for-byte identical copies of each text (verified by direct downloads of both wheels on 2026-12-03). Evidence limit: the upstream GitHub repository (`microsoft/onnxruntime`) was unreachable on 2026-12-03 — web, API, raw and codeload endpoints all returned 404 — so the `v1.24.1` tag bytes could not be fetched directly and the identity of the wheel copies with the tag bytes is not independently proven. The repository LICENSE copy is CRLF while the wheel members are LF; after normalizing line endings the license texts are byte-for-byte identical.
 
-两个 CPU wheel（Linux x86_64 与 Linux ARM64）带同一份 MIT `onnxruntime/LICENSE`（1,073 字节，SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`）与同一份 `onnxruntime/ThirdPartyNotices.txt`（325,054 字节，SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`）。LICENSE 文本与本目录 [onnxruntime/LICENSE](onnxruntime/LICENSE) 逐字一致、仅行尾不同（仓内件为 CRLF，1,094 字节）。本节登记的 ThirdPartyNotices 指纹与历史材料锁里 Windows wheel 那份指纹（`fb0af774…`）不同——各随各的二进制分发，不可互替。安卓 AAR 本身不带任何许可文本：分发安卓运行库必须随附 MIT 许可与第三方声明，正式分发前须对安卓构建自己的声明再核一次（未闭合项见下）。
+两个 CPU wheel（Linux x86_64 与 Linux ARM64）带同一份 MIT `onnxruntime/LICENSE`（1,073 字节，SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`）与同一份 `onnxruntime/ThirdPartyNotices.txt`（325,054 字节，SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`）。LICENSE 文本与本目录 [onnxruntime/LICENSE](onnxruntime/LICENSE) 逐字一致、仅行尾不同（仓内件为 CRLF，1,094 字节）。本节登记的 ThirdPartyNotices 指纹与历史材料锁里 Windows wheel 那份指纹（`fb0af774…`）不同——各随各的二进制分发，不可互替。安卓 AAR 本身不带任何许可文本（Maven 该坐标只发布 aar、sources.jar、javadoc.jar 与 pom 四类制品，pom 仅一行 MIT 声明），分发安卓运行库改为随附 MIT 许可与第三方声明。2026-12-03 起本目录已带这两份文本：[onnxruntime/LICENSE](onnxruntime/LICENSE)（CRLF，1,094 字节）与 [onnxruntime/ThirdPartyNotices.txt](onnxruntime/ThirdPartyNotices.txt)（LF，325,054 字节，SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`），取自 PyPI `onnxruntime` 1.24.1 CPU wheel 的成员，x64 与 ARM64 两包内逐字节相同（2026-12-03 双包独立下载实测）。证据边界：上游 GitHub 仓库（`microsoft/onnxruntime`）2026-12-03 实测不可达（网页、API、raw、codeload 均 404），`v1.24.1` 标签原文未能直取，wheel 副本与标签字节的同一性未经独立证明。
 
 ### FFmpeg and x264 / FFmpeg 与 x264
 
@@ -98,13 +98,12 @@ The package sets resolved for all four targets are covered by [rust/inventory.js
 
 ### Open items / 未闭合项
 
-Five items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); the Android ONNX Runtime third-party notices must be re-verified against the actual Android build before formal distribution; binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and transport-layer encryption awaits the decision maker.
+Four items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and the transport-encryption runtime profile is not yet built — the decision to add it was taken on 2026-12-03 and its TLS backend, dependency closure and redistribution obligations are being verified before adoption (tracked in the cross-platform change and its encryption issue).
 
 - Windows 编码档的 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）。
-- 安卓 ONNX Runtime 的第三方声明待正式分发前核对（对安卓构建自己的声明再核一次）。
 - Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）。
 - Unix 运行库还没有机器可读的材料档案（形式由打包任务定，本节只是文档登记）。
-- 传输层加密待决策人。
+- 传输层加密档运行库尚未建成：2026-12-03 已决定给新平台补上，TLS 后端、依赖闭包与分发义务正在核实、核实后才采用（见跨平台变更与加密事项）。
 
 ## Distribution gates / 分发检查
 
