@@ -8,11 +8,16 @@
 | 入口与平台 | 已有证据 | 待验范围 |
 | --- | --- | --- |
 | HTTPS MJPEG 流、ISAPI HTTPS 同步抓拍（rustls） | Windows x64 在 PR #21 的实现构建上通过自签证书拒绝、连接被拒和超时回环对照（22 条断言）。五类原因映射有单测。实现 `f25f4ac`，合入 `152ca74` | 错名、有效期等其余原因的 SDK 回环实测及其他平台验证 |
-| RTSPS，Windows x64（Schannel） | 随包运行库探针中，不受信与未安装信任根的错名场景均报 `0x80090325`，识别设施 `928c9f5` 映射为不受信 | PR #24 的 SDK 接线验证待登记。可信正例及可信链下的错名仍待验，本轮无需变更 Windows 信任库 |
+| RTSPS，Windows x64（Schannel） | PR #24 本地接线候选通过 `shared-frames` Release DLL 与随包 FFmpeg 的合成视频回环，结果见下文 | 可信证书与正确主机名的出帧正例、可信链下的独立错名、过期证书和现场验收 |
 | RTSPS，Linux x86_64 容器（GnuTLS） | 早期 SDK 回环证据覆盖可信源出帧、两种证书拒绝及不回退明文（`f16825d`）。运行库探针可区分不受信和主机名不匹配，分类设施 `928c9f5` | 含 RTSPS 接线的 SDK 分型、重连错误快照及过期证书待 PR #26 回环实测 |
 | RTSPS，Linux ARM64、Android arm64 | 本批无设备证据 | 加密读取及故障诊断待真机验证 |
 
-RTSPS 过期证书的 Windows 与 Linux 读数均待 PR #26。以上覆盖未发布源码构建、历史回环或原生探针，适用合同见 [ABI §2.4](design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)。
+**PR #24 本地 Windows x64 回环**对应接线候选 `ffbf1f54d63b2af3c9ce70686e3bb7858e01f64d`。受验 `am_camera.dll` 的 SHA-256 为 `10b7916f82a59b2ce8e604e6f423c7bfa79b27ca848033fd40ea69e6dcbc93b5`，构建输入的差异指纹已与该提交核对。测试沿用宿主证书信任存储与 hosts 配置。
+
+- 签发者不受信与主机名不匹配两个夹具均在第二次连接失败进入 `RECONNECT_WAIT` 时报告 `fault_class=6`。`amc_get_last_error` 的错误码为 `506`，故障类为 `6`，文案均为 `tls: certificate issuer not trusted`。错名夹具的根证书也未安装，Schannel 在两种情况下均报告签发者不受信，可信链下的独立错名仍待验。
+- RTSPS 连接被拒时报网络类 `1`。明文 RTSP 对照拉取 3 帧并进入 `LIVE`，故障类 `0`。卡住 TLS 握手后关闭订阅与源耗时 `113.352 ms`。已在 SDK 实际加载的 `avutil-61.dll` 实例上确认 Windows 默认日志回调恢复输出。
+
+当前接线候选的 Linux 回环及 RTSPS 过期证书读数待 PR #26 验证。候选提交的远端三项 CI（Windows Rust、Ubuntu Rust、ABI generator drift）均待验。适用合同见 [ABI §2.4](design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)。
 
 ## 二进制附件状态登记（2026-12-01 GitHub 实测）
 
