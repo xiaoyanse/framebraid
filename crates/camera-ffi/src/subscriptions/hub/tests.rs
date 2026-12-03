@@ -5,7 +5,7 @@ static API: OnceLock<Arc<FfmpegApi>> = OnceLock::new();
 static CONVERSIONS: AtomicU64 = AtomicU64::new(0);
 
 #[test]
-fn rtsp_reconnect_failure_records_tls_details_on_the_source_handle() {
+fn rtsp_reconnect_failure_replaces_details_and_recovery_preserves_last_failure() {
     use am_camera_core::media::sdk_io::TlsReason;
     use am_sdk_support::diagnostics::snapshot;
 
@@ -26,13 +26,6 @@ fn rtsp_reconnect_failure_records_tls_details_on_the_source_handle() {
     let key = handle as usize;
     let entry = crate::sources::get(key).unwrap();
     let source = &entry.data::<crate::sources::Source>().unwrap().shared;
-
-    report_rtsp_reconnect_failure(source, IoError::Network);
-    assert_eq!(
-        source.fault.load(Ordering::Acquire),
-        AM_FAULT_NETWORK as u32
-    );
-    assert!(snapshot(domain(), key).unwrap().1.is_none());
 
     for (reason, message) in [
         (
@@ -59,11 +52,37 @@ fn rtsp_reconnect_failure_records_tls_details_on_the_source_handle() {
         assert_eq!(detail.source, c"camera.rtsp");
     }
 
+    for (error, expected_code, expected_fault, expected_message) in [
+        (
+            IoError::Timeout,
+            AM_ERR_CAMERA_TIMEOUT,
+            AM_FAULT_NETWORK,
+            c"camera.timeout",
+        ),
+        (
+            IoError::Network,
+            AM_ERR_CAMERA_UNREACHABLE,
+            AM_FAULT_NETWORK,
+            c"camera.unreachable",
+        ),
+    ] {
+        report_rtsp_reconnect_failure(source, error);
+        let (code, detail) = snapshot(domain(), key).unwrap();
+        let detail = detail.unwrap();
+        assert_eq!(source.fault.load(Ordering::Acquire), expected_fault as u32);
+        assert_eq!(code, expected_code);
+        assert_eq!(detail.fault_class, expected_fault as u32);
+        assert_eq!(detail.message, expected_message);
+    }
     source.received(1);
+    assert_eq!(
+        source.state_code.load(Ordering::Acquire),
+        AM_SRC_LIVE as u32
+    );
     assert_eq!(source.fault.load(Ordering::Acquire), AM_FAULT_NONE as u32);
     assert_eq!(
         snapshot(domain(), key).unwrap().1.unwrap().message,
-        c"tls: handshake failed"
+        c"camera.unreachable"
     );
     drop(entry);
     domain().close(key, 2000).unwrap();
