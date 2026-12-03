@@ -12,9 +12,9 @@ A contribution does not authorize a release or expand the verified support scope
 
 Open an issue here for a reusable SDK capability, upstream defect or public contract change. A downstream fix, integration or site acceptance belongs in the consumer's repository. If both repositories have work to do, link the issues where both audiences can see them. Share only the sanitized technical details on this public repository.
 
-Record the outcome, acceptance criteria, dependencies and evidence in the Issue. The private GitHub Project’s Status field is the sole record of changing progress. The team doing the work records ownership when useful, so intake can leave the assignee blank and let that team decide. Unreconciled roadmap entries remain available at their original locations. See the [project workflow](.github/project-workflow.md).
+Record the outcome, acceptance criteria, dependencies and evidence in the Issue. Track changing progress only in the Status field of the [private FrameBraid development board](https://github.com/users/xiaoyanse/projects/5). The team doing the work records ownership when useful, so intake can leave the assignee blank and let that team decide. Unreconciled roadmap entries remain available at their original locations. See the [project workflow](.github/project-workflow.md).
 
-SDK 通用能力、上游缺陷和公开合同变更登记在本仓。下游副本修复、接入和现场验收由使用方仓库负责。两边都需行动时各自登记并按可见范围互相引用，公开仓仅保留脱敏技术信息。Issue 记录目标、验收条件、依赖和证据，动态进度只更新私有 GitHub Project 的 Status。由实际承担开发的团队自行登记归属，个人负责人按需填写，统一登记时留空。未对账的旧条目仍可从原位置查找。详见[项目开发管理规范](.github/project-workflow.md)。
+SDK 通用能力、上游缺陷和公开合同变更登记在本仓。下游副本修复、接入和现场验收由使用方仓库负责。两边都需行动时各自登记并按可见范围互相引用，公开仓仅保留脱敏技术信息。Issue 记录目标、验收条件、依赖和证据，动态进度只更新 [FrameBraid 私有开发看板](https://github.com/users/xiaoyanse/projects/5)的 Status。由实际承担开发的团队自行登记归属，个人负责人按需填写，统一登记时留空。未对账的旧条目仍可从原位置查找。详见[项目开发管理规范](.github/project-workflow.md)。
 
 ## Issues, specifications and PRs / Issue、规格与 PR
 
