@@ -41,6 +41,24 @@ type AvcodecGetHwFramesParametersFn = unsafe extern "C" fn(
 type AvFrameGetBufferFn = unsafe extern "C" fn(*mut AVFrame, c_int) -> c_int;
 type AvImageGetBufferSizeFn = unsafe extern "C" fn(c_int, c_int, c_int, c_int) -> c_int;
 type AvStrerrorFn = unsafe extern "C" fn(c_int, *mut core::ffi::c_char, usize) -> c_int;
+// av_log 回调（tls_log 分类窗口）：va_list 变参按指针透传——Win64 为 char*，
+// SysV/AArch64 结构体按不可见引用传参，均指针大小；Rust 侧不构造 va_list。
+type AvLogCallbackFn = unsafe extern "C" fn(
+    *mut core::ffi::c_void,
+    c_int,
+    *const core::ffi::c_char,
+    *mut core::ffi::c_void,
+);
+type AvLogSetCallbackFn = unsafe extern "C" fn(Option<AvLogCallbackFn>);
+type AvLogFormatLineFn = unsafe extern "C" fn(
+    *mut core::ffi::c_void,
+    c_int,
+    *const core::ffi::c_char,
+    *mut core::ffi::c_void,
+    *mut core::ffi::c_char,
+    c_int,
+    *mut c_int,
+);
 type AvMemdupFn = unsafe extern "C" fn(*const core::ffi::c_void, usize) -> *mut core::ffi::c_void;
 type AvcodecFindDecoderFn = unsafe extern "C" fn(c_int) -> *const core::ffi::c_void;
 type AvcodecFindDecoderByNameFn =
@@ -88,7 +106,7 @@ type AvioOpen2Fn = unsafe extern "C" fn(
     *const core::ffi::c_char,
     c_int,
     *const AVIOInterruptCB,
-    *mut AVDictionary,
+    *mut *mut AVDictionary,
 ) -> c_int;
 type AvioClosepFn = unsafe extern "C" fn(*mut *mut core::ffi::c_void) -> c_int;
 type AvformatFreeContextFn = unsafe extern "C" fn(*mut AVFormatContext);
@@ -209,6 +227,8 @@ pub struct FfmpegApi {
     pub av_strerror: AvStrerrorFn,
     pub av_log_get_level: unsafe extern "C" fn() -> c_int,
     pub av_log_set_level: unsafe extern "C" fn(c_int),
+    pub av_log_set_callback: AvLogSetCallbackFn,
+    pub av_log_format_line: AvLogFormatLineFn,
     pub av_memdup: AvMemdupFn,
     // avcodec
     pub avcodec_find_decoder: AvcodecFindDecoderFn,
@@ -493,6 +513,8 @@ impl FfmpegApi {
                 av_strerror: get_fn(avutil, b"av_strerror\0")?,
                 av_log_get_level: get_fn(avutil, b"av_log_get_level\0")?,
                 av_log_set_level: get_fn(avutil, b"av_log_set_level\0")?,
+                av_log_set_callback: get_fn(avutil, b"av_log_set_callback\0")?,
+                av_log_format_line: get_fn(avutil, b"av_log_format_line\0")?,
                 av_memdup: get_fn(avutil, b"av_memdup\0")?,
                 avcodec_find_decoder: get_fn(avcodec, b"avcodec_find_decoder\0")?,
                 avcodec_get_name: get_fn(avcodec, b"avcodec_get_name\0")?,

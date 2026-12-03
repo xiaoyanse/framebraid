@@ -96,8 +96,8 @@
     {
       "path": "crates/am-camera/src/media/ffmpeg_lib.rs",
       "previousSha256": "7e15b984c11b22d53ce994508289f7fdd30ea1d436e81b18a56c85ffb9fa6592",
-      "sha256": "77705df1b37f7f495d961c11c72652c1205873a6dafbfa7366f023d57beb20f6",
-      "reason": "Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)；跨平台（2026-12-02）：装载清单改组件标识单源（COMPONENTS/major_version/file_name），装载文件名按平台三档取值（Windows 五个 .dll 逐字不变，Linux lib<组件>.so.<主版本>，安卓运行库文件名不带主版本号 lib<组件>.so），vendor 探测叶子非 Windows 按平台取（linux-x64/linux-arm64/android-arm64 + lib），Windows 行为零变化；跨平台第二批拆分（2026-12-02）：文件名表与 vendor 叶子拆出独立模块 media::ffmpeg_names（810→646 行），本文件只留装载逻辑，FfmpegLoadError::file() 留在本文件；Windows 装载器依赖解析修复（2026-12-03）：LoadLibraryExW 依赖搜索标志从 0 改 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS——编码档运行库的 avcodec-63.dll 依赖 libx264-165.dll 而 SDK 只显式装载五个 FFmpeg 组件，flags=0 的经典搜索序不含被装载库所在目录，运行库目录不在 PATH 时装载报错误 126（自首个公开快照起存在）；头注释按真实机制改写，OS 错误码捕获逻辑不变"
+      "sha256": "14acc0819fa64f31a465ce316b1291abf50421aed9f1228d29f8067ad4c79f26",
+      "reason": "Issue14 TLS 分类设施段（2026-12-04）：FfmpegApi 装载 av_log_set_callback 与 av_log_format_line（后者为自定义日志回调的格式化配套 API，tls_log 窗口回调把 va_list 原样转交它再按字面量表分类）；AvioOpen2Fn 末参类型自 *mut AVDictionary 修正为 *mut *mut AVDictionary（C 契约为 AVDictionary**，probe.c 经 &d 传入可证；既有调用点仅传 null 行为不变，Windows 真实装载冒烟以真实字典路径实测）；va_list 按指针透传（Win64 为 char*，SysV/AArch64 结构体按不可见引用传参，均指针大小），Rust 不构造 va_list；C ABI 不变；previous SHA-256 77705df1b37f7f495d961c11c72652c1205873a6dafbfa7366f023d57beb20f6: Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)；跨平台（2026-12-02）：装载清单改组件标识单源（COMPONENTS/major_version/file_name），装载文件名按平台三档取值（Windows 五个 .dll 逐字不变，Linux lib<组件>.so.<主版本>，安卓运行库文件名不带主版本号 lib<组件>.so），vendor 探测叶子非 Windows 按平台取（linux-x64/linux-arm64/android-arm64 + lib），Windows 行为零变化；跨平台第二批拆分（2026-12-02）：文件名表与 vendor 叶子拆出独立模块 media::ffmpeg_names（810→646 行），本文件只留装载逻辑，FfmpegLoadError::file() 留在本文件；Windows 装载器依赖解析修复（2026-12-03）：LoadLibraryExW 依赖搜索标志从 0 改 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS——编码档运行库的 avcodec-63.dll 依赖 libx264-165.dll 而 SDK 只显式装载五个 FFmpeg 组件，flags=0 的经典搜索序不含被装载库所在目录，运行库目录不在 PATH 时装载报错误 126（自首个公开快照起存在）；头注释按真实机制改写，OS 错误码捕获逻辑不变"
     },
     {
       "path": "crates/am-camera/src/media/ffmpeg_names.rs",
@@ -252,8 +252,8 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/mod.rs",
       "previousSha256": "9ffebd6aa0082b136524436ac07fe0b64859478261df18b621ae0da4e7295cc4",
-      "sha256": "b09bef8ffaf87261a8647f0f37de3fbb377349c37254426bab88f796131c8b84",
-      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)"
+      "sha256": "75d6ed6a95ae50d1396c2b8fcef1a196b259e8947e202e5bb74255202a456259",
+      "reason": "Issue14 TLS 分类设施段（2026-12-04）：仅新增 mod tls_log 声明行（模块注册，其余内容零变化）；previous SHA-256 b09bef8ffaf87261a8647f0f37de3fbb377349c37254426bab88f796131c8b84: FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/nal.rs",
@@ -284,6 +284,12 @@
       "previousSha256": "e5d388b38affd066342ab305539a3f65e2c6924f41187e2e325b8638f9e02e74",
       "sha256": "0f2c6bb596ce41baf86a7b640e08e0e316b68b108aab8d706d39a1e20dd6196c",
       "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; test-only cleanup for strict Clippy at GPU ROI integration"
+    },
+    {
+      "path": "crates/am-camera/src/media/sdk_io/tls_log.rs",
+      "previousSha256": null,
+      "sha256": "bf4309f0ad7b9968081cc3fe9a7d6f4ebf9e5071083f97da45fc338f29bbaff0",
+      "reason": "Issue14 TLS 失败类别捕获设施（2026-12-04 第一段，仅设施不接线）：TlsClassifyGuard 进程级 Mutex 串行打开窗口（av_log 回调为进程全局原子指针，多源并发打开排队，不在帧路径上）；所有权登记只卸 SDK 自装的回调（FFmpeg 无 av_log_get_callback 读不到宿主回调，不保存恢复；宿主窗口内自装的会被卸，限制已写模块注释）；RAII 保证成功/失败/早退均卸载（DLL 卸载安全）；回调体无 panic 无堆分配（av_log_format_line 仅格式化，FFmpeg 配套 API 不重入日志）；va_list 按指针透传；字面量识别表（GnuTLS 不受信/主机名不符与 Schannel 0x80090325/SNI 特判/握手兜底，标记取自 .local/tests/issue14-probe 实测），未识别后端归 None 不硬归类，双重失败链检查先行归 Untrusted，Schannel 过期码未实测留 Handshake 兜底；单测覆盖串行化/配对卸载/早退卸载/互斥/畸形输入，Windows 真实装载冒烟通过；新增文件，无提取清单前值"
     },
     {
       "path": "crates/am-camera/src/media/stream.rs",
