@@ -23,27 +23,36 @@ mod sampling;
 pub(super) mod tests;
 
 fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoError) {
-    let fault = match error {
-        IoError::Resource => AM_FAULT_RESOURCE,
-        IoError::Unsupported | IoError::Invalid => AM_FAULT_DECODE,
-        IoError::Tls(reason) => {
-            source.record_failure(
-                AM_ERR_CAMERA_UNREACHABLE,
-                am_sdk_support::diagnostics::Detail::dynamic(
-                    reason.message(),
-                    c"camera.rtsp",
-                    AM_FAULT_TLS as u32,
-                ),
-            );
-            AM_FAULT_TLS
-        }
-        _ => AM_FAULT_NETWORK,
+    use am_sdk_support::diagnostics::{intern, Detail};
+
+    let (code, fault) = match error {
+        IoError::Auth => (AM_ERR_CAMERA_AUTH_FAILED, AM_FAULT_AUTH),
+        IoError::Resource => (AM_ERR_SDK_RESOURCE_EXHAUSTED, AM_FAULT_RESOURCE),
+        IoError::Unsupported => (AM_ERR_CAMERA_CODEC_UNSUPPORTED, AM_FAULT_DECODE),
+        IoError::Invalid => (AM_ERR_CAMERA_URL_INVALID, AM_FAULT_DECODE),
+        IoError::Tls(_) => (AM_ERR_CAMERA_UNREACHABLE, AM_FAULT_TLS),
+        IoError::Timeout => (AM_ERR_CAMERA_TIMEOUT, AM_FAULT_NETWORK),
+        IoError::Network => (AM_ERR_CAMERA_UNREACHABLE, AM_FAULT_NETWORK),
+        IoError::Closed => (AM_ERR_SDK_HANDLE_CLOSED, AM_FAULT_NETWORK),
     };
-    source.report(
-        AM_SRC_RECONNECT_WAIT as u32,
-        fault as u32,
-        c"camera.streamInterrupted",
+    let message = match error {
+        IoError::Tls(reason) => intern(reason.message()),
+        _ => status_name(code).unwrap_or(c"sdk.unknownStatus"),
+    };
+    source.record_failure(
+        code,
+        Detail {
+            message,
+            source: c"camera.rtsp",
+            fault_class: fault as u32,
+        },
     );
+    let (state, reason) = if error == IoError::Auth {
+        (AM_SRC_AUTH_WAITING, c"camera.authenticationRejected")
+    } else {
+        (AM_SRC_RECONNECT_WAIT, c"camera.streamInterrupted")
+    };
+    source.report(state as u32, fault as u32, reason);
 }
 
 #[derive(Clone, Copy)]
@@ -431,12 +440,8 @@ impl Hub {
                 continue;
             }
             let error = result.err().unwrap_or(IoError::Network);
+            report_rtsp_reconnect_failure(&source, error);
             if error == IoError::Auth {
-                source.report(
-                    AM_SRC_AUTH_WAITING as u32,
-                    AM_FAULT_AUTH as u32,
-                    c"camera.authenticationRejected",
-                );
                 while !source.stop.load(Ordering::Acquire)
                     && revision == self.revision.load(Ordering::Acquire)
                 {
@@ -444,7 +449,6 @@ impl Hub {
                 }
                 continue;
             }
-            report_rtsp_reconnect_failure(&source, error);
             attempts = attempts.saturating_add(1);
             source.reconnect_attempts.store(attempts, Ordering::Release);
             let policy = match source.reconnect.lock() {

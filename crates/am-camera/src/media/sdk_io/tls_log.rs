@@ -39,12 +39,15 @@
 use core::ffi::{c_char, c_int, c_void};
 use std::sync::{
     atomic::{AtomicU8, AtomicUsize, Ordering},
-    Arc, Mutex, MutexGuard, OnceLock,
+    Arc, Mutex, MutexGuard, OnceLock, TryLockError,
 };
+use std::time::Duration;
 
 use core::cell::Cell;
 
 use crate::media::ffmpeg_lib::FfmpegApi;
+
+use super::IoError;
 
 /// 打开窗口内捕获到的 TLS 失败类别。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -125,18 +128,32 @@ impl CallbackWindow {
         set_callback: SetCallbackFn,
         formatter: FormatLineFn,
         default_callback: Option<LogCallbackFn>,
-    ) -> Option<Self> {
-        let default_callback = default_callback?;
+        remaining: impl Fn() -> Result<Duration, IoError>,
+    ) -> Result<Option<Self>, IoError> {
+        let Some(default_callback) = default_callback else {
+            return Ok(None);
+        };
         if HELD.with(Cell::get) {
             // 同线程嵌套 install 是接线错误：进程级 Mutex 不可重入，直接 lock
             // 会死锁。检测在取串行锁之前，任何构建都立即返回未安装，不挂起。
-            return None;
+            return Ok(None);
         }
         // 毒化接管安全论证：毒化只能由持锁线程 panic 造成，而 panic 展开时
         // CallbackWindow 的 Drop 仍会执行（卸回调、installed 与 HELD 标志复位），
         // 且本函数取锁后到返回前没有 panic 点；等后来者读到毒化锁时，窗口
         // 状态已被前一个持有者清干净，into_inner 接管后看到的是一致状态。
-        let mut slot = slot().lock().unwrap_or_else(|error| error.into_inner());
+        let mut slot = loop {
+            let budget = remaining()?;
+            match slot().try_lock() {
+                Ok(slot) => break slot,
+                Err(TryLockError::Poisoned(error)) => break error.into_inner(),
+                Err(TryLockError::WouldBlock) => {
+                    // 关闭使用原子信号，没有可供窗口等待者订阅的通知。
+                    std::thread::sleep(budget.min(Duration::from_millis(10)));
+                }
+            }
+        };
+        remaining()?;
         CAPTURED.store(CAPTURE_NONE, Ordering::Release);
         FORMATTER.store(formatter as usize, Ordering::Release);
         // SAFETY：函数指针来自仍被调用方 Arc<FfmpegApi> 持有的运行库；卸载在 Drop 成对执行。
@@ -145,11 +162,11 @@ impl CallbackWindow {
         }
         slot.installed = true;
         HELD.with(|held| held.set(true));
-        Some(Self {
+        Ok(Some(Self {
             set_callback,
             default_callback,
             _slot: slot,
-        })
+        }))
     }
 
     fn class(&self) -> TlsLogClass {
@@ -179,7 +196,7 @@ impl Drop for CallbackWindow {
 }
 
 /// 打开窗口内的 TLS 类别捕获：install → 调用方做 avformat_open_input →
-/// drop 时卸载。install 阻塞直到拿到进程级串行锁；同线程已持窗口时返回
+/// drop 时卸载。排队期间检查调用方的截止时间与取消；同线程已持窗口时返回
 /// `None`（本窗口未安装，调用方按无分类窗口继续打开，不挂起）。
 pub(super) struct TlsClassifyGuard {
     window: CallbackWindow,
@@ -187,13 +204,17 @@ pub(super) struct TlsClassifyGuard {
 }
 
 impl TlsClassifyGuard {
-    pub fn install(api: Arc<FfmpegApi>) -> Option<Self> {
+    pub fn install(
+        api: Arc<FfmpegApi>,
+        remaining: impl Fn() -> Result<Duration, IoError>,
+    ) -> Result<Option<Self>, IoError> {
         let window = CallbackWindow::acquire(
             api.av_log_set_callback,
             api.av_log_format_line,
             api.av_log_default_callback,
+            remaining,
         )?;
-        Some(Self { window, _api: api })
+        Ok(window.map(|window| Self { window, _api: api }))
     }
 
     /// 本次窗口捕获到的类别；多行命中取第一行（首个因果事件）。
@@ -296,7 +317,13 @@ mod tests {
     }
 
     fn acquire_fake(format: FormatLineFn) -> Option<CallbackWindow> {
-        CallbackWindow::acquire(fake_set_callback, format, Some(fake_default_callback))
+        CallbackWindow::acquire(
+            fake_set_callback,
+            format,
+            Some(fake_default_callback),
+            || Ok(Duration::from_secs(5)),
+        )
+        .unwrap()
     }
 
     fn assert_default_logging_restored() {
@@ -443,7 +470,13 @@ mod tests {
     fn missing_default_callback_keeps_existing_callback() {
         let _lock = test_lock();
         unsafe { fake_set_callback(Some(fake_default_callback)) };
-        assert!(CallbackWindow::acquire(fake_set_callback, fake_format_untrusted, None).is_none());
+        assert!(
+            CallbackWindow::acquire(fake_set_callback, fake_format_untrusted, None, || {
+                Ok(Duration::from_secs(5))
+            })
+            .unwrap()
+            .is_none()
+        );
         assert_default_logging_restored();
     }
 
@@ -469,6 +502,70 @@ mod tests {
             TlsLogClass::None
         );
         waiter.join().expect("waiter thread");
+        assert_default_logging_restored();
+    }
+
+    #[test]
+    fn queued_window_checks_budget_and_cancellation_without_replacing_holder() {
+        use std::sync::atomic::AtomicBool;
+        use std::time::Instant;
+
+        let _lock = test_lock();
+        let holder = acquire_fake(fake_format_untrusted).expect("holder");
+        let cancelled = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let (queued, waiting) = std::sync::mpsc::channel();
+            let cancelled = &cancelled;
+            let waiter = scope.spawn(move || {
+                let deadline = Instant::now() + Duration::from_secs(5);
+                let signalled = Cell::new(false);
+                CallbackWindow::acquire(
+                    fake_set_callback,
+                    fake_format_hostname,
+                    Some(fake_default_callback),
+                    || {
+                        if !signalled.replace(true) {
+                            queued.send(()).unwrap();
+                        }
+                        if cancelled.load(Ordering::Acquire) {
+                            return Err(IoError::Closed);
+                        }
+                        let budget = deadline.saturating_duration_since(Instant::now());
+                        if budget.is_zero() {
+                            return Err(IoError::Timeout);
+                        }
+                        Ok(budget)
+                    },
+                )
+                .err()
+            });
+            waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+            cancelled.store(true, Ordering::Release);
+            assert_eq!(waiter.join().unwrap(), Some(IoError::Closed));
+        });
+        let result = std::thread::spawn(|| {
+            let deadline = Instant::now() + Duration::from_millis(30);
+            CallbackWindow::acquire(
+                fake_set_callback,
+                fake_format_hostname,
+                Some(fake_default_callback),
+                || {
+                    let budget = deadline.saturating_duration_since(Instant::now());
+                    if budget.is_zero() {
+                        Err(IoError::Timeout)
+                    } else {
+                        Ok(budget)
+                    }
+                },
+            )
+            .err()
+        });
+        assert_eq!(result.join().unwrap(), Some(IoError::Timeout));
+        assert_eq!(
+            FORMATTER.load(Ordering::Acquire),
+            fake_format_untrusted as FormatLineFn as usize
+        );
+        drop(holder);
         assert_default_logging_restored();
     }
 
@@ -567,7 +664,9 @@ mod tests {
         let api = Arc::new(FfmpegApi::load_from_detailed(&dir).expect("运行库装载失败"));
         let _ = unsafe { (api.avformat_network_init)() };
         let before = test_lines_seen().load(Ordering::Acquire);
-        let guard = TlsClassifyGuard::install(api.clone()).expect("install window");
+        let guard = TlsClassifyGuard::install(api.clone(), || Ok(Duration::from_secs(5)))
+            .unwrap()
+            .expect("install window");
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = listener.local_addr().expect("addr").port();
         let server = std::thread::spawn(move || {

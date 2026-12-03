@@ -39,13 +39,21 @@ struct Interrupt {
 }
 impl Interrupt {
     fn check(&self) -> Result<(), IoError> {
+        self.remaining().map(|_| ())
+    }
+
+    fn remaining(&self) -> Result<Duration, IoError> {
         if self.stop.load(Ordering::Acquire) {
-            Err(IoError::Closed)
-        } else if Instant::now() >= self.deadline.get() {
-            Err(IoError::Timeout)
-        } else {
-            Ok(())
+            return Err(IoError::Closed);
         }
+        let remaining = self
+            .deadline
+            .get()
+            .saturating_duration_since(Instant::now());
+        if remaining.is_zero() {
+            return Err(IoError::Timeout);
+        }
+        Ok(remaining)
     }
 
     fn result(&self, rc: i32, tls: TlsLogClass) -> Result<(), IoError> {
@@ -218,7 +226,8 @@ impl Reader {
             }
             if rtsps {
                 // RTSP 的原生 timeout 会经 TLS 传给底层 TCP；默认 0 会使连接轮询
-                // 来不及切换候选地址。底层使用有符号 32 位微秒值，读写仍受中断期限约束。
+                // 来不及切换候选地址。此值也用于后续 socket I/O，保持完整的单次
+                // 操作预算；打开阶段的剩余时间由 interrupt_callback 约束。
                 let micros = timeout.as_micros().clamp(1, i32::MAX as u128);
                 let value = format!("{micros}\0");
                 if (reader.api.av_dict_set)(
@@ -232,9 +241,13 @@ impl Reader {
                     return Err(IoError::Resource);
                 }
             }
-            let (rc, tls) = {
+            let opened: Result<_, IoError> = (|| {
                 let window = if rtsps {
-                    TlsClassifyGuard::install(reader.api.clone())
+                    let window = TlsClassifyGuard::install(reader.api.clone(), || {
+                        reader.interrupt.remaining()
+                    })?;
+                    reader.check()?;
+                    window
                 } else {
                     None
                 };
@@ -247,9 +260,10 @@ impl Reader {
                 let tls = window
                     .as_ref()
                     .map_or(TlsLogClass::None, TlsClassifyGuard::class);
-                (rc, tls)
-            };
+                Ok((rc, tls))
+            })();
             (reader.api.av_dict_free)(&mut options);
+            let (rc, tls) = opened?;
             reader.interrupt.result(rc, tls)?;
             reader.interrupt.result(
                 (reader.api.avformat_find_stream_info)(reader.fmt, std::ptr::null_mut()),
