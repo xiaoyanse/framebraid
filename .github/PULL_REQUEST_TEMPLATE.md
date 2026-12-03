@@ -1,5 +1,7 @@
 ## Purpose / 目的
 
+Related issue, if applicable / 关联 Issue（如适用）
+
 ## Compatibility and scope / 兼容性与范围
 
 ABI, source/wrappers and documentation impact / 说明 ABI、源码封装及文档影响。
