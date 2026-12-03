@@ -1,5 +1,16 @@
 # FrameBraid 后续优化路线图
 
+> Work tracking follows the [project workflow](../.github/project-workflow.md). New work is recorded as issues. Existing entries keep their original references until each has been reconciled and linked to its issue. Once linked, follow the issue and Project status for updates.
+>
+> 本页保留技术方向、阶段决策及历史记录。新事项按[项目开发管理规范](../.github/project-workflow.md)登记。旧事项逐条核对并链接 Issue 后，以 Issue 和 Project 跟进，保留原编号及证据。未核对的条目继续从原位置查找。
+
+The active cross-platform delivery items below are linked to their tracking issues. / 跨平台交付已对账的条目如下。详细验收仍在 OpenSpec。
+
+| Existing item / 原条目 | Issue |
+| --- | --- |
+| 跨平台交付 §2，运行库获取脚本的传输加密部分 | [#12](https://github.com/xiaoyanse/framebraid/issues/12) |
+| 跨平台交付 §4，打包和相应交付文档 | [#11](https://github.com/xiaoyanse/framebraid/issues/11) |
+
 GPU ROI 生产接入及本机对拍已完成，见 [OpenSpec](../openspec/changes/sdk-gpu-roi-cascade/tasks.md)。后续验证覆盖冷启动显存峰值、多组独立会话及现场视频负载。
 
 - OpenVINO EP acceptance: blocked on Intel publishing a compatible provider/runtime wheel pair (symbol-level root cause: docs/verification/sdk-gpu-m1-openvino-blocker-20261028.md). DirectML enum extension is the evaluated fallback for Intel Arc GPUs.
@@ -410,7 +421,7 @@ HEAD 仅标记定位快照，其他团队的未提交工作不被本路线归档
 - 新能力先更新合同/生成器方案，评估 ABI 兼容；不得直接覆盖冻结布局或为通过检查重算历史来源指纹。
 - 用户已授权在 SDK 初始化独立 OpenSpec 并按五包推进；不改原宿主的 OpenSpec/计划。R5 第 1 组依用户优先级前移，其他依赖保持。
 - 阶段结束记录来源提交、制品、配置、实测结果、失败及未验项；实现、组件测试、实机/现场验收和发布分别登记。
-- 只有实际验收后才把目标更新为已有能力。每个阶段可回退，版本号、发布与支持承诺另行决定。
+- 只有实际验收后才把目标更新为已有能力。工作状态按页首的逐条切换规则维护，技术说明和证据仍可在对应文档补充。每个阶段可回退，版本号、发布与支持承诺另行决定。
 
 本地R2/H2 r7：RTSP共享策略与源报告已接线，H264/HEVC实际D3D11VA、MJPEG软件及强制CPU对照通过；原生Rext错误后像素分支恢复CPU、压缩队列及其代次不变。见[记录](verification/sdk-r2-rtsp-hardware-20261026.md)。H2-STREAM-01：本机1080p RGBA回读硬件P95高于CPU，不能宣称提速；H2-STREAM-02：同步读流阻塞隔离交R3执行。设备复用/完整矩阵/H5/4h/24h保持开放。
 
