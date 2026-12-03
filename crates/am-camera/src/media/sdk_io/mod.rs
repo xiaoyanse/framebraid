@@ -7,6 +7,7 @@ mod quiet;
 mod rtsp;
 #[cfg(test)]
 mod tests;
+mod tls_log;
 
 pub use http::{capture, decode_image};
 pub use rtsp::{Packet, Reader, StreamInfo};
