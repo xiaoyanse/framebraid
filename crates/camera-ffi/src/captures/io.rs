@@ -92,6 +92,7 @@ pub fn error(error: IoError) -> i32 {
         IoError::Unsupported => AM_ERR_CAMERA_CODEC_UNSUPPORTED,
         IoError::Resource => AM_ERR_SDK_RESOURCE_EXHAUSTED,
         IoError::Closed => AM_ERR_SDK_HANDLE_CLOSED,
+        IoError::Tls(_) => AM_ERR_CAMERA_UNREACHABLE,
     }
 }
 pub fn acquire(
@@ -210,6 +211,20 @@ fn capture(source: &Arc<SharedSource>, timeout: Duration) -> Result<Arc<Raw>> {
                 AM_SRC_AUTH_WAITING as u32,
                 AM_FAULT_AUTH as u32,
                 c"camera.authFailed",
+            );
+        } else if let IoError::Tls(reason) = e {
+            source.report(
+                AM_SRC_RECONNECT_WAIT as u32,
+                AM_FAULT_TLS as u32,
+                c"camera.tlsFailed",
+            );
+            source.record_failure(
+                code,
+                am_sdk_support::diagnostics::Detail::dynamic(
+                    reason.message(),
+                    c"camera.isapi",
+                    AM_FAULT_TLS as u32,
+                ),
             );
         } else if code == AM_ERR_CAMERA_TIMEOUT || code == AM_ERR_CAMERA_UNREACHABLE {
             source.report(

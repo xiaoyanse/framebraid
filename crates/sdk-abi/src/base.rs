@@ -112,6 +112,7 @@ pub const AM_FAULT_AUTH: am_fault_class_e = 2;
 pub const AM_FAULT_RESOURCE: am_fault_class_e = 3;
 pub const AM_FAULT_KEYFRAME_WAIT: am_fault_class_e = 4;
 pub const AM_FAULT_DECODE: am_fault_class_e = 5;
+pub const AM_FAULT_TLS: am_fault_class_e = 6;
 pub type am_probe_status_e = i32;
 pub const AM_PROBE_OK: am_probe_status_e = 0;
 pub const AM_PROBE_TIMEOUT: am_probe_status_e = 1;
