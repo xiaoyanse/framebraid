@@ -1,4 +1,4 @@
-"""Linux/安卓主机构建 FFmpeg 解码档共享运行库；源码常量复用 Windows 脚本，构建记录与其同形。"""
+"""Linux/安卓主机构建 FFmpeg decode/encode 两档共享运行库；配方与断言单源在 ffmpeg_unix_profiles，构建记录与 Windows 脚本同形。"""
 import argparse
 import ctypes
 import hashlib
@@ -7,21 +7,14 @@ import json
 import os
 from pathlib import Path
 import platform
-import re
 import shutil
 import subprocess
 import sys
 import tarfile
 
-LIBRARIES = {"avutil": 61, "swresample": 7, "swscale": 10, "avcodec": 63, "avformat": 63}
+import ffmpeg_unix_profiles as profiles
+
 TARGETS = ("linux-x64", "linux-arm64", "android-arm64")
-LINUX_ALLOWED_IMPORTS = ("libc.so.6", "libm.so.6", "libpthread.so.0", "libdl.so.2", "librt.so.1")
-ANDROID_ALLOWED_IMPORTS = ("libc.so", "libm.so", "libdl.so", "liblog.so")
-EXPECTED_LICENSE = "LGPL version 2.1 or later"
-CONFIG_TOKENS = ("#define CONFIG_GPL 0", "#define CONFIG_NONFREE 0",
-                 "#define CONFIG_VERSION3 0", "#define HAVE_PTHREADS 1")
-EXPECTED_MACHINES = {"linux-x64": "Advanced Micro Devices X86-64",
-                     "linux-arm64": "AArch64", "android-arm64": "AArch64"}
 
 
 def load_reference():
@@ -44,91 +37,19 @@ def digest(path):
         return sha256_stream(handle)
 
 
-def base_configure_args(prefix):
-    return [
-        "--enable-shared", "--disable-static", "--disable-autodetect",
-        "--disable-gpl", "--disable-nonfree", "--disable-version3",
-        "--disable-programs", "--disable-doc", "--disable-avdevice",
-        "--disable-avfilter", "--disable-debug", "--enable-pthreads",
-        "--disable-everything", "--enable-avcodec", "--enable-avformat",
-        "--enable-avutil", "--enable-swscale", "--enable-swresample", "--enable-network",
-        "--enable-decoder=h264,hevc,mjpeg", "--enable-parser=h264,hevc,mjpeg",
-        "--enable-demuxer=h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts",
-        "--enable-protocol=file,tcp,udp,rtp,http",
-        "--enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units",
-        "--prefix=" + prefix,
-    ]
-
-
-def target_configure_args(target, prefix, tools=None, disable_x86asm=False):
-    options = base_configure_args(prefix)
+def target_configure_args(target, profile, prefix, tools=None, disable_x86asm=False,
+                          android_pkg_config=None):
+    options = profiles.profile_configure_args(profile, prefix)
     if target == "linux-x64" and disable_x86asm:
         options.append("--disable-x86asm")
     if target == "android-arm64":
+        pkg_config_flag = "--pkg-config=" + (android_pkg_config or "false")
         options += ["--enable-cross-compile", "--target-os=android", "--arch=aarch64",
                     "--cc=" + str(tools["cc"]), "--cxx=" + str(tools["cxx"]),
                     "--ar=" + str(tools["ar"]), "--nm=" + str(tools["nm"]),
                     "--ranlib=" + str(tools["ranlib"]), "--strip=" + str(tools["strip"]),
-                    "--pkg-config=false"]
+                    pkg_config_flag]
     return options
-
-
-def unexpected_imports(target, names, sonames=()):
-    allowed = ANDROID_ALLOWED_IMPORTS if target == "android-arm64" else LINUX_ALLOWED_IMPORTS
-    return [name for name in names if name not in allowed and name not in sonames
-            and not (target != "android-arm64" and name.startswith("ld-linux-"))]
-
-
-def parse_needed(readelf_output):
-    names = []
-    for line in readelf_output.splitlines():
-        if "(NEEDED)" in line:
-            match = re.search(r"\[(.+)\]", line)
-            if match:
-                names.append(match.group(1))
-    return names
-
-
-def readelf_machine(readelf_output):
-    for line in readelf_output.splitlines():
-        if line.lstrip().startswith("Machine:"):
-            return line.split(":", 1)[1].strip()
-    raise ValueError("readelf -h 输出缺少 Machine 字段")
-
-
-def missing_config_tokens(config_text):
-    return [token for token in CONFIG_TOKENS if token not in config_text]
-
-
-def config_macro_string(config_text, macro):
-    match = re.search('#define %s "(.*)"' % macro, config_text)
-    if not match:
-        raise ValueError("config.h 缺少宏：" + macro)
-    return match.group(1)
-
-
-def version_from_macros(config_text, library):
-    prefix = "LIB" + library.upper() + "_VERSION_"
-    values = {}
-    for suffix in ("MAJOR", "MINOR", "MICRO"):
-        match = re.search(r"#define %s%s\s+(\d+)" % (prefix, suffix), config_text)
-        if not match:
-            raise ValueError("版本宏缺失：" + prefix + suffix)
-        values[suffix] = int(match.group(1))
-    return values["MAJOR"] << 16 | values["MINOR"] << 8 | values["MICRO"]
-
-
-def properties_value(text, key):
-    for line in text.splitlines():
-        name, separator, value = line.partition("=")
-        if separator and name.strip() == key:
-            return value.strip()
-    raise ValueError("属性缺失：" + key)
-
-
-def check_version(library, version_int):
-    if version_int >> 16 != LIBRARIES[library]:
-        raise ValueError(f"{library} 主版本不符：期望 {LIBRARIES[library]}，实际 {version_int >> 16}")
 
 
 def command_output(description, command):
@@ -198,7 +119,7 @@ def android_tools(ndk_root, api, tools_dir):
     for path in (clang, sysroot, properties):
         if not path.exists():
             raise ValueError("NDK 目录缺少 " + str(path))
-    revision = properties_value(properties.read_text(encoding="utf-8"), "Pkg.Revision")
+    revision = profiles.properties_value(properties.read_text(encoding="utf-8"), "Pkg.Revision")
     wrappers = write_android_wrappers(tools_dir, clang, clangxx, sysroot, api)
     tools = {"cc": wrappers["cc"], "cxx": wrappers["cxx"],
              "ar": prebuilt / "bin/llvm-ar", "nm": prebuilt / "bin/llvm-nm",
@@ -230,20 +151,20 @@ def clear_stale(path):
 def stage_runtime(target, install_lib, runtime_dir):
     runtime_dir.mkdir(exist_ok=True)
     real_names = []
-    for library in LIBRARIES:
+    for library in profiles.LIBRARIES:
         path = runtime_file_name(target, install_lib, library)
         shutil.copy2(path, runtime_dir / path.name)
         real_names.append(path.name)
         if target != "android-arm64":
-            major = LIBRARIES[library]
+            major = profiles.LIBRARIES[library]
             clear_stale(runtime_dir / f"lib{library}.so.{major}")
             os.symlink(path.name, runtime_dir / f"lib{library}.so.{major}")
             clear_stale(runtime_dir / f"lib{library}.so")
             os.symlink(f"lib{library}.so.{major}", runtime_dir / f"lib{library}.so")
     expected = sorted(real_names)
     if target != "android-arm64":
-        for library in LIBRARIES:
-            expected += [f"lib{library}.so.{LIBRARIES[library]}", f"lib{library}.so"]
+        for library in profiles.LIBRARIES:
+            expected += [f"lib{library}.so.{profiles.LIBRARIES[library]}", f"lib{library}.so"]
     actual = sorted(path.name for path in runtime_dir.iterdir())
     if actual != sorted(expected):
         raise ValueError("runtime 目录内容与预期不符：" + "、".join(actual))
@@ -254,7 +175,7 @@ def load_native_library(path, library):
     version = getattr(loaded, library + "_version")
     version.restype = ctypes.c_uint
     version_int = version()
-    check_version(library, version_int)
+    profiles.check_version(library, version_int)
     configuration = getattr(loaded, library + "_configuration")
     configuration.restype = ctypes.c_char_p
     license_fn = getattr(loaded, library + "_license")
@@ -262,10 +183,52 @@ def load_native_library(path, library):
     return version_int, license_fn().decode(), configuration().decode()
 
 
+def build_x264(args, root, tools):
+    archive = args.x264_archive.resolve(strict=True)
+    if digest(archive) != profiles.X264_SHA256:
+        raise ValueError("x264 源码归档 SHA-256 不匹配；禁止混配版本")
+    source_dir = extract_source(archive, root / "x264-source", args.resume,
+                                "x264-" + profiles.X264_COMMIT)
+    prefix = str(root / "x264-install")
+    build_dir = root / "x264-build"
+    build_dir.mkdir(exist_ok=True)
+    android = args.target == "android-arm64"
+    env = dict(os.environ, **(profiles.x264_cross_env(tools) if android else {}))
+    options = profiles.x264_configure_args(prefix, android=android)
+    steps = (("x264 configure", "x264-configure.log", [source_dir / "configure"] + options),
+             ("x264 编译", "x264-build.log", ["make", "-j", str(args.jobs)]),
+             ("x264 安装", "x264-install.log", ["make", "install"]))
+    for description, log_name, command in steps:
+        run_step(description, command, root / log_name, build_dir, env=env)
+    return prefix, source_dir
+
+
+def smoke_runtime(target, runtime_dir, profile):
+    if target == "android-arm64":
+        return
+    os.environ.pop("LD_LIBRARY_PATH", None)
+    handles = []
+    for library in profiles.LIBRARIES:
+        handle = ctypes.CDLL(str(runtime_file_name(target, runtime_dir, library)))
+        version = getattr(handle, library + "_version")
+        version.restype = ctypes.c_uint
+        profiles.check_version(library, version())
+        handles.append(handle)
+    if profile == "encode":
+        order = list(profiles.LIBRARIES)
+        for group, function_name, arguments in profiles.smoke_probes():
+            function = getattr(handles[order.index(group)], function_name)
+            function.restype = ctypes.c_void_p
+            encoded = tuple(item.encode() if isinstance(item, str) else item for item in arguments)
+            if not function(*encoded):
+                raise ValueError(f"encode 冒烟失败：{function_name}{arguments} 为空")
+
+
 def build(args):
     os.environ["LC_ALL"] = "C"
     if args.target is None or args.source_archive is None or args.output_root is None:
         raise ValueError("缺少 --target / --source-archive / --output-root 之一")
+    profiles.check_x264_arg(args.profile, args.x264_archive)
     if not 1 <= args.jobs <= 32:
         raise ValueError("jobs 范围 1～32")
     target = args.target
@@ -287,7 +250,7 @@ def build(args):
     revision = None
     compiler_command = ["gcc", "--version"]
     readelf_command = ["readelf"]
-    tools = None
+    tools = x264_prefix = x264_source_dir = extra_options = configure_env = None
     if target == "android-arm64":
         if args.ndk is None:
             raise ValueError("android-arm64 必须提供 --ndk")
@@ -301,8 +264,18 @@ def build(args):
     build_dir = root / "build"
     build_dir.mkdir(exist_ok=True)
     prefix = str(root / "install")
-    options = target_configure_args(target, prefix, tools=tools,
-                                    disable_x86asm=args.disable_x86asm)
+    android_pkg_config = None
+    if args.profile == "encode" and target == "android-arm64":
+        android_pkg_config = shutil.which("pkg-config")
+        if android_pkg_config is None:
+            raise ValueError("encode 档 android 交叉构建需要宿主 PATH 上有 pkg-config")
+    if args.profile == "encode":
+        x264_prefix, x264_source_dir = build_x264(args, root, tools)
+        extra_options = profiles.x264_link_options(x264_prefix)
+        configure_env = dict(os.environ, **profiles.x264_pkg_config_env(x264_prefix))
+    options = target_configure_args(target, args.profile, prefix, tools=tools,
+                                    disable_x86asm=args.disable_x86asm,
+                                    android_pkg_config=android_pkg_config) + list(extra_options or ())
     options_file = root / "configure.args.json"
     if args.resume and options_file.is_file() and json.loads(options_file.read_text(encoding="utf-8")) != options:
         raise ValueError("不允许复用不同 configure 参数的构建目录")
@@ -310,29 +283,32 @@ def build(args):
     options_file.write_text(json.dumps(options, indent=2) + "\n", encoding="utf-8")
     if not resume:
         run_step("configure", [source_dir / "configure"] + options,
-                 root / "configure.log", build_dir)
-    run_step("编译", ["make", "-j", str(args.jobs)], root / "build.log", build_dir)
-    run_step("安装", ["make", "install"], root / "install.log", build_dir)
+                 root / "configure.log", build_dir, env=configure_env)
+    run_step("编译", ["make", "-j", str(args.jobs)], root / "build.log", build_dir, env=configure_env)
+    run_step("安装", ["make", "install"], root / "install.log", build_dir, env=configure_env)
     config_text = (build_dir / "config.h").read_text(encoding="utf-8")
-    if missing_tokens := missing_config_tokens(config_text):
+    tokens = profiles.profile_config_tokens(args.profile)
+    if missing_tokens := profiles.missing_config_tokens(config_text, tokens):
         raise ValueError("构建策略未生效：" + "、".join(missing_tokens))
-    license_line = config_macro_string(config_text, "FFMPEG_LICENSE")
-    if license_line != EXPECTED_LICENSE:
-        raise ValueError(f"许可不符：期望 {EXPECTED_LICENSE}，实际 {license_line}")
-    configuration_string = config_macro_string(config_text, "FFMPEG_CONFIGURATION")
+    expected_license = profiles.expected_license(args.profile)
+    license_line = profiles.config_macro_string(config_text, "FFMPEG_LICENSE")
+    if license_line != expected_license:
+        raise ValueError(f"许可不符：期望 {expected_license}，实际 {license_line}")
+    configuration_string = profiles.config_macro_string(config_text, "FFMPEG_CONFIGURATION")
     install_lib = root / "install/lib"
     runtime_dir = root / "runtime"
     stage_runtime(target, install_lib, runtime_dir)
+    smoke_runtime(target, runtime_dir, args.profile)
     sonames = {f"lib{library}.so" if target == "android-arm64"
-               else f"lib{library}.so.{LIBRARIES[library]}" for library in LIBRARIES}
+               else f"lib{library}.so.{profiles.LIBRARIES[library]}" for library in profiles.LIBRARIES}
     binaries = []
-    for library in LIBRARIES:
+    for library in profiles.LIBRARIES:
         path = runtime_file_name(target, install_lib, library)
-        machine_value = readelf_machine(command_output("readelf -h", readelf_command + ["-h", path]))
-        if machine_value != EXPECTED_MACHINES[target]:
-            raise ValueError(f"{library} 目标架构不符：期望 {EXPECTED_MACHINES[target]}，实际 {machine_value}")
-        imports = parse_needed(command_output("readelf -d", readelf_command + ["-d", path]))
-        unexpected = unexpected_imports(target, imports, sonames)
+        machine_value = profiles.readelf_machine(command_output("readelf -h", readelf_command + ["-h", path]))
+        if machine_value != profiles.EXPECTED_MACHINES[target]:
+            raise ValueError(f"{library} 目标架构不符：期望 {profiles.EXPECTED_MACHINES[target]}，实际 {machine_value}")
+        imports = profiles.parse_needed(command_output("readelf -d", readelf_command + ["-d", path]))
+        unexpected = profiles.unexpected_imports(target, imports, sonames)
         if unexpected:
             raise ValueError("存在意外的编译器运行库动态依赖：" + "、".join(unexpected))
         binaries.append({"group": "ffmpeg", "file": path.name, "sha256": digest(path),
@@ -341,33 +317,36 @@ def build(args):
     if target == "android-arm64":
         include_root = root / "install/include"
         headers = "".join(path.read_text(encoding="utf-8")
-                          for library in LIBRARIES
+                          for library in profiles.LIBRARIES
                           for path in sorted((include_root / ("lib" + library)).glob("*.h")))
-        versions = {library: version_from_macros(headers, library) for library in LIBRARIES}
-        for library in LIBRARIES:
-            check_version(library, versions[library])
-        licenses = {library: license_line for library in LIBRARIES}
-        library_configurations = {library: configuration_string for library in LIBRARIES}
+        versions = {library: profiles.version_from_macros(headers, library)
+                    for library in profiles.LIBRARIES}
+        for library in profiles.LIBRARIES:
+            profiles.check_version(library, versions[library])
+        licenses = {library: license_line for library in profiles.LIBRARIES}
+        library_configurations = {library: configuration_string for library in profiles.LIBRARIES}
     else:
-        for library in LIBRARIES:
+        for library in profiles.LIBRARIES:
             versions[library], licenses[library], library_configurations[library] = load_native_library(
                 runtime_file_name(target, install_lib, library), library)
-    for name in ("COPYING.LGPLv2.1", "LICENSE.md"):
-        shutil.copy2(source_dir / name, root / name)
+    for source_path, copy_name in profiles.license_copies(args.profile, source_dir, x264_source_dir):
+        shutil.copy2(source_path, root / copy_name)
     shutil.copy2(build_dir / "config.h", root / "config.h")
     compiler_line = command_output("编译器版本查询", compiler_command).splitlines()[0]
     toolchain = {"ndk": revision, "clang": compiler_line} if revision else {"gcc": compiler_line}
-    record = {"schemaVersion": 1, "profile": "ffmpeg-sdk-decode-" + target, "target": target,
+    record = {"schemaVersion": 1, "profile": "ffmpeg-sdk-" + args.profile + "-" + target,
+              "target": target,
               "sourceCommit": reference.SOURCE_COMMIT, "sourceSha256": reference.SOURCE_SHA256,
               "sourceArchive": str(archive), "configure": options, "sourceModified": False,
-              "license": "LGPL-2.1-or-later", "externalMediaLibraries": [],
+              "license": profiles.license_id(args.profile), "externalMediaLibraries": [],
               "threadBackend": "pthreads", "compiler": compiler_line, "toolchain": toolchain,
               "versions": versions, "actualConfigurations": configuration_string,
               "binaries": binaries, "decoderHardwareConfigs": {},
               "libraryLicenses": licenses, "libraryConfigurations": library_configurations,
-              "scope": "H264/HEVC/MJPEG 传输与软解；无程序、无传输层加密、无硬件解码",
+              "scope": profiles.scope_text(args.profile),
               "buildHost": {"machine": machine, "system": platform.system(),
-                            "pythonVersion": platform.python_version()}}
+                            "pythonVersion": platform.python_version()},
+              **(profiles.encode_record_fields() if args.profile == "encode" else {})}
     if target == "linux-x64":
         record["x86Assembly"] = not args.disable_x86asm
     record_path = root / "build-record.json"
@@ -376,8 +355,9 @@ def build(args):
     print(json.dumps({"runtime": str(runtime_dir), "record": str(record_path)}), flush=True)
 
 
-def main():
+def make_parser():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--profile", choices=profiles.PROFILES, default="decode")
     parser.add_argument("--target", choices=TARGETS)
     parser.add_argument("--source-archive", type=Path)
     parser.add_argument("--output-root", type=Path)
@@ -385,8 +365,13 @@ def main():
     parser.add_argument("--api", type=int, default=30)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--disable-x86asm", action="store_true")
+    parser.add_argument("--x264-archive", type=Path)
     parser.add_argument("--resume", action="store_true", help="仅复用相同 configure 参数且源码未改的本次构建目录")
-    args = parser.parse_args()
+    return parser
+
+
+def main():
+    args = make_parser().parse_args()
     try:
         if not sys.platform.startswith("linux"):
             raise ValueError("本脚本只支持在 Linux 主机运行；Windows 请使用 build-ffmpeg-runtime.py")
