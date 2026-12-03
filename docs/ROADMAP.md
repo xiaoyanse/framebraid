@@ -4,6 +4,13 @@
 >
 > 本页保留技术方向、阶段决策及历史记录。新事项按[项目开发管理规范](../.github/project-workflow.md)登记。旧事项逐条核对并链接 Issue 后，以 Issue 和 Project 跟进，保留原编号及证据。未核对的条目继续从原位置查找。
 
+The active cross-platform delivery items below are linked to their tracking issues. / 跨平台交付已对账的条目如下。详细验收仍在 OpenSpec。
+
+| Existing item / 原条目 | Issue |
+| --- | --- |
+| 跨平台交付 §2，运行库获取脚本的传输加密部分 | [#12](https://github.com/xiaoyanse/framebraid/issues/12) |
+| 跨平台交付 §4，打包和相应交付文档 | [#11](https://github.com/xiaoyanse/framebraid/issues/11) |
+
 GPU ROI 生产接入及本机对拍已完成，见 [OpenSpec](../openspec/changes/sdk-gpu-roi-cascade/tasks.md)。后续验证覆盖冷启动显存峰值、多组独立会话及现场视频负载。
 
 - OpenVINO EP acceptance: blocked on Intel publishing a compatible provider/runtime wheel pair (symbol-level root cause: docs/verification/sdk-gpu-m1-openvino-blocker-20261028.md). DirectML enum extension is the evaluated fallback for Intel Arc GPUs.
