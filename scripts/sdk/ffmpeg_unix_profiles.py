@@ -111,10 +111,12 @@ def x264_cross_env(tools):
             "RANLIB": str(tools["ranlib"]), "STRIP": str(tools["strip"])}
 
 
-def x264_link_options(prefix):
+def x264_link_options(prefix, android=False):
+    # bionic 没有 libpthread（线程接口在 libc 里），安卓交叉时链接行不能带 -lpthread。
+    libs = "-lx264 -lm -ldl" if android else "-lx264 -lm -lpthread -ldl"
     return ("--extra-cflags=-I" + prefix + "/include",
             "--extra-ldflags=-L" + prefix + "/lib",
-            "--extra-libs=-lx264 -lm -lpthread -ldl")
+            "--extra-libs=" + libs)
 
 
 def x264_pkg_config_env(prefix):

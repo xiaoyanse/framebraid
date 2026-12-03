@@ -208,6 +208,8 @@ class X264SourceTests(unittest.TestCase):
                          ("--extra-cflags=-I/t/x264-install/include",
                           "--extra-ldflags=-L/t/x264-install/lib",
                           "--extra-libs=-lx264 -lm -lpthread -ldl"))
+        self.assertEqual(profiles.x264_link_options("/t/x264-install", android=True)[2],
+                         "--extra-libs=-lx264 -lm -ldl")
         pkgconfig = "/t/x264-install/lib/pkgconfig"
         self.assertEqual(profiles.x264_pkg_config_env("/t/x264-install"),
                          {"PKG_CONFIG_PATH": pkgconfig, "PKG_CONFIG_LIBDIR": pkgconfig})

@@ -271,7 +271,7 @@ def build(args):
             raise ValueError("encode 档 android 交叉构建需要宿主 PATH 上有 pkg-config")
     if args.profile == "encode":
         x264_prefix, x264_source_dir = build_x264(args, root, tools)
-        extra_options = profiles.x264_link_options(x264_prefix)
+        extra_options = profiles.x264_link_options(x264_prefix, android=target == "android-arm64")
         configure_env = dict(os.environ, **profiles.x264_pkg_config_env(x264_prefix))
     options = target_configure_args(target, args.profile, prefix, tools=tools,
                                     disable_x86asm=args.disable_x86asm,
