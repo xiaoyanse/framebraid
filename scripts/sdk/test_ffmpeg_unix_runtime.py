@@ -391,8 +391,12 @@ class TlsChainStagingTests(unittest.TestCase):
             self.assertEqual(chain.chain_symlink_names(staged),
                              ["libgmp.so.10", "libtasn1.so.6", "libnettle.so.8",
                               "libhogweed.so.6", "libgnutls.so.30"])
+            self.assertEqual(chain.stage_tls_chain(install_lib, runtime_dir, include_gmp=True), staged)
             for soname in chain.chain_symlink_names(staged):
-                self.assertTrue((runtime_dir / soname).is_symlink())
+                library = soname.split(".so.", 1)[0]
+                link = runtime_dir / soname
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(link.resolve(strict=True), runtime_dir / reals[library])
             listing = sorted(path.name for path in runtime_dir.iterdir())
             self.assertEqual(listing, sorted(list(reals.values()) + chain.chain_symlink_names(staged)))
 

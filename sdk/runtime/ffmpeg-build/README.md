@@ -60,3 +60,33 @@ x264 来源钉死为提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`（X264_BUI
 构建后断言分两组：`config.h` 组五项（`CONFIG_GPL`、`CONFIG_LIBX264`、`HAVE_PTHREADS` 为 1，`CONFIG_NONFREE`、`CONFIG_VERSION3` 为 0），`config_components.h` 组四项（`CONFIG_RTMP_PROTOCOL`、`CONFIG_MP4_MUXER`、`CONFIG_FLV_MUXER`、`CONFIG_LIBX264_ENCODER` 为 1）——组件开关宏在这一 FFmpeg 提交的构建里写在 `config_components.h`，不在 `config.h`，编码档下该文件缺失直接报错；两份配置头都随构建拷到输出根目录留档。装载冒烟只在 Linux 两个目标做：不设 `LD_LIBRARY_PATH`，按绝对路径装载后读版本，并核编码器与两个封装器可找到；安卓目标在 glibc 宿主上不做装载冒烟，由两组配置宏断言覆盖。安卓交叉的链接行不带 `-lpthread`（bionic 没有独立的 libpthread，线程接口在 libc 里）。
 
 输出为五个共享库与构建记录；随构建留档的许可文本：FFmpeg 的 `COPYING.GPLv2`、`COPYING.LGPLv2.1` 与 `LICENSE.md`，x264 的 `COPYING`（落盘名 `x264-COPYING`）。Windows 的编码档运行库仍是既有做法（MSYS2 预编译的 `libx264-165.dll`），未随本节改动。
+
+### Linux ARM64 加密档构建与验收
+
+在获准的 ARM64 Linux 构建环境上原生执行。准备 gcc、make、m4、pkg-config、readelf、Python 3，以及冻结的 FFmpeg 和 TLS 链源码归档。TLS 归档目录应含 GnuTLS、Nettle、libtasn1 和完整 GMP 的钉死归档。启动前确认只有一条编译链。以下命令把实际退出码、GMP 探测与构建输出分别落盘。
+
+```sh
+export LC_ALL=C
+export FFMPEG_ARCHIVE=/path/to/ffmpeg-303510f9d1.tar.gz
+export TLS_ARCHIVES=/path/to/tls-archives
+out="$PWD/.local/build/pr28-linux-arm64-tls"
+evidence="$PWD/.local/evidence/pr28-linux-arm64-tls"
+mkdir -p "$evidence"
+if [ "$(uname -m)" != aarch64 ]; then exit 1; fi
+PYTHONPATH=scripts/sdk python3 -B -c 'from ffmpeg_tls_chain import query_system_gmp; from ffmpeg_unix_profiles import gmp_route; version = query_system_gmp(); print("systemGmpVersion:", version); print("expectedGmpRoute:", gmp_route(version))' \
+  > "$evidence/gmp-route.log" 2>&1 || exit $?
+python3 -B scripts/sdk/build-ffmpeg-runtime-unix.py --profile tls \
+  --target linux-arm64 --source-archive "$FFMPEG_ARCHIVE" \
+  --tls-archives "$TLS_ARCHIVES" --output-root "$out" --jobs 6 \
+  > "$evidence/build.log" 2>&1
+build_rc=$?
+printf '%s\n' "$build_rc" > "$evidence/build.exit"
+if [ "$build_rc" -ne 0 ]; then exit "$build_rc"; fi
+```
+
+- 在 `build-record.json` 对照实际 `gmpRoute`、GMP 版本或归档哈希、编译器、目标、配置和逐库指纹。系统路线核目标系统包、实际 `libgmp.so.10` 路径和运行时版本。源码路线核暂存目录里的 GMP 6.3.0、匹配源码与许可。
+- 核查 `config.h` 中 GNUTLS、GPL、NONFREE、VERSION3，以及 `config_components.h` 中 TLS_PROTOCOL 与 HTTPS_PROTOCOL。用 `readelf -h -d` 检查每个 ELF 的 AArch64 架构、SONAME 和 NEEDED，核对每条暂存链接实际指向同目录正确文件。用 `LD_LIBRARY_PATH="$out/runtime" ldd "$out/runtime/libavformat.so.63"` 检查依赖实际归属、缺库和宿主意外回退。SDK 仍需经正式入口显式传运行库目录独立装载验证。
+- 用对应 SDK 的 Release 库查询版本、构建身份和 FFmpeg 许可串。准备每个实装库的来源、配置、对应源码与许可材料。Linux x86_64 容器证据仅供复核装载方式。
+- 等 #24 与 #26 前置满足后，用其入库夹具跑同一候选的 SDK RTSPS。记录可信且主机名匹配出帧、不信任签发者、主机名不匹配、适用的过期证书、超时、取消、关闭、夹具侧明文零回退，以及独立的明文 RTSP 成功对照。逐项记环境、退出码、耗时和脱敏日志。
+
+本机准备的是命令与验收清单。Linux ARM64 正式配方构建和上述 SDK 回环仍待执行。[TLS 链许可材料](../../third-party/README.md#transport-encryption-chain-tls-profile--传输层加密档的-tls-链)

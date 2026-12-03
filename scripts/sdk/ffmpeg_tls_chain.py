@@ -94,7 +94,10 @@ def stage_tls_chain(install_lib, runtime_dir, include_gmp):
         path = matches[0]
         shutil.copy2(path, runtime_dir / path.name)
         (runtime_dir / path.name).chmod(0o755)
-        os.symlink(f"{name}.so.{major}", runtime_dir / f"{name}.so.{major}")
+        soname_link = runtime_dir / f"{name}.so.{major}"
+        if soname_link.is_symlink():
+            soname_link.unlink()
+        soname_link.symlink_to(path.name)
         staged[name] = path.name
     return staged
 
