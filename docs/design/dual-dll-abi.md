@@ -388,6 +388,8 @@ typedef void (*am_frame_cb_fn)(amc_frame_sub_t* sub, amc_frame_t* frame, void* u
 - 像素格式首版集合（§9-O4 候选）：RGBA8/RGB8/BGR8/NV12；plane 有效长度经 `am_frame_view_t.plane_size_bytes[4]` 与 `strides[4]` 显式表达（P5：不假设行紧密，也不按 stride×height 猜测平面长度，遍历/拷贝以 plane_size_bytes 为准）；**色彩矩阵（BT.601/709/2020NCL）与色彩范围（LIMITED/FULL）经视图 `color_matrix`/`color_range` 字段每帧显式声明**（P5：NV12 必填有效值，RGB 格式忽略；YUV→RGB 换算按声明执行，不内定系数）。
 - **时间原点与映射质量（P5）**：全部 `*_at_ms` 时间戳原点=进程单调钟（Windows QueryPerformanceCounter / Unix CLOCK_MONOTONIC，即 STEADY/MONO 语义，不受系统改时影响）；跨 DLL/跨库传值不改原点，未知=INT64_MIN。`captured_at_ms` 为设备时钟映射到本地单调钟的结果，映射质量经 `clock_quality`（am_clock_quality_e：UNKNOWN / LOCAL_RECEIPT 仅本地接收 / DEVICE_SYNCED 设备同步 / EXTRAPOLATED 外推）声明，不把外推冒充同步。
 
+- **凭据等待态上的解码帧订阅（2026-12-03 追记；行为自首个公开快照起如此，本次只补文字，不改接口与行为）**：源以 `desc.creds == NULL` 打开、停在 `AM_SRC_WAITING_CREDENTIALS` 时（§2.4 分步流程），`amc_subscribe_frames` 照常受理并返回成功——解码帧订阅不是需认证接口，入口不校验凭据。凭据到位前订阅不出帧、源不发起任何网络连接：`amc_frame_pull` 以 tryAgain 或超时返回，`amc_get_last_error` 不记错误；等待状态经 `amc_source_get_status` 可观察。调用方随后 `amc_credentials_set` 后，同一订阅自动开始出帧，无需退订重订（2026-12-03 实测：注入后 5 秒内出帧 122 帧，源状态转为 LIVE）。编码流订阅（§2.5）是需认证接口，同一状态下返回 `camera.credentialRequired`，两者是有意不同。
+
 ### 2.6a GPU 帧订阅与显存帧池（M2a，随 v0.3.0 发布）
 
 像素订阅新增 `frame_kind`（尾部追加，struct_size 协商；默认 0=像素与既有行为完全一致）。
