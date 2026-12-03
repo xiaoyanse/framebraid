@@ -467,6 +467,7 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 | SDK 还未加载 | Python `SdkLoadError.__cause__ / system_code`；C# `SdkLoadException.InnerException`；C/C++ 系统装载错误 | 先查 DLL 路径、文件、x64 位数及传递依赖；Windows 126 不能单凭代码确定缺哪一库 |
 | 初始化失败 | `am?_get_init_error`；Python/C# 已封装详情 | 缺 ORT、格式或版本不兼容、显式运行库目录不正确分别处理 |
 | 对象操作失败 | `am?_get_last_error`；语言异常的 SDK 码、详情和来源 | 不仅显示数字状态；相机异步连接还需查询源状态/事件 |
+| 相机源故障分型 | `amc_source_get_status` 的 `fault_class`（`am_fault_class_e`）+ `amc_get_last_error` 文案 | `AM_FAULT_TLS`（传输安全失败：证书签发者不受信/主机名不匹配/证书过期/TLS 握手失败）与 `AM_FAULT_NETWORK` 分开上报，重连期间即可读；先查证书与信任库配置再查网络。抓拍（同步请求）经错误快照的 `fault_class` 看同类信息 |
 | 单个异步请求失败 | `amv_request_query` 的错误快照 | 先复制详情再 release 快照，避免请求错误互相覆盖 |
 
 Python SDK 异常有 `code/message/source/retryable/fault_class`；C# 有 `Status/Detail/SourceKey`。初始化严格失败后，纠正环境并在无登记上下文的屏障下显式调用 `amv_backend_retry`，不要无限重复初始化或静默换后端。共享帧专用模式不受“必须安装 ORT”要求约束。
