@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- 新增传输安全故障类别 `AM_FAULT_TLS`（值 6，枚举末尾兼容追加，C ABI 版本不变）。HTTPS MJPEG 流与 ISAPI HTTPS 同步抓拍的 rustls 分型及错误详情已实现（`152ca74`）。RTSPS 日志分类设施（`928c9f5`）已接入打开路径并写入重连错误快照（PR #24 本地候选 `ffbf1f54d63b2af3c9ce70686e3bb7858e01f64d`）。随包 Schannel 回环中的不受信夹具与同时使用不受信证书的错名夹具均报签发者不受信，可信链下的独立错名和 RTSPS 过期证书待验。RTSPS 打开期间临时接管 FFmpeg 全局日志，窗口结束恢复默认回调。证书拒绝在探测结果中为不可达，异步抓拍请求快照仍无 TLS 类别（Issue #17）。详见 [ABI 合同](docs/design/dual-dll-abi.md)与[验证状态](docs/RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)（Refs #14）。
+- 新增传输安全故障类别 `AM_FAULT_TLS`（值 6，枚举末尾兼容追加，C ABI 版本不变）。HTTPS MJPEG 流与 ISAPI HTTPS 同步抓拍的 rustls 分型及错误详情已实现（`152ca74`）。RTSPS 日志分类设施（`928c9f5`）已接入打开路径并写入重连错误快照。PR #24 本地候选 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b` 的 Windows x64 独立复验（`review-5fd17244-r2`）记录了排队探测与关闭、排队后打开的预算偏差，以及同一源句柄从 TLS 失败转为拒连时的快照覆盖。随包 Schannel 回环中的不受信夹具与同时使用不受信证书的错名夹具均报签发者不受信。RTSPS 打开期间临时接管 FFmpeg 全局日志，窗口结束恢复默认回调。证书拒绝在探测结果中为不可达，异步抓拍请求快照仍无 TLS 类别（Issue #17）。预算待复测及其他待验项见[验证状态](docs/RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)，接口语义见 [ABI 合同](docs/design/dual-dll-abi.md)（Refs #14）。
 - 冻结基线 r17 → r18——r17 为 v0.8.7 发布基线，原字节归档至 `sdk/abi/history/freeze-v1.9-r17.json`；r18 含 `AM_FAULT_TLS=6` 兼容新增（PR #15），C ABI 签名与布局不变（Refs #14）。
 
 ## [0.8.7] - 2026-12-03

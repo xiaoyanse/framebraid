@@ -8,18 +8,25 @@
 | 入口与平台 | 已有证据 | 待验范围 |
 | --- | --- | --- |
 | HTTPS MJPEG 流、ISAPI HTTPS 同步抓拍（rustls） | Windows x64 在 PR #21 的实现构建上通过自签证书拒绝、连接被拒和超时回环对照（22 条断言）。五类原因映射有单测。实现 `f25f4ac`，合入 `152ca74` | 错名、有效期等其余原因的 SDK 回环实测及其他平台验证 |
-| RTSPS，Windows x64（Schannel） | PR #24 旧候选的 `shared-frames` Release DLL 与随包 FFmpeg 合成视频回环读数及合同偏差见下文 | PR #24 新 SHA 的排队打开预算、取消/关闭及重连错误快照，可信证书与正确主机名的出帧正例、可信链下的独立错名、过期证书和现场验收 |
+| RTSPS，Windows x64（Schannel） | PR #24 新候选的 `shared-frames` Release DLL 独立回环覆盖排队探测、排队关闭和同一源句柄错误快照覆盖。两代候选的读数及预算偏差见下文 | 排队打开预算偏差复测，真实 RTSPS 恢复 `LIVE`、受信证书与正确主机名的出帧及后续 TCP I/O、可信链下的独立错名、过期证书和现场验收 |
 | RTSPS，Linux x86_64 容器（GnuTLS） | 早期 SDK 回环证据覆盖可信源出帧、两种证书拒绝及不回退明文（`f16825d`）。运行库探针可区分不受信和主机名不匹配，分类设施 `928c9f5` | 含 RTSPS 接线的 SDK 分型、重连错误快照及过期证书待 PR #26 回环实测 |
 | RTSPS，Linux ARM64、Android arm64 | 本批无设备证据 | 加密读取及故障诊断待真机验证 |
 
-**PR #24 本地 Windows x64 回环**对应旧候选 `ffbf1f54d63b2af3c9ce70686e3bb7858e01f64d`。受验 `am_camera.dll` 的 SHA-256 为 `10b7916f82a59b2ce8e604e6f423c7bfa79b27ca848033fd40ea69e6dcbc93b5`，构建输入的差异指纹已与该提交核对。测试沿用宿主证书信任存储与 hosts 配置。以下读数仅适用于该旧候选，PR #24 新 SHA 须独立实测。
+**PR #24 旧候选本地 Windows x64 回环**对应 `ffbf1f54d63b2af3c9ce70686e3bb7858e01f64d`。受验 `am_camera.dll` 的 SHA-256 为 `10b7916f82a59b2ce8e604e6f423c7bfa79b27ca848033fd40ea69e6dcbc93b5`，构建输入的差异指纹已与该提交核对。测试沿用宿主证书信任存储与 hosts 配置。以下读数仅适用于该旧候选。
 
 - 签发者不受信与主机名不匹配两个夹具均在第二次连接失败进入 `RECONNECT_WAIT` 时报告 `fault_class=6`。`amc_get_last_error` 的错误码为 `506`，故障类为 `6`，文案均为 `tls: certificate issuer not trusted`。错名夹具的根证书也未安装，Schannel 在两种情况下均报告签发者不受信，可信链下的独立错名仍待验。
 - RTSPS 连接被拒时报网络类 `1`。明文 RTSP 对照拉取 3 帧并进入 `LIVE`，故障类 `0`。单源已开始 TLS 握手并卡住时，关闭订阅与源耗时 `113.352 ms`，该读数只覆盖此场景。已在 SDK 实际加载的 `avutil-61.dll` 实例上确认 Windows 默认日志回调恢复输出。
-- **打开预算偏差**：排队探测请求预算为 `200 ms`，实耗约 `5097 ms`，超出该请求自身预算。排队等待及排队期间的取消、关闭是否满足请求自身预算，待 PR #24 新 SHA 实测判定。
-- **错误快照偏差**：同一源句柄先报 TLS 错误 `506`、类 `6`，随后连接被拒、当前故障转为网络类 `1` 时，`amc_get_last_error` 仍携带前次 TLS 诊断。待 PR #24 新 SHA 验证同一句柄上的网络失败覆盖 TLS 快照，以及恢复 `LIVE` 后保留最近一次失败直到新错误写入。
+- **打开预算偏差**：排队探测请求预算为 `200 ms`，实耗约 `5097 ms`，超出该请求自身预算。
+- **错误快照偏差**：同一源句柄先报 TLS 错误 `506`、类 `6`，随后连接被拒、当前故障转为网络类 `1` 时，`amc_get_last_error` 仍携带前次 TLS 诊断。
 
-当前接线候选的 Linux 回环及 RTSPS 过期证书读数待 PR #26 验证。候选提交的远端三项 CI（Windows Rust、Ubuntu Rust、ABI generator drift）均待验。适用合同见 [ABI §2.4](design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)。
+**PR #24 新候选本地 Windows x64 独立复验**对应 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b`。独立评审回报 `review-5fd17244-r2` 以命令清单及同名日志记录结果。受验 `shared-frames` Release `am_camera.dll` 自报该完整 SHA 和 `clean`，SHA-256 为 `0a13a9d51bbee953ffdb32cc51b65e094f033b6fc631111903c4479deda14f01`。以下结果仅适用于该本地候选。
+
+- 排队探测预算 `200 ms`，实测 `201 ms`，返回 `AM_PROBE_TIMEOUT`。排队源关闭预算 `600 ms`，实测 `4.667 ms`，持有方仍在握手，排队源未进入原生连接。已进入 TLS 握手并卡住的源，关闭订阅与源实测 `114.749 ms`。
+- 排队至少 `650 ms` 后获准打开，第二端收到 TLS ClientHello。请求总预算 `1200 ms`，实测 `1208.204 ms` 并返回超时，超出预算 `8.204 ms`。该读数显示排队计入同一次请求，预算偏差待复测。
+- 真实回环中，同一源句柄先报 TLS `506`、类 `6`，随后连接被拒，当前故障和错误快照均更新为网络类 `1`，快照错误码为 `505`、文案为 `camera.timeout`。恢复 `LIVE` 后当前故障归零、最近失败快照仍保留，覆盖证据来自同一源句柄的组件测试。真实 RTSPS 回环覆盖到拒连，恢复 `LIVE` 待验。
+- 不受信夹具和同时使用不受信证书的错名夹具均报 `506`、类 `6` 及签发者不受信文案。明文 RTSP 对照拉取 3 帧并进入 `LIVE`，实际加载的 `avutil-61.dll` 恢复默认回调输出。
+
+当前接线候选的 Linux 回环及 RTSPS 过期证书读数待 PR #26 验证。新候选提交的远端三项 CI（Windows Rust、Ubuntu Rust、ABI generator drift）均待验。适用合同见 [ABI §2.4](design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)。
 
 ## 二进制附件状态登记（2026-12-01 GitHub 实测）
 
