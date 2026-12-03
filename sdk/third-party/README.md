@@ -100,10 +100,13 @@ The package sets resolved for all four targets are covered by [rust/inventory.js
 
 Four items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and the transport-encryption runtime profile is not yet built — the decision to add it was taken on 2026-12-03 and its TLS backend, dependency closure and redistribution obligations are being verified before adoption (tracked in the cross-platform change and its encryption issue).
 
+Known risk, accepted 2026-12-03 (decision maker): the ONNX Runtime source repository was unreachable that day (web, API, raw and clone endpoints all returned 404, anonymous and authenticated alike, while control repositories and the official site responded) and its cause is not externally determinable. The binaries in use come from PyPI and Maven Central, which remain reachable, and their published or recomputed checksums are registered above; they continue to be used. What is affected is only the path of verifying bytes against an upstream tag — re-check reachability before any version upgrade, and keep recording wheel-member hashes as the provenance for license texts.
+
 - Windows 编码档的 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）。
 - Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）。
 - Unix 运行库还没有机器可读的材料档案（形式由打包任务定，本节只是文档登记）。
 - 传输层加密档运行库尚未建成：2026-12-03 已决定给新平台补上，TLS 后端、依赖闭包与分发义务正在核实、核实后才采用（见跨平台变更与加密事项）。
+- 已知风险（2026-12-03 决策人接受）：ONNX Runtime 上游源码仓库当日不可达（网页、API、raw、克隆通道匿名与登录态全部 404，对照仓与官网正常），原因从外部无法判定。在用的二进制取自 PyPI 与 Maven Central，两处可达、公布或重算的校验值已登记在上文，继续使用；受影响的只是「按上游标签核对字节」这条路径——升级版本前先复核可达性，许可文本继续以 wheel 成员哈希作为来源依据。
 
 ## Distribution gates / 分发检查
 
