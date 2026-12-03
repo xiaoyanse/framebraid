@@ -1,12 +1,24 @@
-"""核对 unix 构建脚本的纯函数与两档配方：参数表、白名单、解析与版本换算，不触发真实构建。"""
+"""核对 unix 构建脚本的纯函数与三档配方：参数表、白名单、解析与版本换算，不触发真实构建。"""
 import importlib.util
+import os
 from pathlib import Path
+import tempfile
 import unittest
 
 _PROFILES = importlib.util.spec_from_file_location(
     "ffmpeg_unix_profiles", Path(__file__).with_name("ffmpeg_unix_profiles.py"))
 profiles = importlib.util.module_from_spec(_PROFILES)
 _PROFILES.loader.exec_module(profiles)
+
+_STEPS = importlib.util.spec_from_file_location(
+    "ffmpeg_unix_build_steps", Path(__file__).with_name("ffmpeg_unix_build_steps.py"))
+steps = importlib.util.module_from_spec(_STEPS)
+_STEPS.loader.exec_module(steps)
+
+_CHAIN = importlib.util.spec_from_file_location(
+    "ffmpeg_tls_chain", Path(__file__).with_name("ffmpeg_tls_chain.py"))
+chain = importlib.util.module_from_spec(_CHAIN)
+_CHAIN.loader.exec_module(chain)
 
 _UNIX = importlib.util.spec_from_file_location(
     "ffmpeg_runtime_unix", Path(__file__).with_name("build-ffmpeg-runtime-unix.py"))
@@ -88,6 +100,15 @@ DECODE_PROTOCOL_ARG = "--enable-protocol=file,tcp,udp,rtp,http"
 ENCODE_PROTOCOL_ARG = "--enable-protocol=file,tcp,udp,rtp,http,rtmp"
 ENCODE_ADDED = ["--enable-gpl", ENCODE_PROTOCOL_ARG, "--enable-libx264",
                 "--enable-encoder=libx264", "--enable-muxer=mp4,flv"]
+TLS_PROTOCOL_ARG = "--enable-protocol=file,tcp,udp,rtp,http,https,tls"
+TLS_ADDED = [TLS_PROTOCOL_ARG, "--enable-gnutls"]
+
+GNUTLS_SHA256 = "7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a"
+NETTLE_SHA256 = "fe9ff51cb1f2abb5e65a6b8c10a92da0ab5ab6eaf26e7fc2b675c45f1fb519b5"
+LIBTASN1_SHA256 = "1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87"
+GMP_SHA256 = "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898"
+LGPL_V2_TEXT_SHA256 = "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95"
+LGPL_V3_TEXT_SHA256 = "a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c"
 
 
 class ConfigureOptionTests(unittest.TestCase):
@@ -134,14 +155,31 @@ class ConfigureOptionTests(unittest.TestCase):
             profiles.check_x264_arg("decode", Path("x/x264.tar.gz"))
 
     def test_parser_choices_and_defaults(self):
-        self.assertEqual(profiles.PROFILES, ("decode", "encode"))
+        self.assertEqual(profiles.PROFILES, ("decode", "encode", "tls"))
         args = unix.make_parser().parse_args([])
         self.assertEqual(args.profile, "decode")
         self.assertIsNone(args.x264_archive)
+        self.assertIsNone(args.tls_archives)
         with self.assertRaises(SystemExit):
             unix.make_parser().parse_args(["--profile", "encode-only"])
         with self.assertRaises(SystemExit):
             unix.make_parser().parse_args(["--profile", "DECODE"])
+
+    def test_tls_options_equal_decode_plus_two(self):
+        decode_args = profiles.profile_configure_args("decode", "/p/install")
+        tls_args = profiles.profile_configure_args("tls", "/p/install")
+        self.assertEqual([arg for arg in tls_args if arg not in decode_args], TLS_ADDED)
+        self.assertEqual([arg for arg in decode_args if arg not in tls_args], [DECODE_PROTOCOL_ARG])
+        self.assertEqual([arg for arg in tls_args if "protocol" in arg], [TLS_PROTOCOL_ARG])
+        self.assertEqual(tls_args[tls_args.index(TLS_PROTOCOL_ARG) + 1], "--enable-gnutls")
+
+    def test_tls_options_stay_ungpl_and_disable_x86asm_free(self):
+        tls_args = profiles.profile_configure_args("tls", "/p/install")
+        for token in ("--disable-gpl", "--disable-nonfree", "--disable-version3"):
+            self.assertIn(token, tls_args)
+        self.assertNotIn("--enable-gpl", tls_args)
+        self.assertNotIn("--disable-x86asm", tls_args)
+        self.assertNotIn("--enable-libx264", tls_args)
 
     def test_linux_targets_need_no_extra_flags(self):
         for target in ("linux-x64", "linux-arm64"):
@@ -215,14 +253,214 @@ class X264SourceTests(unittest.TestCase):
                          {"PKG_CONFIG_PATH": pkgconfig, "PKG_CONFIG_LIBDIR": pkgconfig})
 
 
+class TlsChainConstantTests(unittest.TestCase):
+    def test_source_pins_match_measured_archives(self):
+        self.assertEqual(profiles.TLS_ARCHIVE_NAMES,
+                         {"gnutls": "gnutls-3.8.14.tar.xz", "nettle": "nettle_3.10.2.orig.tar.gz",
+                          "libtasn1": "libtasn1-4.21.0.tar.gz", "gmp": "gmp-6.3.0.tar.xz"})
+        self.assertEqual(profiles.TLS_ARCHIVE_SHA256,
+                         {"gnutls": GNUTLS_SHA256, "nettle": NETTLE_SHA256,
+                          "libtasn1": LIBTASN1_SHA256, "gmp": GMP_SHA256})
+        self.assertEqual(profiles.GNUTLS_VERSION, "3.8.14")
+        self.assertEqual(profiles.NETTLE_VERSION, "3.10.2")
+        self.assertEqual(profiles.LIBTASN1_VERSION, "4.21.0")
+        self.assertEqual(profiles.GMP_VERSION, "6.3.0")
+        self.assertEqual(profiles.TLS_SOURCE_TOP_DIRS["nettle"], "nettle-3.10.2")
+        self.assertEqual(profiles.TLS_SOURCE_TOP_DIRS["gnutls"], "gnutls-3.8.14")
+
+    def test_chain_library_majors_match_sonames(self):
+        self.assertEqual(list(profiles.TLS_CHAIN_LIBRARIES),
+                         ["libtasn1", "libnettle", "libhogweed", "libgnutls"])
+        self.assertEqual(list(profiles.TLS_CHAIN_LIBRARIES.values()), [6, 8, 6, 30])
+        self.assertEqual(profiles.GMP_SONAME_MAJOR, 10)
+        self.assertEqual(profiles.TLS_LICENSE_SOURCE_OF,
+                         {"libtasn1": "libtasn1", "libnettle": "nettle",
+                          "libhogweed": "nettle", "libgnutls": "gnutls", "libgmp": "gmp"})
+
+    def test_license_texts_pinned_per_component(self):
+        self.assertEqual(profiles.TLS_LICENSE_TEXTS["gnutls"],
+                         ("COPYING.LESSERv2", "gnutls-COPYING.LESSERv2", LGPL_V2_TEXT_SHA256))
+        self.assertEqual(profiles.TLS_LICENSE_TEXTS["nettle"],
+                         ("COPYING.LESSERv3", "nettle-COPYING.LESSERv3", LGPL_V3_TEXT_SHA256))
+        self.assertEqual(profiles.TLS_LICENSE_TEXTS["libtasn1"],
+                         ("COPYING.LESSERv2", "libtasn1-COPYING.LESSERv2", LGPL_V2_TEXT_SHA256))
+        self.assertEqual(profiles.GMP_LICENSE_TEXT,
+                         ("COPYING.LESSERv3", "gmp-COPYING.LESSERv3", LGPL_V3_TEXT_SHA256))
+        self.assertEqual(profiles.tls_license_text_target("gmp"), profiles.GMP_LICENSE_TEXT)
+
+    def test_configure_args_pin_libdir_and_trust_store(self):
+        for component in ("libtasn1", "nettle", "gnutls"):
+            options = profiles.tls_chain_configure_args(component, "/t/tls-install")
+            self.assertEqual(options[:2], ["--prefix=/t/tls-install", "--libdir=/t/tls-install/lib"])
+        gnutls = profiles.tls_chain_configure_args("gnutls", "/t/tls-install")
+        for token in ("--with-included-unistring", "--without-p11-kit", "--without-idn",
+                      "--disable-guile", "--disable-doc", "--disable-tools", "--disable-cxx",
+                      "--disable-libdane",
+                      "--with-default-trust-store-file=/etc/ssl/certs/ca-certificates.crt"):
+            self.assertIn(token, gnutls)
+        self.assertNotIn("--enable-mini-gmp", gnutls)
+        nettle = profiles.tls_chain_configure_args("nettle", "/t/tls-install")
+        for token in ("--disable-documentation", "--disable-example"):
+            self.assertIn(token, nettle)
+        tasn1 = profiles.tls_chain_configure_args("libtasn1", "/t/tls-install")
+        self.assertIn("--disable-doc", tasn1)
+        self.assertEqual(len(tasn1), 3)
+
+    def test_record_fields_shape(self):
+        source = profiles.tls_record_fields("source")
+        self.assertEqual(source["gmpRoute"], "source")
+        names = [entry["name"] for entry in source["tlsChain"]]
+        self.assertEqual(names, ["libtasn1", "nettle", "hogweed", "gnutls", "gmp"])
+        gmp = source["tlsChain"][-1]
+        self.assertEqual(gmp["sha256"], GMP_SHA256)
+        self.assertEqual(gmp["licenseFile"], "gmp-COPYING.LESSERv3")
+        system = profiles.tls_record_fields("system", "6.2.1")
+        self.assertEqual(system["gmpRoute"], "system")
+        gmp = system["tlsChain"][-1]
+        self.assertEqual(gmp["version"], "6.2.1")
+        self.assertIsNone(gmp["sha256"])
+        self.assertIn("不随运行库分发", gmp["license"])
+        for entry in source["tlsChain"][:4]:
+            self.assertIn(entry["sha256"], (GNUTLS_SHA256, NETTLE_SHA256, LIBTASN1_SHA256))
+            self.assertTrue(entry["licenseFile"])
+
+
+class TlsGuardTests(unittest.TestCase):
+    def test_tls_archive_argument_rules(self):
+        profiles.check_tls_archive_arg("tls", Path("t/archives"))
+        profiles.check_tls_archive_arg("decode", None)
+        profiles.check_tls_archive_arg("encode", None)
+        with self.assertRaisesRegex(ValueError, "tls 档必须提供"):
+            profiles.check_tls_archive_arg("tls", None)
+        with self.assertRaisesRegex(ValueError, "decode 档不接受"):
+            profiles.check_tls_archive_arg("decode", Path("t/archives"))
+
+    def test_tls_rejects_x264_archive(self):
+        profiles.check_x264_arg("tls", None)
+        with self.assertRaisesRegex(ValueError, "tls 档不接受"):
+            profiles.check_x264_arg("tls", Path("x/x264.tar.gz"))
+
+    def test_tls_refuses_android_arm64(self):
+        profiles.check_tls_target("tls", "linux-x64")
+        profiles.check_tls_target("tls", "linux-arm64")
+        profiles.check_tls_target("decode", "android-arm64")
+        with self.assertRaisesRegex(ValueError, "未经验证"):
+            profiles.check_tls_target("tls", "android-arm64")
+
+    def test_tls_forbids_disabling_x86_assembly(self):
+        profiles.check_tls_x86asm("tls", False)
+        profiles.check_tls_x86asm("decode", True)
+        with self.assertRaisesRegex(ValueError, "禁止 --disable-x86asm"):
+            profiles.check_tls_x86asm("tls", True)
+
+    def test_gmp_route_decision_boundary(self):
+        self.assertEqual(profiles.gmp_route("6.2.1"), "system")
+        self.assertEqual(profiles.gmp_route("6.2"), "system")
+        self.assertEqual(profiles.gmp_route("6.3.0"), "system")
+        self.assertEqual(profiles.gmp_route("6.1.2"), "source")
+        self.assertEqual(profiles.gmp_route("5.9"), "source")
+        self.assertEqual(profiles.gmp_route(None), "source")
+        with self.assertRaisesRegex(ValueError, "无法解析"):
+            profiles.parse_gmp_version("six.two")
+        with self.assertRaisesRegex(ValueError, "无法解析"):
+            profiles.parse_gmp_version("")
+
+
+class TlsChainStagingTests(unittest.TestCase):
+    @staticmethod
+    def write_chain_install(root):
+        install_lib = root / "lib"
+        install_lib.mkdir()
+        reals = {"libgnutls": "libgnutls.so.30.43.0", "libnettle": "libnettle.so.8.11",
+                 "libhogweed": "libhogweed.so.6.11", "libtasn1": "libtasn1.so.6.6.5",
+                 "libgmp": "libgmp.so.10.5.0"}
+        for name, real in reals.items():
+            (install_lib / real).write_bytes(b"\x7fELF" + name.encode())
+        return install_lib, reals
+
+    def test_stage_copies_real_files_and_creates_soname_links(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            install_lib, reals = self.write_chain_install(root)
+            runtime_dir = root / "runtime"
+            staged = chain.stage_tls_chain(install_lib, runtime_dir, include_gmp=True)
+            self.assertEqual(staged, {name: real for name, real in reals.items()})
+            for name, real in staged.items():
+                self.assertFalse((runtime_dir / real).is_symlink())
+                self.assertTrue((runtime_dir / real).is_file())
+            self.assertEqual(chain.chain_symlink_names(staged),
+                             ["libgmp.so.10", "libtasn1.so.6", "libnettle.so.8",
+                              "libhogweed.so.6", "libgnutls.so.30"])
+            for soname in chain.chain_symlink_names(staged):
+                self.assertTrue((runtime_dir / soname).is_symlink())
+            listing = sorted(path.name for path in runtime_dir.iterdir())
+            self.assertEqual(listing, sorted(list(reals.values()) + chain.chain_symlink_names(staged)))
+
+    def test_stage_without_gmp_omits_gmp_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            install_lib, reals = self.write_chain_install(root)
+            runtime_dir = root / "runtime"
+            staged = chain.stage_tls_chain(install_lib, runtime_dir, include_gmp=False)
+            self.assertNotIn("libgmp", staged)
+            listing = sorted(path.name for path in runtime_dir.iterdir())
+            self.assertEqual(sorted(list(staged.values()) + chain.chain_symlink_names(staged)), listing)
+
+    def test_stage_fails_on_missing_chain_library(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            install_lib, reals = self.write_chain_install(root)
+            (install_lib / reals["libgnutls"]).unlink()
+            with self.assertRaisesRegex(ValueError, "数量不符"):
+                chain.stage_tls_chain(install_lib, root / "runtime", include_gmp=False)
+
+    def test_stage_order_puts_gmp_first(self):
+        staged = {"libgnutls": "libgnutls.so.30.43.0", "libnettle": "libnettle.so.8.11",
+                  "libhogweed": "libhogweed.so.6.11", "libtasn1": "libtasn1.so.6.6.5",
+                  "libgmp": "libgmp.so.10.5.0"}
+        self.assertEqual(chain.chain_stage_order(staged),
+                         ["libgmp", "libtasn1", "libnettle", "libhogweed", "libgnutls"])
+        del staged["libgmp"]
+        self.assertEqual(chain.chain_stage_order(staged),
+                         ["libtasn1", "libnettle", "libhogweed", "libgnutls"])
+
+    def test_chain_closure_allows_staged_and_system_gmp_only(self):
+        staged = {"libgnutls": "libgnutls.so.30.43.0", "libnettle": "libnettle.so.8.11",
+                  "libhogweed": "libhogweed.so.6.11", "libtasn1": "libtasn1.so.6.6.5"}
+        self.assertEqual(chain.chain_import_problems(
+            "linux-x64", ["libc.so.6", "ld-linux-x86-64.so.2", "libgmp.so.10",
+                          "libtasn1.so.6", "libhogweed.so.6", "libnettle.so.8"], staged), [])
+        self.assertEqual(chain.chain_import_problems(
+            "linux-x64", ["libc.so.6", "libgmp.so.10"], {"libgmp": "libgmp.so.10.5.0"}), [])
+        problems = chain.chain_import_problems(
+            "linux-x64", ["libc.so.6", "libgmp.so.10", "libunistring.so.5",
+                          "libstdc++.so.6"], staged)
+        self.assertEqual(problems, ["libunistring.so.5", "libstdc++.so.6"])
+        self.assertEqual(chain.chain_import_problems(
+            "linux-arm64", ["libc.so.6", "ld-linux-aarch64.so.1", "libtasn1.so.6"],
+            {"libtasn1": "libtasn1.so.6.6.5"}), [])
+
+    def test_copy_license_texts_rejects_unpinned_bytes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            source = root / "gnutls"
+            source.mkdir()
+            (source / "COPYING.LESSERv2").write_text("not the pinned text", encoding="utf-8")
+            staged = {"libgnutls": "libgnutls.so.30.43.0"}
+            with self.assertRaisesRegex(ValueError, "钉源不符"):
+                chain.copy_license_texts({"gnutls": source}, staged, root / "out")
+
+
 class AssertionProfileTests(unittest.TestCase):
     def test_license_strings_per_profile(self):
         self.assertEqual(profiles.expected_license("decode"), "LGPL version 2.1 or later")
         self.assertEqual(profiles.expected_license("encode"), "GPL version 2 or later")
+        self.assertEqual(profiles.expected_license("tls"), "LGPL version 2.1 or later")
 
     def test_license_ids_per_profile(self):
         self.assertEqual(profiles.license_id("decode"), "LGPL-2.1-or-later")
         self.assertEqual(profiles.license_id("encode"), "GPL-2.0-or-later")
+        self.assertEqual(profiles.license_id("tls"), "LGPL-2.1-or-later")
 
     def test_scope_text_per_profile(self):
         self.assertEqual(profiles.scope_text("decode"),
@@ -230,15 +468,41 @@ class AssertionProfileTests(unittest.TestCase):
         self.assertEqual(profiles.scope_text("encode"),
                          "H264/HEVC/MJPEG 传输与软解；libx264 编码、MP4/FLV 封装与 RTMP 推流；"
                          "无程序、无传输层加密、无硬件编解码")
+        self.assertEqual(profiles.scope_text("tls"),
+                         "H264/HEVC/MJPEG 传输与软解；GnuTLS 传输层加密（TLS/HTTPS 协议）；"
+                         "无程序、无硬件解码")
 
     def test_tokens_per_profile(self):
         self.assertEqual(profiles.profile_config_tokens("encode"), (
             "#define CONFIG_GPL 1", "#define CONFIG_LIBX264 1",
             "#define CONFIG_NONFREE 0", "#define CONFIG_VERSION3 0", "#define HAVE_PTHREADS 1"))
+        self.assertEqual(profiles.profile_config_tokens("tls"), (
+            "#define CONFIG_GPL 0", "#define CONFIG_GNUTLS 1",
+            "#define CONFIG_NONFREE 0", "#define CONFIG_VERSION3 0", "#define HAVE_PTHREADS 1"))
         self.assertEqual(profiles.profile_component_tokens("decode"), ())
         self.assertEqual(profiles.profile_component_tokens("encode"),
                          ("#define CONFIG_RTMP_PROTOCOL 1", "#define CONFIG_MP4_MUXER 1",
                           "#define CONFIG_FLV_MUXER 1", "#define CONFIG_LIBX264_ENCODER 1"))
+        self.assertEqual(profiles.profile_component_tokens("tls"),
+                         ("#define CONFIG_TLS_PROTOCOL 1", "#define CONFIG_HTTPS_PROTOCOL 1"))
+
+    def test_tls_config_samples_pass_token_check(self):
+        config = ("#define CONFIG_GPL 0\n#define CONFIG_GNUTLS 1\n#define CONFIG_NONFREE 0\n"
+                  "#define CONFIG_VERSION3 0\n#define HAVE_PTHREADS 1\n")
+        components = ("#define CONFIG_TLS_PROTOCOL 1\n#define CONFIG_HTTPS_PROTOCOL 1\n")
+        self.assertEqual(profiles.missing_config_tokens(config, profiles.profile_config_tokens("tls")), [])
+        self.assertEqual(profiles.missing_component_tokens(
+            components, profiles.profile_component_tokens("tls")), [])
+        broken = components.replace("#define CONFIG_HTTPS_PROTOCOL 1\n", "")
+        self.assertEqual(profiles.missing_component_tokens(
+            broken, profiles.profile_component_tokens("tls")), ["#define CONFIG_HTTPS_PROTOCOL 1"])
+
+    def test_tls_license_copies_are_ffmpeg_texts_plus_chain_texts(self):
+        self.assertEqual(profiles.license_copies("tls", "/ff"),
+                         [(Path("/ff/COPYING.LGPLv2.1"), "COPYING.LGPLv2.1"),
+                          (Path("/ff/LICENSE.md"), "LICENSE.md")])
+        self.assertEqual(profiles.license_copies("tls", "/ff", "/x264"),
+                         profiles.license_copies("tls", "/ff"))
 
     def test_encode_config_header_passes_and_reports(self):
         self.assertEqual(profiles.missing_config_tokens(ENCODE_CONFIG_SAMPLE,
