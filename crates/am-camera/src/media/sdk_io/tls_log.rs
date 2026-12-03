@@ -17,6 +17,18 @@
 //!   均指针大小）；Rust 侧不构造 va_list，只原样转交 av_log_format_line。
 //! - TLS 握手失败日志发生在 open 阶段（avformat_open_input/avio_open2 内，
 //!   取证 .local/tests/issue14-probe 实测）；find_stream_info 不重复握手。
+//! - 调用点覆盖：设施使用者是全部「打开」路径，不止流源 Reader——探测
+//!   （probe → BudgetedReader::open，rtsp:// 与 rtsps:// 都走）、搬运会话重开
+//!   （hub → BudgetedReader::open）、以及另一条 media/rtsp.rs 通道（codec_probe
+//!   与 h264/session）。串行锁是进程级的，跨调用点共用同一把。窗口期间任何
+//!   未装窗口的 FFmpeg 使用者（含 media/rtsp.rs 通道与宿主自己）产生的 TLS
+//!   失败行也会进入当前窗口的捕获——进程全局回调的归因局限，窗口有界
+//!   （一次 open，连接预算上限）予以缓解；接线时各打开路径是否装窗口由
+//!   下一段按此登记。
+//! - 重入禁令：同一线程嵌套 install 是接线错误（std Mutex 不可重入 = 死锁）。
+//!   持锁者线程登记使 debug 构建立即 panic 指认；release 构建该错误会阻塞。
+//!   回调体只格式化+分类+写原子，不存在回到 install 的路径；接线约定窗口
+//!   只在一次有界 open 的调用帧内使用，任何早退靠 RAII 卸载。
 //! - 双重失败（CA 不受信且主机名不符）证书链检查先行，GnuTLS 只报不受信，
 //!   分类为 Untrusted 是正确结果；识别不出的后端（OpenSSL/mbedTLS 等）归
 //!   None，调用方归 Network，不硬归类。
@@ -89,6 +101,11 @@ fn slot() -> &'static Mutex<Slot> {
     SLOT.get_or_init(|| Mutex::new(Slot { installed: false }))
 }
 
+fn holder() -> &'static Mutex<Option<std::thread::ThreadId>> {
+    static HOLDER: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
+    &HOLDER
+}
+
 /// 进程级串行窗口：持锁期间只包住一次有界的打开调用；多源并发打开在此排队，
 /// 不在帧路径上。持锁期间不调用任何可能回到 SDK 的东西，无锁序反转。
 struct CallbackWindow {
@@ -98,6 +115,12 @@ struct CallbackWindow {
 
 impl CallbackWindow {
     fn acquire(set_callback: SetCallbackFn, formatter: FormatLineFn) -> Self {
+        let current = std::thread::current().id();
+        let holder_id = *holder().lock().unwrap_or_else(|error| error.into_inner());
+        debug_assert!(
+            holder_id.as_ref() != Some(&current),
+            "nested install on same thread would deadlock (wiring error)"
+        );
         let mut slot = slot().lock().unwrap_or_else(|error| error.into_inner());
         CAPTURED.store(CAPTURE_NONE, Ordering::Release);
         FORMATTER.store(formatter as usize, Ordering::Release);
@@ -106,6 +129,7 @@ impl CallbackWindow {
             set_callback(Some(tls_log_callback));
         }
         slot.installed = true;
+        *holder().lock().unwrap_or_else(|error| error.into_inner()) = Some(current);
         Self {
             set_callback,
             _slot: slot,
@@ -133,6 +157,7 @@ impl Drop for CallbackWindow {
             }
             self._slot.installed = false;
         }
+        *holder().lock().unwrap_or_else(|error| error.into_inner()) = None;
     }
 }
 
@@ -334,7 +359,12 @@ mod tests {
             assert!(window._slot.installed);
         }
         assert_eq!(FAKE_CB.load(Ordering::Acquire), 0);
-        assert!(!slot().lock().unwrap().installed);
+        assert!(
+            !slot()
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .installed
+        );
     }
 
     #[test]
@@ -351,7 +381,12 @@ mod tests {
         }
         assert!(early_path());
         assert_eq!(FAKE_CB.load(Ordering::Acquire), 0);
-        assert!(!slot().lock().unwrap().installed);
+        assert!(
+            !slot()
+                .lock()
+                .unwrap_or_else(|error| error.into_inner())
+                .installed
+        );
     }
 
     #[test]
@@ -377,6 +412,15 @@ mod tests {
         );
         waiter.join().expect("waiter thread");
         assert_eq!(FAKE_CB.load(Ordering::Acquire), 0);
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    #[should_panic(expected = "nested install on same thread")]
+    fn nested_install_on_same_thread_panics_in_debug() {
+        let _lock = test_lock();
+        let _window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        let _nested = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
     }
 
     #[test]

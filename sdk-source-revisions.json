@@ -288,7 +288,7 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/tls_log.rs",
       "previousSha256": null,
-      "sha256": "bf4309f0ad7b9968081cc3fe9a7d6f4ebf9e5071083f97da45fc338f29bbaff0",
+      "sha256": "f1610735de8208e4bf1b47728d29640fc92da914d1d054e6d473bca17197453f",
       "reason": "Issue14 TLS 失败类别捕获设施（2026-12-04 第一段，仅设施不接线）：TlsClassifyGuard 进程级 Mutex 串行打开窗口（av_log 回调为进程全局原子指针，多源并发打开排队，不在帧路径上）；所有权登记只卸 SDK 自装的回调（FFmpeg 无 av_log_get_callback 读不到宿主回调，不保存恢复；宿主窗口内自装的会被卸，限制已写模块注释）；RAII 保证成功/失败/早退均卸载（DLL 卸载安全）；回调体无 panic 无堆分配（av_log_format_line 仅格式化，FFmpeg 配套 API 不重入日志）；va_list 按指针透传；字面量识别表（GnuTLS 不受信/主机名不符与 Schannel 0x80090325/SNI 特判/握手兜底，标记取自 .local/tests/issue14-probe 实测），未识别后端归 None 不硬归类，双重失败链检查先行归 Untrusted，Schannel 过期码未实测留 Handshake 兜底；单测覆盖串行化/配对卸载/早退卸载/互斥/畸形输入，Windows 真实装载冒烟通过；新增文件，无提取清单前值"
     },
     {
