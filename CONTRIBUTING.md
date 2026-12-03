@@ -8,6 +8,14 @@ A contribution does not authorize a release or expand the verified support scope
 
 请使用仓库 Issue/PR 模板并核对当前发布状态；贡献提交不等于发布授权，也不扩大已验证范围。
 
+## How work is tracked / 事项跟踪
+
+Open an issue here for a reusable SDK capability, upstream defect or public contract change. A downstream fix, integration or site acceptance belongs in the consumer's repository. If both repositories have work to do, link the issues where both audiences can see them. Share only the sanitized technical details on this public repository.
+
+The maintainers track issue status in the shared GitHub Project. OpenSpec records the implementation plan and acceptance criteria. Existing roadmap entries remain available at their original locations until an issue has been linked and checked. See the [project workflow](.github/project-workflow.md).
+
+SDK 通用能力、上游缺陷和公开合同变更登记在本仓。下游副本修复、接入和现场验收由使用方仓库负责。两边都需行动时各自登记并按可见范围互相引用，公开仓仅保留脱敏技术信息。维护者在统一 GitHub Project 跟踪状态，OpenSpec 保留实施计划和验收范围，未对账的旧条目仍可从原位置查找。详见[项目开发管理规范](.github/project-workflow.md)。
+
 ## Scope / 范围
 
 - Read [support boundaries](docs/SUPPORT.md) and applicable ABI/shared-frame contracts.
@@ -40,7 +48,7 @@ The delivered form is the two DLLs with C headers and Python/C# bindings; check 
 | Public function, structure, constant or behavior / 公开函数、结构、常量或行为 | Applicable `docs/design/dual-dll-abi*.md`; parameters/defaults, results/errors, ownership, callback threads, queues and recovery; generator inputs plus affected C headers, Rust ABI and Python/C# bindings / 对应合同、语义、生成源和受影响的各语言产物 |
 | Feature, backend, input format or model profile / 能力、后端、输入格式或模型档案 | Capability reporting, applicable delivery/shared-frame/profile contracts, `docs/SUPPORT.md`, representative validation / 能力查询、对应设计/档案、支持边界与代表性验证 |
 | User-facing workflow or configuration / 调用流程或配置 | English/Chinese README and quick starts, `sdk/INTEGRATION.md`, runnable examples and dependency/error guidance / 中英文入口、接入、示例与依赖/错误说明 |
-| Any functional change / 所有功能变更 | `CHANGELOG.md`; affected roadmap state and `docs/RELEASE_STATUS.md`, keeping plans, implementation and actual acceptance separate / 变更记录及受影响的路线、验证状态 |
+| Any functional change / 所有功能变更 | `CHANGELOG.md`; the linked issue and Project state when applicable, plus `docs/RELEASE_STATUS.md` for actual verification / 变更记录、关联 Issue 和适用的 Project 状态，实测另写交付状态 |
 | Release candidate / 发布候选 | Matching SDK/ABI versions, source commit, freeze digest, platform/features/dependencies, bindings/docs, artifact checksums, `sdk/RELEASE-NOTES.md` and release checklist; compatibility and migration notes / 同一候选的版本、源码、合同、制品及迁移关系 |
 
 Update only affected documents; explain why a listed item is not applicable rather than
@@ -50,7 +58,7 @@ language calls. Never hand-edit generated files or refresh hashes merely to sile
 
 只更新受影响内容，不适用项在变更说明中注明理由。先改合同/定义，再生成绑定并核对实际
 能力；按破坏范围检查生成物、ABI/布局与定向语言调用。不手改生成物，不以重算指纹掩盖漂移。
-性能优化还须遵守[路线图量化要求](docs/ROADMAP.md#4-性能量化合同实施时必须执行)。
+性能优化还须遵守[MET-2 量化与验收](docs/PERFORMANCE_ACCEPTANCE.md)。
 
 ### Identity and downstream upgrades / 指纹与下游升级
 
@@ -75,6 +83,10 @@ parent repository's commit. These fields do not replace artifact SHA-256; see
 
 运行时版本随 Cargo 包版本生成，并报告实际构建目标与构建时源码身份；无 Git 时明确未知。
 诊断信息不是二进制哈希，发布前仍须核对实际载入库与同版本制品清单。
+
+Open a working branch from `main` and submit a pull request targeting `main`. The repository maintainer decides whether to merge. Release preparation follows the [release checklist](docs/RELEASE_CHECKLIST.md) and requires separate authorization.
+
+从 `main` 创建工作分支并向 `main` 提交 PR，由仓库维护者决定合并。正式发布须另获授权，并执行[发布清单](docs/RELEASE_CHECKLIST.md)。
 
 ## Checks / 检查
 
