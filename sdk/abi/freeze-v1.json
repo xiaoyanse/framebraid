@@ -1,6 +1,6 @@
 {
-  "id": "am-sdk-cabi-1.9-resident-r17",
-  "previousFreezeSha256": "47d08fb1e29382f5621e6c8747f3990d0630adb6886be7d03c9b836501b34860",
+  "id": "am-sdk-cabi-1.9-resident-r18",
+  "previousFreezeSha256": "a14722bff5c144d6e4c7d7e453351a0b5b20baab7ca456ad81e93803d1079656",
   "abiVersion": 65545,
   "designFrozen": true,
   "runtimeAcceptance": "pending",
