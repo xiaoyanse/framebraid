@@ -234,7 +234,11 @@ pub unsafe extern "C" fn amc_encoder_create(
         unsafe {
             out_enc.write(std::ptr::null_mut());
         }
-        if !cfg!(all(windows, target_arch = "x86_64")) {
+        if !software_encode_supported(
+            cfg!(all(windows, target_arch = "x86_64")),
+            cfg!(target_os = "linux"),
+            cfg!(target_os = "android"),
+        ) {
             return Err(AM_ERR_SDK_NOT_SUPPORTED);
         }
         let _active = domain().active(ctx as usize)?;
@@ -243,7 +247,10 @@ pub unsafe extern "C" fn amc_encoder_create(
         let (width, height) = (settings.width, settings.height);
         let (time_base_num, time_base_den) = (settings.fps_den, settings.fps_num);
         let api = encoder_runtime(&state)?;
-        let encoder = MediaEncoder::new(api, settings, false).map_err(encode_error_status)?;
+        let encoder = MediaEncoder::new(api, settings, false).map_err(|error| {
+            record_missing_encoder_detail(ctx as usize, &error);
+            encode_error_status(error)
+        })?;
         let permit = state.metadata(ENCODER_META_BYTES)?;
         let object = Arc::new(EncoderObject {
             inner: Mutex::new(Some(Inner {
@@ -580,6 +587,11 @@ pub unsafe extern "C" fn amc_frame_encode(
 }
 
 mod frame_gpu;
+mod missing_component;
+
+pub(crate) use missing_component::{
+    missing_muxer_detail, record_missing_component_detail, record_missing_encoder_detail,
+};
 
 #[cfg(test)]
 mod tests;

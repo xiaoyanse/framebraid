@@ -29,6 +29,7 @@ impl MuxFormat {
 pub enum MuxError {
     Encode(EncodeError),
     Config(&'static str),
+    Library(&'static str),
     Ffmpeg(c_int),
     Io(c_int),
     /// 连接/重连总预算耗尽或停止信号取消（推流专用；不再无限放大阻塞）。
@@ -40,6 +41,9 @@ impl From<EncodeError> for MuxError {
         Self::Encode(value)
     }
 }
+
+/// FFmpeg 找不到指定名字的输出格式时回此码。
+const AVERROR_EINVAL: c_int = -22;
 
 /// 幂等网络初始化（RTMP 需要）。
 fn network_init(api: &FfmpegApi) {
@@ -101,6 +105,9 @@ impl Muxer {
                 std::ptr::null(),
             )
         };
+        if rc == AVERROR_EINVAL {
+            return Err(MuxError::Library("media.ffmpegMuxerMissing"));
+        }
         if rc < 0 || fmt.is_null() {
             return Err(MuxError::Ffmpeg(rc));
         }

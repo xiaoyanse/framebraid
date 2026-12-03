@@ -41,6 +41,11 @@ pub(crate) fn standalone_decoder_supported(windows_x64: bool, linux: bool, andro
     windows_x64 || linux || android
 }
 
+// 同一谓词服务编码器、推流、存档写三处入口守卫，避免三处漂移
+pub(crate) fn software_encode_supported(windows_x64: bool, linux: bool, android: bool) -> bool {
+    windows_x64 || linux || android
+}
+
 pub(crate) fn capability_bits_for(windows_x64: bool, linux: bool, android: bool) -> (u32, u32) {
     let mut feature_bits = if windows_x64 {
         (AMC_CAP_DECODE_H264
@@ -214,6 +219,18 @@ mod capability_tests {
         assert!(standalone_decoder_supported(false, true, false));
         assert!(standalone_decoder_supported(false, false, true));
         assert!(!standalone_decoder_supported(false, false, false));
+    }
+
+    #[test]
+    fn software_encode_entry_matches_capability_table() {
+        assert!(software_encode_supported(true, true, true));
+        assert!(software_encode_supported(true, true, false));
+        assert!(software_encode_supported(true, false, true));
+        assert!(software_encode_supported(false, true, true));
+        assert!(software_encode_supported(true, false, false));
+        assert!(software_encode_supported(false, true, false));
+        assert!(software_encode_supported(false, false, true));
+        assert!(!software_encode_supported(false, false, false));
     }
 
     #[test]

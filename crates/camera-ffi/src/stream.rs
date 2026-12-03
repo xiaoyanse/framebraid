@@ -1,6 +1,6 @@
 //! 推流会话导出：amc_stream_open/write/close（FLV/RTMP，断线重连）。
 use super::*;
-use am_camera_core::media::mux::MuxError;
+use am_camera_core::media::mux::{MuxError, MuxFormat};
 use am_camera_core::media::stream::StreamSession;
 use std::sync::{
     atomic::{AtomicBool, AtomicU32, Ordering},
@@ -8,7 +8,8 @@ use std::sync::{
 };
 
 use super::encode::{
-    encode_error_status, encoder_runtime, read_encoder_config, read_pixel_view, ENCODER_META_BYTES,
+    encode_error_status, encoder_runtime, missing_muxer_detail, read_encoder_config,
+    read_pixel_view, record_missing_component_detail, ENCODER_META_BYTES,
 };
 use super::frames::{camera_state, ControlCharge};
 
@@ -20,6 +21,7 @@ pub(crate) fn stream_error_status(error: MuxError) -> i32 {
     match error {
         MuxError::Encode(inner) => encode_error_status(inner),
         MuxError::Config(_) => AM_ERR_SDK_INVALID_ARGUMENT,
+        MuxError::Library(_) => AM_ERR_SDK_NOT_SUPPORTED,
         MuxError::Io(_) => AM_ERR_CAMERA_UNREACHABLE,
         MuxError::Timeout => AM_ERR_CAMERA_TIMEOUT,
         MuxError::Ffmpeg(_) => AM_ERR_SDK_INTERNAL_ERROR,
@@ -73,7 +75,11 @@ pub unsafe extern "C" fn amc_stream_open(
         unsafe {
             out.write(std::ptr::null_mut());
         }
-        if !cfg!(all(windows, target_arch = "x86_64")) {
+        if !software_encode_supported(
+            cfg!(all(windows, target_arch = "x86_64")),
+            cfg!(target_os = "linux"),
+            cfg!(target_os = "android"),
+        ) {
             return Err(AM_ERR_SDK_NOT_SUPPORTED);
         }
         let _active = domain().active(ctx as usize)?;
@@ -95,7 +101,14 @@ pub unsafe extern "C" fn amc_stream_open(
                 .as_c_str(),
             stop.clone(),
         )
-        .map_err(stream_error_status)?;
+        .map_err(|error| {
+            record_missing_component_detail(
+                ctx as usize,
+                &error,
+                missing_muxer_detail(MuxFormat::Flv),
+            );
+            stream_error_status(error)
+        })?;
         let object = StreamObject {
             session: Mutex::new(Some(session)),
             state: AtomicU32::new(AM_LIFECYCLE_RUNNING as u32),
@@ -196,4 +209,25 @@ pub unsafe extern "C" fn amc_stream_get_status(
         };
         unsafe { am_sdk_support::args::write(out_status, value) }
     })
+}
+
+#[cfg(test)]
+mod mapping_tests {
+    use super::*;
+
+    #[test]
+    fn stream_error_mapping_routes_muxer_missing_to_not_supported() {
+        assert_eq!(
+            stream_error_status(MuxError::Library("media.ffmpegMuxerMissing")),
+            AM_ERR_SDK_NOT_SUPPORTED
+        );
+        assert_eq!(
+            stream_error_status(MuxError::Ffmpeg(-1)),
+            AM_ERR_SDK_INTERNAL_ERROR
+        );
+        assert_eq!(
+            stream_error_status(MuxError::Io(-1)),
+            AM_ERR_CAMERA_UNREACHABLE
+        );
+    }
 }

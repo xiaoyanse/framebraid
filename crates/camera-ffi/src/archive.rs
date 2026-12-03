@@ -9,7 +9,8 @@ use std::sync::{
 };
 
 use super::encode::{
-    encode_error_status, encoder_runtime, read_encoder_config, read_pixel_view, ENCODER_META_BYTES,
+    encode_error_status, encoder_runtime, missing_muxer_detail, read_encoder_config,
+    read_pixel_view, record_missing_component_detail, ENCODER_META_BYTES,
 };
 use super::frames::{camera_state, CameraState, ControlCharge};
 
@@ -23,6 +24,7 @@ pub(crate) fn archive_error_status(error: MuxError) -> i32 {
     match error {
         MuxError::Encode(inner) => encode_error_status(inner),
         MuxError::Config(_) => AM_ERR_SDK_INVALID_ARGUMENT,
+        MuxError::Library(_) => AM_ERR_SDK_NOT_SUPPORTED,
         // Timeout 仅推流连接产生；存档文件 IO 到不了这里，归入内部错误防御。
         MuxError::Timeout => AM_ERR_CAMERA_TIMEOUT,
         MuxError::Ffmpeg(_) | MuxError::Io(_) => AM_ERR_SDK_INTERNAL_ERROR,
@@ -73,7 +75,14 @@ impl ArchiveObject {
             self.settings,
             MuxFormat::Mp4,
         )
-        .map_err(archive_error_status)?;
+        .map_err(|error| {
+            record_missing_component_detail(
+                self.ctx_state.ctx_key,
+                &error,
+                missing_muxer_detail(MuxFormat::Mp4),
+            );
+            archive_error_status(error)
+        })?;
         let target = CString::new(path).map_err(|_| AM_ERR_SDK_INVALID_ARGUMENT)?;
         mux.connect_file(&target).map_err(archive_error_status)?;
         Ok(mux)
@@ -103,7 +112,11 @@ pub unsafe extern "C" fn amc_archive_open(
         unsafe {
             out.write(std::ptr::null_mut());
         }
-        if !cfg!(all(windows, target_arch = "x86_64")) {
+        if !software_encode_supported(
+            cfg!(all(windows, target_arch = "x86_64")),
+            cfg!(target_os = "linux"),
+            cfg!(target_os = "android"),
+        ) {
             return Err(AM_ERR_SDK_NOT_SUPPORTED);
         }
         let _active = domain().active(ctx as usize)?;
@@ -205,6 +218,22 @@ pub unsafe extern "C" fn amc_archive_close(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn archive_error_mapping_routes_muxer_missing_to_not_supported() {
+        assert_eq!(
+            archive_error_status(MuxError::Library("media.ffmpegMuxerMissing")),
+            AM_ERR_SDK_NOT_SUPPORTED
+        );
+        assert_eq!(
+            archive_error_status(MuxError::Ffmpeg(-1)),
+            AM_ERR_SDK_INTERNAL_ERROR
+        );
+        assert_eq!(
+            archive_error_status(MuxError::Config("camera.muxNotConnected")),
+            AM_ERR_SDK_INVALID_ARGUMENT
+        );
+    }
 
     /// issue #6：无 mux（未开段/已冲刷）时 flush 幂等成功且计数清零。
     /// 真实 trailer IO 失败注入不可模拟：错误产生由 mux 测试实证（未连接

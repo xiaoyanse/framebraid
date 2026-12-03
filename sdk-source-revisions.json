@@ -216,8 +216,8 @@
     {
       "path": "crates/am-camera/src/media/mux.rs",
       "previousSha256": null,
-      "sha256": "ba149e725af7476d8dd53f43afc10180247d64cee1c68773574f33480632b043",
-      "reason": "Backfill coverage registration (audit F12 old-account ruling): S5 FLV/MP4 muxer + RTMP push with backoff ladder (v0.3.0), ABI 1.7 status counters (bf797e9), audit F05 avio_open2 interrupt callback + per-segment deadline refresh (2026-11-16); not in the historical extraction manifest (post-extraction new file)"
+      "sha256": "9c8d5235d02bd0efd81558c502a3c2451ff9b44c9a74889ecf89ffda9b3725c1",
+      "reason": "Backfill coverage registration (audit F12 old-account ruling): S5 FLV/MP4 muxer + RTMP push with backoff ladder (v0.3.0), ABI 1.7 status counters (bf797e9), audit F05 avio_open2 interrupt callback + per-segment deadline refresh (2026-11-16); not in the historical extraction manifest (post-extraction new file)；跨平台第五批（2026-12-03）：MuxError 加 Library 变体与 AVERROR(EINVAL) 命名常量，Muxer::create 对封装器缺失回 media.ffmpegMuxerMissing"
     },
     {
       "path": "crates/am-camera/src/media/pixel_ops.rs",
@@ -318,8 +318,8 @@
     {
       "path": "crates/camera-ffi/src/archive.rs",
       "previousSha256": null,
-      "sha256": "2caa7a132f71fa574ba836e1478eb910ec7b577f2a6d9bfc86be896bc86cda02",
-      "reason": "Backfill coverage registration (audit F12 old-account ruling): S5 frame-archive FFI surface (segmented MP4, finish error surfaced honestly); post-extraction new file"
+      "sha256": "29ce5966737269273e8572ccb1dfc8b22fa60686d7e4c02b7c2d0b6498631ffd",
+      "reason": "Backfill coverage registration (audit F12 old-account ruling): S5 frame-archive FFI surface (segmented MP4, finish error surfaced honestly); post-extraction new file；跨平台第五批（2026-12-03）：amc_archive_open 入口守卫改用 software_encode_supported 放开 Linux 与安卓，错误映射加 MuxError::Library 归 sdk.notSupported；错误详情说明缺的是编码器还是封装器"
     },
     {
       "path": "crates/camera-ffi/src/captures/continuous.rs",
@@ -456,8 +456,14 @@
     {
       "path": "crates/camera-ffi/src/encode.rs",
       "previousSha256": null,
-      "sha256": "e5bdcb7beb15064355ded426edf91aa1ce2ddec47eca1e89c9e1fe7b16e127e4",
-      "reason": "frame export impl: am-camera frame_export.rs (image crate JPEG/PNG, 4-format assembly incl. NV12 matrix per vision-parity coefficients, 32MiB cap) + camera-ffi amc_frame_encode (capacity-insufficient limitOutOfRange + required, opts validation) + FFI test (heap frame view vs self-referential move trap, CtxGuard admission guard); queue-tests admission wait (parallel regression fix); 2026-12-02 registration: changed on main by 2669c8e, 9edde42 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "7bd37adbdf20670a14f1a0e07a85d882d14e0f28d8fee21084afcaaaa2dd1fd9",
+      "reason": "frame export impl: am-camera frame_export.rs (image crate JPEG/PNG, 4-format assembly incl. NV12 matrix per vision-parity coefficients, 32MiB cap) + camera-ffi amc_frame_encode (capacity-insufficient limitOutOfRange + required, opts validation) + FFI test (heap frame view vs self-referential move trap, CtxGuard admission guard); queue-tests admission wait (parallel regression fix); 2026-12-02 registration: changed on main by 2669c8e, 9edde42 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；跨平台第五批（2026-12-03）：amc_encoder_create 入口守卫改用 software_encode_supported 放开 Linux 与安卓，返回码与守卫位置不变；错误详情说明缺的是编码器还是封装器；缺组件详情助手迁出到 encode/missing_component.rs（本文件超 500 行上限，不再直接调 diagnostics::record）"
+    },
+    {
+      "path": "crates/camera-ffi/src/encode/missing_component.rs",
+      "previousSha256": null,
+      "sha256": "99bf9ae5dfca9c2e5c21dc9ef6ae5244c8052cfee85d0b3f06913bcf4ff0e4ea",
+      "reason": "跨平台第五批（2026-12-03）：缺组件（编码器/封装器）详情构造与记录助手自 encode.rs 迁出成独立模块——编码器详情、封装器详情（flv/mp4）、共用判定记录路径与编码器创建入口，含文案单测；内容与迁出前一致，判定与记录单一路径不变"
     },
     {
       "path": "crates/camera-ffi/src/encode/tests.rs",
@@ -504,8 +510,8 @@
     {
       "path": "crates/camera-ffi/src/lib.rs",
       "previousSha256": "ce27ba45347c7bffd5fd56fdeeb8f7926d5c0af553787fb13d67948dba8f1b82",
-      "sha256": "dbdb1398aca1a1dccb1e8c69c552d0fe7d548b335d1753a60cbc7578ce7bd73f",
-      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 跨平台（2026-12-02）：capability_bits_for(windows_x64, linux) pure platform table with unit tests (Windows x64 bit set bit-for-bit unchanged; Linux reports capture pipeline + standalone decoder + Annex B + scale with pixel formats 15, no encode/length-prefix/shared-pool bits; other platforms 0); amc_query_capability applies the table；跨平台第四批（五，2026-12-03）：平台判定加安卓参数，安卓开放独立解码器并报解码类能力位；判定逻辑与单元测试，签名与布局零变化；Windows 卸载钩子修复（2026-12-03）：钩子改经 .CRT$XCU 初始化回调用 atexit 登记，原先登记在 .CRT$XPU 节里从不执行，导致每轮卸载泄漏句柄域的预留表；公开接口零变化；跨平台第四批（七，2026-12-03）：安卓抓拍类能力位放开，与 Linux 同一组位集；判定逻辑与单元测试，签名与布局零变化"
+      "sha256": "5d9421753139827b6df9f5ca06cf9736a1e07d2bd4ecbf686dacdfab15e04e0d",
+      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 跨平台（2026-12-02）：capability_bits_for(windows_x64, linux) pure platform table with unit tests (Windows x64 bit set bit-for-bit unchanged; Linux reports capture pipeline + standalone decoder + Annex B + scale with pixel formats 15, no encode/length-prefix/shared-pool bits; other platforms 0); amc_query_capability applies the table；跨平台第四批（五，2026-12-03）：平台判定加安卓参数，安卓开放独立解码器并报解码类能力位；判定逻辑与单元测试，签名与布局零变化；Windows 卸载钩子修复（2026-12-03）：钩子改经 .CRT$XCU 初始化回调用 atexit 登记，原先登记在 .CRT$XPU 节里从不执行，导致每轮卸载泄漏句柄域的预留表；公开接口零变化；跨平台第四批（七，2026-12-03）：安卓抓拍类能力位放开，与 Linux 同一组位集；判定逻辑与单元测试，签名与布局零变化；跨平台第五批（2026-12-03）：新增 software_encode_supported 平台谓词与全组合单测，编码器、推流、存档写三处入口守卫共用同一判定"
     },
     {
       "path": "crates/camera-ffi/src/probe.rs",
@@ -612,8 +618,8 @@
     {
       "path": "crates/camera-ffi/src/stream.rs",
       "previousSha256": null,
-      "sha256": "16c4c4722442c2dac71499b7faffbc92814d02678518f761080b2099c0db4506",
-      "reason": "Backfill coverage registration (audit F12 old-account ruling): amc_stream FFI surface (256B control-metadata budget, three-stage close, amc_stream_get_status export ABI 1.7); post-extraction new file"
+      "sha256": "190b91b3e77b5b505fab495fdf0aa570da20ede25aa0e602f81f23960d78fdee",
+      "reason": "Backfill coverage registration (audit F12 old-account ruling): amc_stream FFI surface (256B control-metadata budget, three-stage close, amc_stream_get_status export ABI 1.7); post-extraction new file；跨平台第五批（2026-12-03）：amc_stream_open 入口守卫改用 software_encode_supported 放开 Linux 与安卓，错误映射加 MuxError::Library 归 sdk.notSupported；错误详情说明缺的是编码器还是封装器"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub.rs",
@@ -1860,8 +1866,8 @@
     {
       "path": "crates/camera-ffi/src/encode/frame_gpu.rs",
       "previousSha256": null,
-      "sha256": "2e073e4fc95e52d0d0434113a245cd246744da4f474e089c2db07ad885cddeab",
-      "reason": "补登记（2026-12-02）：frame_gpu.rs 为 2669c8e（sdk-abi19 U3-C：amc_frame_encode_gpu 实现，2026-11-22）新建的受控源码——GPU 帧引用单帧导出（ABI 1.9 合同 §2.12），创建时遗漏纳入受控清单；主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；入账只绑定来源提交与当前指纹，内容评审以该批次记录为准，不构成新评审"
+      "sha256": "5132bd3dbd0cfe4e3dd95f3c271208c9431b6ef875deab5527da5d63de340b9b",
+      "reason": "补登记（2026-12-02）：frame_gpu.rs 为 2669c8e（sdk-abi19 U3-C：amc_frame_encode_gpu 实现，2026-11-22）新建的受控源码——GPU 帧引用单帧导出（ABI 1.9 合同 §2.12），创建时遗漏纳入受控清单；主干 check-boundary 补登记时盘点发现缺口，按当前状态入账（previousSha256=null 表 manifest 无原指纹）；入账只绑定来源提交与当前指纹，内容评审以该批次记录为准，不构成新评审；跨平台第五批（2026-12-03）：amc_frame_encode_gpu 加非 Windows x64 返回 sdk.notSupported 的入口守卫，Windows 路径语句顺序不变"
     },
     {
       "path": "crates/camera-ffi/src/encode/frame_gpu/tests.rs",

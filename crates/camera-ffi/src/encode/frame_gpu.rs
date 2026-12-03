@@ -35,6 +35,9 @@ pub unsafe extern "C" fn amc_frame_encode_gpu(
             out_size.write(0);
         }
         let _ = domain().active(ctx as usize)?;
+        if !cfg!(all(windows, target_arch = "x86_64")) {
+            return Err(AM_ERR_SDK_NOT_SUPPORTED);
+        }
         let (format, quality) = unsafe { validate_encode_opts(opts)? };
         let gpu: am_gpu_frame_ref_t =
             unsafe { am_sdk_support::args::read(gpu, size_of::<am_gpu_frame_ref_t>()) }?;
