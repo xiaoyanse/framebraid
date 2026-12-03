@@ -1,4 +1,4 @@
-use super::{digest, validate_url, Image, IoError};
+use super::{digest, tls_classify, validate_url, Image, IoError};
 use crate::credentials::Secret;
 use image::ImageDecoder as _;
 use std::{
@@ -149,12 +149,11 @@ pub fn capture(
     loop {
         remaining(deadline)?;
         let count = bounded.read(&mut chunk).map_err(|e| {
-            if e.kind() == std::io::ErrorKind::TimedOut
-                || e.get_ref()
-                    .and_then(|e| e.downcast_ref::<reqwest::Error>())
-                    .is_some_and(reqwest::Error::is_timeout)
-            {
+            if e.kind() == std::io::ErrorKind::TimedOut {
                 IoError::Timeout
+            } else if let Some(error) = e.get_ref().and_then(|e| e.downcast_ref::<reqwest::Error>())
+            {
+                tls_classify::classify(error)
             } else {
                 IoError::Network
             }
@@ -315,11 +314,7 @@ pub(crate) fn remaining(deadline: Instant) -> Result<Duration, IoError> {
     }
 }
 pub(crate) fn network(error: reqwest::Error) -> IoError {
-    if error.is_timeout() {
-        IoError::Timeout
-    } else {
-        IoError::Network
-    }
+    tls_classify::classify(&error)
 }
 fn image_error(error: image::ImageError) -> IoError {
     if matches!(error, image::ImageError::Limits(_)) {

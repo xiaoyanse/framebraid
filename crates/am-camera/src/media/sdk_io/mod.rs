@@ -7,6 +7,7 @@ mod quiet;
 mod rtsp;
 #[cfg(test)]
 mod tests;
+pub(crate) mod tls_classify;
 
 pub use http::{capture, decode_image};
 pub use rtsp::{Packet, Reader, StreamInfo};
@@ -20,6 +21,29 @@ pub enum IoError {
     Unsupported,
     Resource,
     Closed,
+    Tls(TlsReason),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TlsReason {
+    UntrustedIssuer,
+    HostnameMismatch,
+    CertExpiredOrNotYet,
+    CertOther,
+    Handshake,
+}
+
+impl TlsReason {
+    /// 脱敏固定文案：不含主机名、URL、证书内容或原生日志文本。
+    pub fn message(self) -> &'static str {
+        match self {
+            TlsReason::UntrustedIssuer => "tls: certificate issuer not trusted",
+            TlsReason::HostnameMismatch => "tls: certificate hostname mismatch",
+            TlsReason::CertExpiredOrNotYet => "tls: certificate expired or not yet valid",
+            TlsReason::CertOther => "tls: certificate rejected",
+            TlsReason::Handshake => "tls: handshake failed",
+        }
+    }
 }
 
 pub struct Image {

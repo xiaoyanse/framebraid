@@ -18,6 +18,7 @@ dependencies = [
  "libloading",
  "md5",
  "reqwest",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
