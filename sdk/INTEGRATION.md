@@ -315,7 +315,7 @@ SDK DLL 搜索与上述运行库目录是两件事。Python 用 SDK DLL 绝对�
 
 Linux 与安卓使用同一份 SDK 代码，库文件名为 `libam_camera.so` / `libam_vision.so`；FFmpeg 等运行库组件名见 [ABI 合同 §11](../docs/design/dual-dll-abi.md)。运行库目录的传法与 Windows 相同：经初始化参数 `runtime_dirs_utf8` 显式传入**绝对目录**，宿主不需要修改 PATH。运行库分解码档与编码档两档（构建见 [FFmpeg 运行库构建](runtime/ffmpeg-build/README.md)）；许可边界与分发义务见[运行库许可选择指引](../docs/RUNTIME-LICENSING.md)。
 
-编码、存档写、推流三个入口（`amc_encoder_create` / `amc_archive_open` / `amc_stream_open`）2026-12-03 起已放开到 Linux 与安卓，Windows x64 返回码与行为不变。给解码档运行库时三个入口返回 `sdk.notSupported`，并经 `amc_get_last_error` 说明缺什么：缺编码器时详情为「FFmpeg encoder is not available in the loaded runtime: libx264. Deploy the encode runtime through runtime_dirs_utf8.」，缺封装器时为「FFmpeg muxer is not available in the loaded runtime: flv」或「… mp4. …」。`amc_frame_encode_gpu` 在非 Windows x64 平台先返回 `sdk.notSupported`，不访问纹理指针。各平台验证状态以[交付状态](../docs/RELEASE_STATUS.md)为准。
+编码、存档写、推流三个入口（`amc_encoder_create` / `amc_archive_open` / `amc_stream_open`）2026-12-03 起已放开到 Linux 与安卓，Windows x64 返回码与行为不变。给解码档运行库时三个入口返回 `sdk.notSupported`，并经 `amc_get_last_error` 说明缺什么：缺编码器时详情为「FFmpeg encoder is not available in the loaded runtime: libx264. Deploy the encode runtime through runtime_dirs_utf8.」，缺封装器时为「FFmpeg muxer is not available in the loaded runtime: flv」或「… mp4. …」。`amc_frame_encode_gpu` 在非 Windows x64 平台先返回 `sdk.notSupported`，不访问纹理指针。读回录像只要解码档：SDK 写出的 MP4 经文件源加编码流订阅读回，解码档运行库就够了（2026-12-03 实测：Windows x64、Linux ARM64 真机、Linux x86_64 容器三处读回读数与编码档逐项一致；安卓未单独测）——只做离线录像分析的机器部署解码档即可，录像可以是在带编码档的机器上写的。各平台验证状态以[交付状态](../docs/RELEASE_STATUS.md)为准。
 
 ### 2.1 运行时版本与构建身份
 

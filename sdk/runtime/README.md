@@ -18,7 +18,7 @@
 
 ## Linux 与安卓运行库
 
-Linux x86_64、Linux ARM64 与 Android arm64 使用同一份代码，库文件名为 `libam_camera.so` / `libam_vision.so`。FFmpeg 运行库同样分解码档与编码档两档：只做解码与推理用解码档（LGPL）；编码、存档写、推流三个入口必须用编码档（GPL，含 libx264），给解码档时三个入口返回 `sdk.notSupported`。构建方法见 [构建方法](ffmpeg-build/README.md)；各平台验证状态以[交付状态](../../docs/RELEASE_STATUS.md)为准。
+Linux x86_64、Linux ARM64 与 Android arm64 使用同一份代码，库文件名为 `libam_camera.so` / `libam_vision.so`。FFmpeg 运行库同样分解码档与编码档两档：只做解码与推理用解码档（LGPL）；编码、存档写、推流三个入口必须用编码档（GPL，含 libx264），给解码档时三个入口返回 `sdk.notSupported`；读回 SDK 写出的录像只要解码档。构建方法见 [构建方法](ffmpeg-build/README.md)；各平台验证状态以[交付状态](../../docs/RELEASE_STATUS.md)为准。
 
 ## 依赖不可用时的提示
 
