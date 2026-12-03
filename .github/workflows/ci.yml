@@ -46,6 +46,8 @@ jobs:
           node-version: '22'
       - name: Check generated C headers
         run: node scripts/sdk/generate-abi.mjs --check
+      - name: Check generated Rust ABI constants
+        run: node scripts/sdk/generate-rust-abi.mjs --check
       - name: Check generated Python bindings
         run: node scripts/sdk/generate-python-abi.mjs --check
       - name: Check ABI contract and generated binding coverage
