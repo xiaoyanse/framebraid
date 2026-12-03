@@ -467,10 +467,17 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 | SDK 还未加载 | Python `SdkLoadError.__cause__ / system_code`；C# `SdkLoadException.InnerException`；C/C++ 系统装载错误 | 先查 DLL 路径、文件、x64 位数及传递依赖；Windows 126 不能单凭代码确定缺哪一库 |
 | 初始化失败 | `am?_get_init_error`；Python/C# 已封装详情 | 缺 ORT、格式或版本不兼容、显式运行库目录不正确分别处理 |
 | 对象操作失败 | `am?_get_last_error`；语言异常的 SDK 码、详情和来源 | 不仅显示数字状态；相机异步连接还需查询源状态/事件 |
-| 相机源故障分型 | `amc_source_get_status` 的 `fault_class`（`am_fault_class_e`）+ `amc_get_last_error` 文案 | `AM_FAULT_TLS`（传输安全失败：证书签发者不受信/主机名不匹配/证书过期/TLS 握手失败）与 `AM_FAULT_NETWORK` 分开上报，重连期间即可读；先查证书与信任库配置再查网络。抓拍（同步请求）经错误快照的 `fault_class` 看同类信息 |
+| 相机源故障分型 | `amc_source_get_status` 的 `state` 与 `fault_class` | 重连期间可读取当前态与故障类别。源句柄的 `amc_get_last_error` 保留最近一次失败详情，恢复 LIVE 后仍可回看 |
+| 传输安全失败 | HTTPS MJPEG 与 RTSPS 流源查看 `amc_source_get_status` 的 `fault_class` 和源句柄的 `amc_get_last_error`；ISAPI HTTPS 同步抓拍失败后查同一源句柄的 `amc_get_last_error`；异步抓拍用 `amc_request_query` 读取请求错误码 | 识别到的证书或握手失败报 `AM_FAULT_TLS`（6），沿用 `camera.timeout` / `camera.unreachable` 码族。异步抓拍请求快照 `error->fault_class` 当前恒为 0（Issue #17） |
 | 单个异步请求失败 | `amv_request_query` 的错误快照 | 先复制详情再 release 快照，避免请求错误互相覆盖 |
 
 Python SDK 异常有 `code/message/source/retryable/fault_class`；C# 有 `Status/Detail/SourceKey`。初始化严格失败后，纠正环境并在无登记上下文的屏障下显式调用 `amv_backend_retry`，不要无限重复初始化或静默换后端。共享帧专用模式不受“必须安装 ORT”要求约束。
+
+### 传输安全诊断 / Transport security diagnostics
+
+- HTTPS MJPEG 与 ISAPI HTTPS 走 rustls。按 [ABI 合同 §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型) 的固定文案核对签发者、目标主机名、有效期、其他证书拒绝或握手失败。同步抓拍的详情在源句柄上读取，异步请求快照按请求 ID 查询并经 `amc_request_snapshot_release` 释放。
+- RTSPS 走部署方配置的带 TLS 的 FFmpeg 运行库。Linux x86_64（GnuTLS）可按后端日志区分不受信与主机名不匹配。Windows x64（随包 Schannel）在已测两种拒绝场景中都映射到 `tls: certificate issuer not trusted`，可信链下单独错名待验。RTSPS 过期证书文案待实测。能够识别的其他握手失败报 `tls: handshake failed`。`amc_probe_streams` 的证书拒绝结果为 `AM_PROBE_UNREACHABLE`，需要具体诊断时读流源错误详情。各平台进度见[交付状态](../docs/RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
+- 宿主与 SDK 共用同一 FFmpeg 运行库实例时，注意 RTSPS 流源与探测的一次 `avformat_open_input` 会临时替换进程全局日志回调。窗口内日志仅用于分类，结束后恢复 FFmpeg 默认回调，宿主此前设置的回调不会恢复。运行库未导出 `av_log_default_callback` 时跳过该窗口。多个 RTSPS 打开彼此串行，关闭排队源需考虑正在打开的另一源的预算。普通 RTSP 和本地文件打开不进入该窗口。
 
 ## 7A. v0.3 扩展能力接入（E1 / M5 / S5）
 

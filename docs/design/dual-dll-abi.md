@@ -330,6 +330,20 @@ AM_API am_status_t amc_source_set_loop(amc_source_t* src, uint32_t enabled);
 - `fault_class`（`am_fault_class_e`，B13 分型）：NONE / NETWORK / AUTH / RESOURCE / KEYFRAME_WAIT / DECODE / TLS——网络故障、资源不足、等待关键帧、解码失败分开上报，不笼统"断流"；假活（输入活跃但解码停顿）经 fault_class=KEYFRAME_WAIT/DECODE 与 last_frame_at_ms 组合可辨。
 - **AM_FAULT_TLS（传输安全失败，2026-12-03 兼容新增，值 6）**：证书签发者不受信、主机名不匹配、证书过期/未生效、TLS 握手失败归此类，与网络故障在 fault_class 上可区分。**适用来源**：`rtsps://` 流源（TLS 由 FFmpeg 运行库执行，平台运行库各异；证书策略与信任库属部署方配置，SDK 不内建信任库）与 `https://` MJPEG 流源（SDK 内建 rustls 客户端）；ISAPI HTTPS 抓拍走同一 rustls 客户端，属同步单发请求、无源状态机与重连循环，证书失败在请求级错误快照的 `fault_class` 上报。**FILE 源不产生本类别**：仅接受本地路径，本地 demux 无传输安全层。SDK 不提供跳过/放宽证书校验的入口，传输安全失败不自动回退明文（是否重试、换证书或改明文地址由部署方决定）。
 - **重连期间的可观测性（合同先行，实现随后登记）**：RECONNECT_WAIT 期间 `amc_source_get_status` 的 `fault_class` 反映当前失败类别（含 TLS），配合 `reconnect_attempts` 可辨"反复重连中"。`amc_get_last_error`（源句柄）口径：源工作线程在每次重连失败归类时，把当前失败（传输失败码 + 脱敏文案 + fault_class=TLS）写入对象级错误快照——重连期间即可读到当前失败的类别与文案，不必等到最终失败；重连成功回 LIVE 后该记录按既有"最近一次失败"语义保留，至下一次失败覆盖。这是 last_error 写入方的扩展：既有「调用方自己的失败调用写入」路径不变，新增源工作线程在重连失败时写入。读取约定：`amc_source_get_status` 的 `fault_class` 是**当前态**（LIVE 时为 NONE），`amc_get_last_error` 是**历史态**（最近一次失败，含重连期间由工作线程记录的失败）；判断「当前是否有故障」以状态机的 `fault_class` 与 `state` 为准，`last_error` 用于在故障态下取具体原因，以及恢复后回看上一次失败的原因。旧绑定按未知枚举值整数透传处理 fault_class 字段，不崩溃。
+
+**传输安全失败的固定脱敏文案**见下表。[文案定义](../../crates/am-camera/src/media/sdk_io/mod.rs)、[rustls 分类](../../crates/am-camera/src/media/sdk_io/tls_classify.rs)、[FFmpeg 日志分类](../../crates/am-camera/src/media/sdk_io/tls_log.rs)。
+
+| 原因 | HTTPS MJPEG 流、ISAPI HTTPS 抓拍（rustls） | RTSPS 流（FFmpeg） |
+| --- | --- | --- |
+| 签发者不受信 | `tls: certificate issuer not trusted` | `tls: certificate issuer not trusted` |
+| 主机名不匹配 | `tls: certificate hostname mismatch` | `tls: certificate hostname mismatch`（取决于后端日志） |
+| 证书过期或尚未生效 | `tls: certificate expired or not yet valid` | 当前没有独立文案，过期证书实测待 PR #26 |
+| 其他证书拒绝 | `tls: certificate rejected` | 随后端实际日志归类 |
+| TLS 握手失败 | `tls: handshake failed` | `tls: handshake failed`（识别到通用握手失败时） |
+
+- **RTSPS 平台差异**：Linux x86_64 的 GnuTLS 后端日志可区分签发者不受信与主机名不匹配。Windows x64 随包 Schannel 运行库在已测不受信与错名场景中均报告不受信，SDK 将两者映射为 `AM_FAULT_TLS` 及同一条签发者文案。Windows 可信链下的主机名不匹配仍待验证。取消、超时及明确的认证失败优先按现有规则处理，无法识别的打开失败沿用网络类。[结果映射](../../crates/am-camera/src/media/sdk_io/rtsp.rs)、[验证状态](../RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
+- **RTSPS 与宿主日志回调**：SDK 在 `rtsps://` 流源初次连接、重连及探测时，为一次 `avformat_open_input` 临时接管 FFmpeg 运行库的进程全局日志回调。窗口内同一运行库实例的全部日志（含宿主及同进程其他源的日志）只用于分类，不转发。窗口结束恢复 FFmpeg 默认回调，宿主此前安装的回调不会恢复。运行库缺少 `av_log_default_callback` 时跳过整个窗口，沿用既有打开结果分类。多个 RTSPS 打开共用串行窗口，若关闭的源正在排队，可能等当前打开者退出，其单次打开等待受该打开者预算约束。普通 `rtsp://` 与本地文件打开不安装该回调，也不进入这条串行队列。[打开窗口](../../crates/am-camera/src/media/sdk_io/rtsp.rs)、[回调生命周期](../../crates/am-camera/src/media/sdk_io/tls_log.rs)、[RTSPS 重连错误快照](../../crates/camera-ffi/src/subscriptions/hub.rs)。
+- **探测与抓拍的读取入口**：`amc_probe_streams` 将识别到的证书失败记为 `AM_PROBE_UNREACHABLE`，探测状态枚举没有 TLS 类别（Issue #32）。`amc_capture_sync` 失败后，通过同一源句柄调用 `amc_get_last_error` 读取类别及文案。`amc_capture_async` 对应的 `amc_request_query` 快照保留请求错误码，`error->fault_class` 当前恒为 0（Issue #17），源句柄的 `last_error` 仍遵循最近一次对象错误语义。[探测结果](../../crates/camera-ffi/src/probe.rs)、[抓拍错误写入](../../crates/camera-ffi/src/captures/io.rs)、[抓拍请求快照](../../crates/camera-ffi/src/captures/requests.rs)。
 - 重连退避默认 1s 起、上限 30s（§9-O8 统一后口径，包络上限 60s）；退避期间 close 可打断（不无限阻塞）。
 - **软件回退预算准入（B13）**：硬解失败转软解须先通过本资源域解码字节预算准入（§6），超限返回 `sdk.resourceExhausted`（fault_class=RESOURCE），不静默把全部路挤到 CPU。
 

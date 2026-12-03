@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- 新增传输安全故障类别 `AM_FAULT_TLS`（值 6，`am_fault_class_e` 末尾兼容追加，C ABI 版本不变）：证书签发者不受信、主机名不匹配、证书过期与 TLS 握手失败在 `fault_class` 上与网络故障可区分；适用于 RTSPS 流源与 HTTPS MJPEG 流源，ISAPI HTTPS 抓拍经请求级错误快照上报。合同先行（[设计文档](docs/design/dual-dll-abi.md) §2.4），实现随后登记（Refs #14）。
+- 新增传输安全故障类别 `AM_FAULT_TLS`（值 6，枚举末尾兼容追加，C ABI 版本不变）。HTTPS MJPEG 流与 ISAPI HTTPS 同步抓拍的 rustls 分型及错误详情已实现（`152ca74`）。RTSPS 日志分类设施已实现（`928c9f5`），流源接线见 PR #24，待登记实现提交。已测 Windows Schannel 拒绝场景共用「签发者不受信」文案，RTSPS 过期证书待实测。RTSPS 打开期间接管 FFmpeg 全局日志，结束后恢复默认回调。探测仅返回不可达，异步抓拍请求快照仍无 TLS 类别（Issue #17）。详见 [ABI 合同](docs/design/dual-dll-abi.md) 与[验证状态](docs/RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)（Refs #14）。
 - 冻结基线 r17 → r18——r17 为 v0.8.7 发布基线，原字节归档至 `sdk/abi/history/freeze-v1.9-r17.json`；r18 含 `AM_FAULT_TLS=6` 兼容新增（PR #15），C ABI 签名与布局不变（Refs #14）。
 
 ## [0.8.7] - 2026-12-03
