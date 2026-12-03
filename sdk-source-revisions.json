@@ -6,8 +6,8 @@
     {
       "path": "crates/am-camera/Cargo.toml",
       "previousSha256": "c49aef7faba6a39e41250fd91227ae9e9849714740e0f3b264abc9fd847fe6af",
-      "sha256": "96dc16da00ef80f5452099bd7b956ee5b691ae1923bd749757b910f762bcad8b",
-      "reason": "Reviewed JPEG fast path via zune-jpeg direct RGBA decode (R6: -41%/-23% at 720p/1080p, EXIF orientation preserved, benchmark test staged); workspace green; C ABI unchanged; batch H: add jpeg-encoder 0.7.1 (std+simd) as the JPEG export encoding core (AVX2 runtime-detected, scalar fallback); C ABI unchanged"
+      "sha256": "7761f93a69e3e1bc7beb55492706fe0adda5b36a977a9aa64ec629c7dd3ece9f",
+      "reason": "Reviewed JPEG fast path via zune-jpeg direct RGBA decode (R6: -41%/-23% at 720p/1080p, EXIF orientation preserved, benchmark test staged); workspace green; C ABI unchanged; batch H: add jpeg-encoder 0.7.1 (std+simd) as the JPEG export encoding core (AVX2 runtime-detected, scalar fallback); C ABI unchanged；2026-12-04（Issue #14 线 A）：新增 rustls 直依赖 default-features=false 仅 std 特性——TLS 故障分型需直配 rustls::Error（reqwest 不 re-export）；不引入第二 crypto provider，锁文件包集合不变"
     },
     {
       "path": "crates/am-camera/src/credentials.rs",
@@ -198,8 +198,8 @@
     {
       "path": "crates/am-camera/src/media/mjpeg.rs",
       "previousSha256": null,
-      "sha256": "83f669b722388db7788cc793376842c3d0169dc3618a292a83b057fef6c3adb6",
-      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only"
+      "sha256": "c3332f50e2a77f3599c143103629b0763ef315110780be3a312da3dc089d4ded",
+      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only；2026-12-04（Issue #14 线 A）：帧读错误闭包对内嵌 reqwest 错误走 tls_classify::classify（建连路径经 network() 自动分类）"
     },
     {
       "path": "crates/am-camera/src/media/mod.rs",
@@ -246,14 +246,14 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/http.rs",
       "previousSha256": "aae6ff0df8b1d113d1f37468120e40ca7e03ca8d437b2763d7e66f1cd9a9c468",
-      "sha256": "ffaf80334b883ac24ca1ca4aa55e7cdbdc303655391114eebc2e4d03062f36c1",
-      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green"
+      "sha256": "0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447",
+      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/mod.rs",
       "previousSha256": "9ffebd6aa0082b136524436ac07fe0b64859478261df18b621ae0da4e7295cc4",
-      "sha256": "b09bef8ffaf87261a8647f0f37de3fbb377349c37254426bab88f796131c8b84",
-      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)"
+      "sha256": "72bc0f1d147e57c6ae0e42510437fe5810f8e91e6f9386c07971c946db098422",
+      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)；2026-12-04（Issue #14 线 A）：IoError 末尾追加 Tls(TlsReason) 变体（既有七变体顺序与语义不变），新增 TlsReason 五值枚举与脱敏固定文案 message()"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/nal.rs",
@@ -348,14 +348,14 @@
     {
       "path": "crates/camera-ffi/src/captures/io.rs",
       "previousSha256": "4204dcb3ecebe86b53ac7d3b8b8a5bbd83c8a3dbf5352b798b43fad908312c18",
-      "sha256": "01d8cf15cf812a31fddd0d17ffde78abc9fcd6db0f3c83ffefc41e4d88e82a71",
-      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged"
+      "sha256": "504e13ac2bd6d1635c91e498c431e39451417842ff9be8a29514a00f0df61b7d",
+      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定"
     },
     {
       "path": "crates/camera-ffi/src/captures/io/tests.rs",
       "previousSha256": null,
-      "sha256": "e2e4b32a62f882a1909e04cacb543008c4032e36afc07af222e8c515ba4fcc95",
-      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged"
+      "sha256": "5489cb6ae64b84b60732218d1912d119256fe0288945a293a8ad03638cdf1c34",
+      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged；2026-12-04（Issue #14 线 A）：补 Tls 状态码映射单测（与 Network 同为 UNREACHABLE）"
     },
     {
       "path": "crates/camera-ffi/src/captures/mod.rs",
@@ -522,8 +522,8 @@
     {
       "path": "crates/camera-ffi/src/probe.rs",
       "previousSha256": "6f760a9de14fa8822b394de33ed3d0230c1000a54ce574597f95a3de09b278b0",
-      "sha256": "017519e6739f668edb4aba6ccbe09b2399dc7302682451b27e1d73a8114df8b1",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes"
+      "sha256": "7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报）"
     },
     {
       "path": "crates/camera-ffi/src/probe/planning.rs",
@@ -600,8 +600,8 @@
     {
       "path": "crates/camera-ffi/src/sources/mod.rs",
       "previousSha256": "770025024c5b26a2567c15d565812a3b82cc4cd7122754146601b6084534ddfa",
-      "sha256": "ae91e530a7b808db6bf99888688e1414cacc7cd4c7ae4ace03e7a31a51417e0a",
-      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()"
+      "sha256": "010e24dcaec55da06c1b853d6325e87706958695a4fa3ab13e540020dea72ebb",
+      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()；2026-12-04（Issue #14 线 A）：新增 record_failure——把当前失败写入全部句柄键的对象级错误快照（合同 §2.4 last_error 写入方扩展；同步入口作用域内走线程局部随本次失败落盘，后台工作线程直接落盘）"
     },
     {
       "path": "crates/camera-ffi/src/sources/snapshot.rs",
@@ -648,14 +648,14 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/mjpeg.rs",
       "previousSha256": null,
-      "sha256": "84f4f37760c904f22632e7fcc5391e23fa23efe489d9a8a342a605fdb8557d03",
-      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green"
+      "sha256": "bea37ab2cb847d5b1977ef094c9dee73e53116090f26615c5febb0c6e9ec938f",
+      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green；2026-12-04（Issue #14 线 A）：故障映射提为 fault_of 并加 Tls→AM_FAULT_TLS 分支；TLS 失败经 source.record_failure 写对象级错误快照（合同 §2.4 重连期可观测：脱敏文案+fault_class=TLS）"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/mjpeg/tests.rs",
       "previousSha256": null,
-      "sha256": "53743bc59bdf9fd8d35af5517b75ce94d6641ca33b1fa0d594943a3265dbceaa",
-      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e, 0b8b0c5 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "b18016533be437f1c14389b831064eb3f432bd5c6901270f8e709f8c903227a4",
+      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e, 0b8b0c5 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；2026-12-04（Issue #14 线 A）：补 fault_of 映射单测（Tls→AM_FAULT_TLS，Network/Timeout 等回退不变）"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/native.rs",
@@ -780,8 +780,8 @@
     {
       "path": "crates/sdk-abi/src/base.rs",
       "previousSha256": "47423241a0db43fe884e1af3b59478494de2ea9b18adf27b867c3bd078dcf08b",
-      "sha256": "cc0e6af7c1fd6accf3606d7919e68691b5a275d39c33589480ff42a4af5bfe8b",
-      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c"
+      "sha256": "baa67de61bb0855caa052798cb70829541765276c5b58b7c7bb6d7bf63705cf5",
+      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c；2026-12-04（Issue #14 线 A）：generate-rust-abi.mjs 重生成同步合同常量 AM_FAULT_TLS=6（PR #15 设计文档已定，本生成文件此前漏同步）；仅追加一行常量，其余生成文件逐字节不变"
     },
     {
       "path": "crates/sdk-abi/src/constants.rs",
@@ -1928,6 +1928,12 @@
       "previousSha256": null,
       "sha256": "9ab4299b3de6b69e830042d38b48b5b1ebccb5fe36626890a6d97b39f4ac8a96",
       "reason": "新增（2026-12-02）：build-support/version_info.rs 纯函数的单元测试（版本号解析、版权行解析、资源文本生成与入参校验、注册表输出解析、资源编译器查找与版本目录排序）；测试专用，不进任何发布制品；跨平台（2026-12-02）：三条按 Windows 路径写法断言的资源编译器查找测试改为只在 Windows 运行，Path 导入随之只在 Windows 使用；仅测试代码"
+    },
+    {
+      "path": "crates/am-camera/src/media/sdk_io/tls_classify.rs",
+      "previousSha256": null,
+      "sha256": "8da02bd0e9fccd407b2ba1a91924bc00ca980c5f36fef8c91d075971fb0c2127",
+      "reason": "新增（2026-12-04，Issue #14 线 A）：reqwest 错误归类纯函数——is_timeout 先行，沿 source 链下探、对 io::Error 经 get_ref 穿透取 rustls::Error（纯 source 链断在 kind=Other 的 io 层，取证实测）；证书失败细分为五类 TlsReason，非证书 rustls 错误归 Handshake；单测覆盖五类、空链与 get_ref 穿透"
     }
   ]
 }

@@ -189,3 +189,17 @@ fn retiring_last_consumer_serializes_with_inflight_cache_submission() {
         }
     });
 }
+
+#[test]
+fn tls_capture_maps_to_unreachable_status_like_network() {
+    use am_camera_core::media::sdk_io::TlsReason;
+    assert_eq!(
+        error(IoError::Tls(TlsReason::Handshake)),
+        AM_ERR_CAMERA_UNREACHABLE
+    );
+    assert_eq!(
+        error(IoError::Tls(TlsReason::UntrustedIssuer)),
+        AM_ERR_CAMERA_UNREACHABLE
+    );
+    assert_eq!(error(IoError::Network), AM_ERR_CAMERA_UNREACHABLE);
+}
