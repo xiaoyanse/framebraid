@@ -27,36 +27,61 @@ def compiler_path(explicit=None):
     raise RuntimeError("MSVC compiler unavailable; build the safe fixture elsewhere and pass --symbol-fixture. Do not rename a system DLL as a fixture.")
 
 
+def _run(commands):
+    for command in commands:
+        result = subprocess.run(command, capture_output=True, timeout=30)
+        if result.returncode:
+            raise RuntimeError((result.returncode, result.stdout.decode("utf-8", "replace"),
+                                result.stderr.decode("utf-8", "replace")))
+
+
+def _compiler(compiler=None):
+    if sys.platform == "win32":
+        return compiler_path(compiler)
+    return shutil.which(compiler) if compiler else (shutil.which("cc") or shutil.which("clang"))
+
+
+def _build_windows(cl, output, source):
+    with tempfile.TemporaryDirectory(prefix="am-sdk-fixture-build-") as temporary:
+        obj = Path(temporary, source.stem + ".obj")
+        _run([
+            [str(cl), "/nologo", "/utf-8", "/c", "/GS-", "/Zl", "/O1", "/Fo" + str(obj), str(source)],
+            [str(cl.with_name("link.exe")), "/nologo", "/DLL", "/NOENTRY", "/NODEFAULTLIB",
+             "/MACHINE:X64", "/DYNAMICBASE", "/NXCOMPAT", "/Brepro", "/OUT:" + str(output), str(obj)],
+        ])
+
+
+def _fixture_source(name):
+    return Path(__file__).with_name("fixtures") / name
+
+
 def build_fixture(output, compiler=None):
     output = Path(output).resolve()
     output.parent.mkdir(parents=True, exist_ok=True)
     if sys.platform == "win32":
-        cl = compiler_path(compiler)
-        source = Path(__file__).with_name("fixtures") / "native-diagnostic.c"
-        with tempfile.TemporaryDirectory(prefix="am-sdk-fixture-build-") as temporary:
-            obj = Path(temporary, "native-diagnostic.obj")
-            commands = [
-                [str(cl), "/nologo", "/utf-8", "/c", "/GS-", "/Zl", "/O1", "/Fo" + str(obj), str(source)],
-                [str(cl.with_name("link.exe")), "/nologo", "/DLL", "/NOENTRY", "/NODEFAULTLIB",
-                 "/MACHINE:X64", "/DYNAMICBASE", "/NXCOMPAT", "/Brepro", "/OUT:" + str(output), str(obj)],
-            ]
-            for command in commands:
-                result = subprocess.run(command, capture_output=True, timeout=30)
-                if result.returncode:
-                    raise RuntimeError((result.returncode, result.stdout.decode("utf-8", "replace"),
-                                        result.stderr.decode("utf-8", "replace")))
+        _build_windows(_compiler(compiler), output, _fixture_source("native-diagnostic.c"))
         return output
-    cc = shutil.which(compiler) if compiler else (shutil.which("cc") or shutil.which("clang"))
+    cc = _compiler(compiler)
     if cc is None:
         return None
     with tempfile.TemporaryDirectory(prefix="am-sdk-fixture-build-") as temporary:
         source = Path(temporary, "empty.c")
         source.write_text("", encoding="utf-8")
-        result = subprocess.run([cc, "-shared", "-fPIC", "-o", str(output), str(source)],
-                                capture_output=True, timeout=30)
-        if result.returncode:
-            raise RuntimeError((result.returncode, result.stdout.decode("utf-8", "replace"),
-                                result.stderr.decode("utf-8", "replace")))
+        _run([[cc, "-shared", "-fPIC", "-o", str(output), str(source)]])
+    return output
+
+
+def build_version_fixture(output, compiler=None):
+    output = Path(output).resolve()
+    output.parent.mkdir(parents=True, exist_ok=True)
+    source = _fixture_source("native-diagnostic-version.c")
+    if sys.platform == "win32":
+        _build_windows(_compiler(compiler), output, source)
+        return output
+    cc = _compiler(compiler)
+    if cc is None:
+        return None
+    _run([[cc, "-shared", "-fPIC", "-o", str(output), str(source)]])
     return output
 
 

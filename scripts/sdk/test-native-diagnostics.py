@@ -11,7 +11,7 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
-from native_diagnostic_fixture import build_fixture
+from native_diagnostic_fixture import build_fixture, build_version_fixture
 ROOT = Path(__file__).resolve().parents[2]
 SDK = ROOT / "sdk" if (ROOT / "sdk/bindings").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
@@ -32,7 +32,8 @@ def expected_fragment(case, platform=None):
     # 其它平台的装载失败只在系统给出错误码时才带「OS error」，坏文件在动态装载器那里通常只有文字原因。
     corrupt = "Windows error 193" if names[0].endswith(".dll") else "FFmpeg shared libraries could not be loaded"
     return {"missing": names[0], "partial": names[1], "corrupt": corrupt,
-            "symbols": "exported symbol missing"}[case]
+            "symbols": "exported symbol missing",
+            "version": "FFmpeg ABI major version mismatch: " + names[0] + " reports major 58, required 61."}[case]
 
 
 def sized(kind):
@@ -77,6 +78,14 @@ def child(args):
                 return {"case": "symbols",
                         "skipped": "no host C compiler (cc, clang) to build the symbol fixture; "
                                    "build it elsewhere and pass --symbol-fixture"}
+            for name in DLLS:
+                shutil.copyfile(fixture, runtime / name)
+        elif args.case == "version":
+            fixture = build_version_fixture(runtime / "version-fixture.dll")
+            if fixture is None:
+                return {"case": "version",
+                        "skipped": "no host C compiler (cc, clang) to build the version fixture; "
+                                   "build it elsewhere"}
             for name in DLLS:
                 shutil.copyfile(fixture, runtime / name)
         elif args.case == "valid":
@@ -144,14 +153,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--dll-dir", required=True)
     parser.add_argument("--runtime-dir", required=True)
-    parser.add_argument("--case", choices=("missing", "partial", "corrupt", "symbols", "valid"))
+    parser.add_argument("--case", choices=("missing", "partial", "corrupt", "symbols", "version", "valid"))
     parser.add_argument("--symbol-fixture", help="可选：其他电脑预构建的无CRT/无入口点缺符号DLL")
     args = parser.parse_args()
     if args.case:
         print(json.dumps(child(args)))
         return
     records = []
-    for case in ("missing", "partial", "corrupt", "symbols", "valid"):
+    for case in ("missing", "partial", "corrupt", "symbols", "version", "valid"):
         command = [sys.executable, __file__, "--dll-dir", args.dll_dir,
                    "--runtime-dir", args.runtime_dir, "--case", case]
         if args.symbol_fixture:
