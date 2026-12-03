@@ -1908,8 +1908,8 @@
     {
       "path": "crates/sdk-support/build-support/version_info.rs",
       "previousSha256": null,
-      "sha256": "cdaebf400ccc00f03f363b310531cfa159f63144d1fdad92e4977eb3918f46fe",
-      "reason": "新增（2026-12-02）：构建期共享逻辑（仅 std）——版本资源源文件生成与入参校验、资源编译器 rc.exe 定位（PATH → 注册表 KitsRoot10 → 常规安装目录）、Windows MSVC 目标判定与链接参数输出；被两个 FFI crate 的 build.rs 以 #[path] 引入，不编入任何库或 DLL，随 DLL 文件属性批入账；跨平台（2026-12-02）：非 Windows 目标没有版本资源可嵌，属正常形态，构建脚本不再告警；Windows 目标的判定与告警不变；跨平台第四批（六，2026-12-03）：安卓目标给两个 cdylib 加不可卸载链接参数；只动构建支持模块，公开接口零变化"
+      "sha256": "8b5111de6e9ff7c8e5ddab5fece606c15cc0ca1ce73cfb48905121a15df2e5fd",
+      "reason": "新增（2026-12-02）：构建期共享逻辑（仅 std）——版本资源源文件生成与入参校验、资源编译器 rc.exe 定位（PATH → 注册表 KitsRoot10 → 常规安装目录）、Windows MSVC 目标判定与链接参数输出；被两个 FFI crate 的 build.rs 以 #[path] 引入，不编入任何库或 DLL，随 DLL 文件属性批入账；跨平台（2026-12-02）：非 Windows 目标没有版本资源可嵌，属正常形态，构建脚本不再告警；Windows 目标的判定与告警不变；跨平台第四批（六，2026-12-03）：安卓目标给两个 cdylib 加不可卸载链接参数；只动构建支持模块，公开接口零变化；跨平台第四批（九，2026-12-03）：Linux 目标也给两个 cdylib 加同一链接参数（glibc 的 BZ 29039，ARM64 上卸载后重新装载，新线程首次访问线程局部存储即崩）；只动构建支持模块，公开接口零变化"
     },
     {
       "path": "crates/sdk-support/tests/version_info.rs",

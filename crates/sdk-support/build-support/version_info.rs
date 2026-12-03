@@ -254,8 +254,13 @@ pub fn embed(fields: &Fields) -> Result<(), Box<dyn Error>> {
     let on_windows_msvc = cfg!(windows)
         && target_is_windows
         && env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
-    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("android") {
-        // bionic 不回收动态库卸载后遗留的线程局部存储键，反复装卸会耗尽线程键，故链接期固定不卸载。
+    if matches!(
+        env::var("CARGO_CFG_TARGET_OS").as_deref(),
+        Ok("android" | "linux")
+    ) {
+        // bionic 不回收动态库卸载后遗留的线程局部存储键，反复装卸会耗尽线程键；
+        // glibc 复用卸载留下的模块编号时沿用旧代次（BZ 29039），ARM64 上新线程首次访问即崩。
+        // 两边都在链接期固定不卸载。
         println!("cargo:rustc-link-arg-cdylib=-Wl,-z,nodelete");
     }
     if !on_windows_msvc {
