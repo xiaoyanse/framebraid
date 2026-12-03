@@ -5,9 +5,14 @@
 //! - av_log 回调是进程全局原子指针（libavutil/log.c），自定义回调无视级别
 //!   （级别过滤在默认回调内部，实测 level=48 仍收到 level=56 日志）。
 //! - FFmpeg 没有 av_log_get_callback，读不到宿主回调，因此不做「保存并恢复
-//!   宿主回调」；采用所有权登记：登记为真时 Drop 才置回默认（NULL）。若宿主
-//!   在本窗口内自行装回调，会被本设施卸载——窗口是一次有界的 open 调用，宿主
-//!   在另线程同时操作全局日志回调本身已是竞态。
+//!   宿主回调」；采用所有权登记：登记为真时 Drop 才置回默认（NULL）。对宿主
+//!   的两点影响（合同事实，接线段原样进合同文档）：其一，宿主在窗口之前已
+//!   安装的 av_log 回调同样会被替换且不恢复——窗口结束恢复为 FFmpeg 默认
+//!   回调，不是宿主的回调；其二，宿主在本窗口内自行装回调会被本设施卸载。
+//!   窗口是一次有界的 open 调用，宿主在另线程同时操作全局日志回调本身已是
+//!   竞态。
+//! - 窗口期间进程内所有 av_log 输出（含宿主自己的）进入本回调，只分类、
+//!   不转发，不进默认日志；窗口结束后日志恢复默认回调输出。
 //! - DLL 卸载安全：回调只在本窗口生命周期内安装；窗口以 RAII 持有进程级
 //!   串行锁，open 返回（成功/失败/早退）即 Drop 卸载，SDK 代码卸载后指针
 //!   不悬垂。
@@ -25,11 +30,11 @@
 //!   失败行也会进入当前窗口的捕获——进程全局回调的归因局限，窗口有界
 //!   （一次 open，连接预算上限）予以缓解；接线时各打开路径是否装窗口由
 //!   下一段按此登记。
-//! - 重入禁令：同一线程嵌套 install 是接线错误（std Mutex 不可重入 = 死锁）。
-//!   持锁者线程登记使命中时立即返回 `IoError::Resource`（与 quiet::Guard::new
-//!   同惯例），两种构建都不挂起；回调体只格式化+分类+写原子，不存在回到
-//!   install 的路径；接线约定窗口只在一次有界 open 的调用帧内使用，任何
-//!   早退靠 RAII 卸载。
+//! - 重入禁令：同一线程嵌套 install 是接线错误（进程级 Mutex 不可重入 =
+//!   死锁）。线程局部 HELD 标志（无析构、const 初始化）使命中时立即返回
+//!   `None`（本窗口未安装），任何构建都不挂起、不 panic；回调体只格式化+
+//!   分类+写原子，不存在回到 install 的路径；接线约定窗口只在一次有界 open
+//!   的调用帧内使用，任何早退靠 RAII 卸载。
 //! - 双重失败（CA 不受信且主机名不符）证书链检查先行，GnuTLS 只报不受信，
 //!   分类为 Untrusted 是正确结果；识别不出的后端（OpenSSL/mbedTLS 等）归
 //!   None，调用方归 Network，不硬归类。
@@ -39,7 +44,8 @@ use std::sync::{
     Arc, Mutex, MutexGuard, OnceLock,
 };
 
-use super::IoError;
+use core::cell::Cell;
+
 use crate::media::ffmpeg_lib::FfmpegApi;
 
 /// 打开窗口内捕获到的 TLS 失败类别。
@@ -103,9 +109,10 @@ fn slot() -> &'static Mutex<Slot> {
     SLOT.get_or_init(|| Mutex::new(Slot { installed: false }))
 }
 
-fn holder() -> &'static Mutex<Option<std::thread::ThreadId>> {
-    static HOLDER: Mutex<Option<std::thread::ThreadId>> = Mutex::new(None);
-    &HOLDER
+thread_local! {
+    // 本线程是否已持窗口：同线程嵌套 install 会撞进程级不可重入 Mutex 死锁，
+    // 线程局部标志无析构、const 初始化，见真即返回未安装，不挂起不 panic。
+    static HELD: Cell<bool> = const { Cell::new(false) };
 }
 
 /// 进程级串行窗口：持锁期间只包住一次有界的打开调用；多源并发打开在此排队，
@@ -116,16 +123,14 @@ struct CallbackWindow {
 }
 
 impl CallbackWindow {
-    fn acquire(set_callback: SetCallbackFn, formatter: FormatLineFn) -> Result<Self, IoError> {
-        let current = std::thread::current().id();
-        let holder_id = *holder().lock().unwrap_or_else(|error| error.into_inner());
-        if holder_id.as_ref() == Some(&current) {
-            // 同线程嵌套 install 是接线错误：std Mutex 不可重入，直接 lock 会死锁。
-            // 检测在取串行锁之前，两种构建都立即返回明确错误，不挂起。
-            return Err(IoError::Resource);
+    fn acquire(set_callback: SetCallbackFn, formatter: FormatLineFn) -> Option<Self> {
+        if HELD.with(Cell::get) {
+            // 同线程嵌套 install 是接线错误：进程级 Mutex 不可重入，直接 lock
+            // 会死锁。检测在取串行锁之前，任何构建都立即返回未安装，不挂起。
+            return None;
         }
         // 毒化接管安全论证：毒化只能由持锁线程 panic 造成，而 panic 展开时
-        // CallbackWindow 的 Drop 仍会执行（卸回调、installed 与 holder 复位），
+        // CallbackWindow 的 Drop 仍会执行（卸回调、installed 与 HELD 标志复位），
         // 且本函数取锁后到返回前没有 panic 点；等后来者读到毒化锁时，窗口
         // 状态已被前一个持有者清干净，into_inner 接管后看到的是一致状态。
         let mut slot = slot().lock().unwrap_or_else(|error| error.into_inner());
@@ -136,8 +141,8 @@ impl CallbackWindow {
             set_callback(Some(tls_log_callback));
         }
         slot.installed = true;
-        *holder().lock().unwrap_or_else(|error| error.into_inner()) = Some(current);
-        Ok(Self {
+        HELD.with(|held| held.set(true));
+        Some(Self {
             set_callback,
             _slot: slot,
         })
@@ -156,7 +161,8 @@ impl CallbackWindow {
 impl Drop for CallbackWindow {
     fn drop(&mut self) {
         FORMATTER.store(0, Ordering::Release);
-        // 只卸自己装的：登记在互斥保护下，未装过不碰全局回调（宿主回调不受影响）。
+        // 所有权登记只保证「SDK 未装过不碰全局回调」；若窗口前宿主已有回调，
+        // 本窗口曾替换它且 Drop 只恢复 FFmpeg 默认回调，不恢复宿主回调（无 getter）。
         if self._slot.installed {
             // SAFETY：与 acquire 中的安装配对；NULL 恢复 FFmpeg 默认回调。
             unsafe {
@@ -164,13 +170,13 @@ impl Drop for CallbackWindow {
             }
             self._slot.installed = false;
         }
-        *holder().lock().unwrap_or_else(|error| error.into_inner()) = None;
+        HELD.with(|held| held.set(false));
     }
 }
 
 /// 打开窗口内的 TLS 类别捕获：install → 调用方做 avformat_open_input →
 /// drop 时卸载。install 阻塞直到拿到进程级串行锁；同线程已持窗口时返回
-/// `IoError::Resource`（嵌套 install 是接线错误，不挂起）。
+/// `None`（本窗口未安装，调用方按无分类窗口继续打开，不挂起）。
 #[cfg_attr(not(test), allow(dead_code))]
 pub(super) struct TlsClassifyGuard {
     _api: Arc<FfmpegApi>,
@@ -179,9 +185,9 @@ pub(super) struct TlsClassifyGuard {
 
 impl TlsClassifyGuard {
     #[cfg_attr(not(test), allow(dead_code))]
-    pub fn install(api: Arc<FfmpegApi>) -> Result<Self, IoError> {
+    pub fn install(api: Arc<FfmpegApi>) -> Option<Self> {
         let window = CallbackWindow::acquire(api.av_log_set_callback, api.av_log_format_line)?;
-        Ok(Self { _api: api, window })
+        Some(Self { _api: api, window })
     }
 
     /// 本次窗口捕获到的类别；多行命中取第一行（首个因果事件）。
@@ -261,6 +267,7 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
 
     fn test_lock() -> std::sync::MutexGuard<'static, ()> {
+        // 容毒读取与 acquire 同一论证：用例断言 panic 时守卫展开已复位状态。
         static LOCK: OnceLock<Mutex<()>> = OnceLock::new();
         LOCK.get_or_init(|| Mutex::new(()))
             .lock()
@@ -427,20 +434,21 @@ mod tests {
     }
 
     #[test]
-    fn nested_install_on_same_thread_returns_resource_without_hanging() {
+    fn nested_install_on_same_thread_returns_none_without_hanging() {
         let _lock = test_lock();
         let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted)
             .expect("first acquire");
         let started = std::time::Instant::now();
         let nested = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
         assert!(
-            started.elapsed() < std::time::Duration::from_secs(2),
-            "嵌套 install 必须立即返回，不得挂起"
+            started.elapsed() < std::time::Duration::from_millis(100),
+            "嵌套 install 必须立即返回未安装，不得挂起"
         );
-        assert!(matches!(nested, Err(IoError::Resource)));
+        assert!(nested.is_none(), "嵌套 install 必须返回未安装");
+        assert!(window._slot.installed, "外层窗口必须仍然持有");
         drop(window);
         let again = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
-        assert!(again.is_ok(), "窗口释放后同线程应可再次获取");
+        assert!(again.is_some(), "外层 Drop 后同线程应能正常装上");
     }
 
     #[test]
