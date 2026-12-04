@@ -10,7 +10,6 @@ import re
 import subprocess
 import sys
 import time
-import tomllib
 from build_record_platforms import TARGET_TRIPLES, output_subdir, sdk_library_names, target_triple
 from local_paths import local_path
 
@@ -24,6 +23,18 @@ def git(*args):
 
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def sdk_version():
+    metadata = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked", "--offline"],
+        cwd=ROOT,
+    ))
+    members = set(metadata["workspace_members"])
+    versions = {package["version"] for package in metadata["packages"] if package["id"] in members}
+    if len(versions) != 1:
+        raise ValueError("SDK workspace members must agree on the package version")
+    return versions.pop()
 
 
 def inputs():
@@ -95,6 +106,7 @@ if __name__ == "__main__":
     commit = git("rev-parse", "HEAD")
     toolchain = toolchain_info(args.platform, args.target_libc)
     before = inputs()
+    version = sdk_version()
     triple = target_triple(args.platform)
     command = ["cargo", "build", "--release"]
     if args.platform != "windows":
@@ -116,9 +128,8 @@ if __name__ == "__main__":
     binaries = [{"file": name, "bytes": (artifacts / name).stat().st_size,
                  "sha256": digest(artifacts / name)}
                 for name in sdk_library_names(args.platform)]
-    workspace = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
     data = {"schemaVersion": 1, "configuration": "release", "exitCode": 0,
-            "sdkVersion": workspace["workspace"]["package"]["version"],
+            "sdkVersion": version,
             "sourceCommit": commit, "command": command, "compiler": compiler,
             "elapsedSeconds": round(time.monotonic() - start, 3),
             "buildTimingScope": "Actual Cargo invocation; may reuse unchanged compilation artifacts",

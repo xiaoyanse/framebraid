@@ -229,6 +229,10 @@ def add_record_binary(members, name, data, record, platform, mode=0o755):
 def sdk_package(args):
     record_data = read_file(args.build_record)
     record = json.loads(record_data)
+    if args.public_preview:
+        checkout = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+        if record.get("sourceCommit") != checkout:
+            raise ValueError("public preview build record does not match checkout")
     sdk_names = set(sdk_library_names(args.platform))
     if (record.get("platform") != args.platform or record.get("targetTriple") != TARGET_TRIPLES[args.platform]
             or args.public_preview and record.get("sdkVersion") != args.version
