@@ -3,6 +3,7 @@
 use super::{
     exports::{
         amv_request_query, amv_request_snapshot_release, amv_result_fetch, amv_set_realtime_policy,
+        sync_failure_detail,
     },
     models::{Info, ModelHandle},
     state::{request_fault_class, Record, State},
@@ -77,6 +78,28 @@ fn request_fault_class_follows_error_mapping_and_success_stays_none() {
         AM_FAULT_NONE as u32
     );
     assert_eq!(request_fault_class(AM_OK as i32), AM_FAULT_NONE as u32);
+}
+
+#[test]
+fn synchronous_failure_detail_uses_the_request_fault_mapping() {
+    for (code, expected, message) in [
+        (
+            AM_ERR_SDK_RESOURCE_EXHAUSTED,
+            AM_FAULT_RESOURCE as u32,
+            b"sdk.resourceExhausted".as_slice(),
+        ),
+        (
+            AM_ERR_VISION_IMAGE_DECODE_FAILED,
+            AM_FAULT_DECODE as u32,
+            b"vision.imageDecodeFailed".as_slice(),
+        ),
+    ] {
+        let detail = sync_failure_detail(request_fault_class(code)).unwrap();
+        assert_eq!(detail.fault_class, expected);
+        assert_eq!(detail.message.to_bytes(), message);
+        assert_eq!(detail.source, c"vision.inference");
+    }
+    assert!(sync_failure_detail(request_fault_class(AM_ERR_VISION_INFERENCE_FAILED)).is_none());
 }
 
 #[test]
