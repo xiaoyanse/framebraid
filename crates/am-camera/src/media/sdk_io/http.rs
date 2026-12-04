@@ -1,11 +1,12 @@
-use super::{digest, tls_classify, validate_url, Image, IoError};
+pub(crate) use super::remaining;
+use super::{digest, tls_classify, validate_url, Image, IoBudget, IoError};
 use crate::credentials::Secret;
 use image::ImageDecoder as _;
 use std::{
     collections::HashMap,
     io::{Cursor, Read},
     sync::{Mutex, OnceLock},
-    time::{Duration, Instant},
+    time::Instant,
 };
 
 /// 进程级 Digest challenge 缓存（origin → 最近 challenge）。逐 origin 覆盖不逐出
@@ -27,23 +28,22 @@ fn port_map(port: Option<u16>) -> String {
 pub fn capture(
     url: &str,
     secret: &Secret,
-    timeout: Duration,
+    budget: impl Into<IoBudget>,
     max_bytes: usize,
     max_pixels: u64,
     decode: bool,
 ) -> Result<Image, IoError> {
     validate_url(url, true)?;
-    if timeout.is_zero()
-        || max_bytes == 0
+    if max_bytes == 0
         || max_bytes > 64 * 1024 * 1024
         || max_pixels == 0
         || max_pixels > 64 * 1024 * 1024
     {
         return Err(IoError::Invalid);
     }
-    let deadline = Instant::now()
-        .checked_add(timeout)
-        .ok_or(IoError::Invalid)?;
+    let budget = budget.into();
+    let (deadline, timeout) = budget.start()?;
+    let remaining = || budget.remaining_at(deadline);
     let client = reqwest::blocking::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
@@ -85,21 +85,21 @@ pub fn capture(
             client
                 .get(url)
                 .header(reqwest::header::AUTHORIZATION, auth)
-                .timeout(remaining(deadline).ok()?)
+                .timeout(remaining().ok()?)
                 .send()
                 .ok()
         }) {
             Some(response) => response,
             None => client
                 .get(url)
-                .timeout(remaining(deadline)?)
+                .timeout(remaining()?)
                 .send()
                 .map_err(network)?,
         }
     } else {
         client
             .get(url)
-            .timeout(remaining(deadline)?)
+            .timeout(remaining()?)
             .send()
             .map_err(network)?
     };
@@ -124,7 +124,7 @@ pub fn capture(
         response = client
             .get(url)
             .header(reqwest::header::AUTHORIZATION, authorization)
-            .timeout(remaining(deadline)?)
+            .timeout(remaining()?)
             .send()
             .map_err(network)?;
     }
@@ -147,7 +147,7 @@ pub fn capture(
     let mut bounded = response.take(max_bytes as u64 + 1);
     let mut chunk = [0; 16 * 1024];
     loop {
-        remaining(deadline)?;
+        remaining()?;
         let count = bounded.read(&mut chunk).map_err(|e| {
             if e.kind() == std::io::ErrorKind::TimedOut {
                 IoError::Timeout
@@ -168,7 +168,7 @@ pub fn capture(
         encoded.extend_from_slice(&chunk[..count]);
     }
     let result = decode_image(encoded, max_pixels, decode)?;
-    remaining(deadline)?;
+    remaining()?;
     Ok(result)
 }
 
@@ -305,14 +305,6 @@ pub fn decode_image(encoded: Vec<u8>, max_pixels: u64, decode: bool) -> Result<I
     })
 }
 
-pub(crate) fn remaining(deadline: Instant) -> Result<Duration, IoError> {
-    let remaining = deadline.saturating_duration_since(Instant::now());
-    if remaining.is_zero() {
-        Err(IoError::Timeout)
-    } else {
-        Ok(remaining)
-    }
-}
 pub(crate) fn network(error: reqwest::Error) -> IoError {
     tls_classify::classify(&error)
 }

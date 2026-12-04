@@ -28,6 +28,7 @@ For the current Windows x64 release (v0.8.7), see the [release validation record
 | Build / 构建 | Two DLL targets are delivered; Rust sources are published for reference / 交付双 DLL 目标；Rust 源码公开仅供参考 | Local Windows Release candidate verified within recorded scope / 本地 Windows Release 已限定范围验证 |
 | Languages / 语言 | Recorded C/C++17/C#/Python calls / 已记录实调 | Java not delivered / 不交付 Java |
 | Media / 媒体 | ISAPI, RTSP H.264/H.265/MJPEG, standalone H.264/H.265 | Camera/FPS/recovery depend on workload and configuration / 相机、帧率、恢复依负载配置 |
+| Transport security diagnostics / 传输安全诊断 | Unreleased diagnostics for HTTPS MJPEG, ISAPI HTTPS and RTSPS / HTTPS MJPEG、ISAPI HTTPS 与 RTSPS 诊断，尚未发布 | RTSPS reason text depends on the loaded FFmpeg TLS backend. Consult [platform verification](RELEASE_STATUS.md#未发布传输安全故障诊断issue-14) / RTSPS 原因文案取决于实际加载的 FFmpeg TLS 后端，见[分平台验证状态](RELEASE_STATUS.md#未发布传输安全故障诊断issue-14) |
 | Local FILE / 本地文件 | MP4 H.264/H.265 initial scope, shipped since v0.4.0 / 首版口径 MP4 H.264/H.265，v0.4.0 起随包 | Seek (three modes), duration, rate and loop shipped in v0.5.0 (real-FFmpeg integration green) / seek 三档、时长、倍速与循环已随 v0.5.0 交付（真机 FFmpeg 集成全绿） |
 | Direct decoder / 独立解码 | Complete Annex B AU / 完整 Annex B AU | Caller assembles fragments/converts packetization / 调用方装配分片与转换封装 |
 | Vision / 推理 | Five fixed profile families and supported RAW tensor paths / 五类限定档案及支持的 RAW 张量 | Exact dtype/shape/export contracts; not all YOLO / 非全版本 YOLO |

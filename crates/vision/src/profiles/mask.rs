@@ -17,17 +17,18 @@ pub(super) fn compose(
     prototypes: &[f32],
     anchors: usize,
     classes: usize,
+    side: usize,
     candidate: &Candidate,
     mapping: ImageMapping,
 ) -> Result<Vec<u8>> {
-    const SIDE: usize = 160;
-    let mut logits = vec![0.0f32; SIDE * SIDE];
-    for channel in 0..32 {
+    let area = side
+        .checked_mul(side)
+        .filter(|&area| area != 0 && area.checked_mul(32) == Some(prototypes.len()))
+        .ok_or_else(|| Error("vision.outputShapeMismatch|maskPrototypes".into()))?;
+    let mut logits = vec![0.0f32; area];
+    for (channel, prototypes) in prototypes.chunks_exact(area).enumerate() {
         let coefficient = head[(4 + classes + channel) * anchors + candidate.anchor];
-        for (value, prototype) in logits
-            .iter_mut()
-            .zip(&prototypes[channel * SIDE * SIDE..(channel + 1) * SIDE * SIDE])
-        {
+        for (value, prototype) in logits.iter_mut().zip(prototypes) {
             *value += coefficient * prototype;
         }
     }
@@ -51,7 +52,7 @@ pub(super) fn compose(
             {
                 continue;
             }
-            if bilinear(&logits, ix, iy) > 0.0 {
+            if bilinear(&logits, side, ix, iy) > 0.0 {
                 bits[y as usize * stride + x as usize / 8] |= 1 << (x % 8);
             }
         }
@@ -59,15 +60,16 @@ pub(super) fn compose(
     Ok(bits)
 }
 
-fn bilinear(logits: &[f32], x: u32, y: u32) -> f32 {
-    let px = ((x as f32 + 0.5) / 4.0 - 0.5).clamp(0.0, 159.0);
-    let py = ((y as f32 + 0.5) / 4.0 - 0.5).clamp(0.0, 159.0);
+fn bilinear(logits: &[f32], side: usize, x: u32, y: u32) -> f32 {
+    let last = side - 1;
+    let px = ((x as f32 + 0.5) / 4.0 - 0.5).clamp(0.0, last as f32);
+    let py = ((y as f32 + 0.5) / 4.0 - 0.5).clamp(0.0, last as f32);
     let x0 = px.floor() as usize;
     let y0 = py.floor() as usize;
-    let x1 = (x0 + 1).min(159);
-    let y1 = (y0 + 1).min(159);
+    let x1 = (x0 + 1).min(last);
+    let y1 = (y0 + 1).min(last);
     let dx = px - x0 as f32;
     let dy = py - y0 as f32;
-    (logits[y0 * 160 + x0] * (1.0 - dx) + logits[y0 * 160 + x1] * dx) * (1.0 - dy)
-        + (logits[y1 * 160 + x0] * (1.0 - dx) + logits[y1 * 160 + x1] * dx) * dy
+    (logits[y0 * side + x0] * (1.0 - dx) + logits[y0 * side + x1] * dx) * (1.0 - dy)
+        + (logits[y1 * side + x0] * (1.0 - dx) + logits[y1 * side + x1] * dx) * dy
 }

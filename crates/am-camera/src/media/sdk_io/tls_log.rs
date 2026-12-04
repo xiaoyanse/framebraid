@@ -5,7 +5,8 @@
 //! - av_log 回调是进程全局原子指针（libavutil/log.c），自定义回调无视级别
 //!   （级别过滤在默认回调内部，实测 level=48 仍收到 level=56 日志）。
 //! - FFmpeg 没有 av_log_get_callback，读不到宿主回调，因此不做「保存并恢复
-//!   宿主回调」；采用所有权登记：登记为真时 Drop 才置回默认（NULL）。对宿主
+//!   宿主回调」；采用所有权登记：登记为真时 Drop 才置回同实例默认回调。
+//!   运行库无 `av_log_default_callback` 符号时跳过整个窗口。对宿主
 //!   的两点影响（合同事实，接线段原样进合同文档）：其一，宿主在窗口之前已
 //!   安装的 av_log 回调同样会被替换且不恢复——窗口结束恢复为 FFmpeg 默认
 //!   回调，不是宿主的回调；其二，宿主在本窗口内自行装回调会被本设施卸载。
@@ -22,14 +23,11 @@
 //!   均指针大小）；Rust 侧不构造 va_list，只原样转交 av_log_format_line。
 //! - TLS 握手失败日志发生在 open 阶段（avformat_open_input/avio_open2 内，
 //!   取证 .local/tests/issue14-probe 实测）；find_stream_info 不重复握手。
-//! - 调用点覆盖：设施使用者是全部「打开」路径，不止流源 Reader——探测
-//!   （probe → BudgetedReader::open，rtsp:// 与 rtsps:// 都走）、搬运会话重开
-//!   （hub → BudgetedReader::open）、以及另一条 media/rtsp.rs 通道（codec_probe
-//!   与 h264/session）。串行锁是进程级的，跨调用点共用同一把。窗口期间任何
+//! - 调用点覆盖：仅 `sdk_io::Reader` 的 `rtsps://` 打开路径，包括经该 Reader
+//!   打开的探测和流源初次连接/重连。串行锁是进程级的。窗口期间任何
 //!   未装窗口的 FFmpeg 使用者（含 media/rtsp.rs 通道与宿主自己）产生的 TLS
 //!   失败行也会进入当前窗口的捕获——进程全局回调的归因局限，窗口有界
-//!   （一次 open，连接预算上限）予以缓解；接线时各打开路径是否装窗口由
-//!   下一段按此登记。
+//!   （一次 open，连接预算上限）予以缓解。
 //! - 重入禁令：同一线程嵌套 install 是接线错误（进程级 Mutex 不可重入 =
 //!   死锁）。线程局部 HELD 标志（无析构、const 初始化）使命中时立即返回
 //!   `None`（本窗口未安装），任何构建都不挂起、不 panic；回调体只格式化+
@@ -41,15 +39,17 @@
 use core::ffi::{c_char, c_int, c_void};
 use std::sync::{
     atomic::{AtomicU8, AtomicUsize, Ordering},
-    Arc, Mutex, MutexGuard, OnceLock,
+    Arc, Mutex, MutexGuard, OnceLock, TryLockError,
 };
+use std::time::Duration;
 
 use core::cell::Cell;
 
 use crate::media::ffmpeg_lib::FfmpegApi;
 
+use super::IoError;
+
 /// 打开窗口内捕获到的 TLS 失败类别。
-#[cfg_attr(not(test), allow(dead_code))]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TlsLogClass {
     Untrusted,
@@ -119,21 +119,41 @@ thread_local! {
 /// 不在帧路径上。持锁期间不调用任何可能回到 SDK 的东西，无锁序反转。
 struct CallbackWindow {
     set_callback: SetCallbackFn,
+    default_callback: LogCallbackFn,
     _slot: MutexGuard<'static, Slot>,
 }
 
 impl CallbackWindow {
-    fn acquire(set_callback: SetCallbackFn, formatter: FormatLineFn) -> Option<Self> {
+    fn acquire(
+        set_callback: SetCallbackFn,
+        formatter: FormatLineFn,
+        default_callback: Option<LogCallbackFn>,
+        remaining: impl Fn() -> Result<Duration, IoError>,
+    ) -> Result<Option<Self>, IoError> {
+        let Some(default_callback) = default_callback else {
+            return Ok(None);
+        };
         if HELD.with(Cell::get) {
             // 同线程嵌套 install 是接线错误：进程级 Mutex 不可重入，直接 lock
             // 会死锁。检测在取串行锁之前，任何构建都立即返回未安装，不挂起。
-            return None;
+            return Ok(None);
         }
         // 毒化接管安全论证：毒化只能由持锁线程 panic 造成，而 panic 展开时
         // CallbackWindow 的 Drop 仍会执行（卸回调、installed 与 HELD 标志复位），
         // 且本函数取锁后到返回前没有 panic 点；等后来者读到毒化锁时，窗口
         // 状态已被前一个持有者清干净，into_inner 接管后看到的是一致状态。
-        let mut slot = slot().lock().unwrap_or_else(|error| error.into_inner());
+        let mut slot = loop {
+            let budget = remaining()?;
+            match slot().try_lock() {
+                Ok(slot) => break slot,
+                Err(TryLockError::Poisoned(error)) => break error.into_inner(),
+                Err(TryLockError::WouldBlock) => {
+                    // 关闭使用原子信号，没有可供窗口等待者订阅的通知。
+                    std::thread::sleep(budget.min(Duration::from_millis(10)));
+                }
+            }
+        };
+        remaining()?;
         CAPTURED.store(CAPTURE_NONE, Ordering::Release);
         FORMATTER.store(formatter as usize, Ordering::Release);
         // SAFETY：函数指针来自仍被调用方 Arc<FfmpegApi> 持有的运行库；卸载在 Drop 成对执行。
@@ -142,10 +162,11 @@ impl CallbackWindow {
         }
         slot.installed = true;
         HELD.with(|held| held.set(true));
-        Some(Self {
+        Ok(Some(Self {
             set_callback,
+            default_callback,
             _slot: slot,
-        })
+        }))
     }
 
     fn class(&self) -> TlsLogClass {
@@ -164,9 +185,9 @@ impl Drop for CallbackWindow {
         // 所有权登记只保证「SDK 未装过不碰全局回调」；若窗口前宿主已有回调，
         // 本窗口曾替换它且 Drop 只恢复 FFmpeg 默认回调，不恢复宿主回调（无 getter）。
         if self._slot.installed {
-            // SAFETY：与 acquire 中的安装配对；NULL 恢复 FFmpeg 默认回调。
+            // SAFETY：恢复仍装载的同实例默认回调；NULL 会关闭日志输出。
             unsafe {
-                (self.set_callback)(None);
+                (self.set_callback)(Some(self.default_callback));
             }
             self._slot.installed = false;
         }
@@ -175,23 +196,28 @@ impl Drop for CallbackWindow {
 }
 
 /// 打开窗口内的 TLS 类别捕获：install → 调用方做 avformat_open_input →
-/// drop 时卸载。install 阻塞直到拿到进程级串行锁；同线程已持窗口时返回
+/// drop 时卸载。排队期间检查调用方的截止时间与取消；同线程已持窗口时返回
 /// `None`（本窗口未安装，调用方按无分类窗口继续打开，不挂起）。
-#[cfg_attr(not(test), allow(dead_code))]
 pub(super) struct TlsClassifyGuard {
-    _api: Arc<FfmpegApi>,
     window: CallbackWindow,
+    _api: Arc<FfmpegApi>,
 }
 
 impl TlsClassifyGuard {
-    #[cfg_attr(not(test), allow(dead_code))]
-    pub fn install(api: Arc<FfmpegApi>) -> Option<Self> {
-        let window = CallbackWindow::acquire(api.av_log_set_callback, api.av_log_format_line)?;
-        Some(Self { _api: api, window })
+    pub fn install(
+        api: Arc<FfmpegApi>,
+        remaining: impl Fn() -> Result<Duration, IoError>,
+    ) -> Result<Option<Self>, IoError> {
+        let window = CallbackWindow::acquire(
+            api.av_log_set_callback,
+            api.av_log_format_line,
+            api.av_log_default_callback,
+            remaining,
+        )?;
+        Ok(window.map(|window| Self { window, _api: api }))
     }
 
     /// 本次窗口捕获到的类别；多行命中取第一行（首个因果事件）。
-    #[cfg_attr(not(test), allow(dead_code))]
     pub fn class(&self) -> TlsLogClass {
         self.window.class()
     }
@@ -275,9 +301,46 @@ mod tests {
     }
 
     static FAKE_CB: AtomicUsize = AtomicUsize::new(0);
+    static DEFAULT_LINES: AtomicUsize = AtomicUsize::new(0);
 
     unsafe extern "C" fn fake_set_callback(callback: Option<LogCallbackFn>) {
         FAKE_CB.store(callback.map_or(0, |f| f as usize), Ordering::Release);
+    }
+
+    unsafe extern "C" fn fake_default_callback(
+        _ptr: *mut c_void,
+        _level: c_int,
+        _fmt: *const c_char,
+        _vl: *mut c_void,
+    ) {
+        DEFAULT_LINES.fetch_add(1, Ordering::Relaxed);
+    }
+
+    fn acquire_fake(format: FormatLineFn) -> Option<CallbackWindow> {
+        CallbackWindow::acquire(
+            fake_set_callback,
+            format,
+            Some(fake_default_callback),
+            || Ok(Duration::from_secs(5)),
+        )
+        .unwrap()
+    }
+
+    fn assert_default_logging_restored() {
+        let installed = FAKE_CB.load(Ordering::Acquire);
+        assert_eq!(installed, fake_default_callback as LogCallbackFn as usize);
+        let before = DEFAULT_LINES.load(Ordering::Relaxed);
+        // The pointer was just verified to be the fake default with this signature.
+        let callback = unsafe { core::mem::transmute::<usize, LogCallbackFn>(installed) };
+        unsafe {
+            callback(
+                std::ptr::null_mut(),
+                16,
+                c"test".as_ptr(),
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(DEFAULT_LINES.load(Ordering::Relaxed), before + 1);
     }
 
     unsafe extern "C" fn fake_format_untrusted(
@@ -369,12 +432,14 @@ mod tests {
     fn install_drop_pairs_registration() {
         let _lock = test_lock();
         {
-            let window =
-                CallbackWindow::acquire(fake_set_callback, fake_format_untrusted).expect("acquire");
-            assert_ne!(FAKE_CB.load(Ordering::Acquire), 0);
+            let window = acquire_fake(fake_format_untrusted).expect("acquire");
+            assert_eq!(
+                FAKE_CB.load(Ordering::Acquire),
+                tls_log_callback as LogCallbackFn as usize
+            );
             assert!(window._slot.installed);
         }
-        assert_eq!(FAKE_CB.load(Ordering::Acquire), 0);
+        assert_default_logging_restored();
         assert!(
             !slot()
                 .lock()
@@ -384,37 +449,44 @@ mod tests {
     }
 
     #[test]
-    fn early_return_uninstalls() {
+    fn early_failure_restores_default_logging() {
         let _lock = test_lock();
-        fn early_path() -> bool {
-            let window =
-                CallbackWindow::acquire(fake_set_callback, fake_format_untrusted).expect("acquire");
-            assert_ne!(FAKE_CB.load(Ordering::Acquire), 0);
-            let bail = true;
-            if bail {
-                return window._slot.installed;
-            }
-            !window._slot.installed
+        fn early_path(open: impl FnOnce() -> Result<(), ()>) -> Result<TlsLogClass, ()> {
+            let window = acquire_fake(fake_format_untrusted).expect("acquire");
+            open()?;
+            Ok(window.class())
         }
-        assert!(early_path());
-        assert_eq!(FAKE_CB.load(Ordering::Acquire), 0);
+        assert_eq!(early_path(|| Err(())), Err(()));
+        assert_default_logging_restored();
         assert!(
             !slot()
                 .lock()
                 .unwrap_or_else(|error| error.into_inner())
                 .installed
         );
+    }
+
+    #[test]
+    fn missing_default_callback_keeps_existing_callback() {
+        let _lock = test_lock();
+        unsafe { fake_set_callback(Some(fake_default_callback)) };
+        assert!(
+            CallbackWindow::acquire(fake_set_callback, fake_format_untrusted, None, || {
+                Ok(Duration::from_secs(5))
+            })
+            .unwrap()
+            .is_none()
+        );
+        assert_default_logging_restored();
     }
 
     #[test]
     fn two_windows_serialize_on_process_mutex() {
         let _lock = test_lock();
-        let holder = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted)
-            .expect("holder acquire");
+        let holder = acquire_fake(fake_format_untrusted).expect("holder acquire");
         let (tx, rx) = std::sync::mpsc::channel();
         let waiter = std::thread::spawn(move || {
-            let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted)
-                .expect("waiter acquire");
+            let window = acquire_fake(fake_format_untrusted).expect("waiter acquire");
             tx.send(window.class()).expect("send after acquire");
         });
         assert!(
@@ -430,16 +502,79 @@ mod tests {
             TlsLogClass::None
         );
         waiter.join().expect("waiter thread");
-        assert_eq!(FAKE_CB.load(Ordering::Acquire), 0);
+        assert_default_logging_restored();
+    }
+
+    #[test]
+    fn queued_window_checks_budget_and_cancellation_without_replacing_holder() {
+        use std::sync::atomic::AtomicBool;
+        use std::time::Instant;
+
+        let _lock = test_lock();
+        let holder = acquire_fake(fake_format_untrusted).expect("holder");
+        let cancelled = AtomicBool::new(false);
+        std::thread::scope(|scope| {
+            let (queued, waiting) = std::sync::mpsc::channel();
+            let cancelled = &cancelled;
+            let waiter = scope.spawn(move || {
+                let deadline = Instant::now() + Duration::from_secs(5);
+                let signalled = Cell::new(false);
+                CallbackWindow::acquire(
+                    fake_set_callback,
+                    fake_format_hostname,
+                    Some(fake_default_callback),
+                    || {
+                        if !signalled.replace(true) {
+                            queued.send(()).unwrap();
+                        }
+                        if cancelled.load(Ordering::Acquire) {
+                            return Err(IoError::Closed);
+                        }
+                        let budget = deadline.saturating_duration_since(Instant::now());
+                        if budget.is_zero() {
+                            return Err(IoError::Timeout);
+                        }
+                        Ok(budget)
+                    },
+                )
+                .err()
+            });
+            waiting.recv_timeout(Duration::from_secs(2)).unwrap();
+            cancelled.store(true, Ordering::Release);
+            assert_eq!(waiter.join().unwrap(), Some(IoError::Closed));
+        });
+        let result = std::thread::spawn(|| {
+            let deadline = Instant::now() + Duration::from_millis(30);
+            CallbackWindow::acquire(
+                fake_set_callback,
+                fake_format_hostname,
+                Some(fake_default_callback),
+                || {
+                    let budget = deadline.saturating_duration_since(Instant::now());
+                    if budget.is_zero() {
+                        Err(IoError::Timeout)
+                    } else {
+                        Ok(budget)
+                    }
+                },
+            )
+            .err()
+        });
+        assert_eq!(result.join().unwrap(), Some(IoError::Timeout));
+        assert_eq!(
+            FORMATTER.load(Ordering::Acquire),
+            fake_format_untrusted as FormatLineFn as usize
+        );
+        drop(holder);
+        assert_default_logging_restored();
     }
 
     #[test]
     fn nested_install_on_same_thread_returns_none_without_hanging() {
         let _lock = test_lock();
-        let window = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted)
-            .expect("first acquire");
+        let window = acquire_fake(fake_format_untrusted).expect("first acquire");
         let started = std::time::Instant::now();
-        let nested = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        let nested = acquire_fake(fake_format_untrusted);
         assert!(
             started.elapsed() < std::time::Duration::from_millis(100),
             "嵌套 install 必须立即返回未安装，不得挂起"
@@ -447,7 +582,7 @@ mod tests {
         assert!(nested.is_none(), "嵌套 install 必须返回未安装");
         assert!(window._slot.installed, "外层窗口必须仍然持有");
         drop(window);
-        let again = CallbackWindow::acquire(fake_set_callback, fake_format_untrusted);
+        let again = acquire_fake(fake_format_untrusted);
         assert!(again.is_some(), "外层 Drop 后同线程应能正常装上");
     }
 
@@ -455,8 +590,7 @@ mod tests {
     fn callback_pipeline_captures_first_class_and_resets_window() {
         let _lock = test_lock();
         CAPTURED.store(CAPTURE_HANDSHAKE, Ordering::Release);
-        let window =
-            CallbackWindow::acquire(fake_set_callback, fake_format_untrusted).expect("acquire");
+        let window = acquire_fake(fake_format_untrusted).expect("acquire");
         assert_eq!(
             window.class(),
             TlsLogClass::None,
@@ -478,8 +612,7 @@ mod tests {
         }
         assert_eq!(window.class(), TlsLogClass::Untrusted);
         drop(window);
-        let window = CallbackWindow::acquire(fake_set_callback, fake_format_hostname)
-            .expect("acquire hostname");
+        let window = acquire_fake(fake_format_hostname).expect("acquire hostname");
         unsafe {
             tls_log_callback(
                 std::ptr::null_mut(),
@@ -505,8 +638,7 @@ mod tests {
         }
         assert_eq!(CAPTURED.load(Ordering::Acquire), before);
         {
-            let window = CallbackWindow::acquire(fake_set_callback, fake_format_invalid_utf8)
-                .expect("acquire invalid utf8");
+            let window = acquire_fake(fake_format_invalid_utf8).expect("acquire invalid utf8");
             unsafe {
                 tls_log_callback(
                     std::ptr::null_mut(),
@@ -532,7 +664,9 @@ mod tests {
         let api = Arc::new(FfmpegApi::load_from_detailed(&dir).expect("运行库装载失败"));
         let _ = unsafe { (api.avformat_network_init)() };
         let before = test_lines_seen().load(Ordering::Acquire);
-        let guard = TlsClassifyGuard::install(api.clone()).expect("install window");
+        let guard = TlsClassifyGuard::install(api.clone(), || Ok(Duration::from_secs(5)))
+            .unwrap()
+            .expect("install window");
         let listener = std::net::TcpListener::bind("127.0.0.1:0").expect("bind");
         let port = listener.local_addr().expect("addr").port();
         let server = std::thread::spawn(move || {

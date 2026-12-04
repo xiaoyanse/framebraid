@@ -96,8 +96,8 @@
     {
       "path": "crates/am-camera/src/media/ffmpeg_lib.rs",
       "previousSha256": "7e15b984c11b22d53ce994508289f7fdd30ea1d436e81b18a56c85ffb9fa6592",
-      "sha256": "14acc0819fa64f31a465ce316b1291abf50421aed9f1228d29f8067ad4c79f26",
-      "reason": "Issue14 TLS 分类设施段（2026-12-04）：FfmpegApi 装载 av_log_set_callback 与 av_log_format_line（后者为自定义日志回调的格式化配套 API，tls_log 窗口回调把 va_list 原样转交它再按字面量表分类）；AvioOpen2Fn 末参类型自 *mut AVDictionary 修正为 *mut *mut AVDictionary（C 契约为 AVDictionary**，probe.c 经 &d 传入可证；既有调用点仅传 null 行为不变，Windows 真实装载冒烟以真实字典路径实测）；va_list 按指针透传（Win64 为 char*，SysV/AArch64 结构体按不可见引用传参，均指针大小），Rust 不构造 va_list；C ABI 不变；previous SHA-256 77705df1b37f7f495d961c11c72652c1205873a6dafbfa7366f023d57beb20f6: Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)；跨平台（2026-12-02）：装载清单改组件标识单源（COMPONENTS/major_version/file_name），装载文件名按平台三档取值（Windows 五个 .dll 逐字不变，Linux lib<组件>.so.<主版本>，安卓运行库文件名不带主版本号 lib<组件>.so），vendor 探测叶子非 Windows 按平台取（linux-x64/linux-arm64/android-arm64 + lib），Windows 行为零变化；跨平台第二批拆分（2026-12-02）：文件名表与 vendor 叶子拆出独立模块 media::ffmpeg_names（810→646 行），本文件只留装载逻辑，FfmpegLoadError::file() 留在本文件；Windows 装载器依赖解析修复（2026-12-03）：LoadLibraryExW 依赖搜索标志从 0 改 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS——编码档运行库的 avcodec-63.dll 依赖 libx264-165.dll 而 SDK 只显式装载五个 FFmpeg 组件，flags=0 的经典搜索序不含被装载库所在目录，运行库目录不在 PATH 时装载报错误 126（自首个公开快照起存在）；头注释按真实机制改写，OS 错误码捕获逻辑不变"
+      "sha256": "9d312c045bcdadd298d634b5e96f546cca0b59a7739fb2ae7a07f531433fd0f2",
+      "reason": "Issue14 TLS 分类设施段（2026-12-04）：FfmpegApi 装载 av_log_set_callback 与 av_log_format_line（后者为自定义日志回调的格式化配套 API，tls_log 窗口回调把 va_list 原样转交它再按字面量表分类）；AvioOpen2Fn 末参类型自 *mut AVDictionary 修正为 *mut *mut AVDictionary（C 契约为 AVDictionary**，probe.c 经 &d 传入可证；既有调用点仅传 null 行为不变，Windows 真实装载冒烟以真实字典路径实测）；va_list 按指针透传（Win64 为 char*，SysV/AArch64 结构体按不可见引用传参，均指针大小），Rust 不构造 va_list；C ABI 不变；previous SHA-256 77705df1b37f7f495d961c11c72652c1205873a6dafbfa7366f023d57beb20f6: Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)；跨平台（2026-12-02）：装载清单改组件标识单源（COMPONENTS/major_version/file_name），装载文件名按平台三档取值（Windows 五个 .dll 逐字不变，Linux lib<组件>.so.<主版本>，安卓运行库文件名不带主版本号 lib<组件>.so），vendor 探测叶子非 Windows 按平台取（linux-x64/linux-arm64/android-arm64 + lib），Windows 行为零变化；跨平台第二批拆分（2026-12-02）：文件名表与 vendor 叶子拆出独立模块 media::ffmpeg_names（810→646 行），本文件只留装载逻辑，FfmpegLoadError::file() 留在本文件；Windows 装载器依赖解析修复（2026-12-03）：LoadLibraryExW 依赖搜索标志从 0 改 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS——编码档运行库的 avcodec-63.dll 依赖 libx264-165.dll 而 SDK 只显式装载五个 FFmpeg 组件，flags=0 的经典搜索序不含被装载库所在目录，运行库目录不在 PATH 时装载报错误 126（自首个公开快照起存在）；头注释按真实机制改写，OS 错误码捕获逻辑不变 Issue #14 PR #24, prior SHA-256 14acc0819fa64f31a465ce316b1291abf50421aed9f1228d29f8067ad4c79f26: Resolve the same runtime instance default log callback optionally so missing symbols preserve existing loading behavior."
     },
     {
       "path": "crates/am-camera/src/media/ffmpeg_names.rs",
@@ -246,14 +246,14 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/http.rs",
       "previousSha256": "aae6ff0df8b1d113d1f37468120e40ca7e03ca8d437b2763d7e66f1cd9a9c468",
-      "sha256": "0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447",
-      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network"
+      "sha256": "feb874e107b136ca3a0b816b78e8f224e3a240133f13c137bef74da60d4c647d",
+      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network Issue #14 PR #24 API-entry deadline, prior SHA-256 0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447: Carry the single-candidate deadline through HTTP preparation and request retries."
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/mod.rs",
       "previousSha256": "9ffebd6aa0082b136524436ac07fe0b64859478261df18b621ae0da4e7295cc4",
-      "sha256": "64d2da85d8ae35e7f470f6fd0327fc4d0ebf2494fb30aee6f491adee2b965a5a",
-      "reason": "Issue14 TLS 两线合并登记（2026-12-04，PR #21 与 PR #19 并入主干时按合并后文件重算）：在线 A 版本上追加 mod tls_log 声明行（TLS 日志类别捕获设施的模块注册，其余内容与线 A 版本逐行相同）；previous SHA-256 72bc0f1d147e57c6ae0e42510437fe5810f8e91e6f9386c07971c946db098422: FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)；2026-12-04（Issue #14 线 A）：IoError 末尾追加 Tls(TlsReason) 变体（既有七变体顺序与语义不变），新增 TlsReason 五值枚举与脱敏固定文案 message()"
+      "sha256": "34693e260bf2c57f1f2933ce3793b5ae38f10c709ff69f66fa2f05b673b59107",
+      "reason": "Issue14 TLS 两线合并登记（2026-12-04，PR #21 与 PR #19 并入主干时按合并后文件重算）：在线 A 版本上追加 mod tls_log 声明行（TLS 日志类别捕获设施的模块注册，其余内容与线 A 版本逐行相同）；previous SHA-256 72bc0f1d147e57c6ae0e42510437fe5810f8e91e6f9386c07971c946db098422: FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)；2026-12-04（Issue #14 线 A）：IoError 末尾追加 Tls(TlsReason) 变体（既有七变体顺序与语义不变），新增 TlsReason 五值枚举与脱敏固定文案 message() Issue #14 PR #24 API-entry deadline, prior SHA-256 64d2da85d8ae35e7f470f6fd0327fc4d0ebf2494fb30aee6f491adee2b965a5a: Carry an API-entry deadline and cancellation through single-candidate network I/O."
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/nal.rs",
@@ -276,8 +276,8 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/rtsp.rs",
       "previousSha256": "2b58e9388876c08c0bac992a6983f9e8ef55087f0e09e89c576840bd7edddced",
-      "sha256": "8e48a43914da99cf11b4ce676e7d4139ba2f704c462561608e030be34167dbd0",
-      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5: audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green"
+      "sha256": "d1e23251eae617ebcd2fb9d44e9e391ef92f8f909d9329bdc2aa17a567f7b70b",
+      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5: audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green Issue #14 PR #24, prior SHA-256 8e48a43914da99cf11b4ce676e7d4139ba2f704c462561608e030be34167dbd0: Capture RTSPS handshake class only during open with the existing budget applied to FFmpeg TCP timeout, and preserve interrupt/return-code priority. Issue #14 PR #24 review repair, prior SHA-256 fc2b5c92804e280f10a62fda606d0e180f91dd01e2eb77fe60ec8f396a563d88: Check cancellation and remaining open time before FFmpeg, keeping its native timeout for later TCP I/O. Issue #14 PR #24 API-entry deadline, prior SHA-256 a8331aa1841abf5da54b11b50744bbd63fc730a92ea827a4ddaca652dec297cf: Cap the native single-probe open at the remaining API-entry budget and preserve stream I/O timeouts."
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/tests.rs",
@@ -288,8 +288,8 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/tls_log.rs",
       "previousSha256": null,
-      "sha256": "cb8d737a4d017ad7bb03076f4fe7efc33d83d097f3c1af9b81d22295d865e563",
-      "reason": "Issue14 TLS 失败类别捕获设施（2026-12-04 第一段，仅设施不接线）：TlsClassifyGuard 进程级 Mutex 串行打开窗口（av_log 回调为进程全局原子指针，多源并发打开排队，不在帧路径上）；所有权登记只卸 SDK 自装的回调（FFmpeg 无 av_log_get_callback 读不到宿主回调，不保存恢复；宿主窗口内自装的会被卸，限制已写模块注释）；RAII 保证成功/失败/早退均卸载（DLL 卸载安全）；回调体无 panic 无堆分配（av_log_format_line 仅格式化，FFmpeg 配套 API 不重入日志）；va_list 按指针透传；字面量识别表（GnuTLS 不受信/主机名不符与 Schannel 0x80090325/SNI 特判/握手兜底，标记取自 .local/tests/issue14-probe 实测），未识别后端归 None 不硬归类，双重失败链检查先行归 Untrusted，Schannel 过期码未实测留 Handshake 兜底；单测覆盖串行化/配对卸载/早退卸载/互斥/畸形输入，Windows 真实装载冒烟通过；新增文件，无提取清单前值"
+      "sha256": "cda5f40083cb85e89f6470eca306726946bca215313539a2cdc6040ab29a6ccb",
+      "reason": "Issue14 TLS 失败类别捕获设施（2026-12-04 第一段，仅设施不接线）：TlsClassifyGuard 进程级 Mutex 串行打开窗口（av_log 回调为进程全局原子指针，多源并发打开排队，不在帧路径上）；所有权登记只卸 SDK 自装的回调（FFmpeg 无 av_log_get_callback 读不到宿主回调，不保存恢复；宿主窗口内自装的会被卸，限制已写模块注释）；RAII 保证成功/失败/早退均卸载（DLL 卸载安全）；回调体无 panic 无堆分配（av_log_format_line 仅格式化，FFmpeg 配套 API 不重入日志）；va_list 按指针透传；字面量识别表（GnuTLS 不受信/主机名不符与 Schannel 0x80090325/SNI 特判/握手兜底，标记取自 .local/tests/issue14-probe 实测），未识别后端归 None 不硬归类，双重失败链检查先行归 Untrusted，Schannel 过期码未实测留 Handshake 兜底；单测覆盖串行化/配对卸载/早退卸载/互斥/畸形输入，Windows 真实装载冒烟通过；新增文件，无提取清单前值 Issue #14 PR #24, prior SHA-256 cb8d737a4d017ad7bb03076f4fe7efc33d83d097f3c1af9b81d22295d865e563: Restore FFmpeg default logging after the RTSPS window, with success, failure and missing-symbol regressions. Issue #14 PR #24 review repair, prior SHA-256 3a98dc1fb1f72a10f995041ecae48afaeeab0311cd1c80d5469c07edd7af2be1: Bound classification window acquisition by the caller deadline and cancellation, with concurrent regressions."
     },
     {
       "path": "crates/am-camera/src/media/stream.rs",
@@ -528,8 +528,8 @@
     {
       "path": "crates/camera-ffi/src/probe.rs",
       "previousSha256": "6f760a9de14fa8822b394de33ed3d0230c1000a54ce574597f95a3de09b278b0",
-      "sha256": "7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报）"
+      "sha256": "eac84e0a8ea52e8741f4f9dad245f9176af938c027915a6764fd0c6d3b18b94b",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报） Issue #14 PR #24 API-entry deadline, prior SHA-256 7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0: Start the single-candidate deadline at the C ABI entry, including gate and worker scheduling."
     },
     {
       "path": "crates/camera-ffi/src/probe/planning.rs",
@@ -546,14 +546,14 @@
     {
       "path": "crates/camera-ffi/src/probe/tests.rs",
       "previousSha256": null,
-      "sha256": "b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged"
+      "sha256": "77711df3040b2eeafa3031adc66b689423d52c15f174cf0424433290f184f91a",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged Issue #14 PR #24 API-entry deadline, prior SHA-256 b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a: Exercise one request deadline across the process gate and verify cancellation precedence."
     },
     {
       "path": "crates/camera-ffi/src/reader.rs",
       "previousSha256": null,
-      "sha256": "c12d86cdd4b24207a2ed4ffb396bfd09342298f5a06ae32cbfad4f2ea21ace13",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green"
+      "sha256": "728e16282a93f5a7b7d1cc0b33bf41e1ee8b8817153215e5e4acf20bab69d5eb",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green Issue #14 PR #24 API-entry deadline, prior SHA-256 c12d86cdd4b24207a2ed4ffb396bfd09342298f5a06ae32cbfad4f2ea21ace13: Pass the caller budget to the shared FFmpeg reader without resetting the deadline."
     },
     {
       "path": "crates/camera-ffi/src/reader/tests.rs",
@@ -636,8 +636,8 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub.rs",
       "previousSha256": "3f72a71551e2a207dfea086b86648de02224cb2df07da00f29310a7eb138d6c5",
-      "sha256": "c3592d8623be5c01ebeeb269816ccdd4065bc41d81c5b90e1cf86666573f3b6a",
-      "reason": "sdk-v08 V8.3: subscription decode config construction gains device:None (RTSP source targeting not in contract scope)"
+      "sha256": "9049da13c0da20890030e4531a23bd551b89c45e34c0206c56bedbf1709dfbfc",
+      "reason": "sdk-v08 V8.3: subscription decode config construction gains device:None (RTSP source targeting not in contract scope) Issue #14 PR #24, prior SHA-256 c3592d8623be5c01ebeeb269816ccdd4065bc41d81c5b90e1cf86666573f3b6a: Publish RTSPS reconnect TLS faults and per-handle sanitized diagnostics before the state transition. Issue #14 PR #24 review repair, prior SHA-256 cc7a87f013619c72f50447308c1dcfeb181f6ad575a9d85b5599d887bf3974a3: Publish sanitized per-attempt diagnostics before the RTSP source failure state."
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/consume.rs",
@@ -738,8 +738,8 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/tests.rs",
       "previousSha256": null,
-      "sha256": "aed89a3aa2ebf37589842e31f271abe60bbe4280c26ef7801a6551de12ef8046",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green"
+      "sha256": "9da1c68da6c7f5edcd33c5f7321f09ee581092732f368b6110211bf29611dd36",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green Issue #14 PR #24, prior SHA-256 aed89a3aa2ebf37589842e31f271abe60bbe4280c26ef7801a6551de12ef8046: Exercise object diagnostics and current fault through reconnect failure and recovery. Issue #14 PR #24 review repair, prior SHA-256 c70908a748099b548ccb9833517efb6cb85c5b31cd66c97921799cd0e1e434b8: Exercise TLS and network failure replacement and retention of the last failure after recovery on one source."
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/mod.rs",
@@ -1230,8 +1230,8 @@
     {
       "path": "crates/vision-ffi/src/inference/input.rs",
       "previousSha256": "1ba60905b2c3b3df67406c77255ef45dcb42d8150796190c519f1097e25434cb",
-      "sha256": "cda58e552ac7c7243faeb7fea315b43d670f42adcd4a65e5c53fdaea42c8e814",
-      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 81d7d593e00b246fb2ae9509bfae835adf1d1af934286e00c0e7ab2b4365adf9；sdk-fixb audit F02/F03: capture_gpu carries classify center-crop semantics (preprocess.resize==2) and resolves GpuPipeline by session cuda_ordinal (was global device-0 singleton); cascade snapshot path resolves its pipeline from a Plan-snapshot of the handle's lock-free ordinal mirror (session lock forbidden on this path — the GPU cascade gate holds the session lock across submit); C ABI unchanged (prior SHA-256: 38792c3f4062892eb32920bb1afbae2699a8c9c66c9ae231d8fbb805d98345aa；interim 89282879581940a90042ae24c8a45c0bc1c44f810861bf31cf9bd3f48b74b219)；sdk-intel-direct I-B: GpuFrame becomes an engine-tagged enum (Cuda arm byte-identical; Ov arm boxes the remote frame); capture_gpu dispatches by session engine with explicit notSupported + backend/device-domain diagnostics for non-interop engines, unavailable remote surface, dual-input affinity archives and remote capture failures; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "b47c3c325b07b0b9aae571134e5fa4e2e16cdb0299cc8ae6d62c76ad762631a0",
+      "reason": "GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 81d7d593e00b246fb2ae9509bfae835adf1d1af934286e00c0e7ab2b4365adf9；sdk-fixb audit F02/F03: capture_gpu carries classify center-crop semantics (preprocess.resize==2) and resolves GpuPipeline by session cuda_ordinal (was global device-0 singleton); cascade snapshot path resolves its pipeline from a Plan-snapshot of the handle's lock-free ordinal mirror (session lock forbidden on this path — the GPU cascade gate holds the session lock across submit); C ABI unchanged (prior SHA-256: 38792c3f4062892eb32920bb1afbae2699a8c9c66c9ae231d8fbb805d98345aa；interim 89282879581940a90042ae24c8a45c0bc1c44f810861bf31cf9bd3f48b74b219)；sdk-intel-direct I-B: GpuFrame becomes an engine-tagged enum (Cuda arm byte-identical; Ov arm boxes the remote frame); capture_gpu dispatches by session engine with explicit notSupported + backend/device-domain diagnostics for non-interop engines, unavailable remote surface, dual-input affinity archives and remote capture failures; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision-ffi/src/inference/mod.rs",
@@ -1242,8 +1242,8 @@
     {
       "path": "crates/vision-ffi/src/inference/models.rs",
       "previousSha256": "48358c280f984362be412bfbdf0835ab9dee963fe2011f14b5aa55190cb94356",
-      "sha256": "1453178fe361c64e591296a834f001ce134f59789fcfa0c46f3deace97a2cd91",
-      "reason": "sdk-v08 V8.3: device_utf8 from core device_label - fixes DML rows reporting CPU and adds OpenVINO native label (debt from recon 2.1)；sdk-fixb audit F03: ModelHandle gains lock-free cuda_ordinal mirror (set at load from Model::cuda_ordinal) — the cascade snapshot path must not lock the session (GPU cascade gate submits while holding the session lock for memory accounting; first iteration locked and deadlocked, caught by the real-machine gate and redesigned to the lock-free snapshot; hot-swap installs a fresh handle so the mirror never goes stale); C ABI unchanged (prior SHA-256: 6a1f43b1d2b4d2a72a07a3ca5aaa6db7d407eda16a202b584f61f6c2a661be65)"
+      "sha256": "43a558b05c185e7520719029e9852f866e2e2c55bfa11f8951f2091447555883",
+      "reason": "sdk-v08 V8.3: device_utf8 from core device_label - fixes DML rows reporting CPU and adds OpenVINO native label (debt from recon 2.1)；sdk-fixb audit F03: ModelHandle gains lock-free cuda_ordinal mirror (set at load from Model::cuda_ordinal) — the cascade snapshot path must not lock the session (GPU cascade gate submits while holding the session lock for memory accounting; first iteration locked and deadlocked, caught by the real-machine gate and redesigned to the lock-free snapshot; hot-swap installs a fresh handle so the mirror never goes stale); C ABI unchanged (prior SHA-256: 6a1f43b1d2b4d2a72a07a3ca5aaa6db7d407eda16a202b584f61f6c2a661be65) Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision-ffi/src/inference/models/metadata.rs",
@@ -1314,8 +1314,8 @@
     {
       "path": "crates/vision-ffi/src/inference/results.rs",
       "previousSha256": "dfaa707d24d014f51b1ef0cd0f1e0844ef75e70fd6626ff8efaf1c84eeaf6ccd",
-      "sha256": "26a76d2fb4123f932c24a2b86f154b53db62187b3f6c4c6156484f9a6f080713",
-      "reason": "cascade C1 observability: am_cascade_result_t tail skipped_count (three-state: null / empty+0 / skipped>0, integrator confirm-round note); regen + impl + e2e asserts; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "15f6be5e47ad1ab2eddfdccffdcdff8c92e61d8966f08772afd3ad923b1febff",
+      "reason": "cascade C1 observability: am_cascade_result_t tail skipped_count (three-state: null / empty+0 / skipped>0, integrator confirm-round note); regen + impl + e2e asserts; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler.rs",
@@ -1356,8 +1356,8 @@
     {
       "path": "crates/vision-ffi/src/inference/scheduler/execution.rs",
       "previousSha256": "9f6ae70618829faaff832f432183087eb789265e42a4c9761fdca8e7685d9183",
-      "sha256": "a9b31644740af1846a68833d38a7316aff9a88a318b43fb54c36b7fc874682d3",
-      "reason": "sdk-intel-direct I-B: single-frame GPU path matches the GpuFrame enum (CUDA run_gpu unchanged; Ov run_ov_remote with exec-failure diagnostics recorded to last_error)；interim 2ddbc0e7bc0918ae593655997a0eb8ee175b04a68204175f25656b452863d4b8；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 9ee0063b0d947b905c714ecfe3849701b3d1f104176784d76e78732d5b04397f; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "d42df3fdf35388af7735cab3333bda3a806003a3a4f332a9ea2f38b12a3ed84b",
+      "reason": "sdk-intel-direct I-B: single-frame GPU path matches the GpuFrame enum (CUDA run_gpu unchanged; Ov run_ov_remote with exec-failure diagnostics recorded to last_error)；interim 2ddbc0e7bc0918ae593655997a0eb8ee175b04a68204175f25656b452863d4b8；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 9ee0063b0d947b905c714ecfe3849701b3d1f104176784d76e78732d5b04397f; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/execution/gpu_cascade.rs",
@@ -1500,8 +1500,8 @@
     {
       "path": "crates/vision/Cargo.toml",
       "previousSha256": "034454077caaa1098e33eabb804ed746be0441ac19fdd144c7e454934c43309d",
-      "sha256": "eae1dd66ee851afcdcb2de83947b7d9103f821057cea1fcde2f5a7fdc24c74ac",
-      "reason": "M2b reviewed GPU frame input ABI extension (enum/struct/generator), CUDA interop lifecycle with counted map, handwritten PTX preprocess kernel (YUV-domain, detection-level parity), IOBinding input, amv GPU dispatch; real NVIDIA e2e verified; C ABI unchanged；跨平台（2026-12-03）：非 Windows 目标增加 libc 直接依赖（已在依赖图内），供 dl_iterate_phdr/dladdr 枚举进程内已装载运行库"
+      "sha256": "baedf4c07a2c21fc2e8a1a8d2228fbef5423c5e903e671b24cdf2bc86af31403",
+      "reason": "M2b reviewed GPU frame input ABI extension (enum/struct/generator), CUDA interop lifecycle with counted map, handwritten PTX preprocess kernel (YUV-domain, detection-level parity), IOBinding input, amv GPU dispatch; real NVIDIA e2e verified; C ABI unchanged；跨平台（2026-12-03）：非 Windows 目标增加 libc 直接依赖（已在依赖图内），供 dl_iterate_phdr/dladdr 枚举进程内已装载运行库 Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision/examples/inspect.rs",
@@ -1549,7 +1549,7 @@
       "path": "crates/vision/src/engine/openvino.rs",
       "previousSha256": null,
       "sha256": "1361d8a4c4cb03c812972a006f92123c04435dde27867aad52142e28869b1e1d",
-      "reason": "sdk-intel-direct I-B: engine gains device_full_name + remote_sessions cache + accessors; resolve_gpu_device returns the selected device full name (vendor-check consumption); Sync impl added for the ModelEngine Arc keepalive chain; output readout extracted to shared read_output_tensor (F06 budgets preserved, native_ok semantics preserved); probe requires remote_surface_ready；interim db7c4cb432a8ac5f9c3b1058b4f53f9921e23b2c80dcfd556ae7c1360f644c39；E1 reviewed parity (order-insensitive: matched max_rel 3.15e-4, stats 1e-4; elementwise unreachable due to model top-300 tie ordering) + fallback matrix (3 scenarios measured); workspace 393 green；feedback P0-1 OV2026：引擎失败详情携带检测版本与期望线（期望 2025.x/2026.x 单一绑定）、发现/详情/接线三组测试（含 runtime_dirs 真机接线复现接入方场景）；sdk-ovgpu GPU 定向贯通：compile_model 设备从硬编码 CPU 贯通 CompileDevice（Cpu 零变化/Gpu=枚举 ov_core_get_available_devices→FULL_DEVICE_NAME 身份核对+厂商把关+单设备回退，pick_gpu_device 纯函数可单测；无 GPU 域/定向不可达=候选失败 stage=gpu_device 不静默换设备）+元素类型序数按运行库线适配（2025.0.x 旧序数表）+真机门 2（GPU 编译推理+GPU/CPU 统计对拍；不可达定向回退+strict 拒绝）；sdk-fixd audit F06/F07: output budget checked before TensorData copy (remaining threaded into read_output/read_output_data, aligned-8 subtract precedes allocation — zero-budget / one-byte-short / accumulation boundaries gated on real runtime; multi-output accumulation form limited by single-output parity fixture, same code path per output), port queries RAII-guarded (PortGuard releases output_const_port on every early return — verified by stub-OvApi fault injection: shape/element/name failure each frees exactly once, success path exactly once); C ABI unchanged；sdk-intel-direct batch I-A: remote_available() probe (OnceLock process cache; OvApi::load + remote six-symbol presence + GPU-in-domain enumeration via core_create/core_get_available_devices with the same GPU/GPU.N filter as resolve_gpu_device; no remote-context creation, no inference compile, no load-failure note — capability-query semantics) feeding the ABI 1.8 bit10 surface; remote presence unit tests via stub symbol table (all-None vs all-Some variadic bridging stubs)（prior fd74f0c7 = E1 对拍/回退矩阵 + sdk-ovgpu GPU 定向 + sdk-fixd F06/F07）"
+      "reason": "sdk-intel-direct I-B: engine gains device_full_name + remote_sessions cache + accessors; resolve_gpu_device returns the selected device full name (vendor-check consumption); Sync impl added for the ModelEngine Arc keepalive chain; output readout extracted to shared read_output_tensor (F06 budgets preserved, native_ok semantics preserved); probe requires remote_surface_ready；interim db7c4cb432a8ac5f9c3b1058b4f53f9921e23b2c80dcfd556ae7c1360f644c39；E1 reviewed parity (order-insensitive: matched max_rel 3.15e-4, stats 1e-4; elementwise unreachable due to model top-300 tie ordering) + fallback matrix (3 scenarios measured); workspace 393 green；feedback P0-1 OV2026：引擎失败详情携带检测版本与期望线（期望 2025.x/2026.x 单一绑定）、发现/详情/接线三组测试（含 runtime_dirs 真机接线复现接入方场景）；sdk-ovgpu GPU 定向贯通：compile_model 设备从硬编码 CPU 贯通 CompileDevice（Cpu 零变化/Gpu=枚举 ov_core_get_available_devices→FULL_DEVICE_NAME 身份核对+厂商把关+单设备回退，pick_gpu_device 纯函数可单测；无 GPU 域/定向不可达=候选失败 stage=gpu_device 不静默换设备）+元素类型序数按运行库线适配（2025.0.x 旧序数表）+真机门 2（GPU 编译推理+GPU/CPU 统计对拍；不可达定向回退+strict 拒绝）；sdk-fixd audit F06/F07: output budget checked before TensorData copy (remaining threaded into read_output/read_output_data, aligned-8 subtract precedes allocation — zero-budget / one-byte-short / accumulation boundaries gated on real runtime; multi-output accumulation form limited by single-output parity fixture, same code path per output), port queries RAII-guarded (PortGuard releases output_const_port on every early return — verified by stub-OvApi fault injection: shape/element/name failure each frees exactly once, success path exactly once); C ABI unchanged；sdk-intel-direct batch I-A: remote_available() probe (OnceLock process cache; OvApi::load + remote six-symbol presence + GPU-in-domain enumeration via core_create/core_get_available_devices with the same GPU/GPU.N filter as resolve_gpu_device; no remote-context creation, no inference compile, no load-failure note — capability-query semantics) feeding the ABI 1.8 bit10 surface; remote presence unit tests via stub symbol table (all-None vs all-Some variadic bridging stubs)（prior fd74f0c7 = E1 对拍/回退矩阵 + sdk-ovgpu GPU 定向 + sdk-fixd F06/F07） Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision/src/engine/ov_remote.rs",
@@ -1680,14 +1680,14 @@
     {
       "path": "crates/vision/src/profiles/mask.rs",
       "previousSha256": "1455890ba644762d297f50fa303228672ec1ae8953e47b446af8f1cc428728c5",
-      "sha256": "1455890ba644762d297f50fa303228672ec1ae8953e47b446af8f1cc428728c5",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "9088a7e31bc31198437b55549d299b14768f0353ef8f2d58b232fdc235f165bf",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision/src/profiles/mod.rs",
       "previousSha256": "b6e62092631732545a31cd3365cb795d4e14a4f973d1785a26a16a3a58126121",
-      "sha256": "60d80e97d00cd108383742aaa7062dd16708dc8d24a6bd0e9dee1e253afcfe44",
-      "reason": "vocab e2e closeout: load profile matching (dynamic-dim fixed-1 + text-encoder I64), image-entry dual-affinity gate, vocab_hits ownership split; synthetic dual-model e2e green; batch D: decode passes actual runtime output shape into affinity decode (anchors no longer profile-declared)"
+      "sha256": "2ca0f8c47579c64f8ba83283d73c8fb53f9f38ba669d28e7bfea90166a0f3d91",
+      "reason": "vocab e2e closeout: load profile matching (dynamic-dim fixed-1 + text-encoder I64), image-entry dual-affinity gate, vocab_hits ownership split; synthetic dual-model e2e green; batch D: decode passes actual runtime output shape into affinity decode (anchors no longer profile-declared) Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision/src/profiles/reference_tests.rs",
@@ -1704,8 +1704,8 @@
     {
       "path": "crates/vision/src/profiles/results.rs",
       "previousSha256": "695cf736746db76a07955d2d499b097d02931810adbb22e932f76724baec6810",
-      "sha256": "d89acb2052e1d794fac00fb9e10fcfb2c40b8a60adadafc6bf0dc5be7b5a3503",
-      "reason": "vocab A2 (issue#9): affinity decode (per-(anchor,prompt) candidates, within-entry cross-prompt NMS), vocab_hits/labels through ResultBuffer, A4 class_name=label; workspace 437 green; batch D: decode_affinity anchors from actual runtime shape; batch-axis [1,rows,anchors] slice flattens to the same row-major indexing (forensics: compatible, no new decoder branch); zero-anchor/len-mismatch rejected instead of truncating"
+      "sha256": "60e23f8e02d25cab18408cb51728354cb655e2b529b1207efc77f2207c164228",
+      "reason": "vocab A2 (issue#9): affinity decode (per-(anchor,prompt) candidates, within-entry cross-prompt NMS), vocab_hits/labels through ResultBuffer, A4 class_name=label; workspace 437 green; batch D: decode_affinity anchors from actual runtime shape; batch-axis [1,rows,anchors] slice flattens to the same row-major indexing (forensics: compatible, no new decoder branch); zero-anchor/len-mismatch rejected instead of truncating Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision/src/profiles/tests.rs",
@@ -1764,8 +1764,8 @@
     {
       "path": "crates/vision/src/sdk/model.rs",
       "previousSha256": "02ad69628441c476132ca3521e8a232c2bda92fda54d698aac05eac1a4775abd",
-      "sha256": "e06d5e4c2127e1df00311325ce5692607d203caa74dab0f8aa16b967a3b7829a",
-      "reason": "sdk-intel-direct I-B: is_openvino_gpu/ov_remote_available/ov_gpu_domain_snapshot + capture_ov_remote/run_ov_remote session APIs (accept-time borrow closure, execution-time remote infer with F06 budgets and selection observation); Ov variant wrapped in Arc per engine keepalive chain；interim 580276e848ff0823744ac92bd3f1bb8e042dd5db87eb7040e1b2c1a9844e3be4；sdk-v08 V8.3 device targeting: resolve selector to rewritten candidates at selection consumption point (zero-match/instance-overflow rejected synchronously as sdk.invalidArgument; selector overrides CUDA device_id), pass ov_gpu flag into session creation, register E1 native engine observation bit, expose device_label for am_backend_actual_t.device_utf8；sdk-ovgpu: OV-native candidates join the selector DXGI match domain (need_dxgi covers backend 4), GPU targeting passes selector+vendor guard word into the engine, device_label reflects the actually compiled engine device (OpenVINO:GPU when the OV GPU domain is used); selector-absent backend 4 stays CPU (zero behavior change)；sdk-fixb audit F03: Model gains cuda_ordinal (selection.selected backend 2, same source as device_label CUDA:{n}; 0 otherwise) so GPU direct-transfer resolves its pipeline by the session's actual device; C ABI unchanged (prior SHA-256: 014472dc9abfbc95baae2806b47cfdbef8f23899945ea58e88c5dfff31d64190); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "bb657b9f000f33e3100bb17bddb6892440bd12aaf6e02c90359a7c88068c06f4",
+      "reason": "sdk-intel-direct I-B: is_openvino_gpu/ov_remote_available/ov_gpu_domain_snapshot + capture_ov_remote/run_ov_remote session APIs (accept-time borrow closure, execution-time remote infer with F06 budgets and selection observation); Ov variant wrapped in Arc per engine keepalive chain；interim 580276e848ff0823744ac92bd3f1bb8e042dd5db87eb7040e1b2c1a9844e3be4；sdk-v08 V8.3 device targeting: resolve selector to rewritten candidates at selection consumption point (zero-match/instance-overflow rejected synchronously as sdk.invalidArgument; selector overrides CUDA device_id), pass ov_gpu flag into session creation, register E1 native engine observation bit, expose device_label for am_backend_actual_t.device_utf8；sdk-ovgpu: OV-native candidates join the selector DXGI match domain (need_dxgi covers backend 4), GPU targeting passes selector+vendor guard word into the engine, device_label reflects the actually compiled engine device (OpenVINO:GPU when the OV GPU domain is used); selector-absent backend 4 stays CPU (zero behavior change)；sdk-fixb audit F03: Model gains cuda_ordinal (selection.selected backend 2, same source as device_label CUDA:{n}; 0 otherwise) so GPU direct-transfer resolves its pipeline by the session's actual device; C ABI unchanged (prior SHA-256: 014472dc9abfbc95baae2806b47cfdbef8f23899945ea58e88c5dfff31d64190); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision/src/sdk/model/source.rs",
@@ -1782,8 +1782,8 @@
     {
       "path": "crates/vision/src/sdk/onnx.rs",
       "previousSha256": "47704d0b9849a11b9c42cb9ae95def8c59a4be2c337e36e371f053a5c6174b7f",
-      "sha256": "47704d0b9849a11b9c42cb9ae95def8c59a4be2c337e36e371f053a5c6174b7f",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "8de2e4cd355dcc74685e50139239cf3732918df8e0e5f27596c88df4d4a9f329",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
       "path": "crates/vision/src/sdk/pixels.rs",
@@ -1940,6 +1940,12 @@
       "previousSha256": null,
       "sha256": "8da02bd0e9fccd407b2ba1a91924bc00ca980c5f36fef8c91d075971fb0c2127",
       "reason": "新增（2026-12-04，Issue #14 线 A）：reqwest 错误归类纯函数——is_timeout 先行，沿 source 链下探、对 io::Error 经 get_ref 穿透取 rustls::Error（纯 source 链断在 kind=Other 的 io 层，取证实测）；证书失败细分为五类 TlsReason，非证书 rustls 错误归 Handshake；单测覆盖五类、空链与 get_ref 穿透"
+    },
+    {
+      "path": "crates/vision/src/profiles/configuration.rs",
+      "previousSha256": null,
+      "sha256": "f7b4a7a2bca5040c6ac6cca19a82feca475cd37e740e0791bcba5f4097c06dd0",
+      "reason": "Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     }
   ]
 }
