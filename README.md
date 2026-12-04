@@ -143,6 +143,7 @@ Choose static Rust consumption or DLL consumption in one process, not both runti
 
 - Release SDK allocations through the owning SDK, not caller `free`/`delete`.
 - Request acknowledgement releases cache responsibility, not acquired result handles.
+- Query each asynchronous request by its own ID: success reports `AM_FAULT_NONE`; failure snapshots carry the existing fault mapping and stay immutable until that request expires. Later requests do not overwrite or inherit another request's fault.
 - Keep callbacks short, retain wrapper references and obey reentrancy restrictions.
 - Queues/budgets are bounded: handle rejection, backpressure, stale frames and reconnect generations. No universal FPS, unlimited cameras or lossless delivery is promised.
 - Preserve frame identity/timestamps when joining video and results. Display predictions are not new inference results.

@@ -77,7 +77,11 @@ impl SharedSource {
     /// 后台工作线程无作用域时直接更新。
     pub fn record_failure(&self, code: i32, detail: am_sdk_support::diagnostics::Detail) {
         if let Ok(sources) = self.sources.lock() {
-            for source in sources.values().filter_map(Weak::upgrade) {
+            for source in sources
+                .values()
+                .filter_map(Weak::upgrade)
+                .filter(|source| !source.closing.load(Ordering::Acquire))
+            {
                 am_sdk_support::diagnostics::record(
                     domain(),
                     source.key.load(Ordering::Acquire),
@@ -86,6 +90,15 @@ impl SharedSource {
                 );
             }
         }
+    }
+    /// A failure caused by one API request belongs to the initiating source handle only.
+    pub fn record_handle_failure(
+        &self,
+        key: usize,
+        code: i32,
+        detail: am_sdk_support::diagnostics::Detail,
+    ) {
+        am_sdk_support::diagnostics::record(domain(), key, code, detail);
     }
     pub fn credential_version(&self) -> u32 {
         self.credentials.version()

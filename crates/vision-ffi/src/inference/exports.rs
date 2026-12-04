@@ -335,11 +335,20 @@ pub(super) unsafe fn submit_sync(
                 unsafe { out.write(result) };
                 return Ok(());
             }
-            return Err(if record.code != 0 {
+            let code = if record.code != 0 {
                 record.code
             } else {
                 AM_ERR_VISION_REQUEST_STATE_INVALID
-            });
+            };
+            if let Some(detail) = sync_failure_detail(record.fault_class) {
+                am_sdk_support::diagnostics::record(
+                    crate::domain(),
+                    model.info.key.load(std::sync::atomic::Ordering::Acquire),
+                    code,
+                    detail,
+                );
+            }
+            return Err(code);
         }
         let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
@@ -351,6 +360,19 @@ pub(super) unsafe fn submit_sync(
             .map_err(|_| AM_ERR_SDK_INTERNAL_ERROR)?
             .0;
     }
+}
+pub(super) fn sync_failure_detail(fault_class: u32) -> Option<am_sdk_support::diagnostics::Detail> {
+    let message = match fault_class {
+        x if x == AM_FAULT_RESOURCE as u32 => c"sdk.resourceExhausted",
+        x if x == AM_FAULT_DECODE as u32 => c"vision.imageDecodeFailed",
+        x if x == AM_FAULT_NONE as u32 => return None,
+        _ => c"vision.inferenceFailed",
+    };
+    Some(am_sdk_support::diagnostics::Detail {
+        message,
+        source: c"vision.inference",
+        fault_class,
+    })
 }
 #[no_mangle]
 pub unsafe extern "C" fn amv_result_fetch(

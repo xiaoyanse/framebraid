@@ -3,6 +3,7 @@ use crate::{
     frames::{Charge, ControlCharge},
     sources::SharedSource,
 };
+use am_camera_core::media::sdk_io::IoError;
 use am_sdk_support::buffers::Buffer;
 
 pub struct Image {
@@ -15,8 +16,18 @@ unsafe impl Send for Image {}
 unsafe impl Sync for Image {}
 impl Image {
     pub fn build(raw: Arc<io::Raw>, kind: u32, camera: &Arc<CameraState>) -> Result<Arc<Self>> {
+        Self::build_detailed(raw, kind, camera).map_err(|failure| failure.code)
+    }
+    fn build_detailed(
+        raw: Arc<io::Raw>,
+        kind: u32,
+        camera: &Arc<CameraState>,
+    ) -> io::CaptureResult<Arc<Self>> {
         if kind == AM_CAP_ENCODED_JPEG && !raw.encoded.starts_with(&[0xff, 0xd8]) {
-            return Err(AM_ERR_CAMERA_CODEC_UNSUPPORTED);
+            return Err(io::CaptureFailure::new(
+                AM_ERR_CAMERA_CODEC_UNSUPPORTED,
+                AM_FAULT_DECODE as u32,
+            ));
         }
         let (rgba, charge, width, height) = if kind == AM_CAP_CPU_FRAME {
             let bytes = raw.width as u64 * raw.height as u64 * 4;
@@ -28,7 +39,14 @@ impl Image {
             let copy = camera.charge(raw.encoded.len() as u64, false)?;
             let image =
                 am_camera_core::media::sdk_io::decode_image(raw.encoded.clone(), 16_777_216, true)
-                    .map_err(io::error)?;
+                    .map_err(|error| {
+                        let fault_class = match error {
+                            IoError::Resource => AM_FAULT_RESOURCE as u32,
+                            IoError::Closed => AM_FAULT_NONE as u32,
+                            _ => AM_FAULT_DECODE as u32,
+                        };
+                        io::CaptureFailure::new(io::error(error), fault_class)
+                    })?;
             drop(copy);
             drop(scratch);
             (
@@ -85,10 +103,26 @@ impl Image {
     pub fn capture(
         state: &Arc<state::State>,
         source: &Arc<SharedSource>,
+        source_key: usize,
         kind: u32,
         timeout: Duration,
     ) -> Result<Arc<Self>> {
-        Self::build(io::acquire(state, source, timeout)?, kind, &source.state)
+        Self::capture_detailed(state, source, source_key, kind, timeout)
+            .map_err(|failure| failure.code)
+    }
+    pub fn capture_detailed(
+        state: &Arc<state::State>,
+        source: &Arc<SharedSource>,
+        source_key: usize,
+        kind: u32,
+        timeout: Duration,
+    ) -> io::CaptureResult<Arc<Self>> {
+        let result = io::acquire_detailed(state, source, timeout)
+            .and_then(|raw| Self::build_detailed(raw, kind, &source.state));
+        if let Err(failure) = &result {
+            source.record_handle_failure(source_key, failure.code, failure.detail());
+        }
+        result
     }
     pub fn continuous(
         state: &Arc<state::State>,

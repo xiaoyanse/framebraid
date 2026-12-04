@@ -28,12 +28,19 @@ pub unsafe extern "C" fn amc_capture_sync(
         let req = request(req)?;
         let _active = domain().active(src as usize)?;
         let entry = sources::get(src as usize)?;
-        let source = &entry.data::<Source>()?.shared;
+        let source_handle = entry.data::<Source>()?;
+        let source_key = source_handle.key.load(std::sync::atomic::Ordering::Acquire);
+        let source = &source_handle.shared;
         let state = state::State::get(&source.state)?;
         let _worker = state.reserve_worker()?;
         let until = Instant::now() + deadline(req.deadline_ms)?;
-        let image =
-            images::Image::capture(&state, source, req.output_kind, deadline(req.deadline_ms)?)?;
+        let image = images::Image::capture(
+            &state,
+            source,
+            source_key,
+            req.output_kind,
+            deadline(req.deadline_ms)?,
+        )?;
         if Instant::now() >= until {
             return Err(AM_ERR_SDK_DEADLINE_EXCEEDED);
         }
@@ -54,7 +61,9 @@ pub unsafe extern "C" fn amc_capture_async(
         let req = request(req)?;
         let active = domain().active(src as usize)?;
         let entry = sources::get(src as usize)?;
-        let source = entry.data::<Source>()?.shared.clone();
+        let source_handle = entry.data::<Source>()?;
+        let source_key = source_handle.key.load(std::sync::atomic::Ordering::Acquire);
+        let source = source_handle.shared.clone();
         if !source.isapi {
             return Err(AM_ERR_CAMERA_MODE_CONFLICT);
         }
@@ -81,6 +90,7 @@ pub unsafe extern "C" fn amc_capture_async(
                 state::Record {
                     state: AM_REQ_PENDING as u32,
                     code: 0,
+                    fault_class: AM_FAULT_NONE as u32,
                     created: monotonic_ms(),
                     finished: 0,
                     expires: i64::MAX,
@@ -105,9 +115,10 @@ pub unsafe extern "C" fn amc_capture_async(
                         _ => return,
                     }
                 }
-                let result = images::Image::capture(
+                let result = images::Image::capture_detailed(
                     &state_copy,
                     &source,
+                    source_key,
                     req.output_kind,
                     deadline(req.deadline_ms).unwrap_or(Duration::from_secs(5)),
                 );
@@ -134,10 +145,12 @@ pub unsafe extern "C" fn amc_capture_async(
                                 Ok(_) => {
                                     r.state = AM_REQ_FAILED as u32;
                                     r.code = AM_ERR_SDK_RESOURCE_EXHAUSTED;
+                                    r.fault_class = AM_FAULT_RESOURCE as u32;
                                 }
-                                Err(code) => {
+                                Err(failure) => {
                                     r.state = AM_REQ_FAILED as u32;
-                                    r.code = code;
+                                    r.code = failure.code;
+                                    r.fault_class = failure.fault_class;
                                 }
                             }
                             r.finished = monotonic_ms();
@@ -233,6 +246,7 @@ pub unsafe extern "C" fn amc_request_query(
                 code: r.code,
                 message_utf8: status_name(r.code).unwrap_or(c"camera.error").as_ptr(),
                 source_utf8: c"camera.isapi".as_ptr(),
+                fault_class: r.fault_class,
                 ..Default::default()
             },
         )?;
