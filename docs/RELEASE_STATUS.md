@@ -9,6 +9,8 @@
 
 评审返修补验了配置 PROFILE 的 DOUBLE 输入诊断和 JSON 置信阈值的精确范围检查。Windows Release 反例、五类回归和同路径 MET-2 读数见[评审返修验证](verification/sdk-profile-config-20261204.md#评审返修)。
 
+合法 F32 配置模型在 Windows 随包 OpenVINO Native 非严格模式下，路径与内存加载均已实证回退到 CPU 并成功推理。严格模式和真实配置失配的对照见 [OpenVINO Native 回退返修](verification/sdk-profile-config-20261204.md#openvino-native-回退返修)。
+
 ## 二进制附件状态登记（2026-12-01 GitHub 实测）
 
 实测方法：对全部 20 个标签逐个执行 `gh release view <tag> --json tagName,assets`，记录附件数并核对是否含 `am_camera.dll` 与 `SHA256SUMS.txt`；v0.8.3 另核对其校验清单与构建记录中的两个 DLL 哈希（一致）。v0.8.5（2026-12-02 发布）不在当日盘点内，发布时另行核对：`gh release view` 六资产字节数与本地一致，下载回验逐字节相同。v0.8.6（2026-12-02 发布）与 v0.8.7（2026-12-03 发布）同法核对，结果相同。
