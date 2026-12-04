@@ -50,6 +50,56 @@ def absolute_search_paths(dynamic):
             for part in line.partition("[")[2].partition("]")[0].split(":") if part.startswith("/")]
 
 
+def without_staging_rpath(command, library):
+    result = []
+    index = 0
+    pair = ["-Wl,-rpath", "-Wl," + str(library)]
+    while index < len(command):
+        if command[index:index + 2] == pair:
+            index += 2
+        else:
+            result.append(command[index])
+            index += 1
+    return result
+
+
+def relink_native_gnutls(root, prefix, env, ledger):
+    library = prefix / "lib"
+    installed, = (path for path in library.glob("libgnutls.so.30.*") if not path.is_symlink())
+    before = steps.command_output("GnuTLS 原始 ELF", ["readelf", "-d", installed])
+    (root / "gnutls-before-dynamic.txt").write_text(before, encoding="utf-8")
+    if not absolute_search_paths(before):
+        return
+    expected_output = ["-o", ".libs/" + installed.name]
+    candidates = [shlex.split(line.removeprefix("libtool: link: "))
+                  for line in (root / "tls-gnutls-build.log").read_text(encoding="utf-8").splitlines()
+                  if line.startswith("libtool: link: ") and line.rstrip().endswith(expected_output[1])]
+    if len(candidates) != 1 or candidates[0][-2:] != expected_output or "-shared" not in candidates[0]:
+        raise ValueError("无法唯一定位 Linux GnuTLS 的实际共享库链接命令")
+    original = candidates[0][:-2]
+    command = without_staging_rpath(original, library)
+    if command == original:
+        raise ValueError("Linux GnuTLS 链接命令缺少已知暂存搜索路径")
+    corrected = installed.with_name("libgnutls.relinked.so")
+    steps.run_step("重链 Linux GnuTLS", command + ["-o", corrected], root / "gnutls-relink.log",
+                   root / "tls-gnutls-build/lib", env=env, ledger=ledger)
+    after = steps.command_output("GnuTLS 重链后的 ELF", ["readelf", "-d", corrected])
+    (root / "gnutls-after-dynamic.txt").write_text(after, encoding="utf-8")
+    for tag in ("SONAME", "NEEDED"):
+        if [line.split("[")[-1] for line in before.splitlines() if f"({tag})" in line] != [
+            line.split("[")[-1] for line in after.splitlines() if f"({tag})" in line
+        ]:
+            raise ValueError("Linux GnuTLS 重链改变了 SONAME 或 NEEDED")
+    if absolute_search_paths(after):
+        raise ValueError("Linux GnuTLS 重链仍含绝对搜索路径")
+    exports = [sorted(line.split()[-1] for line in steps.command_output(
+        "GnuTLS 导出", ["nm", "-D", "--defined-only", path]).splitlines() if line.strip())
+        for path in (installed, corrected)]
+    if not exports[0] or exports[0] != exports[1]:
+        raise ValueError("Linux GnuTLS 重链改变了导出符号")
+    corrected.replace(installed)
+
+
 def build_tls_chain(archives_dir, root, jobs, android_env=None, ledger=None):
     archives = verify_archives(archives_dir)
     version_text = None if android_env is not None else query_system_gmp()
@@ -82,7 +132,7 @@ def build_tls_chain(archives_dir, root, jobs, android_env=None, ledger=None):
             env["GMP_CFLAGS"] = "-I" + str(prefix / "include")
             env["GMP_LIBS"] = "-L" + str(prefix / "lib") + " -lgmp"
         make_args = []
-        if android_env is not None and name == "gnutls":
+        if name == "gnutls" and (android_env is not None or route == "source"):
             make_args.append("V=1")
         if android_env is not None and name == "nettle":
             for library in ("nettle", "hogweed"):
@@ -97,6 +147,8 @@ def build_tls_chain(archives_dir, root, jobs, android_env=None, ledger=None):
                        root / ("tls-" + name + "-build.log"), build_dir, env=env, ledger=ledger)
         steps.run_step(name + " 安装", ["make", "install", *make_args],
                        root / ("tls-" + name + "-install.log"), build_dir, env=env, ledger=ledger)
+        if name == "gnutls" and android_env is None and route == "source":
+            relink_native_gnutls(root, prefix, env, ledger)
     return {"prefix": str(prefix), "sourceDirs": source_dirs, "gmpRoute": route,
             "systemGmpVersion": version_text, "configure": configure}
 

@@ -405,6 +405,12 @@ class TlsChainStagingTests(unittest.TestCase):
         self.assertEqual(chain.absolute_search_paths(dynamic), ["/temporary/prefix/lib", "/second/prefix/lib"])
         self.assertEqual(chain.absolute_search_paths("0x1 (RUNPATH) Library runpath: [$ORIGIN]"), [])
 
+    def test_native_relink_removes_only_the_exact_staging_pair(self):
+        pair = ["-Wl,-rpath", "-Wl,/fixture/lib"]
+        other = ["-Wl,-rpath", "-Wl,$ORIGIN"]
+        self.assertEqual(chain.without_staging_rpath(["gcc", *pair, "-lgmp", *pair, *other], "/fixture/lib"),
+                         ["gcc", "-lgmp", *other])
+
     @staticmethod
     def write_chain_install(root):
         install_lib = root / "lib"
