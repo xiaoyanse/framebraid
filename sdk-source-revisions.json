@@ -528,8 +528,8 @@
     {
       "path": "crates/camera-ffi/src/probe.rs",
       "previousSha256": "6f760a9de14fa8822b394de33ed3d0230c1000a54ce574597f95a3de09b278b0",
-      "sha256": "eac84e0a8ea52e8741f4f9dad245f9176af938c027915a6764fd0c6d3b18b94b",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报） Issue #14 PR #24 API-entry deadline, prior SHA-256 7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0: Start the single-candidate deadline at the C ABI entry, including gate and worker scheduling."
+      "sha256": "778736ba75a4c066ab3a0aa7b88c2138040da0b22bfaa26200596bf3163387a0",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报） Issue #14 PR #24 API-entry deadline, prior SHA-256 7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0: Start the single-candidate deadline at the C ABI entry, including gate and worker scheduling.; Issue #32: map positively classified IoError::Tls probe failures to appended AM_PROBE_TLS=6; ordinary network and existing timeout/auth/resource/close mappings remain unchanged. Contract preserves candidate layout and ABI 1.9."
     },
     {
       "path": "crates/camera-ffi/src/probe/planning.rs",
@@ -546,8 +546,8 @@
     {
       "path": "crates/camera-ffi/src/probe/tests.rs",
       "previousSha256": null,
-      "sha256": "77711df3040b2eeafa3031adc66b689423d52c15f174cf0424433290f184f91a",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged Issue #14 PR #24 API-entry deadline, prior SHA-256 b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a: Exercise one request deadline across the process gate and verify cancellation precedence."
+      "sha256": "09432819e75a500f5c98324b156e6a645c8e8f3b22c63dcb012fa706fac5b4eb",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged Issue #14 PR #24 API-entry deadline, prior SHA-256 b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a: Exercise one request deadline across the process gate and verify cancellation precedence.; Issue #32: add probe status mapping matrix for TLS/network/timeout/auth/unsupported/resource/closed outcomes."
     },
     {
       "path": "crates/camera-ffi/src/reader.rs",
@@ -786,8 +786,8 @@
     {
       "path": "crates/sdk-abi/src/base.rs",
       "previousSha256": "47423241a0db43fe884e1af3b59478494de2ea9b18adf27b867c3bd078dcf08b",
-      "sha256": "baa67de61bb0855caa052798cb70829541765276c5b58b7c7bb6d7bf63705cf5",
-      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c；2026-12-04（Issue #14 线 A）：generate-rust-abi.mjs 重生成同步合同常量 AM_FAULT_TLS=6（PR #15 设计文档已定，本生成文件此前漏同步）；仅追加一行常量，其余生成文件逐字节不变"
+      "sha256": "bbdab7944f7909b3a2b3b7fdab7d7c610764e40284daff6ed0f1b30b88a0f532",
+      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c；2026-12-04（Issue #14 线 A）：generate-rust-abi.mjs 重生成同步合同常量 AM_FAULT_TLS=6（PR #15 设计文档已定，本生成文件此前漏同步）；仅追加一行常量，其余生成文件逐字节不变; Issue #32: regenerate probe status constant AM_PROBE_TLS=6 from the ABI contract; existing values and ABI version remain unchanged."
     },
     {
       "path": "crates/sdk-abi/src/constants.rs",

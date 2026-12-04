@@ -120,6 +120,7 @@ pub const AM_PROBE_AUTH_FAILED: am_probe_status_e = 2;
 pub const AM_PROBE_UNREACHABLE: am_probe_status_e = 3;
 pub const AM_PROBE_UNSUPPORTED: am_probe_status_e = 4;
 pub const AM_PROBE_PENDING: am_probe_status_e = 5;
+pub const AM_PROBE_TLS: am_probe_status_e = 6;
 pub type am_pixel_format_e = i32;
 pub const AM_PF_RGBA8: am_pixel_format_e = 0;
 pub const AM_PF_RGB8: am_pixel_format_e = 1;

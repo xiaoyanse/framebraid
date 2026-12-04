@@ -44,6 +44,12 @@ Windows x64 随包 Schannel 与 Linux x86_64 容器 GnuTLS 已使用含 #24 接�
 
 评审返修补验了配置 PROFILE 的 DOUBLE 输入诊断和 JSON 置信阈值的精确范围检查。Windows Release 反例、五类回归和同路径 MET-2 读数见[评审返修验证](verification/sdk-profile-config-20261204.md#评审返修)。
 
+## Issue #32 探测证书故障类别
+
+在 `AM_PROBE_PENDING=5` 后追加 `AM_PROBE_TLS=6`，仅当现有 I/O 分类器明确报告证书或 TLS 握手拒绝时使用；一般网络错误仍为 `AM_PROBE_UNREACHABLE`，既有超时、认证、不支持、资源和关闭结果保持原映射。C ABI 保持 1.9（65545），候选结构布局、函数签名和旧状态值不变。冻结记录从字节不变的 r18 归档前进到 r19。Windows x64 本地 Release DLL 的 ISAPI HTTPS 合成不受信证书探测返回 TLS 类别；探测前后夹具 TLS 拒绝计数增加 1，HTTP 请求和明文计数均未变化。
+
+候选构建、命令退出码和限制见[Issue #32 验证记录](verification/issue32-probe-tls-20261205.md)。以上是本地合成回环与组件验证，不代表 Linux/Android 状态映射、其他 TLS 后端、真实相机或现场验收；既有 PR #26 Linux x86_64 TLS 回环不验证本次探测状态新增。尚未发布。
+
 合法 F32 配置模型在 Windows 随包 OpenVINO Native 非严格模式下，路径与内存加载均已实证回退到 CPU 并成功推理。严格模式和真实配置失配的对照见 [OpenVINO Native 回退返修](verification/sdk-profile-config-20261204.md#openvino-native-回退返修)。
 
 ## 未发布：传输安全故障诊断（Issue #14）

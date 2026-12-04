@@ -1,6 +1,6 @@
 {
-  "id": "am-sdk-cabi-1.9-resident-r18",
-  "previousFreezeSha256": "a14722bff5c144d6e4c7d7e453351a0b5b20baab7ca456ad81e93803d1079656",
+  "id": "am-sdk-cabi-1.9-resident-r19",
+  "previousFreezeSha256": "ce9d34ade7aa9dfc5a4376ce2702d6e0dcb6034e923d89a6beeef73efaec5259",
   "abiVersion": 65545,
   "designFrozen": true,
   "runtimeAcceptance": "pending",
@@ -17,8 +17,8 @@
     },
     {
       "path": "sdk/include/am_sdk_types.h",
-      "sha256": "fd4d493fcb96844dd968555a9aad69aa3bc39e1f5db6d2e7f4f18b698671ae30",
-      "bytes": 91810
+      "sha256": "217ec3ad9786446ba88ad7299f47420ac722e59afa5c5adbdc201d072268de93",
+      "bytes": 91824
     },
     {
       "path": "sdk/abi/constants.json",
