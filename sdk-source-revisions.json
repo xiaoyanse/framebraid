@@ -1548,7 +1548,7 @@
     {
       "path": "crates/vision/src/engine/openvino.rs",
       "previousSha256": null,
-      "sha256": "9500d574a8f361f691a8c90d07bb330831f067f865d6d0626ace64cd5fd6746f",
+      "sha256": "1361d8a4c4cb03c812972a006f92123c04435dde27867aad52142e28869b1e1d",
       "reason": "sdk-intel-direct I-B: engine gains device_full_name + remote_sessions cache + accessors; resolve_gpu_device returns the selected device full name (vendor-check consumption); Sync impl added for the ModelEngine Arc keepalive chain; output readout extracted to shared read_output_tensor (F06 budgets preserved, native_ok semantics preserved); probe requires remote_surface_ready；interim db7c4cb432a8ac5f9c3b1058b4f53f9921e23b2c80dcfd556ae7c1360f644c39；E1 reviewed parity (order-insensitive: matched max_rel 3.15e-4, stats 1e-4; elementwise unreachable due to model top-300 tie ordering) + fallback matrix (3 scenarios measured); workspace 393 green；feedback P0-1 OV2026：引擎失败详情携带检测版本与期望线（期望 2025.x/2026.x 单一绑定）、发现/详情/接线三组测试（含 runtime_dirs 真机接线复现接入方场景）；sdk-ovgpu GPU 定向贯通：compile_model 设备从硬编码 CPU 贯通 CompileDevice（Cpu 零变化/Gpu=枚举 ov_core_get_available_devices→FULL_DEVICE_NAME 身份核对+厂商把关+单设备回退，pick_gpu_device 纯函数可单测；无 GPU 域/定向不可达=候选失败 stage=gpu_device 不静默换设备）+元素类型序数按运行库线适配（2025.0.x 旧序数表）+真机门 2（GPU 编译推理+GPU/CPU 统计对拍；不可达定向回退+strict 拒绝）；sdk-fixd audit F06/F07: output budget checked before TensorData copy (remaining threaded into read_output/read_output_data, aligned-8 subtract precedes allocation — zero-budget / one-byte-short / accumulation boundaries gated on real runtime; multi-output accumulation form limited by single-output parity fixture, same code path per output), port queries RAII-guarded (PortGuard releases output_const_port on every early return — verified by stub-OvApi fault injection: shape/element/name failure each frees exactly once, success path exactly once); C ABI unchanged；sdk-intel-direct batch I-A: remote_available() probe (OnceLock process cache; OvApi::load + remote six-symbol presence + GPU-in-domain enumeration via core_create/core_get_available_devices with the same GPU/GPU.N filter as resolve_gpu_device; no remote-context creation, no inference compile, no load-failure note — capability-query semantics) feeding the ABI 1.8 bit10 surface; remote presence unit tests via stub symbol table (all-None vs all-Some variadic bridging stubs)（prior fd74f0c7 = E1 对拍/回退矩阵 + sdk-ovgpu GPU 定向 + sdk-fixd F06/F07） Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
@@ -1764,7 +1764,7 @@
     {
       "path": "crates/vision/src/sdk/model.rs",
       "previousSha256": "02ad69628441c476132ca3521e8a232c2bda92fda54d698aac05eac1a4775abd",
-      "sha256": "9d8161d7a4753d375920bc00acb8aaa0deca32865cdd64b0032496455feddf86",
+      "sha256": "bb657b9f000f33e3100bb17bddb6892440bd12aaf6e02c90359a7c88068c06f4",
       "reason": "sdk-intel-direct I-B: is_openvino_gpu/ov_remote_available/ov_gpu_domain_snapshot + capture_ov_remote/run_ov_remote session APIs (accept-time borrow closure, execution-time remote infer with F06 budgets and selection observation); Ov variant wrapped in Arc per engine keepalive chain；interim 580276e848ff0823744ac92bd3f1bb8e042dd5db87eb7040e1b2c1a9844e3be4；sdk-v08 V8.3 device targeting: resolve selector to rewritten candidates at selection consumption point (zero-match/instance-overflow rejected synchronously as sdk.invalidArgument; selector overrides CUDA device_id), pass ov_gpu flag into session creation, register E1 native engine observation bit, expose device_label for am_backend_actual_t.device_utf8；sdk-ovgpu: OV-native candidates join the selector DXGI match domain (need_dxgi covers backend 4), GPU targeting passes selector+vendor guard word into the engine, device_label reflects the actually compiled engine device (OpenVINO:GPU when the OV GPU domain is used); selector-absent backend 4 stays CPU (zero behavior change)；sdk-fixb audit F03: Model gains cuda_ordinal (selection.selected backend 2, same source as device_label CUDA:{n}; 0 otherwise) so GPU direct-transfer resolves its pipeline by the session's actual device; C ABI unchanged (prior SHA-256: 014472dc9abfbc95baae2806b47cfdbef8f23899945ea58e88c5dfff31d64190); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
@@ -1782,7 +1782,7 @@
     {
       "path": "crates/vision/src/sdk/onnx.rs",
       "previousSha256": "47704d0b9849a11b9c42cb9ae95def8c59a4be2c337e36e371f053a5c6174b7f",
-      "sha256": "b4cab93a5c506b8dc7405280f039ca945988ba8d81f97bb916319f104caf3c5c",
+      "sha256": "8de2e4cd355dcc74685e50139239cf3732918df8e0e5f27596c88df4d4a9f329",
       "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
     },
     {
