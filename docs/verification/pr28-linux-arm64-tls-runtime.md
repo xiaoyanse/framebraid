@@ -13,4 +13,11 @@ PR #28。实际受测配方为 `053847bdf3a526a4217d793aaf7c66f145aebeb0`。在�
 
 66 项运行库测试、材料、来源边界、文档覆盖、OpenSpec strict 和差异空白检查均退出 0。脱敏命令、真实退出码、构建记录、重链前后 ELF、重定位输出在原工作树 `.local/evidence/pr28/source-gmp-final/`。两轮失败和临时搜索路径对照的原始证据保留，设备的本轮隔离目录已清理。
 
-以上为运行库构建与装载证据。Linux ARM64 和 Android 的 SDK RTSPS 端到端、信任根、Android 16 KiB 页及正式分发仍待验或待决策。
+以上为运行库构建与装载证据。
+
+## Issue #12 SDK 接入补验（2026-12-05）
+
+- **Linux ARM64 实验机。** SDK 源码为 `717af006e1df28c7329682f583fa7d4f312630aa`，相机库 SHA-256 为 `48a52e7654ac861cd36a9086192abcaca922f28b236bef80e5a0925c2548b52a`。固定归档的源码 GMP 路线原生重建退出 0。公开 SDK 回环 8 案退出 0。可信且主机名匹配的 RTSPS 和独立明文 RTSP 各读到 3 帧。不受信、可信链错名及过期各为 0 帧和 TLS 类别 6。拒连、握手阻塞和取消通过；可信连接保持加密。隔离挂载仅使用本轮的合成 CA，宿主信任库摘要一致。[Issue 验收记录](https://github.com/xiaoyanse/framebraid/issues/12#issuecomment-7422107239)
+- **Android ARM64 实验板，API 32、4 KiB 页。** 同一 SDK 源码构建，相机库 SHA-256 为 `f2348bcaa61c52d391ceafef33b5ad6fbca09499bff4a745617c915299bc2ba5`。不受信 RTSPS 为 506、TLS 类别 6、0 帧，夹具侧 0 次 RTSP 请求及明文回退。独立明文 RTSP 读到 3 帧。GnuTLS 在设备 shell 中加载了 129 个系统信任根，并能加载 1 个显式合成 CA。设备信任库未改动。[设备回环](https://github.com/xiaoyanse/framebraid/issues/12#issuecomment-7421793890) · [信任根复核](https://github.com/xiaoyanse/framebraid/issues/12#issuecomment-7422049304)
+
+Android 仍需在应用进程通过 SDK 验证可信 RTSPS 出帧、可信链错名、超时、取消及加密保持。可复现的合成验收需要应用可访问的测试信任源，生产配方需明确 CA 的来源与加载失败的行为。Android 16 KiB 页及正式分发许可仍待验收。
