@@ -223,6 +223,18 @@ fn mjpeg_stream_reconnects_after_connection_drop() {
     };
     let mut source = std::ptr::null_mut();
     assert_eq!(unsafe { amc_source_open(ctx as _, &desc, &mut source) }, 0);
+    // Keep this regression independent of the production exponential backoff.
+    let reconnect_policy = am_reconnect_policy_t {
+        initial_backoff_ms: 10,
+        max_backoff_ms: 20,
+        jitter_ms: 0,
+        max_attempts: 0,
+        ..Default::default()
+    };
+    assert_eq!(
+        unsafe { crate::sources::api::amc_source_set_reconnect_policy(source, &reconnect_policy) },
+        0
+    );
     let creds = am_credential_data_t {
         username_utf8: c"sdk-user".as_ptr(),
         password_utf8: c"sdk-local-test-only".as_ptr(),
@@ -240,6 +252,13 @@ fn mjpeg_stream_reconnects_after_connection_drop() {
     let mut sub = std::ptr::null_mut();
     assert_eq!(
         unsafe { crate::subscriptions::amc_subscribe_frames(source, &sub_desc, &mut sub) },
+        0
+    );
+    // The server cannot send or drop the stream until this barrier is released.
+    // Snapshot generation first so the later reconnect must advance it.
+    let mut before_drop = am_source_status_t::default();
+    assert_eq!(
+        unsafe { crate::sources::api::amc_source_get_status(source, &mut before_drop) },
         0
     );
     ready.wait();
@@ -275,7 +294,12 @@ fn mjpeg_stream_reconnects_after_connection_drop() {
         0
     );
     assert_eq!(status.state, AM_SRC_LIVE);
-    assert!(status.generation >= 1);
+    assert!(
+        status.generation > before_drop.generation,
+        "successful reconnect must advance generation: before={}, after={}",
+        before_drop.generation,
+        status.generation
+    );
     let mut lifecycle = 0;
     assert_eq!(
         unsafe { crate::subscriptions::amc_frame_unsubscribe(sub, 5000, &mut lifecycle) },
