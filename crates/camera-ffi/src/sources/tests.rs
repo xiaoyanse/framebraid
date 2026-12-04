@@ -480,6 +480,79 @@ fn source_waiting_reuse_rotation_and_close_keep_consumers_independent() {
     );
 }
 
+#[test]
+fn request_failure_is_handle_scoped_while_source_failure_broadcast_skips_closed_aliases() {
+    let mut f = Fixture::new();
+    let first = f.open(std::ptr::null(), std::ptr::null(), 1);
+    let second = f.open(std::ptr::null(), std::ptr::null(), 1);
+    assert_eq!(status_of(first).source_id, status_of(second).source_id);
+    let shared = get(first).unwrap().data::<Source>().unwrap().shared.clone();
+    let first_key = get(first)
+        .unwrap()
+        .data::<Source>()
+        .unwrap()
+        .key
+        .load(Ordering::Acquire);
+    let request_detail = am_sdk_support::diagnostics::Detail {
+        message: c"camera.badImageData",
+        source: c"camera.isapi",
+        fault_class: AM_FAULT_DECODE as u32,
+    };
+    shared.record_handle_failure(first_key, AM_ERR_CAMERA_CODEC_UNSUPPORTED, request_detail);
+    let first_error = am_sdk_support::diagnostics::snapshot(domain(), first).unwrap();
+    let second_error = am_sdk_support::diagnostics::snapshot(domain(), second).unwrap();
+    assert_eq!(first_error.0, AM_ERR_CAMERA_CODEC_UNSUPPORTED);
+    assert_eq!(first_error.1.unwrap().fault_class, AM_FAULT_DECODE as u32);
+    assert_eq!(second_error.0, AM_OK as i32);
+    assert!(
+        second_error.1.is_none(),
+        "request error leaked to shared alias"
+    );
+
+    let source_detail = am_sdk_support::diagnostics::Detail {
+        message: c"camera.captureFailed",
+        source: c"camera.isapi",
+        fault_class: AM_FAULT_NETWORK as u32,
+    };
+    shared.record_failure(AM_ERR_CAMERA_UNREACHABLE, source_detail);
+    for key in [first, second] {
+        let error = am_sdk_support::diagnostics::snapshot(domain(), key).unwrap();
+        assert_eq!(error.0, AM_ERR_CAMERA_UNREACHABLE);
+        assert_eq!(error.1.unwrap().fault_class, AM_FAULT_NETWORK as u32);
+    }
+
+    let mut lifecycle = 0;
+    assert_eq!(
+        unsafe { amc_source_close(second as *mut _, 200, &mut lifecycle) },
+        AM_OK as i32
+    );
+    assert_eq!(status_of(second).state, AM_SRC_CLOSED);
+    let closed_error = am_sdk_support::diagnostics::snapshot(domain(), second).unwrap();
+    shared.record_failure(
+        AM_ERR_CAMERA_AUTH_FAILED,
+        am_sdk_support::diagnostics::Detail {
+            message: c"camera.authFailed",
+            source: c"camera.isapi",
+            fault_class: AM_FAULT_AUTH as u32,
+        },
+    );
+    assert_eq!(
+        am_sdk_support::diagnostics::snapshot(domain(), first)
+            .unwrap()
+            .0,
+        AM_ERR_CAMERA_AUTH_FAILED
+    );
+    assert_eq!(
+        am_sdk_support::diagnostics::snapshot(domain(), second)
+            .unwrap()
+            .0,
+        closed_error.0,
+        "source failure must not rewrite a closed alias"
+    );
+    domain().destroy(second).unwrap();
+    f.sources.retain(|key| *key != second);
+}
+
 struct ProviderGate {
     entered: AtomicBool,
     release: AtomicBool,

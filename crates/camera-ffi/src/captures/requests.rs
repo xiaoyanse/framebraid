@@ -28,12 +28,19 @@ pub unsafe extern "C" fn amc_capture_sync(
         let req = request(req)?;
         let _active = domain().active(src as usize)?;
         let entry = sources::get(src as usize)?;
-        let source = &entry.data::<Source>()?.shared;
+        let source_handle = entry.data::<Source>()?;
+        let source_key = source_handle.key.load(std::sync::atomic::Ordering::Acquire);
+        let source = &source_handle.shared;
         let state = state::State::get(&source.state)?;
         let _worker = state.reserve_worker()?;
         let until = Instant::now() + deadline(req.deadline_ms)?;
-        let image =
-            images::Image::capture(&state, source, req.output_kind, deadline(req.deadline_ms)?)?;
+        let image = images::Image::capture(
+            &state,
+            source,
+            source_key,
+            req.output_kind,
+            deadline(req.deadline_ms)?,
+        )?;
         if Instant::now() >= until {
             return Err(AM_ERR_SDK_DEADLINE_EXCEEDED);
         }
@@ -54,7 +61,9 @@ pub unsafe extern "C" fn amc_capture_async(
         let req = request(req)?;
         let active = domain().active(src as usize)?;
         let entry = sources::get(src as usize)?;
-        let source = entry.data::<Source>()?.shared.clone();
+        let source_handle = entry.data::<Source>()?;
+        let source_key = source_handle.key.load(std::sync::atomic::Ordering::Acquire);
+        let source = source_handle.shared.clone();
         if !source.isapi {
             return Err(AM_ERR_CAMERA_MODE_CONFLICT);
         }
@@ -109,6 +118,7 @@ pub unsafe extern "C" fn amc_capture_async(
                 let result = images::Image::capture_detailed(
                     &state_copy,
                     &source,
+                    source_key,
                     req.output_kind,
                     deadline(req.deadline_ms).unwrap_or(Duration::from_secs(5)),
                 );

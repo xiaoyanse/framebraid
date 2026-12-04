@@ -285,19 +285,11 @@ fn capture(source: &Arc<SharedSource>, timeout: Duration) -> CaptureResult<Arc<R
                 AM_FAULT_AUTH as u32,
                 c"camera.authFailed",
             );
-        } else if let IoError::Tls(reason) = e {
+        } else if matches!(e, IoError::Tls(_)) {
             source.report(
                 AM_SRC_RECONNECT_WAIT as u32,
                 AM_FAULT_TLS as u32,
                 c"camera.tlsFailed",
-            );
-            source.record_failure(
-                code,
-                am_sdk_support::diagnostics::Detail::dynamic(
-                    reason.message(),
-                    c"camera.isapi",
-                    AM_FAULT_TLS as u32,
-                ),
             );
         } else if code == AM_ERR_CAMERA_TIMEOUT || code == AM_ERR_CAMERA_UNREACHABLE {
             source.report(

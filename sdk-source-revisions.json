@@ -348,14 +348,14 @@
     {
       "path": "crates/camera-ffi/src/captures/images.rs",
       "previousSha256": "6363e851b83c2b4ce3f1aa40c87200ebf552a5926c41182b919afaf035a4a504",
-      "sha256": "30a771f8c11531fe1ae618a3c464974133475846a517f5f1c0bca6318c069357",
-      "reason": "Reviewed default frame budget raise 96->128MiB with cpu-frame scratch precision 8->7 B/px (2160p downstream feedback); workspace green; C ABI unchanged; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged"
+      "sha256": "22e0ce2b09fea15fd27e304fc0e6b9fa9ae3855e00a9c3486fcc88f3d174bf9d",
+      "reason": "Reviewed default frame budget raise 96->128MiB with cpu-frame scratch precision 8->7 B/px (2160p downstream feedback); workspace green; C ABI unchanged; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/io.rs",
       "previousSha256": "4204dcb3ecebe86b53ac7d3b8b8a5bbd83c8a3dbf5352b798b43fad908312c18",
-      "sha256": "c18862968b05246748ab9dc45ff5123a8503cce0bbd37ba2f603281fb2a8bde4",
-      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged"
+      "sha256": "c01af8de5d1532175b09b3e35cebf84879c4a20d9ee611faf98d6124a2c07f59",
+      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/io/tests.rs",
@@ -372,8 +372,8 @@
     {
       "path": "crates/camera-ffi/src/captures/requests.rs",
       "previousSha256": "0b8b6901fb88baf76225e8f6bdf43d218304fe1c00ff39591f06360983ce2e2a",
-      "sha256": "8a5c909c09acb11a7786a8c6a989bf70256eccfe857cefdecc6911bed08ad2a2",
-      "reason": "Reviewed ABI1.1 r10 Media Context shared worker admission for eight C ABI paths, live/peak observations, scoped pixel pre-admission and bounded probe groups; native quota/isolation/Closing/RTSP and language checks; no existing layout change; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
+      "sha256": "0dd6d1d4fd0e0de464cc6f43dac4f7b33044c8a8057ad7624d24d02db08d32f5",
+      "reason": "Reviewed ABI1.1 r10 Media Context shared worker admission for eight C ABI paths, live/peak observations, scoped pixel pre-admission and bounded probe groups; native quota/isolation/Closing/RTSP and language checks; no existing layout change; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/state.rs",
@@ -606,8 +606,8 @@
     {
       "path": "crates/camera-ffi/src/sources/mod.rs",
       "previousSha256": "770025024c5b26a2567c15d565812a3b82cc4cd7122754146601b6084534ddfa",
-      "sha256": "010e24dcaec55da06c1b853d6325e87706958695a4fa3ab13e540020dea72ebb",
-      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()；2026-12-04（Issue #14 线 A）：新增 record_failure——把当前失败写入全部句柄键的对象级错误快照（合同 §2.4 last_error 写入方扩展；同步入口作用域内走线程局部随本次失败落盘，后台工作线程直接落盘）"
+      "sha256": "cd8577fe0cff8f8d23006b84af9385220ec6d27cda296f2c1f7d50ace06f930d",
+      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()；2026-12-04（Issue #14 线 A）：新增 record_failure——把当前失败写入全部句柄键的对象级错误快照（合同 §2.4 last_error 写入方扩展；同步入口作用域内走线程局部随本次失败落盘，后台工作线程直接落盘）；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/sources/snapshot.rs",
@@ -624,8 +624,8 @@
     {
       "path": "crates/camera-ffi/src/sources/tests.rs",
       "previousSha256": "fe71c967664d88c30de9c724b58906010eddeeb09eeb089a0d50f314e727f706",
-      "sha256": "2dc17b3d3dc41b18539bd80d9a30b4a3db78b636f9f0dfaaa46b4797586d725e",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "53c4092956bf7ffd70308b5766d03ea14206e5ff06fde037198d782796f32f6e",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/stream.rs",
