@@ -216,8 +216,21 @@ def sdk_package(args):
             artifacts[relative] = Entry(read_file(ROOT / relative))
     for name in ("LICENSE", "NOTICE"):
         artifacts["sdk/" + name] = Entry(read_file(ROOT / name))
-    for name in ("README.md", "INTEGRATION.md", "RELEASE-NOTES.md"):
+    for name in ("README.md", "INTEGRATION.md"):
         artifacts["sdk/" + name] = Entry(read_file(ROOT / "sdk" / name))
+    notes = (
+        f"# FrameBraid {args.version} · {args.platform}\n\n"
+        f"Source commit / 源码提交: `{record['sourceCommit']}`\n\n"
+        f"Target / 目标: `{record['targetTriple']}`\n\n"
+        "Local verification candidate. Match the C headers and language bindings in this archive. "
+        "Deploy the matching FFmpeg and ONNX Runtime from their separate runtime archives. "
+        "See the integration guide for native library paths.\n\n"
+        "本地核验候选。请配套使用包内 C 头文件和语言绑定。FFmpeg 与 ONNX Runtime 从对应档包部署，"
+        "原生库路径见接入说明。\n\n"
+        "Build provenance / 构建记录: [build-record.json](build-record.json). "
+        "Checksums / 逐件校验值: [SHA256SUMS.txt](SHA256SUMS.txt).\n"
+    )
+    artifacts["sdk/RELEASE-NOTES.md"] = Entry(notes.encode("utf-8"))
     return artifacts
 
 
