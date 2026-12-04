@@ -326,6 +326,27 @@ class TlsChainConstantTests(unittest.TestCase):
 
 
 class TlsGuardTests(unittest.TestCase):
+    def test_experimental_android_requires_pinned_archive_and_clean_build(self):
+        parser = unix.make_parser()
+        base = ["--profile", "tls", "--target", "android-arm64", "--source-archive", "ffmpeg",
+                "--output-root", "output", "--tls-archives", "tls", "--experimental-android-tls"]
+        for options in ([], ["--ndk-archive", "ndk.zip", "--api", "29"],
+                        ["--ndk-archive", "ndk.zip", "--resume"],
+                        ["--ndk-archive", "ndk.zip", "--ndk", "unpacked"]):
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, "API 30"):
+                unix.build(parser.parse_args(base + options))
+        with self.assertRaisesRegex(ValueError, "只用于 tls 档 android-arm64"):
+            unix.build(parser.parse_args(base + ["--target", "linux-x64"]))
+
+    def test_experimental_android_rejects_altered_ndk_before_unpack(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "ndk.zip"
+            archive.write_bytes(b"altered input")
+            with self.assertRaisesRegex(ValueError, "NDK r27c 归档 SHA-256"):
+                unix.android_tls.unpack_ndk(archive, root, root / "commands.jsonl")
+            self.assertFalse((root / "ndk").exists())
+
     def test_tls_archive_argument_rules(self):
         profiles.check_tls_archive_arg("tls", Path("t/archives"))
         profiles.check_tls_archive_arg("decode", None)

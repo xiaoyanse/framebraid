@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Unix FFmpeg 构建入口新增 [Android ARM64 TLS 实验配方](sdk/runtime/ffmpeg-build/README.md#复建-android-arm64-实验运行库)，从固定源码和 NDK r27c 归档重建十库，审计 ELF 依赖并交叉链接 C 探针。正式构建入口继续拒绝 Android TLS，设备运行待验（Refs #12）。
 - 新增传输安全故障类别 `AM_FAULT_TLS`（值 6，`am_fault_class_e` 末尾兼容追加，C ABI 版本不变）：证书签发者不受信、主机名不匹配、证书过期与 TLS 握手失败在 `fault_class` 上与网络故障可区分；适用于 RTSPS 流源与 HTTPS MJPEG 流源，ISAPI HTTPS 抓拍经请求级错误快照上报。合同先行（[设计文档](docs/design/dual-dll-abi.md) §2.4），实现随后登记（Refs #14）。
 - 冻结基线 r17 → r18——r17 为 v0.8.7 发布基线，原字节归档至 `sdk/abi/history/freeze-v1.9-r17.json`；r18 含 `AM_FAULT_TLS=6` 兼容新增（PR #15），C ABI 签名与布局不变（Refs #14）。
 

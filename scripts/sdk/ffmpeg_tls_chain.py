@@ -35,35 +35,49 @@ def verify_archives(archives_dir):
     return archives
 
 
-def build_tls_chain(archives_dir, root, jobs):
+def build_tls_chain(archives_dir, root, jobs, android_env=None, ledger=None):
     archives = verify_archives(archives_dir)
-    version_text = query_system_gmp()
+    version_text = None if android_env is not None else query_system_gmp()
     route = profiles.gmp_route(version_text)
     if route == "source" and "gmp" not in archives:
-        raise ValueError("系统 libgmp-dev 不满足 >= 6.2 且 --tls-archives 缺 "
+        reason = "Android 交叉构建要求源码 GMP" if android_env is not None else "系统 libgmp-dev 不满足 >= 6.2"
+        raise ValueError(reason + " 且 --tls-archives 缺 "
                          + profiles.TLS_ARCHIVE_NAMES["gmp"] + "；无法源码构建 GMP")
     prefix = root / "tls-install"
     source_dirs = {}
     configure = {}
+    android_build = (steps.command_output("构建主机三元组", ["gcc", "-dumpmachine"]).strip()
+                     if android_env is not None else None)
     order = (["gmp"] if route == "source" else []) + ["libtasn1", "nettle", "gnutls"]
     for name in order:
         source_dirs[name] = steps.extract_source(archives[name], root / (name + "-source"), False,
                                                  profiles.TLS_SOURCE_TOP_DIRS[name])
         build_dir = root / ("tls-" + name + "-build")
         build_dir.mkdir(exist_ok=True)
-        options = profiles.tls_chain_configure_args(name, prefix)
+        options = profiles.tls_chain_configure_args(name, prefix, android_build)
         configure[name] = options
-        env = dict(os.environ)
+        env = dict(os.environ if android_env is None else android_env)
         if name == "gnutls":
-            env["PKG_CONFIG_PATH"] = str(prefix / "lib" / "pkgconfig")
+            if android_env is None:
+                env["PKG_CONFIG_PATH"] = str(prefix / "lib" / "pkgconfig")
             env["GMP_CFLAGS"] = "-I" + str(prefix / "include")
             env["GMP_LIBS"] = "-L" + str(prefix / "lib") + " -lgmp"
+        make_args = []
+        if android_env is not None and name == "gnutls":
+            make_args.append("V=1")
+        if android_env is not None and name == "nettle":
+            for library in ("nettle", "hogweed"):
+                variable = "LIB" + library.upper()
+                filename = f"lib{library}.so"
+                make_args += [variable + "_SONAME=", variable + "_FILE=" + filename,
+                              variable + "_LINK=$(CC) $(CFLAGS) $(LDFLAGS) "
+                              "-shared -Wl,-soname," + filename]
         steps.run_step(name + " configure", [source_dirs[name] / "configure"] + options,
-                       root / ("tls-" + name + "-configure.log"), build_dir, env=env)
-        steps.run_step(name + " 编译", ["make", "-j", str(jobs)],
-                       root / ("tls-" + name + "-build.log"), build_dir, env=env)
-        steps.run_step(name + " 安装", ["make", "install"],
-                       root / ("tls-" + name + "-install.log"), build_dir, env=env)
+                       root / ("tls-" + name + "-configure.log"), build_dir, env=env, ledger=ledger)
+        steps.run_step(name + " 编译", ["make", "-j", str(jobs), *make_args],
+                       root / ("tls-" + name + "-build.log"), build_dir, env=env, ledger=ledger)
+        steps.run_step(name + " 安装", ["make", "install", *make_args],
+                       root / ("tls-" + name + "-install.log"), build_dir, env=env, ledger=ledger)
     return {"prefix": str(prefix), "sourceDirs": source_dirs, "gmpRoute": route,
             "systemGmpVersion": version_text, "configure": configure}
 
