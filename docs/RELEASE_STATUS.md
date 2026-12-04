@@ -17,6 +17,14 @@ Windows x64 随包 Release DLL 的公开 C ABI 合成回环：认证、网络、
 
 本地相机 FFI 140 通过、25 忽略，视觉 FFI 89 通过、23 忽略；格式、双 FFI clippy、Release 构建、三生成器、ABI 冻结、绑定、文档覆盖、边界、零语义、空白与 ABI 差异检查，以及 C ABI 回环/组件命令退出码均为 0。实际证据只覆盖 Windows x64 合成回环和组件，不代表真实相机、RTSPS 受信恢复/出帧、生产模型下所有 ORT 故障类别、Linux/其他平台或现场验收。该本地候选的远端 CI 尚未运行；仍禁止推送、合并与发布。
 
+### 共享源别名请求错误隔离
+
+独立评审证据 `.local/evidence/pr30-independent-712bade2/alias.log` 显示旧候选 `d04cb7d1a14b9684ccb14faae75a0c48b69356df` 的两个 `reuse=1` 句柄共享 source_id：A 同步格式失败为 `509/5` 后，B 未发请求却从 `0/0` 变为 `509/5`；基线 `baseline-alias.log` 为 A `509/0`、B 保持 `0/0`。当前实现候选 `7b1a92553469e5ab6a4f3a39d8b62b8bdc2f577e`（原 PR #30 分支，本地未推送）将同步/异步请求错误写到发起句柄；流工作线程的真实源故障仍广播给打开的别名，关闭句柄不再接收后续广播。没有变更错误状态码或 ABI 布局。
+
+Windows x64 Release DLL 的 C ABI 回归：A 同步解码失败后 B 仍为 `0/0`；B 异步网络失败为 `506/1`，A 仍保留 `509/5`；B 后续成功请求为 `AM_FAULT_NONE`，其 `last_error` 与已取得的失败请求快照仍保留网络故障。关闭 B 后状态为 `AM_SRC_CLOSED`、历史仍为 `506/1`；A 继续请求失败不再写入 B。源级故障广播与关闭别名不再接收广播由相机组件回归覆盖。四类新源 sync/async、TLS、认证重试、成功后历史、合成 ORT Gather 与资源失败也已复跑。命令、退出码与 DLL 指纹见[验证记录](verification/pr30-async-snapshot-20261204.md)，原始日志在 `.local/evidence/pr30-aliasfix-712bade2/`。
+
+相机 FFI 141 通过、25 忽略，视觉 FFI 89 通过、23 忽略；Release、clippy、公开 C ABI 回环与两侧本地门禁结果均记于验证记录。真实设备、Linux/其他平台与最终候选远端 CI 未验；没有推送、合并或发布。
+
 ## 二进制附件状态登记（2026-12-01 GitHub 实测）
 
 实测方法：对全部 20 个标签逐个执行 `gh release view <tag> --json tagName,assets`，记录附件数并核对是否含 `am_camera.dll` 与 `SHA256SUMS.txt`；v0.8.3 另核对其校验清单与构建记录中的两个 DLL 哈希（一致）。v0.8.5（2026-12-02 发布）不在当日盘点内，发布时另行核对：`gh release view` 六资产字节数与本地一致，下载回验逐字节相同。v0.8.6（2026-12-02 发布）与 v0.8.7（2026-12-03 发布）同法核对，结果相同。
