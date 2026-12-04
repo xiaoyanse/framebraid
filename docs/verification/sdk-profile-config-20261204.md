@@ -40,3 +40,20 @@ Windows x64 Release 的返修实测提交为 `ca5acd3f28a9715f10180931c47cdaeacd
 | A/B 返修候选 | 8.95、8.69、9.00 | 9.82、9.40、10.07 |
 
 三组 P95 差异为约 +4.3%、−4.2%、+6.5%，未触发预定的回归调查条件。命令账本、DLL 与运行库摘要、全部样本和日志见原工作树 `.local/evidence/pr29-review-fix/`。其余四份精确历史权重、GPU、非 Windows 平台及远端 CI 未验。
+
+## OpenVINO Native 回退返修
+
+独立复验发现，上轮返修对合法 F32 配置模型的 Native 编译端口失败返回了 1003，导致选择流程提前结束。冻结的 `ca5acd3f28a9715f10180931c47cdaeacdecfb70` Release DLL 在路径与内存入口均复现，回退断言退出 1。
+
+实测修复提交为 `bc30ef26c888ba31bd82139ba4498fe50a91df20`。使用同一 Windows x64 随包运行库及上面的合成夹具，执行脚本时指定 `--native-fallback`：
+
+| C ABI 检查 | 路径和内存入口 |
+| --- | --- |
+| 合法 F32 三类 Detect，Native 非严格 | 返回 0，发布句柄，报告 CPU 与回退原因。同步推理返回预期类别 1。 |
+| 同一 F32 模型，Native 严格 | 返回 1025、空句柄，来源 `vision.backend.openvino-native`。 |
+| 配置模型的 DOUBLE 输入或类别形状不符 | 返回 1003、空句柄，诊断 `vision.profile.config / tensorContractMismatch`。DOUBLE 覆盖严格与非严格。 |
+| Native 严格的 DOUBLE RAW 和无配置固定档案 | 返回 1025、空句柄。ORT CPU 对照仍为 1007。 |
+
+回退矩阵、五类合成模型、阈值边界、RAW 执行、冻结 Pose 字节对照及全套门禁均退出 0。全仓 Clippy 退出 0，Vision 两包共 240 项通过，48 项条件性忽略。证据见原工作树 `.local/evidence/pr29-fallback/`。
+
+同路径 MET-2 仍采用固定检测与 CPU ORT 1.24.1，基线为 `1601c39cb1e16a0e70cbaf616fdb3e22ab6e7df5`。八轮均退出 0，每轮预热 20 次、记录 100 项有效结果，输出逐项相同。采样前宿主 CPU 为 8%–18%。A/A 基线 P95 为 10.06、9.63 ms。三组 A/B 的基线 P95 为 9.53、9.52、9.87 ms，返修 P95 为 9.54、9.51、10.22 ms，未触发预定的回归调查条件。新读数归 `bc30ef26c888ba31bd82139ba4498fe50a91df20`。Native 加载耗时、其他四份精确历史权重、GPU、非 Windows 平台、设备长期运行和远端 CI 未验。
