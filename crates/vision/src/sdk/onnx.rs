@@ -120,6 +120,51 @@ pub fn validate_external(bytes: &[u8], path: Option<&Path>) -> Result<()> {
     visit(0, bytes, 0, directory.as_deref())
 }
 
+pub(super) fn profile_configuration(bytes: &[u8]) -> Result<Option<(&[u8], &[u8])>> {
+    use crate::profiles::configuration::{rejected, CONFIG_KEY, DIGEST_KEY};
+    let mut config = None;
+    let mut digest = None;
+    fields(bytes, |field, entry| {
+        if field == 14 {
+            let mut entry_keys = 0;
+            let mut entry_values = 0;
+            let mut key = None;
+            let mut value = None;
+            fields(entry, |field, data| {
+                match field {
+                    1 => {
+                        entry_keys += 1;
+                        if data == CONFIG_KEY {
+                            key = Some(true);
+                        } else if data == DIGEST_KEY {
+                            key = Some(false);
+                        }
+                    }
+                    2 => {
+                        entry_values += 1;
+                        value = Some(data);
+                    }
+                    _ => {}
+                }
+                Ok(())
+            })?;
+            if let Some(is_config) = key {
+                let slot = if is_config { &mut config } else { &mut digest };
+                if entry_keys != 1 || entry_values != 1 || slot.is_some() {
+                    return Err(rejected("duplicateOrInvalidMetadata"));
+                }
+                *slot = value;
+            }
+        }
+        Ok(())
+    })?;
+    match (config, digest) {
+        (None, None) => Ok(None),
+        (Some(config), Some(digest)) => Ok(Some((config, digest))),
+        _ => Err(rejected("missingMetadataPair")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

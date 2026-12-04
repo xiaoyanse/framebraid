@@ -1123,6 +1123,10 @@ AM_API const char* amv_status_name(am_status_t status);
 
 ### 4.1 档案 JSON schema（低频配置诊断通道；冻结时随交付包发布只读档案表）
 
+显式选择既有固定视觉档案时，ONNX 可随模型携带实例配置。在 `metadata_props` 中使用 `framebraid.profile_config.v1` 保存至多 65536 字节的 UTF-8 JSON，`framebraid.profile_config.sha256` 保存该值精确字节的 SHA-256 小写十六进制串。两键各出现一次。JSON 包含与 `profile_id` 相同的 `profileId`，以及至少一项 `classCount`、`classNames`、`inputSize`、`confidence`。配置加载后按实例冻结，拒绝未知字段、null、无效指纹及不支持的真实 I/O。诊断使用 `vision.profileUnsupported`（1003），来源为 `vision.profile.config`。未带配置的固定档案及 RAW 保留原有合同。
+
+预测结果使用原有类型。配置检测框和分类条目可填原有 `class_name_utf8`，名字随结果存活。分割和 OBB 用已有 `class_id` 在模型配置类别表中索引，Pose 固定单类和 COCO-17 顺序。图像请求的空参数使用模型配置默认阈值，显式参数仍优先。范围和实际 I/O 示例见 [OpenSpec](../../openspec/changes/configure-vision-profiles/design.md)。
+
 ```json
 {
   "profileId": "pose-yolo26-e2e-coco17-v1",
