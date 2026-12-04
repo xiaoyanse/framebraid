@@ -560,7 +560,7 @@ typedef struct am_reconnect_policy_s {
 } am_reconnect_policy_t;
 
 typedef enum am_probe_status_e { AM_PROBE_OK = 0, AM_PROBE_TIMEOUT, AM_PROBE_AUTH_FAILED,
-  AM_PROBE_UNREACHABLE, AM_PROBE_UNSUPPORTED, AM_PROBE_PENDING } am_probe_status_e;
+  AM_PROBE_UNREACHABLE, AM_PROBE_UNSUPPORTED, AM_PROBE_PENDING, AM_PROBE_TLS } am_probe_status_e;
 typedef struct am_probe_candidate_s {   /* 每候选独立返回，子码流失败不伪造为主码流结果 */
   uint32_t struct_size;
   const char* reference_utf8;   /* 候选引用（调用方已解析的具体地址） */

@@ -1,6 +1,26 @@
 use super::*;
 
 #[test]
+fn tls_probe_failures_are_distinct_and_other_statuses_are_preserved() {
+    use am_camera_core::media::sdk_io::TlsReason;
+
+    let cases = [
+        (IoError::Tls(TlsReason::UntrustedIssuer), AM_PROBE_TLS),
+        (IoError::Tls(TlsReason::HostnameMismatch), AM_PROBE_TLS),
+        (IoError::Tls(TlsReason::Handshake), AM_PROBE_TLS),
+        (IoError::Network, AM_PROBE_UNREACHABLE),
+        (IoError::Timeout, AM_PROBE_TIMEOUT),
+        (IoError::Auth, AM_PROBE_AUTH_FAILED),
+        (IoError::Unsupported, AM_PROBE_UNSUPPORTED),
+        (IoError::Resource, AM_PROBE_PENDING),
+        (IoError::Closed, AM_PROBE_PENDING),
+    ];
+    for (error, expected) in cases {
+        assert_eq!(Observation::io_failure(error).status, expected);
+    }
+}
+
+#[test]
 fn single_probe_keeps_its_deadline_while_waiting_for_the_process_gate() {
     let run = Mutex::new(());
     let _busy = run.lock().unwrap();
