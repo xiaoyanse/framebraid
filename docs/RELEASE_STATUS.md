@@ -19,11 +19,11 @@ Windows x64 随包 Release DLL 的公开 C ABI 合成回环：认证、网络、
 
 ### 共享源别名请求错误隔离
 
-独立评审证据 `.local/evidence/pr30-independent-712bade2/alias.log` 显示旧候选 `d04cb7d1a14b9684ccb14faae75a0c48b69356df` 的两个 `reuse=1` 句柄共享 source_id：A 同步格式失败为 `509/5` 后，B 未发请求却从 `0/0` 变为 `509/5`；基线 `baseline-alias.log` 为 A `509/0`、B 保持 `0/0`。当前实现候选 `7b1a92553469e5ab6a4f3a39d8b62b8bdc2f577e`（原 PR #30 分支，本地未推送）将同步/异步请求错误写到发起句柄；流工作线程的真实源故障仍广播给打开的别名，关闭句柄不再接收后续广播。没有变更错误状态码或 ABI 布局。
+双句柄串写失败实际对应旧候选 `712bade224d17c9d89fd19cf6664ba6ce0205cdd`：独立评审日志 `.local/evidence/pr30-independent-712bade2/alias.log` 记录 A 同步解码失败 `509/5` 后，未发请求的 B 从 `0/0` 被改写为 `509/5`。旧对照 `d04cb7d1a14b9684ccb14faae75a0c48b69356df` 的 `baseline-alias.log` 显示 B 保持 `0/0`，不能把串写失败归属到该对照。开发方当时提供的 DLL 自报源提交 `712bade224d17c9d89fd19cf6664ba6ce0205cdd`、`source_state=dirty`：相机 DLL SHA-256 `CD474FC95E7B95F0CDC2C62BF3984CCF4D7FFBB41CC9B9F7CEC6B18B4EF8628A`，视觉 DLL SHA-256 `06AD0F524351BB08F5BBE344096D93F5C2156A8F8325B1E5F6D035EF32EBF76B`。
 
-Windows x64 Release DLL 的 C ABI 回归：A 同步解码失败后 B 仍为 `0/0`；B 异步网络失败为 `506/1`，A 仍保留 `509/5`；B 后续成功请求为 `AM_FAULT_NONE`，其 `last_error` 与已取得的失败请求快照仍保留网络故障。关闭 B 后状态为 `AM_SRC_CLOSED`、历史仍为 `506/1`；A 继续请求失败不再写入 B。源级故障广播与关闭别名不再接收广播由相机组件回归覆盖。四类新源 sync/async、TLS、认证重试、成功后历史、合成 ORT Gather 与资源失败也已复跑。命令、退出码与 DLL 指纹见[验证记录](verification/pr30-async-snapshot-20261204.md)，原始日志在 `.local/evidence/pr30-aliasfix-712bade2/`。
+随后对修复候选 `bffba6840df62324e65dfa4692cc0245ae699973` 独立构建的 Windows x64 Release DLL，自报 `source_state=clean`，实际指纹为相机 `bc8c37495ed1efb9ea77cbf5773a1806909642ed53270fdc1c733ba26c1b12ae`、视觉 `14be49f0d6aede1a7ea8e1249524976a380ff8269ec09381ad100643a69cc2c0`。该组身份、开发方 DLL 注记及独立生命周期回归分别见 `.local/evidence/pr30-independent-bffba684/identity.log`、`developer-notes.log`、`alias-lifecycle.log`；命令与真实退出码见 `ledger.jsonl`。独立 DLL 的公开 C ABI 生命周期日志确认 A 解码失败后 B 仍为 `0/0`；B 网络失败为 `506/1` 而 A 保留 `509/5`；B 后续成功及释放句柄后已取出的失败快照仍保留；关闭 B 后其历史仍可读，存活的 A 仍能请求。独立构建、相机和视觉 FFI、clippy 及上述回环命令在 ledger 中均退出 0。源工作线程故障广播的组件测试随该候选的相机 FFI 测试运行通过。
 
-相机 FFI 141 通过、25 忽略，视觉 FFI 89 通过、23 忽略；Release、clippy、公开 C ABI 回环与两侧本地门禁结果均记于验证记录。真实设备、Linux/其他平台与最终候选远端 CI 未验；没有推送、合并或发布。
+上述本地独立 DLL 与合成回环不代表真实 RTSPS 受信恢复/出帧及后续 I/O、Linux/其他平台或现场验收；远端 CI 未运行。候选未推送、未合并、未发布。完整记录见[验证记录](verification/pr30-async-snapshot-20261204.md)。
 
 ## 二进制附件状态登记（2026-12-01 GitHub 实测）
 
