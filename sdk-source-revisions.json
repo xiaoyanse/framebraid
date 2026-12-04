@@ -1206,14 +1206,14 @@
     {
       "path": "crates/vision-ffi/src/inference/exports.rs",
       "previousSha256": "e9853356a47e62016d9375fee9f0299bbdb849968e68387892797bff713e3b59",
-      "sha256": "bb14434a7fd5d64c6d812e4000bb80005208317b6224769d7dcb73ffdc4ab58f",
-      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "e1398ec082d6531d5f0a526223bb0e09f925cda25a858752fec04b2ff6443bde",
+      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 review repair: synchronous inference failures copy the request fault_class into the handle error snapshot using the same request mapping; C ABI unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/exports_tests.rs",
       "previousSha256": null,
-      "sha256": "82cd292171eceb8ab44e589253b4b710ba010ac5667d43de4a846849f1b0d1be",
-      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers；sdk-fixb audit F03: stub handle initializer gains the cuda_ordinal mirror field (prior SHA-256: 6ecfae7fdf5c85f0578f7c0f37e86eda8ca89b4e40254719002173a5f4ab3084); PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
+      "sha256": "c43a14da8933ad74b10f2de2031d3c164ed1bac507a90610b61e1d2148baa54e",
+      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers；sdk-fixb audit F03: stub handle initializer gains the cuda_ordinal mirror field (prior SHA-256: 6ecfae7fdf5c85f0578f7c0f37e86eda8ca89b4e40254719002173a5f4ab3084); PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous inference failure detail and mapping test; C ABI unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/gpu_cascade_e2e_tests.rs",
