@@ -148,6 +148,7 @@ Choose static Rust consumption or DLL consumption in one process, not both runti
 - Queues/budgets are bounded: handle rejection, backpressure, stale frames and reconnect generations. No universal FPS, unlimited cameras or lossless delivery is promised.
 - Preserve frame identity/timestamps when joining video and results. Display predictions are not new inference results.
 - Drain children, callbacks and in-flight work before closing contexts/unloading SDK DLLs. Underlying FFmpeg/ORT may remain process-resident.
+- For certificate and handshake errors in development builds and FFmpeg log callback behavior during RTSPS opens, see [camera TLS diagnostics](sdk/INTEGRATION.md#传输安全诊断--transport-security-diagnostics).
 
 See the [integration guide](sdk/INTEGRATION.md) and [ABI contracts](docs/design/dual-dll-abi.md).
 

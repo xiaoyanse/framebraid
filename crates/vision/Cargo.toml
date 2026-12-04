@@ -7,8 +7,9 @@ license = "Apache-2.0"
 
 [dependencies]
 am-vision-types = { path = "../vision-types" }
-serde_json.workspace = true
+serde_json = { workspace = true, features = ["raw_value"] }
 serde.workspace = true
+sha2 = "0.10"
 thiserror.workspace = true
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 # api-24 对应 onnxruntime 1.24 线：OpenVINO 提供器官方二进制最高 1.24.1，

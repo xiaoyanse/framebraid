@@ -464,7 +464,9 @@ fn device_filter_count(
     tensors: &[am_vision_core::sdk::DeviceTensor],
     filter: am_device_filter_t,
 ) -> Result<u32> {
-    let profile = session.profile.ok_or(AM_ERR_SDK_INVALID_ARGUMENT)?;
+    let profile = session
+        .effective_profile()
+        .ok_or(AM_ERR_SDK_INVALID_ARGUMENT)?;
     let classes = profile.classes.ok_or(AM_ERR_SDK_INVALID_ARGUMENT)? as u32;
     let head = tensors.first().ok_or(AM_ERR_VISION_IO_UNSUPPORTED)?;
     if head.info.dtype != 0 {
@@ -564,7 +566,7 @@ pub(super) fn decode_profile(
     raw_bytes: usize,
     vocab: Option<&profiles::VocabLayout>,
 ) -> Result<Option<profiles::Prediction>> {
-    let Some(profile) = session.profile else {
+    let Some(profile) = session.effective_profile() else {
         return Ok(None);
     };
     let shapes = raw
@@ -583,8 +585,8 @@ pub(super) fn decode_profile(
         })
         .collect::<Result<Vec<_>>>()?;
     Ok(Some(
-        profiles::decode(
-            &profile.id,
+        profiles::decode_profile(
+            profile,
             &tensors,
             ImageMapping {
                 width: mapping.width,
@@ -605,6 +607,7 @@ pub(super) fn decode_profile(
                 ..Options::default()
             },
             vocab,
+            session.configuration.is_some(),
         )
         .map_err(error)?,
     ))
@@ -1008,7 +1011,11 @@ fn run_cascade(
                 .map(|(label, _)| CString::new(label.as_str()).ok())
                 .collect::<Option<Vec<_>>>()
         })
-        .unwrap_or_default();
+        .unwrap_or_else(|| {
+            secondary_handle
+                .and_then(|h| h.info.profile_configuration.as_ref())
+                .map_or_else(Vec::new, |config| config.labels.clone())
+        });
     let cascade_data = match (secondary_session, secondary_name.as_deref(), gpu) {
         (Some(s), Some(name), Some(snapshot)) => gpu_cascade::run_secondary(
             model,

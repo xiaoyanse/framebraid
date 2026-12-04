@@ -467,10 +467,18 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 | SDK 还未加载 | Python `SdkLoadError.__cause__ / system_code`；C# `SdkLoadException.InnerException`；C/C++ 系统装载错误 | 先查 DLL 路径、文件、x64 位数及传递依赖；Windows 126 不能单凭代码确定缺哪一库 |
 | 初始化失败 | `am?_get_init_error`；Python/C# 已封装详情 | 缺 ORT、格式或版本不兼容、显式运行库目录不正确分别处理 |
 | 对象操作失败 | `am?_get_last_error`；语言异常的 SDK 码、详情和来源 | 不仅显示数字状态；相机异步连接还需查询源状态/事件 |
-| 相机源故障分型 | `amc_source_get_status` 的 `fault_class`（`am_fault_class_e`）+ `amc_get_last_error` 文案 | `AM_FAULT_TLS`（传输安全失败：证书签发者不受信/主机名不匹配/证书过期/TLS 握手失败）与 `AM_FAULT_NETWORK` 分开上报，重连期间即可读；先查证书与信任库配置再查网络。抓拍（同步请求）经错误快照的 `fault_class` 看同类信息 |
-| 同步与异步失败分类 | 相机 `amc_get_last_error` 与 `amc_request_query`；推理 `amv_get_last_error` 与 `amv_request_query` | 两种入口使用同一错误分类映射（相机 TLS 即使与网络共享状态码仍为 `AM_FAULT_TLS`）。`reuse=1` 别名句柄之间，单次请求错误只写发起句柄；源工作线程发现的真实源级故障广播到仍打开的别名，关闭后不再更新其历史。异步成功为 `AM_FAULT_NONE`，终态快照按 `request_id` 不可变并保留至 TTL；同步失败更新对象最近一次失败快照，后续成功不清除。PR #30 实现与定向验证见[记录](../docs/verification/pr30-async-snapshot-20261204.md) |
+| 相机源故障分型 | `amc_source_get_status` 的 `state`、`fault_class` 与 `amc_get_last_error` 文案 | 证书或握手失败报 `AM_FAULT_TLS`（6），与网络类区分，沿用既有状态码族。每次重连失败都更新源句柄最近一次失败详情，后续失败覆盖前次；恢复 `LIVE` 后仍保留最近失败，直到新错误写入。`reuse=1` 的真实源级故障广播至仍打开的别名；关闭别名不接收后续广播 |
+| 传输安全失败 | HTTPS MJPEG/RTSPS 源读 `amc_source_get_status` 的 `fault_class` 与源句柄 `amc_get_last_error`；ISAPI HTTPS 同步抓拍读源句柄 `amc_get_last_error`；异步请求读 `amc_request_query` | 识别到的证书拒绝或握手失败报 `AM_FAULT_TLS`；Windows Schannel 的已测错名夹具未安装根证书，结果仍为签发者不受信。异步快照按请求记录使用既有分类，不沿用早期 `fault_class=0` 的缺口描述。未验路径见[验证记录](../docs/verification/pr30-async-snapshot-20261204.md) |
+| 同步与异步请求失败分类 | 相机 `amc_get_last_error` 与 `amc_request_query`；推理 `amv_get_last_error` 与 `amv_request_query` | 两种入口使用同一错误分类映射；单次请求失败只更新发起句柄，不污染共享源别名。异步成功为 `AM_FAULT_NONE`，终态按 `request_id` 不可变并保留至 TTL；对象级失败快照每次失败更新，后续成功不清除。先复制请求错误详情再 release 快照。PR #30 证据见[验证记录](../docs/verification/pr30-async-snapshot-20261204.md) |
 
 Python SDK 异常有 `code/message/source/retryable/fault_class`；C# 有 `Status/Detail/SourceKey`。初始化严格失败后，纠正环境并在无登记上下文的屏障下显式调用 `amv_backend_retry`，不要无限重复初始化或静默换后端。共享帧专用模式不受“必须安装 ORT”要求约束。
+
+### 传输安全诊断 / Transport security diagnostics
+
+- HTTPS MJPEG 与 ISAPI HTTPS 走 rustls。按 [ABI 合同 §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型) 的固定文案核对签发者、目标主机名、有效期、其他证书拒绝或握手失败。同步抓拍的详情在源句柄上读取，异步请求快照按请求 ID 查询并经 `amc_request_snapshot_release` 释放。
+- RTSPS 走部署方配置的带 TLS 的 FFmpeg 运行库。Linux x86_64 的 GnuTLS 原生探针可区分不受信与主机名不匹配，当前 SDK 接线候选的 Linux 回环待验。PR #24 本地候选 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b` 的 Windows x64 独立回环中，随包 Schannel 在不受信夹具和同时使用不受信证书的错名夹具上均报 `tls: certificate issuer not trusted`，重连源错误快照为 `camera.unreachable`（506）、`AM_FAULT_TLS`（6）。真实 RTSPS 受信恢复 `LIVE`、出帧及后续 TCP I/O、可信链下的独立错名、过期证书和现场均待验。能够识别的其他握手失败报 `tls: handshake failed`。`amc_probe_streams` 的证书拒绝结果为 `AM_PROBE_UNREACHABLE`，需要具体诊断时读流源错误详情。[各候选的回环证据与待验项](../docs/RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
+- 宿主与 SDK 共用同一 FFmpeg 运行库实例时，注意 RTSPS 流源与探测的一次 `avformat_open_input` 会临时替换进程全局日志回调。窗口内日志仅用于分类，结束后恢复 FFmpeg 默认回调，宿主此前设置的回调不会恢复。运行库未导出 `av_log_default_callback` 时跳过该窗口。多个 RTSPS 打开彼此串行。每次打开均受该请求自身预算约束，预算包含排队等待和实际打开，排队期间也须响应取消和关闭。普通 RTSP 和本地文件打开不进入该窗口。
+- `amc_probe_streams` 单候选同步调用的预算从 ABI/API 入口起算。SDK 准备、全进程探测队列、线程派发、RTSPS 分类窗口及原生打开共享同一截止，进入原生前重查剩余时间。同步调用等待已开始的原生打开退出及清理，截止耗尽时返回候选状态 `AM_PROBE_TIMEOUT`。PR #24 本地最终候选 `02bb8385` 按 PR #25 合同通过指定 Windows x64 合成回环独立验收。输入预算 `1200 ms`，调用到返回的验收上限 `1350 ms`，干净 `shared-frames` Release DLL 的 20/20 轮均返回 `AM_PROBE_TIMEOUT`，实测 `1211.3751–1309.3837 ms`。该上限仅适用于指定回环，硬实时性及其他平台不在验收范围内。[ABI §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)、[候选身份、实测与待验项](../docs/RELEASE_STATUS.md#pr-25-单候选同步探测预算)。
 
 ## 7A. v0.3 扩展能力接入（E1 / M5 / S5）
 
@@ -616,3 +624,8 @@ SDK 内部已修复：ORT IoBinding 对输出绑定的 MemoryInfo 按裸指针�
 ABI 1.5 通过 `AMV_CAP_GPU_CASCADE` 协商 GPU 输入。两级使用同一 Context 的 CUDA 设备 0 检测模型。默认逐 ROI，调用 `amv_model_configure_batching` 为二级模型启用攒批并将 max_batch_items 设为 4 后才合批。提交返回前纹理已复制到设备快照。遇到不支持或预处理队列满时，可使用相同画面的像素输入和 CPU 模型显式重试。设备后端缓存及工作区需另外留显存余量。默认 TF32 下合成回放曾出现低置信度首框切换。实景照片对拍使用显式 CUDA FP32，具体验证范围见交付状态。
 
 四帧严格对拍可在装载两级 CUDA 模型时使用 `AM_BACKEND_STRICT_CUDA_FP32`，仅关闭对应会话的 TF32。
+## 模型档案实例配置 / Model profile configuration
+
+在 PROFILE 模式传内置 `profile_id`。将 JSON 配置放入 ONNX 元数据 `framebraid.profile_config.v1`，用 `framebraid.profile_config.sha256` 写入该 JSON 的原始 UTF-8 字节 SHA-256。例 `{"profileId":"detect-yolo11n-nms-v1","classCount":3,"classNames":["person","helmet","glove"],"inputSize":320,"confidence":0.6}`。模型须单文件并符合选定档案的输入输出。显式推理阈值优先，空参数使用实例默认值。检测及分类结果可读已有的类名字段，分割和旋转框按 `class_id` 索引同一类别表，Pose 保持单类 COCO-17。加载失败可从上下文读 `vision.profileUnsupported` 诊断。RAW 仍可显式加载。
+
+Select the built-in `profile_id` in PROFILE mode. Store the JSON shown above as `framebraid.profile_config.v1` in the ONNX model metadata and its exact UTF-8 SHA-256 as `framebraid.profile_config.sha256`. Use a self-contained ONNX model with the selected profile's input and output contract. Explicit inference thresholds take precedence. A null parameter uses the model default. Detection and classification expose configured names through their existing result fields. Segment and OBB use `class_id` to index the same table, and Pose retains the single-class COCO-17 layout. On failure, read the context's `vision.profileUnsupported` diagnostic. RAW remains available as an explicit mode.

@@ -1,4 +1,5 @@
 use crate::{Error, Result};
+use std::collections::HashSet;
 use std::path::{Component, Path};
 
 // 仅遍历ONNX已知消息中的external_data；不以字符串匹配猜模型是否含外部权重。
@@ -20,7 +21,19 @@ fn varint(b: &[u8], at: &mut usize) -> Result<u64> {
 fn invalid() -> Error {
     Error("vision.modelLoadFailed".into())
 }
-fn fields<'a>(mut b: &'a [u8], mut f: impl FnMut(u64, &'a [u8]) -> Result<()>) -> Result<()> {
+enum Field<'a> {
+    Varint(u64),
+    Bytes(&'a [u8]),
+}
+
+fn fields<'a>(b: &'a [u8], mut f: impl FnMut(u64, &'a [u8]) -> Result<()>) -> Result<()> {
+    wire_fields(b, |number, field| match field {
+        Field::Bytes(bytes) => f(number, bytes),
+        Field::Varint(_) => Ok(()),
+    })
+}
+
+fn wire_fields<'a>(mut b: &'a [u8], mut f: impl FnMut(u64, Field<'a>) -> Result<()>) -> Result<()> {
     while !b.is_empty() {
         let mut at = 0;
         let key = varint(b, &mut at)?;
@@ -29,14 +42,15 @@ fn fields<'a>(mut b: &'a [u8], mut f: impl FnMut(u64, &'a [u8]) -> Result<()>) -
         }
         match key & 7 {
             0 => {
-                varint(b, &mut at)?;
+                let value = varint(b, &mut at)?;
+                f(key >> 3, Field::Varint(value))?;
             }
             1 => at += 8,
             5 => at += 4,
             2 => {
                 let len = usize::try_from(varint(b, &mut at)?).map_err(|_| invalid())?;
                 let end = at.checked_add(len).ok_or_else(invalid)?;
-                f(key >> 3, b.get(at..end).ok_or_else(invalid)?)?;
+                f(key >> 3, Field::Bytes(b.get(at..end).ok_or_else(invalid)?))?;
                 at = end;
             }
             _ => return Err(invalid()),
@@ -118,6 +132,188 @@ pub fn validate_external(bytes: &[u8], path: Option<&Path>) -> Result<()> {
         .transpose()
         .map_err(|_| invalid())?;
     visit(0, bytes, 0, directory.as_deref())
+}
+
+pub(super) fn profile_configuration(bytes: &[u8]) -> Result<Option<(&[u8], &[u8])>> {
+    use crate::profiles::configuration::{rejected, CONFIG_KEY, DIGEST_KEY};
+    let mut config = None;
+    let mut digest = None;
+    fields(bytes, |field, entry| {
+        if field == 14 {
+            let mut entry_keys = 0;
+            let mut entry_values = 0;
+            let mut key = None;
+            let mut value = None;
+            fields(entry, |field, data| {
+                match field {
+                    1 => {
+                        entry_keys += 1;
+                        if data == CONFIG_KEY {
+                            key = Some(true);
+                        } else if data == DIGEST_KEY {
+                            key = Some(false);
+                        }
+                    }
+                    2 => {
+                        entry_values += 1;
+                        value = Some(data);
+                    }
+                    _ => {}
+                }
+                Ok(())
+            })?;
+            if let Some(is_config) = key {
+                let slot = if is_config { &mut config } else { &mut digest };
+                if entry_keys != 1 || entry_values != 1 || slot.is_some() {
+                    return Err(rejected("duplicateOrInvalidMetadata"));
+                }
+                *slot = value;
+            }
+        }
+        Ok(())
+    })?;
+    match (config, digest) {
+        (None, None) => Ok(None),
+        (Some(config), Some(digest)) => Ok(Some((config, digest))),
+        _ => Err(rejected("missingMetadataPair")),
+    }
+}
+
+// Native compilation may change or drop a port. Only the declaration embedded in
+// the original ONNX can establish a mismatch independently of that backend.
+pub(super) fn validate_profile_ports(
+    bytes: &[u8],
+    profile: &crate::profiles::Profile,
+) -> Result<()> {
+    let mut graph = None;
+    fields(bytes, |number, data| {
+        if number == 7 {
+            graph = Some(data);
+        }
+        Ok(())
+    })?;
+    let Some(graph) = graph else {
+        return Err(invalid());
+    };
+    let mut initializers = HashSet::new();
+    let mut initializer_name = |tensor| {
+        if let Some(name) = bytes_field(tensor, 8)? {
+            initializers.insert(name);
+        }
+        Ok(())
+    };
+    fields(graph, |number, data| match number {
+        5 => initializer_name(data),
+        15 => {
+            if let Some(values) = bytes_field(data, 1)? {
+                initializer_name(values)?;
+            }
+            Ok(())
+        }
+        _ => Ok(()),
+    })?;
+    let mut inputs = HashSet::new();
+    let mut outputs = HashSet::new();
+    fields(graph, |number, data| {
+        let (specs, seen) = match number {
+            11 => (&profile.inputs, &mut inputs),
+            12 => (&profile.outputs, &mut outputs),
+            _ => return Ok(()),
+        };
+        let name = bytes_field(data, 1)?.ok_or_else(invalid)?;
+        // ONNX can list stored weights among GraphProto inputs. The runtime
+        // exposes them separately from the inputs supplied during inference.
+        if number == 11 && initializers.contains(name) {
+            return Ok(());
+        }
+        let spec = specs
+            .iter()
+            .find(|spec| spec.name.as_bytes() == name)
+            .ok_or_else(port_mismatch)?;
+        if !seen.insert(name) {
+            return Err(invalid());
+        }
+        if let Some(ty) = bytes_field(data, 2)? {
+            validate_port_type(ty, &spec.shape)?;
+        }
+        Ok(())
+    })?;
+    if inputs.len() != profile.inputs.len() || outputs.len() != profile.outputs.len() {
+        return Err(port_mismatch());
+    }
+    Ok(())
+}
+
+fn bytes_field(bytes: &[u8], field: u64) -> Result<Option<&[u8]>> {
+    let mut value = None;
+    fields(bytes, |number, data| {
+        if number == field {
+            value = Some(data);
+        }
+        Ok(())
+    })?;
+    Ok(value)
+}
+
+fn validate_port_type(ty: &[u8], expected: &[usize]) -> Result<()> {
+    let mut kind = None;
+    fields(ty, |number, data| {
+        if matches!(number, 1 | 4 | 5 | 7..=9) {
+            kind = Some((number, data));
+        }
+        Ok(())
+    })?;
+    let Some((1, tensor)) = kind else {
+        return if kind.is_some() {
+            Err(port_mismatch())
+        } else {
+            Ok(())
+        };
+    };
+    let mut dtype = None;
+    let mut shape = None;
+    wire_fields(tensor, |number, field| {
+        match (number, field) {
+            (1, Field::Varint(value)) => dtype = Some(value),
+            (2, Field::Bytes(value)) => shape = Some(value),
+            _ => {}
+        }
+        Ok(())
+    })?;
+    if dtype.is_some_and(|value| value != 1) {
+        return Err(port_mismatch());
+    }
+    if let Some(shape) = shape {
+        let mut expected = expected.iter();
+        fields(shape, |number, dim| {
+            if number == 1 {
+                let size = *expected.next().ok_or_else(port_mismatch)?;
+                let mut fixed = None;
+                wire_fields(dim, |number, field| {
+                    match (number, field) {
+                        (1, Field::Varint(value)) => fixed = Some(value),
+                        (2, Field::Bytes(_)) => fixed = None,
+                        _ => {}
+                    }
+                    Ok(())
+                })?;
+                // Unspecified or symbolic dimensions still get checked against
+                // the actual session I/O after backend shape inference.
+                if fixed.is_some_and(|value| value != size as u64) {
+                    return Err(port_mismatch());
+                }
+            }
+            Ok(())
+        })?;
+        if expected.next().is_some() {
+            return Err(port_mismatch());
+        }
+    }
+    Ok(())
+}
+
+fn port_mismatch() -> Error {
+    crate::profiles::configuration::rejected("tensorContractMismatch")
 }
 
 #[cfg(test)]
