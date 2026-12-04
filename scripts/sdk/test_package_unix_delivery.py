@@ -26,6 +26,13 @@ def ort_members(platform, machine):
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_runtime_material_digests_are_valid_sha256(self):
+        profiles = package["material_profiles"]()
+        self.assertEqual(set(profiles["onnxruntime"]["platforms"]), set(package["PLATFORMS"]))
+        for source in profiles["onnxruntime"]["platforms"].values():
+            for key in ("sha256", "memberSha256"):
+                self.assertRegex(source[key], r"^[a-f0-9]{64}$")
+
     def test_tar_preserves_executable_library_and_links(self):
         with tempfile.TemporaryDirectory() as output:
             target = Path(output) / "linux.tar.gz"
@@ -65,6 +72,18 @@ class ArchiveTests(unittest.TestCase):
             write_archive(target, members, "linux-x64", "onnxruntime-cpu", "0.8.7")
             with self.assertRaisesRegex(ValueError, "unsafe archive member"):
                 verify_archive(target)
+
+    def test_cross_build_glibc_record_uses_target_elf(self):
+        build = runpy.run_path(str(Path(__file__).with_name("build-local-release.py")))
+        with tempfile.TemporaryDirectory() as output:
+            libc = Path(output) / "libc.so.6"
+            libc.write_bytes(b"\x7fELF\x02\x01\x01" + bytes(11) + b"\xb7\x00" + bytes(44)
+                             + b"GNU C Library (Debian GLIBC) stable release version 2.36.\0")
+            record = build["toolchain_info"]("linux-arm64", libc)
+            self.assertEqual(record["glibcVersion"], "2.36")
+            self.assertEqual(record["glibcSha256"], package["digest"](libc.read_bytes()))
+            with self.assertRaisesRegex(ValueError, "target ELF64 GNU libc"):
+                build["toolchain_info"]("linux-x64", libc)
 
 
 if __name__ == "__main__":

@@ -132,9 +132,13 @@ def verify_archive(archive):
             raise ValueError("invalid SDK archive layout")
     elif kind in ("ffmpeg-decode", "ffmpeg-encode", "onnxruntime-cpu"):
         expected_libs = {"runtime/" + row["file"] for row in build_record["binaries"]}
+        expected_links = ({} if platform == "android-arm64" else
+                          {name: entry.link for filename in expected_libs
+                           for name, entry in linux_links(PurePosixPath(filename).name).items()})
         expected_licenses = {"licenses/" + name: sha for name, sha in
                              runtime_licenses(material_profiles(), kind).items()}
         if ({name for name in libraries if not members[name].link} != expected_libs
+                or {name: entry.link for name, entry in members.items() if entry.link} != expected_links
                 or {name for name in members if name.startswith("licenses/")} != expected_licenses.keys()
                 or any(digest(members[name].data) != sha for name, sha in expected_licenses.items())
                 or build_record["target"] != platform):
@@ -165,6 +169,12 @@ def build_record_binary_paths(record, prefix):
 
 def native_prefix(platform):
     return "jniLibs/arm64-v8a/" if platform == "android-arm64" else "sdk/"
+
+
+def linux_links(filename):
+    soname = filename.rsplit(".", 2)[0]
+    alias = soname.rsplit(".", 1)[0]
+    return {"runtime/" + soname: Entry(link=filename), "runtime/" + alias: Entry(link=soname)}
 
 
 def check_elf(data, name, platform):
@@ -275,10 +285,7 @@ def ffmpeg_package(args):
             mode = 0o755 if sys.platform == "win32" else stat.S_IMODE(path.stat().st_mode) & 0o777
         add_record_binary(artifacts, member, library, row, args.platform, mode)
         if not android:
-            soname = name.rsplit(".", 2)[0]
-            alias = soname.rsplit(".", 1)[0]
-            for link, target in ((soname, name), (alias, soname)):
-                artifacts["runtime/" + link] = Entry(link=target)
+            artifacts.update(linux_links(name))
     return "ffmpeg-" + profile, artifacts
 
 
@@ -298,8 +305,7 @@ def ort_package(args, materials):
     artifacts = {"build-record.json": json_entry(record)}
     add_record_binary(artifacts, "runtime/" + name, library, row, args.platform)
     if args.platform != "android-arm64":
-        artifacts["runtime/libonnxruntime.so.1"] = Entry(link=name)
-        artifacts["runtime/libonnxruntime.so"] = Entry(link="libonnxruntime.so.1")
+        artifacts.update(linux_links(name))
     return artifacts
 
 
