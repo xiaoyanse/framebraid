@@ -1,5 +1,10 @@
 # FrameBraid Windows candidate / Windows 候选说明
 
+## v0.8.8-preview.1 (2026-12-05) — Linux x86_64 developer preview / 开发者预览版
+
+- Scope: Linux x86_64 with C ABI 1.9. SDK, LGPL FFmpeg clear-text decode and ONNX Runtime CPU ship as separate archives. Use the C header and Python/C# bindings from the same SDK archive and load the native libraries from the unpacked runtime directories.
+- 首版仅覆盖 Linux x86_64 的明文视频读取、软解和 ONNX CPU 推理。C ABI 为 1.9。配套使用本包头文件和绑定，按接入说明装载各自解包的运行库。Linux ARM64、Android、TLS、编码和 GPU 不在本次交付范围内。
+
 ## v0.8.7 (2026-12-03) — Windows fix release: unload leak, runtime dependency resolution, FILE-source first packet (C ABI 1.9 unchanged)
 
 Mainline fix release after v0.8.6 (2026-12-02). **C ABI 1.9 (`AM_ABI_VERSION` 65545) is unchanged** — the three C headers have zero changes since v0.8.6, and exports and layouts are unchanged. The three Windows x64 behavior changes below are all defects present since the first public snapshot; every released version carried the pre-fix behavior. This release ships **Windows x64 binaries only**; Linux and Android binaries follow with a later formal release (owner decision 2026-12-03).

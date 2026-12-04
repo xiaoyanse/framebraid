@@ -10,6 +10,7 @@ import re
 import subprocess
 import sys
 import time
+import tomllib
 from build_record_platforms import TARGET_TRIPLES, output_subdir, sdk_library_names, target_triple
 from local_paths import local_path
 
@@ -115,7 +116,9 @@ if __name__ == "__main__":
     binaries = [{"file": name, "bytes": (artifacts / name).stat().st_size,
                  "sha256": digest(artifacts / name)}
                 for name in sdk_library_names(args.platform)]
+    workspace = tomllib.loads((ROOT / "Cargo.toml").read_text(encoding="utf-8"))
     data = {"schemaVersion": 1, "configuration": "release", "exitCode": 0,
+            "sdkVersion": workspace["workspace"]["package"]["version"],
             "sourceCommit": commit, "command": command, "compiler": compiler,
             "elapsedSeconds": round(time.monotonic() - start, 3),
             "buildTimingScope": "Actual Cargo invocation; may reuse unchanged compilation artifacts",

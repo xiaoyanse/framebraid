@@ -47,6 +47,31 @@ def fixture_lock(materials):
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_public_preview_is_explicit_and_readable(self):
+        library = candidate_elf(62)
+        materials = fixture_materials("linux-x64", library)
+        with tempfile.TemporaryDirectory() as output, fixture_lock(materials):
+            target = Path(output) / "preview.tar.gz"
+            write_archive(target, ort_members("linux-x64", library, materials),
+                          "linux-x64", "onnxruntime-cpu", "0.8.8-preview.1", public_preview=True)
+            self.assertEqual(verify_archive(target)["platform"], "linux-x64")
+            manifest = package["json"].loads(package["archive_members"](target)[package["MANIFEST"]].data)
+            self.assertTrue(manifest["releaseEligible"])
+            self.assertEqual(manifest["distribution"], "developer-preview")
+
+    def test_public_preview_rejects_unapproved_platforms_profiles_and_versions(self):
+        with tempfile.TemporaryDirectory() as output:
+            target = Path(output) / "preview.tar.gz"
+            for platform, kind, version in (
+                ("linux-arm64", "sdk", "0.8.8-preview.1"),
+                ("linux-x64", "ffmpeg-encode", "0.8.8-preview.1"),
+                ("linux-x64", "sdk", "0.8.8"),
+            ):
+                with self.subTest(platform=platform, kind=kind, version=version):
+                    with self.assertRaisesRegex(ValueError, "public preview covers only"):
+                        write_archive(target, {}, platform, kind, version, public_preview=True)
+            self.assertFalse(target.exists())
+
     def test_runtime_material_digests_are_valid_sha256(self):
         profiles = package["material_profiles"]()
         self.assertEqual(set(profiles["onnxruntime"]["platforms"]), set(package["PLATFORMS"]))
