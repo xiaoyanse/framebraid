@@ -15,7 +15,7 @@ use std::ffi::{c_char, c_void, CStr, CString};
 use std::ptr::null_mut;
 use std::sync::{Arc, Mutex, OnceLock};
 
-/// 候选失败：错误键须精确 "vision.backendStrictUnavailable"（selection 回退按精确 key 匹配）。
+/// 后端不可用可触发回退，配置档案的 I/O 合同错误直接返回调用方。
 #[derive(Debug)]
 pub(crate) struct CreateFailure {
     pub error: Error,
@@ -192,6 +192,14 @@ fn fail(stage: &'static str) -> CreateFailure {
     }
 }
 
+fn incompatible_io(stage: &'static str, configured: bool) -> CreateFailure {
+    let mut failure = fail(stage);
+    if configured {
+        failure.error = crate::profiles::configuration::rejected("tensorContractMismatch");
+    }
+    failure
+}
+
 /// ov 状态码守卫：非零转候选失败并保留码值；逻辑拒绝（数量/规格不符）native_code 为 None。
 fn ov_try(status: ov_status_e, stage: &'static str) -> std::result::Result<(), CreateFailure> {
     if status == OV_OK {
@@ -208,11 +216,12 @@ fn ov_try(status: ov_status_e, stage: &'static str) -> std::result::Result<(), C
 /// 期望的运行库线（失败详情用；符号集/结构逐线核对一致，元素序数 2025.0.x 经线适配）。
 const EXPECTED_LINE: &str = "expected OpenVINO C API 2025.x/2026.x line (openvino_c.dll)";
 
-/// 编译并装配引擎；候选失败统一 backendStrictUnavailable 触发 selection 回退。
+/// 编译并装配引擎。
 /// 每次尝试先清零旧失败详情；装载/构造失败时记录检测版本与期望线（进 last_error 详情）。
 pub(crate) fn create(
     bytes: &[u8],
     target: CompileDevice<'_>,
+    configured: bool,
 ) -> std::result::Result<OpenvinoEngine, CreateFailure> {
     ov_sys::clear_load_failure();
     let api = OvApi::load().map_err(|failure| {
@@ -222,7 +231,7 @@ pub(crate) fn create(
         ));
         fail("runtime")
     })?;
-    let built = unsafe { build(api.clone(), bytes, target) };
+    let built = unsafe { build(api.clone(), bytes, target, configured) };
     if let Err(failure) = &built {
         let version = api.version();
         let detected = if version.is_empty() {
@@ -300,6 +309,7 @@ unsafe fn build(
     api: Arc<OvApi>,
     bytes: &[u8],
     target: CompileDevice<'_>,
+    configured: bool,
 ) -> std::result::Result<OpenvinoEngine, CreateFailure> {
     let stage = "model_session";
     let mut engine = OpenvinoEngine {
@@ -352,7 +362,7 @@ unsafe fn build(
         (api.compiled_model_create_infer_request)(engine.compiled, &mut engine.request),
         "infer_request",
     )?;
-    let (inputs, outputs) = collect_io(&api, engine.compiled, stage)?;
+    let (inputs, outputs) = collect_io(&api, engine.compiled, stage, configured)?;
     (engine.inputs, engine.outputs) = (inputs, outputs);
     if engine.inputs.len() != 1 {
         return Err(fail(stage));
@@ -479,6 +489,7 @@ unsafe fn collect_io(
     api: &OvApi,
     compiled: *mut ov_compiled_model_t,
     stage: &'static str,
+    configured: bool,
 ) -> std::result::Result<(Vec<TensorInfo>, Vec<TensorInfo>), CreateFailure> {
     let mut inputs_count = 0usize;
     ov_try(
@@ -491,14 +502,14 @@ unsafe fn collect_io(
         stage,
     )?;
     if inputs_count != 1 || outputs_count == 0 || outputs_count > 32 {
-        return Err(fail(stage));
+        return Err(incompatible_io(stage, configured));
     }
     let input_port = port_by_index(api, compiled, true, 0, stage)?;
-    let inputs = vec![port_info(api, input_port, stage)?];
+    let inputs = vec![port_info(api, input_port, stage, configured)?];
     let mut outputs = Vec::with_capacity(outputs_count);
     for index in 0..outputs_count {
         let port = port_by_index(api, compiled, false, index, stage)?;
-        outputs.push(port_info(api, port, stage)?);
+        outputs.push(port_info(api, port, stage, configured)?);
     }
     Ok((inputs, outputs))
 }
@@ -540,6 +551,7 @@ unsafe fn port_info(
     api: &OvApi,
     port: *mut ov_output_const_port_t,
     stage: &'static str,
+    configured: bool,
 ) -> std::result::Result<TensorInfo, CreateFailure> {
     let _port = PortGuard { api, port };
     let mut shape = ov_sys::ov_shape_t {
@@ -563,7 +575,8 @@ unsafe fn port_info(
         CStr::from_ptr(name_ptr).to_string_lossy().into_owned()
     };
     (api.free)(name_ptr);
-    tensor_spec(&name, &dims, element, api.element_line()).map_err(|_| fail(stage))
+    tensor_spec(&name, &dims, element, api.element_line())
+        .map_err(|_| incompatible_io(stage, configured))
 }
 
 /// 输入张量按端口静态 shape 预建；shape 局部 Vec 撑住，tensor_create 内部复制。
@@ -1031,7 +1044,7 @@ mod tests {
             Ok(api) => api,
             Err(failure) => panic!("运行库加载失败: {}", failure.reason),
         };
-        let engine = match unsafe { build(api.clone(), &bytes, CompileDevice::Cpu) } {
+        let engine = match unsafe { build(api.clone(), &bytes, CompileDevice::Cpu, false) } {
             Ok(engine) => engine,
             Err(failure) => panic!(
                 "构造失败 stage={} code={:?} msg={}",
@@ -1253,7 +1266,7 @@ mod tests {
         let original = std::env::var_os("AM_SDK_OPENVINO_DIR");
         std::env::remove_var("AM_SDK_OPENVINO_DIR");
         super::ov_sys::reset_runtime_dir_for_tests();
-        let failure = match create(b"onnx-bytes", CompileDevice::Cpu) {
+        let failure = match create(b"onnx-bytes", CompileDevice::Cpu, false) {
             Ok(_) => panic!("无运行库应候选失败"),
             Err(failure) => failure,
         };
@@ -1298,7 +1311,7 @@ mod tests {
         ]);
         let bytes = std::fs::read(PARITY_MODEL).expect("模型文件缺失");
         let engine =
-            create(&bytes, CompileDevice::Cpu).expect("runtime_dirs 登记后应能装载原生引擎");
+            create(&bytes, CompileDevice::Cpu, false).expect("runtime_dirs 登记后应能装载原生引擎");
         assert_eq!(engine.inputs.len(), 1);
         let len = crate::sdk::byte_count(engine.inputs[0].dtype, &engine.inputs[0].shape).unwrap();
         let input = TensorData::new(engine.inputs[0].clone(), &vec![0u8; len]).unwrap();
@@ -1865,7 +1878,7 @@ mod tests {
         #[test]
         fn port_info_frees_port_when_shape_query_fails() {
             let api = stub_api(false, true, true);
-            let failure = unsafe { port_info(&api, sentinel_port(), "model_session") }
+            let failure = unsafe { port_info(&api, sentinel_port(), "model_session", false) }
                 .expect_err("shape 查询注入失败应返回候选失败");
             assert_eq!(failure.error.0, "vision.backendStrictUnavailable");
             assert_eq!(failure.stage, "model_session");
@@ -1876,7 +1889,7 @@ mod tests {
         #[test]
         fn port_info_frees_port_when_element_query_fails() {
             let api = stub_api(true, false, true);
-            let failure = unsafe { port_info(&api, sentinel_port(), "model_session") }
+            let failure = unsafe { port_info(&api, sentinel_port(), "model_session", false) }
                 .expect_err("element 查询注入失败应返回候选失败");
             assert_eq!(failure.error.0, "vision.backendStrictUnavailable");
             assert_eq!(failure.native_code, Some(FAIL_CODE));
@@ -1886,7 +1899,7 @@ mod tests {
         #[test]
         fn port_info_frees_port_when_name_query_fails() {
             let api = stub_api(true, true, false);
-            let failure = unsafe { port_info(&api, sentinel_port(), "model_session") }
+            let failure = unsafe { port_info(&api, sentinel_port(), "model_session", false) }
                 .expect_err("name 查询注入失败应返回候选失败");
             assert_eq!(failure.error.0, "vision.backendStrictUnavailable");
             assert_eq!(failure.native_code, Some(FAIL_CODE));
@@ -1896,7 +1909,7 @@ mod tests {
         #[test]
         fn port_info_frees_port_exactly_once_on_success() {
             let api = stub_api(true, true, true);
-            let info = unsafe { port_info(&api, sentinel_port(), "model_session") }
+            let info = unsafe { port_info(&api, sentinel_port(), "model_session", false) }
                 .expect("全成功路径应产出端口规格");
             assert_eq!(info.name, "images");
             assert_eq!(info.shape, vec![1, 3, 640, 640]);
@@ -1918,7 +1931,7 @@ mod tests {
             Ok(api) => api,
             Err(failure) => panic!("OpenVINO 运行库装载失败: {}", failure.reason),
         };
-        let engine = unsafe { build(api.clone(), &bytes, CompileDevice::Cpu) }
+        let engine = unsafe { build(api.clone(), &bytes, CompileDevice::Cpu, false) }
             .unwrap_or_else(|failure| panic!("引擎构造失败 stage={}", failure.stage));
         let len = crate::sdk::byte_count(engine.inputs[0].dtype, &engine.inputs[0].shape).unwrap();
         let input = TensorData::new(engine.inputs[0].clone(), &vec![0u8; len]).unwrap();

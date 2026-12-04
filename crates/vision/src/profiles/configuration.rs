@@ -1,6 +1,7 @@
 use super::{Layout, Profile, Task};
 use crate::{Error, Result};
 use serde::{Deserialize, Deserializer};
+use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 use std::ffi::CString;
 
@@ -28,7 +29,7 @@ where
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
-struct Wire {
+struct Wire<'a> {
     profile_id: String,
     #[serde(default, deserialize_with = "some")]
     class_count: Option<usize>,
@@ -36,8 +37,42 @@ struct Wire {
     class_names: Option<Vec<String>>,
     #[serde(default, deserialize_with = "some")]
     input_size: Option<usize>,
-    #[serde(default, deserialize_with = "some")]
-    confidence: Option<f32>,
+    #[serde(default, borrow, deserialize_with = "some")]
+    confidence: Option<&'a RawValue>,
+}
+
+fn parse_confidence(raw: &RawValue) -> Result<f32> {
+    let number = raw.get();
+    if !matches!(number.as_bytes().first(), Some(b'-' | b'0'..=b'9')) {
+        return Err(rejected("invalidJson"));
+    }
+    // RawValue has already validated JSON number syntax. Compare the exact decimal
+    // magnitude before parsing a float, which may round past either endpoint.
+    let (unsigned, negative) = match number.strip_prefix('-') {
+        Some(rest) => (rest, true),
+        None => (number, false),
+    };
+    let (mantissa, exponent) = unsigned.split_once(['e', 'E']).unwrap_or((unsigned, "0"));
+    let (integer, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let mut digits = integer.bytes().chain(fraction.bytes()).enumerate();
+    if let Some((first, leading)) = digits.find(|&(_, digit)| digit != b'0') {
+        // An overflowing exponent exceeds the entire length of the bounded JSON.
+        let exponent = exponent.parse::<i64>().unwrap_or_else(|_| {
+            if exponent.starts_with('-') {
+                i64::MIN
+            } else {
+                i64::MAX
+            }
+        });
+        let order = exponent.saturating_add(integer.len() as i64 - first as i64 - 1);
+        if negative
+            || order > 0
+            || (order == 0 && (leading != b'1' || digits.any(|(_, d)| d != b'0')))
+        {
+            return Err(rejected("confidenceRange"));
+        }
+    }
+    number.parse().map_err(|_| rejected("confidenceRange"))
 }
 
 impl Configuration {
@@ -49,7 +84,7 @@ impl Configuration {
         if fingerprint.as_bytes() != digest {
             return Err(rejected("digestMismatch"));
         }
-        let wire: Wire = serde_json::from_slice(json).map_err(|_| rejected("invalidJson"))?;
+        let wire: Wire<'_> = serde_json::from_slice(json).map_err(|_| rejected("invalidJson"))?;
         if wire.profile_id != base.id {
             return Err(rejected("profileIdMismatch"));
         }
@@ -81,12 +116,7 @@ impl Configuration {
         if !(1..=1000).contains(&count) || (base.task == Task::Pose && count != 1) {
             return Err(rejected("classCountRange"));
         }
-        if wire
-            .confidence
-            .is_some_and(|v| !v.is_finite() || !(0.0..=1.0).contains(&v))
-        {
-            return Err(rejected("confidenceRange"));
-        }
+        let confidence = wire.confidence.map(parse_confidence).transpose()?;
         let mut labels = Vec::new();
         if let Some(names) = wire.class_names {
             if names.len() != count {
@@ -134,7 +164,7 @@ impl Configuration {
         }
         Ok(Self {
             profile,
-            confidence: wire.confidence,
+            confidence,
             labels,
             fingerprint,
         })

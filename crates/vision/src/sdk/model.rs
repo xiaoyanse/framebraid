@@ -444,6 +444,7 @@ impl Model {
                                 }
                                 (_, None) => crate::engine::openvino::CompileDevice::Cpu,
                             },
+                            configuration.is_some(),
                         )
                         .map_err(|failure| selection::AttemptError {
                             error: failure.error,
@@ -487,7 +488,7 @@ impl Model {
                 _ => 0,
             };
             let (inputs, outputs, batch) = match &engine {
-                ModelEngine::Ort(session) => ort_io_and_batch(session)?,
+                ModelEngine::Ort(session) => ort_io_and_batch(session, configuration.is_some())?,
                 ModelEngine::Ov(engine) => (engine.inputs.clone(), engine.outputs.clone(), 0),
             };
             if let Some(profile) = configuration.as_deref().map(|config| &config.profile).or(p) {
@@ -926,23 +927,33 @@ impl Model {
 }
 
 /// ORT 候选的 IO 规格提取：先拒绝超出SDK合同的数量，再复制名称与形状；原生会话内存另计。
-fn ort_io_and_batch(session: &Session) -> Result<(Vec<TensorInfo>, Vec<TensorInfo>, u32)> {
+fn ort_io_and_batch(
+    session: &Session,
+    configured: bool,
+) -> Result<(Vec<TensorInfo>, Vec<TensorInfo>, u32)> {
+    let io_error = |error| {
+        if configured {
+            profiles::configuration::rejected("tensorContractMismatch")
+        } else {
+            error
+        }
+    };
     if session.inputs().is_empty()
         || session.outputs().is_empty()
         || session.inputs().len() > 32
         || session.outputs().len() > 32
     {
-        return Err(Error("vision.ioUnsupported".into()));
+        return Err(io_error(Error("vision.ioUnsupported".into())));
     }
     let inputs = session
         .inputs()
         .iter()
-        .map(|v| info(v.name(), v.dtype()))
+        .map(|v| info(v.name(), v.dtype()).map_err(io_error))
         .collect::<Result<Vec<_>>>()?;
     let outputs = session
         .outputs()
         .iter()
-        .map(|v| info(v.name(), v.dtype()))
+        .map(|v| info(v.name(), v.dtype()).map_err(io_error))
         .collect::<Result<Vec<_>>>()?;
     let batch = super::batch::from_session(session, &inputs, &outputs)?;
     Ok((inputs, outputs, batch))
