@@ -163,6 +163,7 @@ pub(super) unsafe fn submit(
                 slot: p.params().slot_key,
                 state: AM_REQ_PENDING as u32,
                 code: 0,
+                fault_class: AM_FAULT_NONE as u32,
                 created: now,
                 started: 0,
                 finished: 0,

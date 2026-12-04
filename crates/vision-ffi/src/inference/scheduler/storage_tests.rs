@@ -188,6 +188,7 @@ fn one_busy_record_table_does_not_block_cleanup_of_another_context() {
             slot: 0,
             state: AM_REQ_DONE as u32,
             code: 0,
+            fault_class: AM_FAULT_NONE as u32,
             created: 0,
             started: 0,
             finished: 0,

@@ -81,6 +81,7 @@ pub unsafe extern "C" fn amc_capture_async(
                 state::Record {
                     state: AM_REQ_PENDING as u32,
                     code: 0,
+                    fault_class: AM_FAULT_NONE as u32,
                     created: monotonic_ms(),
                     finished: 0,
                     expires: i64::MAX,
@@ -105,7 +106,7 @@ pub unsafe extern "C" fn amc_capture_async(
                         _ => return,
                     }
                 }
-                let result = images::Image::capture(
+                let result = images::Image::capture_detailed(
                     &state_copy,
                     &source,
                     req.output_kind,
@@ -134,10 +135,12 @@ pub unsafe extern "C" fn amc_capture_async(
                                 Ok(_) => {
                                     r.state = AM_REQ_FAILED as u32;
                                     r.code = AM_ERR_SDK_RESOURCE_EXHAUSTED;
+                                    r.fault_class = AM_FAULT_RESOURCE as u32;
                                 }
-                                Err(code) => {
+                                Err(failure) => {
                                     r.state = AM_REQ_FAILED as u32;
-                                    r.code = code;
+                                    r.code = failure.code;
+                                    r.fault_class = failure.fault_class;
                                 }
                             }
                             r.finished = monotonic_ms();
@@ -233,6 +236,7 @@ pub unsafe extern "C" fn amc_request_query(
                 code: r.code,
                 message_utf8: status_name(r.code).unwrap_or(c"camera.error").as_ptr(),
                 source_utf8: c"camera.isapi".as_ptr(),
+                fault_class: r.fault_class,
                 ..Default::default()
             },
         )?;

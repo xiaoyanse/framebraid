@@ -111,6 +111,7 @@ fn records_full_rejects_queue_full_without_touching_existing_records() {
                     state::Record {
                         state: AM_REQ_DONE as u32,
                         code: 0,
+                        fault_class: AM_FAULT_NONE as u32,
                         created: monotonic_ms(),
                         finished: monotonic_ms(),
                         expires: i64::MAX,
@@ -151,6 +152,7 @@ fn captured_image_fetch_gates_handles_states_and_error_passthrough() {
                 state::Record {
                     state: req_state,
                     code,
+                    fault_class: AM_FAULT_NONE as u32,
                     created: monotonic_ms(),
                     finished: monotonic_ms(),
                     expires: i64::MAX,
@@ -196,6 +198,64 @@ fn captured_image_fetch_gates_handles_states_and_error_passthrough() {
     assert!(out.is_null());
     // 全部拒绝路径不得增删既有记录
     assert_eq!(state.records.lock().unwrap().len(), 4);
+}
+
+#[test]
+fn request_query_preserves_each_request_fault_class_without_inheritance() {
+    let mut f = Fixture::new();
+    let source = f.open_isapi();
+    let (shared, state) = capture_state(source);
+    let insert = |req_state: u32, code: i32, fault_class: u32| {
+        let mut records = state.records.lock().unwrap();
+        let id = state.id().unwrap();
+        records
+            .try_insert(
+                &shared.state,
+                id,
+                state::Record {
+                    state: req_state,
+                    code,
+                    fault_class,
+                    created: monotonic_ms(),
+                    finished: monotonic_ms(),
+                    expires: i64::MAX,
+                    result: None,
+                    _charge: shared.state.control(0, false).unwrap(),
+                },
+                256,
+            )
+            .unwrap();
+        id
+    };
+    // TLS and ordinary network errors share AM_ERR_CAMERA_UNREACHABLE; their
+    // independently classified error details must remain distinguishable.
+    let network = insert(
+        AM_REQ_FAILED as u32,
+        AM_ERR_CAMERA_UNREACHABLE,
+        AM_FAULT_NETWORK as u32,
+    );
+    let tls = insert(
+        AM_REQ_FAILED as u32,
+        AM_ERR_CAMERA_UNREACHABLE,
+        AM_FAULT_TLS as u32,
+    );
+    let success = insert(AM_REQ_DONE as u32, AM_OK as i32, AM_FAULT_NONE as u32);
+    for (id, expected) in [
+        (network, AM_FAULT_NETWORK as u32),
+        (tls, AM_FAULT_TLS as u32),
+        (success, AM_FAULT_NONE as u32),
+    ] {
+        let mut snapshot = std::ptr::null_mut();
+        assert_eq!(
+            unsafe { requests::amc_request_query(f.ctx as *mut amc_context_t, id, &mut snapshot,) },
+            AM_OK as i32
+        );
+        assert_eq!(unsafe { (*(*snapshot).error).fault_class }, expected);
+        assert_eq!(
+            unsafe { requests::amc_request_snapshot_release(snapshot) },
+            AM_OK as i32
+        );
+    }
 }
 
 #[test]

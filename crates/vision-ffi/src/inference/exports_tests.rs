@@ -1,9 +1,11 @@
 //! 审计盲区回归：amv_result_fetch 非终态TRY_AGAIN与终态错误码透传；
 //! amv_set_realtime_policy 参数边界校验与生效。
 use super::{
-    exports::{amv_result_fetch, amv_set_realtime_policy},
+    exports::{
+        amv_request_query, amv_request_snapshot_release, amv_result_fetch, amv_set_realtime_policy,
+    },
     models::{Info, ModelHandle},
-    state::{Record, State},
+    state::{request_fault_class, Record, State},
 };
 use crate::domain;
 use am_sdk_support::{abi::*, context};
@@ -47,6 +49,7 @@ fn seed(state: &State, request_state: u32, code: i32) -> u64 {
             slot: 0,
             state: request_state,
             code,
+            fault_class: request_fault_class(code),
             created: 0,
             started: 0,
             finished: 0,
@@ -57,6 +60,56 @@ fn seed(state: &State, request_state: u32, code: i32) -> u64 {
         },
     );
     id
+}
+
+#[test]
+fn request_fault_class_follows_error_mapping_and_success_stays_none() {
+    assert_eq!(
+        request_fault_class(AM_ERR_SDK_RESOURCE_EXHAUSTED),
+        AM_FAULT_RESOURCE as u32
+    );
+    assert_eq!(
+        request_fault_class(AM_ERR_VISION_IMAGE_DECODE_FAILED),
+        AM_FAULT_DECODE as u32
+    );
+    assert_eq!(
+        request_fault_class(AM_ERR_VISION_INFERENCE_FAILED),
+        AM_FAULT_NONE as u32
+    );
+    assert_eq!(request_fault_class(AM_OK as i32), AM_FAULT_NONE as u32);
+}
+
+#[test]
+fn request_query_keeps_fault_class_per_request_id() {
+    let ctx = open_context();
+    let state = State::get(ctx).unwrap();
+    let failed = seed(
+        &state,
+        AM_REQ_FAILED as u32,
+        AM_ERR_VISION_IMAGE_DECODE_FAILED,
+    );
+    let success = seed(&state, AM_REQ_DONE as u32, AM_OK as i32);
+    for (id, expected) in [
+        (failed, AM_FAULT_DECODE as u32),
+        (success, AM_FAULT_NONE as u32),
+    ] {
+        let mut snapshot = std::ptr::null_mut();
+        assert_eq!(
+            unsafe { amv_request_query(ctx as *mut amv_context_t, id, &mut snapshot) },
+            AM_OK as i32
+        );
+        assert_eq!(unsafe { (*(*snapshot).error).fault_class }, expected);
+        assert_eq!(
+            unsafe { amv_request_snapshot_release(snapshot) },
+            AM_OK as i32
+        );
+    }
+    drop(state);
+    assert_eq!(
+        domain().close(ctx, 5000).unwrap(),
+        AM_LIFECYCLE_CLOSED as u32
+    );
+    domain().destroy(ctx).unwrap();
 }
 
 #[test]

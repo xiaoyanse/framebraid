@@ -638,6 +638,7 @@ pub fn snapshot(state: &State, id: u64) -> Result<*mut am_request_snapshot_t> {
         code: record.code,
         message_utf8: am_sdk_support::common::name(record.code),
         source_utf8: c"vision.request".as_ptr(),
+        fault_class: record.fault_class,
         ..Default::default()
     });
     let value = Box::new(am_request_snapshot_t {
