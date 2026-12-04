@@ -44,6 +44,7 @@ pub struct ResultBuffer {
     vocab_hits: Vec<am_vocab_hit_t>,
     hit_map: Option<Box<am_vocab_hit_map_t>>,
     vocab_labels: Vec<CString>,
+    profile_configuration: Option<Arc<am_vision_core::profiles::Configuration>>,
     classify: Vec<am_classify_entry_t>,
     segment: Vec<am_segment_instance_t>,
     masks: Vec<Vec<u8>>,
@@ -74,6 +75,13 @@ impl Buffer for ResultBuffer {
     }
 }
 impl ResultBuffer {
+    fn class_name(&self, class_id: u32) -> *const std::ffi::c_char {
+        self.profile_configuration
+            .as_ref()
+            .and_then(|config| config.labels.get(class_id as usize))
+            .map_or(std::ptr::null(), |label| label.as_ptr())
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn build(
         model: &ModelHandle,
@@ -216,6 +224,7 @@ impl ResultBuffer {
             vocab_hits: Vec::new(),
             hit_map: None,
             vocab_labels: Vec::new(),
+            profile_configuration: model.info.profile_configuration.clone(),
             classify: Vec::new(),
             segment: Vec::new(),
             masks: Vec::new(),
@@ -266,7 +275,7 @@ impl ResultBuffer {
                 AM_TASK_POSE
             }
             Some(Output::Detect(v)) => {
-                // A2/A4：vocab 路径 class_name=条目 label（A4 显示名分离），非 vocab null。
+                // A2/A4 的词表名优先；固定分类表来自实例配置。
                 if let Some(vocab) = vocab.as_ref() {
                     data.vocab_labels = vocab
                         .labels
@@ -306,7 +315,7 @@ impl ResultBuffer {
                             bounds: p.bounds,
                             confidence: p.confidence,
                             class_id: p.class_id as i32,
-                            class_name_utf8: std::ptr::null(),
+                            class_name_utf8: data.class_name(p.class_id),
                         })
                         .collect();
                 }
@@ -317,7 +326,7 @@ impl ResultBuffer {
                     .into_iter()
                     .map(|p| am_classify_entry_t {
                         class_id: p.class_id as i32,
-                        class_name_utf8: std::ptr::null(),
+                        class_name_utf8: data.class_name(p.class_id),
                         logit: f32::NAN,
                         probability: p.probability,
                         has_probability: 1,

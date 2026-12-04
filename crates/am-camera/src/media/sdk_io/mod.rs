@@ -1,4 +1,9 @@
 //! SDK 网络原语：不依赖业务设备、凭据持久化或宿主全局运行库。
+use std::{
+    sync::Arc,
+    time::{Duration, Instant},
+};
+
 mod digest;
 pub(crate) mod http;
 mod nal;
@@ -23,6 +28,63 @@ pub enum IoError {
     Resource,
     Closed,
     Tls(TlsReason),
+}
+
+/// 逐次操作预算，或从调用入口继承的单次探测截止点。
+#[derive(Clone)]
+pub enum IoBudget {
+    Relative(Duration),
+    Until {
+        deadline: Instant,
+        cancelled: Arc<dyn Fn() -> bool + Send + Sync>,
+    },
+}
+
+impl From<Duration> for IoBudget {
+    fn from(timeout: Duration) -> Self {
+        Self::Relative(timeout)
+    }
+}
+
+impl IoBudget {
+    pub fn remaining(&self) -> Result<Duration, IoError> {
+        match self {
+            Self::Relative(timeout) if timeout.is_zero() => Err(IoError::Invalid),
+            Self::Relative(timeout) => Ok(*timeout),
+            Self::Until { deadline, .. } => self.remaining_at(*deadline),
+        }
+    }
+
+    fn start(&self) -> Result<(Instant, Duration), IoError> {
+        let timeout = self.remaining()?;
+        let deadline = match self {
+            Self::Relative(_) => Instant::now()
+                .checked_add(timeout)
+                .ok_or(IoError::Invalid)?,
+            Self::Until { deadline, .. } => *deadline,
+        };
+        Ok((deadline, timeout))
+    }
+
+    fn cancelled(&self) -> bool {
+        matches!(self, Self::Until { cancelled, .. } if cancelled())
+    }
+
+    fn remaining_at(&self, deadline: Instant) -> Result<Duration, IoError> {
+        if self.cancelled() {
+            return Err(IoError::Closed);
+        }
+        remaining(deadline)
+    }
+}
+
+pub(crate) fn remaining(deadline: Instant) -> Result<Duration, IoError> {
+    let remaining = deadline.saturating_duration_since(Instant::now());
+    if remaining.is_zero() {
+        Err(IoError::Timeout)
+    } else {
+        Ok(remaining)
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

@@ -119,7 +119,13 @@ pub unsafe fn plan_item(
     const LEGACY_IMAGE_INPUT_BYTES: usize = 48;
     const _: () = assert!(size_of::<am_image_input_t>() == 56);
     let input = unsafe { args::read(input, LEGACY_IMAGE_INPUT_BYTES) }?;
-    let params = unsafe { params(p) }?;
+    let mut params = unsafe { params(p) }?;
+    let configuration = model.info.profile_configuration.as_deref();
+    if p.is_null() {
+        params.confidence_threshold = configuration
+            .and_then(|config| config.confidence)
+            .unwrap_or(params.confidence_threshold);
+    }
     if input.flags & !AM_INPUT_BORROW_RETAINED != 0 || (!asynchronous && input.flags != 0) {
         return Err(AM_ERR_SDK_INVALID_ARGUMENT);
     }
@@ -129,7 +135,10 @@ pub unsafe fn plan_item(
         .to_str()
         .map_err(|_| AM_ERR_SDK_INTERNAL_ERROR)?;
     let preprocess = if model.info.mode == AM_LOAD_PROFILE {
-        let p = profiles::find(profile).map_err(error)?;
+        let p = match configuration {
+            Some(config) => &config.profile,
+            None => profiles::find(profile).map_err(error)?,
+        };
         Preprocess::profile(p.input.shape[2] as u32, p.task == profiles::Task::Classify)
     } else {
         if params.raw_preprocess.is_null() {

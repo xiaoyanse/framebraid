@@ -1,6 +1,7 @@
 use super::{
     nal::{Framing, MAX_PACKET},
-    validate_url, IoError,
+    tls_log::{TlsClassifyGuard, TlsLogClass},
+    validate_url, IoBudget, IoError, TlsReason,
 };
 use crate::{
     credentials::Secret,
@@ -34,12 +35,41 @@ pub struct Packet {
 }
 struct Interrupt {
     stop: Arc<AtomicBool>,
+    budget: IoBudget,
     deadline: Cell<Instant>,
+}
+impl Interrupt {
+    fn check(&self) -> Result<(), IoError> {
+        self.remaining().map(|_| ())
+    }
+
+    fn remaining(&self) -> Result<Duration, IoError> {
+        if self.stop.load(Ordering::Acquire) {
+            return Err(IoError::Closed);
+        }
+        self.budget.remaining_at(self.deadline.get())
+    }
+
+    fn result(&self, rc: i32, tls: TlsLogClass) -> Result<(), IoError> {
+        self.check()?;
+        // 专指的返回码优先于进程全局日志；不回传可能含凭据的原生文本。
+        match rc {
+            0.. => Ok(()),
+            -825242872 | -858797304 => Err(IoError::Auth),
+            -110 | -10060 => Err(IoError::Timeout),
+            _ => Err(match tls {
+                TlsLogClass::Untrusted => IoError::Tls(TlsReason::UntrustedIssuer),
+                TlsLogClass::HostnameMismatch => IoError::Tls(TlsReason::HostnameMismatch),
+                TlsLogClass::Handshake => IoError::Tls(TlsReason::Handshake),
+                TlsLogClass::None => IoError::Network,
+            }),
+        }
+    }
 }
 unsafe extern "C" fn interrupt(ptr: *mut core::ffi::c_void) -> core::ffi::c_int {
     // SAFETY：Box 地址固定，FFmpeg 仅在 Reader 当前同步调用中访问。
     let state = unsafe { &*ptr.cast::<Interrupt>() };
-    i32::from(state.stop.load(Ordering::Acquire) || Instant::now() >= state.deadline.get())
+    i32::from(state.check().is_err())
 }
 // FFmpeg 63 AVStream：公开前缀的 codecpar 后依次为 priv_data/time_base。
 #[repr(C)]
@@ -102,7 +132,7 @@ impl Reader {
         url: &str,
         secret: &Secret,
         stop: Arc<AtomicBool>,
-        timeout: Duration,
+        budget: impl Into<IoBudget>,
         mut reserve: impl FnMut(usize) -> Result<(), IoError>,
         file: bool,
     ) -> Result<Self, IoError> {
@@ -111,8 +141,7 @@ impl Reader {
         if !file {
             validate_url(url, false)?;
         }
-        if timeout.is_zero()
-            || url.len() > 16 * 1024
+        if url.len() > 16 * 1024
             || url.chars().any(char::is_control)
             || secret.username.len() + secret.password.len() > 8192
             || secret
@@ -123,11 +152,11 @@ impl Reader {
         {
             return Err(IoError::Invalid);
         }
-        let deadline = Instant::now()
-            .checked_add(timeout)
-            .ok_or(IoError::Invalid)?;
-        let address = if file {
-            CString::new(url).map_err(|_| IoError::Invalid)?
+        let budget = budget.into();
+        let (deadline, timeout) = budget.start()?;
+        let single_probe = matches!(budget, IoBudget::Until { .. });
+        let (address, rtsps) = if file {
+            (CString::new(url).map_err(|_| IoError::Invalid)?, false)
         } else {
             let mut parsed = reqwest::Url::parse(url).map_err(|_| IoError::Invalid)?;
             parsed
@@ -136,7 +165,10 @@ impl Reader {
             parsed
                 .set_password(Some(&secret.password))
                 .map_err(|_| IoError::Invalid)?;
-            CString::new(parsed.as_str()).map_err(|_| IoError::Invalid)?
+            (
+                CString::new(parsed.as_str()).map_err(|_| IoError::Invalid)?,
+                parsed.scheme() == "rtsps",
+            )
         };
         let quiet = super::quiet::Guard::new(api.clone())?;
         let mut reader = Self {
@@ -145,6 +177,7 @@ impl Reader {
             packet: std::ptr::null_mut(),
             interrupt: Box::new(Interrupt {
                 stop,
+                budget,
                 deadline: Cell::new(deadline),
             }),
             timeout,
@@ -185,18 +218,51 @@ impl Reader {
                     return Err(IoError::Resource);
                 }
             }
-            let rc = (reader.api.avformat_open_input)(
-                &mut reader.fmt,
-                address.as_ptr(),
-                std::ptr::null(),
-                (&mut options as *mut *mut AVDictionary).cast(),
-            );
+            let opened: Result<_, IoError> = (|| {
+                let window = if rtsps {
+                    TlsClassifyGuard::install(reader.api.clone(), || reader.interrupt.remaining())?
+                } else {
+                    None
+                };
+                if rtsps || single_probe {
+                    // 单次探测给原生 TCP 用排队后的剩余时间。持续流源仍为后续
+                    // socket I/O 保留配置的完整操作预算。
+                    let native_timeout = if single_probe {
+                        reader.interrupt.remaining()?
+                    } else {
+                        timeout
+                    };
+                    let micros = native_timeout.as_micros().clamp(1, i32::MAX as u128);
+                    let value = format!("{micros}\0");
+                    if (reader.api.av_dict_set)(
+                        &mut options,
+                        c"timeout".as_ptr(),
+                        value.as_ptr().cast(),
+                        0,
+                    ) < 0
+                    {
+                        return Err(IoError::Resource);
+                    }
+                    reader.check()?;
+                }
+                let rc = (reader.api.avformat_open_input)(
+                    &mut reader.fmt,
+                    address.as_ptr(),
+                    std::ptr::null(),
+                    (&mut options as *mut *mut AVDictionary).cast(),
+                );
+                let tls = window
+                    .as_ref()
+                    .map_or(TlsLogClass::None, TlsClassifyGuard::class);
+                Ok((rc, tls))
+            })();
             (reader.api.av_dict_free)(&mut options);
-            reader.result(rc)?;
-            reader.result((reader.api.avformat_find_stream_info)(
-                reader.fmt,
-                std::ptr::null_mut(),
-            ))?;
+            let (rc, tls) = opened?;
+            reader.interrupt.result(rc, tls)?;
+            reader.interrupt.result(
+                (reader.api.avformat_find_stream_info)(reader.fmt, std::ptr::null_mut()),
+                TlsLogClass::None,
+            )?;
             let index = (reader.api.av_find_best_stream)(
                 reader.fmt,
                 AVMEDIA_TYPE_VIDEO,
@@ -361,7 +427,7 @@ impl Reader {
                 std::thread::sleep(Duration::from_millis(1));
                 continue;
             }
-            if let Err(error) = self.result(rc) {
+            if let Err(error) = self.interrupt.result(rc, TlsLogClass::None) {
                 unsafe {
                     (self.api.av_packet_unref)(self.packet);
                 }
@@ -408,26 +474,49 @@ impl Reader {
         }
     }
     fn check(&self) -> Result<(), IoError> {
-        if self.interrupt.stop.load(Ordering::Acquire) {
-            Err(IoError::Closed)
-        } else if Instant::now() >= self.interrupt.deadline.get() {
-            Err(IoError::Timeout)
-        } else {
-            Ok(())
-        }
+        self.interrupt.check()
     }
-    fn result(&self, rc: i32) -> Result<(), IoError> {
-        self.check()?;
-        if rc >= 0 {
-            return Ok(());
-        }
-        // FFmpeg HTTP/RTSP 状态采用 AVERROR_HTTP_*；不回传可能含凭据的原生日志。
-        if rc == -825242872 || rc == -858797304 {
-            Err(IoError::Auth)
-        } else if rc == -110 || rc == -10060 {
-            Err(IoError::Timeout)
-        } else {
-            Err(IoError::Network)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn result_prioritizes_interrupt_and_specific_codes_over_tls_logs() {
+        let now = Instant::now();
+        let state = Interrupt {
+            stop: Arc::new(AtomicBool::new(true)),
+            budget: IoBudget::Relative(Duration::from_secs(30)),
+            deadline: Cell::new(now),
+        };
+        let tls = TlsLogClass::Untrusted;
+        assert_eq!(state.result(0, tls), Err(IoError::Closed));
+        state.stop.store(false, Ordering::Release);
+        assert_eq!(state.result(-825242872, tls), Err(IoError::Timeout));
+        state.deadline.set(now + Duration::from_secs(30));
+
+        for (rc, class, expected) in [
+            (0, tls, Ok(())),
+            (1, tls, Ok(())),
+            (-825242872, tls, Err(IoError::Auth)),
+            (-858797304, tls, Err(IoError::Auth)),
+            (-110, tls, Err(IoError::Timeout)),
+            (-10060, tls, Err(IoError::Timeout)),
+            (-1, tls, Err(IoError::Tls(TlsReason::UntrustedIssuer))),
+            (
+                -1,
+                TlsLogClass::HostnameMismatch,
+                Err(IoError::Tls(TlsReason::HostnameMismatch)),
+            ),
+            (
+                -1,
+                TlsLogClass::Handshake,
+                Err(IoError::Tls(TlsReason::Handshake)),
+            ),
+            (-1, TlsLogClass::None, Err(IoError::Network)),
+        ] {
+            assert_eq!(state.result(rc, class), expected, "{rc} / {class:?}");
         }
     }
 }
