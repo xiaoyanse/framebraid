@@ -35,7 +35,14 @@ node scripts/sdk/package-delivery.mjs --output "${path.join(repo, '.local/releas
   [--build-record <已成功Release构建的记录JSON>]
   [--require-distribution-ready]
 输出目录必须在本仓 .local/releases、.local/evidence 或 .local/tests 下新建，不允许目录链接。
-许可证材料不齐时仍可生成本地核验包，但清单明确标记 incomplete，不能当作正式分发合规证明。`;
+许可证材料不齐时仍可生成本地核验包，但清单明确标记 incomplete，不能当作正式分发合规证明。
+
+Linux / Android 本地候选：--platform linux-x64|linux-arm64|android-arm64
+  --version <版本> --output <绝对目录> [--python python3]
+  [--dll-dir <SDK库目录> --build-record <SDK构建记录>]
+  [--ffmpeg-record <非加密FFmpeg构建记录> --ffmpeg-dir <运行库目录> | --ffmpeg-archive <tar.gz>]
+  [--ort-archive <官方CPU wheel或AAR>]
+SDK 和每种运行库分别归档。至少提供一组输入。`;
 
 function inside(root, candidate) {
   const rel = path.relative(root, candidate);
@@ -181,8 +188,9 @@ print(json.dumps(dict(ffmpeg=rows,onnxruntime=dict(version=get().contents.get_ve
 }
 
 export async function packageDelivery(options) {
-  if (process.platform !== 'win32' || process.arch !== 'x64')
-    throw new Error('本打包器首版只在 Windows x64 运行；其他平台未验收');
+  const platform = options.platform || 'windows';
+  if (!['windows', 'linux-x64', 'linux-arm64', 'android-arm64'].includes(platform))
+    throw new Error(`未知打包平台：${platform}`);
   if (!options.output || !path.isAbsolute(options.output))
     throw new Error('--output 必须是绝对路径');
   const output = path.resolve(options.output);
@@ -200,6 +208,34 @@ export async function packageDelivery(options) {
   } catch (error) {
     if (error.code !== 'ENOENT') throw error;
   }
+  if (platform !== 'windows') {
+    if (options.requireDistributionReady || options.materialsDir ||
+        options.materialsProfile || options.ortDir || options.ortLicensesDir)
+      throw new Error('新平台只生成本地候选，使用对应运行库档案参数');
+    if (options.dllDir || options.buildRecord) {
+      const dll = await directory(options.dllDir, 'dll-dir');
+      if (!options.buildRecord) throw new Error('SDK 候选必须提供 --build-record');
+      await rejectLinks(path.resolve(options.buildRecord));
+      const build = await verifyBuildRecord(options.buildRecord, dll, platform);
+      if (build.sourceCommit !== git('rev-parse', 'HEAD') || git('status', '--porcelain'))
+        throw new Error('SDK 候选需在构建记录对应的干净提交上打包');
+    }
+    const args = ['-B', path.join(repo, 'scripts/sdk/package-unix-delivery.py'),
+      '--output', output, '--platform', platform];
+    for (const [flag, value] of [
+      ['version', options.version], ['dll-dir', options.dllDir], ['build-record', options.buildRecord],
+      ['ffmpeg-dir', options.ffmpegDir], ['ffmpeg-record', options.ffmpegRecord],
+      ['ffmpeg-archive', options.ffmpegArchive], ['ort-archive', options.ortArchive],
+    ]) {
+      if (value) args.push(`--${flag}`, value);
+    }
+    return JSON.parse(execFileSync(options.python || (process.platform === 'win32' ? 'python' : 'python3'),
+      args, { encoding: 'utf8' }));
+  }
+  if (options.version || options.ffmpegRecord || options.ffmpegArchive || options.ortArchive)
+    throw new Error('Unix 候选参数需要显式指定 --platform');
+  if (process.platform !== 'win32' || process.arch !== 'x64')
+    throw new Error('Windows SDK 打包需要 Windows x64 主机');
   const dll = await directory(options.dllDir, 'dll-dir');
   const ffmpeg = await directory(options.ffmpegDir, 'ffmpeg-dir');
   const ort = await directory(options.ortDir, 'ort-dir');
@@ -502,9 +538,14 @@ export async function packageDelivery(options) {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const names = new Map([
+    ['--platform', 'platform'],
+    ['--version', 'version'],
     ['--output', 'output'],
     ['--dll-dir', 'dllDir'],
     ['--ffmpeg-dir', 'ffmpegDir'],
+    ['--ffmpeg-record', 'ffmpegRecord'],
+    ['--ffmpeg-archive', 'ffmpegArchive'],
+    ['--ort-archive', 'ortArchive'],
     ['--ort-dir', 'ortDir'],
     ['--ort-licenses-dir', 'ortLicensesDir'],
     ['--materials-dir', 'materialsDir'],

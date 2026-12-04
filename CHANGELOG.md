@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 新增 Linux x86_64、Linux ARM64 和 Android ARM64 的本地 SDK 与非加密运行库归档入口，支持逐件回验，并补齐 C# 候选包接入说明。平台实际验证范围以交付状态页为准（Refs #11）。
+- Unix FFmpeg 构建入口新增 [Android ARM64 TLS 实验配方](sdk/runtime/ffmpeg-build/README.md#复建-android-arm64-实验运行库)，从固定源码和 NDK r27c 归档重建十库，审计 ELF 依赖并交叉链接 C 探针。正式构建入口继续拒绝 Android TLS，设备运行待验（Refs #12）。
 - 现有五类固定视觉档案可从 ONNX 模型内加载受控配置，调整允许的类别数、名称、输入尺寸和默认置信度。配置按模型实例冻结，形态不符时返回 `vision.profileUnsupported`，已有固定档案和 RAW 保留原合同。Refs #9。
 - 明确异步请求错误快照合同（Refs #17）：成功请求的 `fault_class` 为 `AM_FAULT_NONE`，失败按该请求错误的既有映射填写；终态快照按 request_id 不可变并保留至 TTL，不被其他请求覆盖，也不从历史失败继承故障类别。C ABI 布局不变。合同文档先行，见下条实现与验证记录。
 - 实现异步请求快照故障类别（PR #30，提交 `ce92d92ca8c41268dcd6b9779c5049f9dae32f1c`）：相机异步抓图保留传输层原始错误类别（包括与网络错误共用状态码的 TLS）；视觉请求按现有错误映射分类；快照按请求 ID 填写。相机与视觉定向回归、生成器及 ABI/文档门禁见[验证记录](docs/verification/pr30-async-snapshot-20261204.md)。
