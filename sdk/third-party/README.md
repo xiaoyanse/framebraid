@@ -53,9 +53,9 @@ For new runtimes, capture their own source, build configuration, dependency noti
 
 ## Linux 与安卓 / Linux and Android
 
-The Linux x86_64, Linux ARM64 and Android arm64 runtimes follow the same delivery model as Windows: FFmpeg ships in two profiles (decode: LGPL-2.1-or-later; encode: GPL-2.0-or-later with libx264 statically linked) and ONNX Runtime ships as the MIT CPU core only. This section registers the package names, published checksums, taken library members and per-platform third-party components recorded on 2026-12-03. It is documentation only: binary fingerprints, build records and machine-readable material archives for these targets are still open items (see below).
+Local candidates for Linux x86_64, Linux ARM64 and Android arm64 package FFmpeg and ONNX Runtime separately from the SDK. FFmpeg has a decode profile (LGPL-2.1-or-later) and an encode profile (GPL-2.0-or-later, with libx264 linked statically). The ONNX Runtime archive contains the MIT CPU core. The SDK candidate includes [the third-party declarations](NOTICE.md), and each runtime archive includes its matching license texts and build or upstream provenance record. The [machine-readable profile](unix-runtime-materials.json) pins the ORT upstream archives and members and the FFmpeg and ORT license texts. Standalone ORT verification hashes the actual library and compares its filename and digest with the platform profile.
 
-Linux x86_64、Linux ARM64 与 Android arm64 的运行库沿用 Windows 的交付口径：FFmpeg 两档（解码档 LGPL-2.1-or-later；编码档 GPL-2.0-or-later，libx264 静态链入），ONNX Runtime 只带 MIT CPU 核心。本节登记 2026-12-03 采集的包文件名、官方公布校验值、取用库成员指纹与按平台第三方组件，仅为文档登记；这三个目标的二进制指纹、构建记录与机器可读材料档案仍是未闭合项（见下）。
+Linux x86_64、Linux ARM64 与 Android arm64 本地候选把 FFmpeg、ONNX Runtime 与 SDK 分开归档。FFmpeg 提供解码档（LGPL-2.1-or-later）和编码档（GPL-2.0-or-later，静态链入 libx264），ONNX Runtime 档包含 MIT CPU 核心。SDK 候选随附[第三方声明](NOTICE.md)，每个运行库档包随附相符的许可原文和构建或上游来源记录。[机器可读档案](unix-runtime-materials.json)固定 ORT 上游整包、成员及 FFmpeg 和 ORT 许可原文摘要。ORT 独立回验重新计算包内实际库文件的摘要，并与档案的固定文件名和成员摘要比对。
 
 ### ONNX Runtime packages / 推理运行库的包
 
@@ -120,8 +120,8 @@ For each shipped ELF, record its SHA-256, SONAME, direct imports, resolved depen
 | Component / 组件 | Windows x64 | Linux x86_64 | Linux ARM64 | Android arm64 |
 | --- | --- | --- | --- | --- |
 | FFmpeg 解码档 | BtbN `ffmpeg-N-127941-g303510f9d1-win64-lgpl-shared.zip`（提交 `303510f9d1`）；文本：仓内 `sdk/third-party/ffmpeg/`（LGPLv3 `da7eabb7…`、GPLv3 `8ceb4b9e…`、LICENSE.md.original `e6dc72d5…`）+ profile 期望「LGPL version 2.1 or later」 | `ffmpeg-decode-profile-unix/linux-x64-runtime.tgz`（同提交）；LGPL-2.1-or-later；归档内不带许可文本 | 同一构建路线（设备在用份已核）；LGPL-2.1-or-later；主机上单独的 arm64 解码档归档未取到读数 | `android-arm64-runtime.tgz`（同提交）；LGPL-2.1-or-later；归档内不带许可文本 |
-| FFmpeg 编码档 | 五 DLL（avcodec/avformat/avutil/swresample/swscale，lock artifact `ffmpeg-encode-gpl-build`）+ MSYS2 预编译 `libx264-165.dll`（仅二进制指纹）；文本：lock texts 的 ffmpeg 三件（GPLv3、LGPLv3、LICENSE.md.original） | `x64-encode-bundle.tgz`；GPL-2.0-or-later；随构建留档 GPLv2 / LGPLv2.1 / LICENSE.md / x264-COPYING 四件 | `arm64-encode-bundle.tgz`；GPL-2.0-or-later；同上四件 | `runtime/` 目录直出；GPL-2.0-or-later；同上四件 |
-| x264 | `libx264-165.dll`（build 165，来源 MSYS2 预编译，仅二进制指纹，无许可文本登记） | 源码 `c24e06c2` build 164，PIC 静态链入 libavcodec；GPL-2.0-or-later（文本 x264-COPYING `32b1062f…`） | 同左，文本同哈希 | 同左，文本同哈希 |
+| FFmpeg 编码档 | 五 DLL（avcodec/avformat/avutil/swresample/swscale，lock artifact `ffmpeg-encode-gpl-build`）+ MSYS2 预编译 `libx264-165.dll`（已核对包级来源，见下）；FFmpeg 许可文本见既有材料锁（GPLv3、LGPLv3、LICENSE.md.original） | `x64-encode-bundle.tgz`；GPL-2.0-or-later；随构建留档 GPLv2 / LGPLv2.1 / LICENSE.md / x264-COPYING 四件 | `arm64-encode-bundle.tgz`；GPL-2.0-or-later；同上四件 | `runtime/` 目录直出；GPL-2.0-or-later；同上四件 |
+| x264 | `libx264-165.dll`（build 165，MSYS2 `0.165.r3222.b35605a-2` 软件包成员，元数据许可字段为 `custom`） | 源码 `c24e06c2` build 164，PIC 静态链入 libavcodec；GPL-2.0-or-later（文本 x264-COPYING `32b1062f…`） | 同左，文本同哈希 | 同左，文本同哈希 |
 | ONNX Runtime | CPU：`onnxruntime_openvino-1.24.1` wheel → `onnxruntime.dll`（`66e62f7b…`）；DML：`onnxruntime-directml-1.24.4` → 3 DLL；MIT，LICENSE 在仓（`c250d627…`，CRLF），ThirdPartyNotices 为外部材料 | PyPI cp312 manylinux wheel（整包 `34b61195…`）；MIT，包内 LICENSE+TPN（`2f07c727…`/`0e07b95f…`） | PyPI cp312 aarch64 wheel（整包 `780add44…`）；MIT，两份文本与 x64 完全同哈希 | Maven `onnxruntime-android-1.24.1.aar`（公布 SHA-1 `b9eb4ff9…`）；MIT（上游）；AAR 内无许可文本 |
 | Rust 依赖 | 122 包（多 `windows-link 0.2.1`、`windows-sys 0.61.2`） | 120 包 | 120 包 | 120 包 |
 | 系统前置 | SDK 两个库的直接依赖全是系统 DLL；VC 运行库按既有口径不随包分发 | SDK 两个库的直接依赖全是系统库；ONNX Runtime 依赖宿主的 `libstdc++.so.6` 与 `libgcc_s.so.1`，不随包分发 | 同左（SDK 库另需加载器 `ld-linux-aarch64.so.1`） | SDK 两个库的直接依赖全是系统库；ONNX Runtime 依赖系统的 `liblog.so` 与 `libandroid.so` |
@@ -130,16 +130,20 @@ The package sets resolved for all four targets are covered by [rust/inventory.js
 
 四个目标解析出的包集合全部被 [rust/inventory.json](rust/inventory.json) 覆盖（缺失 0）：三个新目标各 120 包（含构建依赖），Windows 目标 122 包，多出 `windows-link 0.2.1` 与 `windows-sys 0.61.2`。复核命令：`cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none`，输出去掉带本地路径的 workspace 成员行后取「名+版本」集合与清单比对。四个平台的 SDK 两个库直接依赖全是系统库；随包的非系统件只有 FFmpeg 五件与 ONNX Runtime 一件。
 
+### Windows x264 provenance / Windows x264 来源
+
+The Windows encode build's `libx264-165.dll` matches `mingw64/bin/libx264-165.dll` in the MSYS2 `mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst` package. The archive SHA-256 is `1d47bc2ebe6211c745db7304ed2e8f5959c857392b7974dea0404764d31f9574`; the member matches the existing lock's SHA-256 `3cda80e1c872fe1aae0bc8cd62cec6bb729a0bac6365697488783ab48e7651d7`. Package metadata labels its license `custom`. This establishes byte provenance for the existing DLL. [MSYS2 archive](https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst)
+
+Windows 编码档的 `libx264-165.dll` 与 MSYS2 `mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst` 中的 `mingw64/bin/libx264-165.dll` 逐字节匹配。软件包 SHA-256 为 `1d47bc2ebe6211c745db7304ed2e8f5959c857392b7974dea0404764d31f9574`，成员 SHA-256 为 `3cda80e1c872fe1aae0bc8cd62cec6bb729a0bac6365697488783ab48e7651d7`，与既有材料锁一致。软件包元数据许可字段为 `custom`。此记录用于确认现有 DLL 的字节来源，分发材料仍待评审。[MSYS2 软件包](https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst)
+
 ### Open items / 未闭合项
 
-Four items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and for the transport-encryption profile the controlled build script and the source pins above landed on 2026-12-03, while the distribution license-closure review of the TLS chain, the Linux ARM64 device build and the Android story remain open (tracked in the cross-platform change and its encryption issue).
+Distribution review and the transport-encryption profile remain open.
 
 Known risk, accepted 2026-12-03 (decision maker): the ONNX Runtime source repository was unreachable that day (web, API, raw and clone endpoints all returned 404, anonymous and authenticated alike, while control repositories and the official site responded) and its cause is not externally determinable. The binaries in use come from PyPI and Maven Central, which remain reachable, and their published or recomputed checksums are registered above; they continue to be used. What is affected is only the path of verifying bytes against an upstream tag — re-check reachability before any version upgrade, and keep recording wheel-member hashes as the provenance for license texts.
 
-- Windows 编码档的 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）。
-- Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）。
-- Unix 运行库还没有机器可读的材料档案（形式由打包任务定，本节只是文档登记）。
-- 传输层加密档的 Linux x86_64 候选依赖与许可材料事实已登记。正式分发路线、Linux ARM64 正式配方真机构建与安卓运行验证仍待完成。
+- 正式分发路线与许可闭包仍须评审。
+- 加密档已记录 Linux x86_64 候选和 Linux ARM64 源码 GMP 的原生构建与迁移装载。Android ARM64 仅为实验档，默认信任根、16 KiB 页及 SDK RTSPS 仍待验证。
 - 已知风险（2026-12-03 决策人接受）：ONNX Runtime 上游源码仓库当日不可达（网页、API、raw、克隆通道匿名与登录态全部 404，对照仓与官网正常），原因从外部无法判定。在用的二进制取自 PyPI 与 Maven Central，两处可达、公布或重算的校验值已登记在上文，继续使用；受影响的只是「按上游标签核对字节」这条路径——升级版本前先复核可达性，许可文本继续以 wheel 成员哈希作为来源依据。
 
 ## Distribution gates / 分发检查

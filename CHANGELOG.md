@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- 新增 Linux x86_64、Linux ARM64 和 Android ARM64 的本地 SDK 与非加密运行库归档入口，支持逐件回验，并补齐 C# 候选包接入说明。平台实际验证范围以交付状态页为准（Refs #11）。
 - Unix FFmpeg 构建入口新增 [Android ARM64 TLS 实验配方](sdk/runtime/ffmpeg-build/README.md#复建-android-arm64-实验运行库)，从固定源码和 NDK r27c 归档重建十库，审计 ELF 依赖并交叉链接 C 探针。正式构建入口继续拒绝 Android TLS，设备运行待验（Refs #12）。
 - 现有五类固定视觉档案可从 ONNX 模型内加载受控配置，调整允许的类别数、名称、输入尺寸和默认置信度。配置按模型实例冻结，形态不符时返回 `vision.profileUnsupported`，已有固定档案和 RAW 保留原合同。Refs #9。
 - 新增传输安全故障类别 `AM_FAULT_TLS`（值 6，枚举末尾兼容追加，C ABI 版本不变）。HTTPS MJPEG 流与 ISAPI HTTPS 同步抓拍的 rustls 分型及错误详情已实现（`152ca74`）。RTSPS 日志分类设施（`928c9f5`）已接入打开路径并写入重连错误快照。PR #24 本地候选 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b` 的 Windows x64 独立复验（`review-5fd17244-r2`）记录了排队探测与关闭、排队后打开的预算偏差，以及同一源句柄从 TLS 失败转为拒连时的快照覆盖。排队后打开的探测首测为 `1208.204 ms`，本群评审补充同一 DLL 的五次读数为 `1304.388`、`1229.265`、`1217.919`、`1234.043`、`1223.013 ms`，六次均返回 `AM_PROBE_TIMEOUT` 且端到端耗时均超过配置预算 `1200 ms`。证据支持该候选的排队和原生打开共用截止时间。随包 Schannel 回环中的不受信夹具与同时使用不受信证书的错名夹具均报签发者不受信。RTSPS 打开期间临时接管 FFmpeg 全局日志，窗口结束恢复默认回调。证书拒绝在探测结果中为不可达，异步抓拍请求快照仍无 TLS 类别（Issue #17）。证据来源及其他待验项见[验证状态](docs/RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)，接口语义见 [ABI 合同](docs/design/dual-dll-abi.md)（Refs #14）。
