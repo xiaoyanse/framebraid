@@ -254,6 +254,7 @@ pub struct Model {
     pub inputs: Vec<TensorInfo>,
     pub outputs: Vec<TensorInfo>,
     pub profile: Option<&'static profiles::Profile>,
+    pub configuration: Option<std::sync::Arc<profiles::Configuration>>,
     pub actual_backend: u32,
     /// 实际执行设备标签（am_backend_actual_t.device_utf8 语义）：CUDA:{ordinal}/
     /// DML[{:dxgi}]/OpenVINO:{CPU|GPU}/CPU——定向命中后反映解析结果（§3.5b）。
@@ -267,6 +268,13 @@ pub struct Model {
     selection: super::selection::BackendSelectionReport,
 }
 impl Model {
+    pub fn effective_profile(&self) -> Option<&profiles::Profile> {
+        self.configuration
+            .as_deref()
+            .map(|config| &config.profile)
+            .or(self.profile)
+    }
+
     pub fn load(
         source: ModelSource<'_>,
         profile: Option<&str>,
@@ -391,13 +399,33 @@ impl Model {
             };
             let p = profile.map(profiles::find).transpose()?;
             let bytes = source::read(source)?;
+            let configuration = if let Some(base) = p {
+                super::onnx::profile_configuration(&bytes)?
+                    .map(|(json, digest)| profiles::Configuration::parse(base, json, digest))
+                    .transpose()?
+                    .map(std::sync::Arc::new)
+            } else {
+                None
+            };
+            let source = if configuration.is_some() {
+                ModelSource::Memory(&bytes)
+            } else {
+                source
+            };
             super::onnx::validate_external(
                 &bytes,
                 match source {
                     ModelSource::Path(path) => Some(path),
                     _ => None,
                 },
-            )?;
+            )
+            .map_err(|error| {
+                if configuration.is_some() && error.0 == "vision.externalDataUnsupported" {
+                    profiles::configuration::rejected("externalWeightsUnsupported")
+                } else {
+                    error
+                }
+            })?;
             let engine = selection::choose(&effective, legacy, &mut selection, |target| {
                 admit(target).map_err(|error| selection::AttemptError {
                     error,
@@ -462,7 +490,7 @@ impl Model {
                 ModelEngine::Ort(session) => ort_io_and_batch(session)?,
                 ModelEngine::Ov(engine) => (engine.inputs.clone(), engine.outputs.clone(), 0),
             };
-            if let Some(profile) = p {
+            if let Some(profile) = configuration.as_deref().map(|config| &config.profile).or(p) {
                 // text-encoder 档案（A1）：ids 输入为 I64（dtype=2，合同 §4.1），
                 // 其余档案输入恒 F32；输出一律 F32。
                 let text_encoder = profile.task == profiles::Task::TextEncoder;
@@ -476,7 +504,9 @@ impl Model {
                                     a.name == e.name
                                         && dtype_ok
                                         && a.shape.iter().copied().zip(&e.shape).all(|(a, d)| {
-                                            if *d == 0 {
+                                            if configuration.is_some() {
+                                                a == *d as i64
+                                            } else if *d == 0 {
                                                 // 动态维：符号维（a<0）或固定 1（native_batch=1
                                                 // 的单帧模型常态；world-head images 即此形态）
                                                 a < 0 || a == 1
@@ -495,7 +525,11 @@ impl Model {
                 if !matches(&inputs, &profile.inputs, true)
                     || !matches(&outputs, &profile.outputs, false)
                 {
-                    return Err(Error("vision.formatIncompatible".into()));
+                    return Err(if configuration.is_some() {
+                        profiles::configuration::rejected("tensorContractMismatch")
+                    } else {
+                        Error("vision.formatIncompatible".into())
+                    });
                 }
             }
             selection.model_accepted = true;
@@ -504,6 +538,7 @@ impl Model {
                 inputs,
                 outputs,
                 profile: p,
+                configuration,
                 actual_backend,
                 device_label,
                 cuda_ordinal,
@@ -614,7 +649,7 @@ impl Model {
         if h > 0 && w > 0 {
             return Some((h as u32, w as u32));
         }
-        let profile = self.profile?;
+        let profile = self.effective_profile()?;
         let shape = &profile.input.shape;
         let (h, w) = (shape[2], shape[3]);
         (h > 0 && w > 0).then_some((h as u32, w as u32))

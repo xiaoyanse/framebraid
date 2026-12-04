@@ -383,8 +383,15 @@ pub(super) fn decode_head(
             selected
                 .iter()
                 .map(|candidate| {
-                    let bits =
-                        mask::compose(head, outputs[1], anchors, classes, candidate, mapping)?;
+                    let bits = mask::compose(
+                        head,
+                        outputs[1],
+                        anchors,
+                        classes,
+                        profile.outputs[1].shape[2],
+                        candidate,
+                        mapping,
+                    )?;
                     Ok(Segment {
                         detection: detection(candidate),
                         mask_width: mapping.width,
