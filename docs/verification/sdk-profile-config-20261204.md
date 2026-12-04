@@ -22,3 +22,21 @@ Issue #9 / PR #29。Windows x64，CPU ONNX Runtime 1.24.1，单路同步，模�
 八轮每轮均交付 100 个有效结果，失败 0，边界坐标、类别号、置信度和空类名逐项一致。每轮墙钟约 0.87–0.88 秒，进程 CPU 约 0.86–0.88 秒。P95 差异落在本轮 A/A 绝对波动内，未触发预定回归调查条件。实际性能收益、GPU、其他平台及设备长期运行未验。
 
 复建合成输入使用 `python -B scripts/sdk/test-profile-configuration.py --generate --fixtures <本地目录>`，然后对 Release 指定 `--fixtures`、`--dll-dir`、`--runtime-dir`。本机逐次样本、构建摘要、真实命令和退出码在原工作树 `.local/evidence/pr29/`。
+
+## 评审返修
+
+Windows x64 Release 的返修实测提交为 `ca5acd3f28a9715f10180931c47cdaeacdecfb70`，DLL 自报源码 clean，ABI 1.9。冻结候选 `90fb90a2a23f5ce96453b78adea28957dc0ce60b` 的边界断言退出 1，返修候选退出 0。使用上面的复建命令生成反例，并在执行时追加 `--edges`。
+
+- 有效配置及摘要的 DOUBLE 输入模型经路径及内存以 PROFILE 加载，旧候选返回 1007，返修后返回 1003、空句柄、`vision.profile.config / tensorContractMismatch`。ORT CPU 的 RAW 和无配置固定档案仍返回 1007。OpenVINO Native CPU 对该配置反例由 1025 改为 1003，RAW 与旧固定档案仍返回 1025。
+- `1.00000001`、`-1e-50`、`1.0000000000000000001`、`-1e-400` 原先被接受，返修后均返回 1003、空句柄、`vision.profile.config / confidenceRange`。0、1、默认阈值与显式 0.6 按预期交付检测结果。
+- 五类合成模型、RAW 执行、冻结 Pose 字节对照、Release 构建、全仓 Clippy、Vision 两包测试、三生成器及 ABI 冻结、文档、来源指纹、许可材料与 OpenSpec 严格校验均退出 0。Vision 单测共 240 项通过，48 项条件性忽略。
+
+同路径 MET-2 沿用原基线、固定检测模型、图像和 CPU ORT 1.24.1。八轮每轮预热 20 次，提交 100 个相同结果并退出 0。采样前宿主 CPU 为 8%–20%。
+
+| 区段 | P50（ms） | P95（ms） |
+| --- | --- | --- |
+| A/A 基线 | 8.70、8.76 | 9.22、9.48 |
+| A/B 基线 | 8.72、8.99、8.82 | 9.41、9.81、9.46 |
+| A/B 返修候选 | 8.95、8.69、9.00 | 9.82、9.40、10.07 |
+
+三组 P95 差异为约 +4.3%、−4.2%、+6.5%，未触发预定的回归调查条件。命令账本、DLL 与运行库摘要、全部样本和日志见原工作树 `.local/evidence/pr29-review-fix/`。其余四份精确历史权重、GPU、非 Windows 平台及远端 CI 未验。

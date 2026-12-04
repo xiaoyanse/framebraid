@@ -7,6 +7,8 @@
 
 五类固定视觉档案的配置、诊断与 RAW 对照已在 Windows x64 CPU 上通过合成模型验证。锁定 Pose 的同路径复核输出一致，ABI 1.9 布局保持一致。MET-2 读数及待验范围见[模型档案实例配置验证](verification/sdk-profile-config-20261204.md)。
 
+评审返修补验了配置 PROFILE 的 DOUBLE 输入诊断和 JSON 置信阈值的精确范围检查。Windows Release 反例、五类回归和同路径 MET-2 读数见[评审返修验证](verification/sdk-profile-config-20261204.md#评审返修)。
+
 ## 二进制附件状态登记（2026-12-01 GitHub 实测）
 
 实测方法：对全部 20 个标签逐个执行 `gh release view <tag> --json tagName,assets`，记录附件数并核对是否含 `am_camera.dll` 与 `SHA256SUMS.txt`；v0.8.3 另核对其校验清单与构建记录中的两个 DLL 哈希（一致）。v0.8.5（2026-12-02 发布）不在当日盘点内，发布时另行核对：`gh release view` 六资产字节数与本地一致，下载回验逐字节相同。v0.8.6（2026-12-02 发布）与 v0.8.7（2026-12-03 发布）同法核对，结果相同。
