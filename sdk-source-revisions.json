@@ -660,8 +660,8 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/mjpeg/tests.rs",
       "previousSha256": null,
-      "sha256": "b18016533be437f1c14389b831064eb3f432bd5c6901270f8e709f8c903227a4",
-      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e, 0b8b0c5 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；2026-12-04（Issue #14 线 A）：补 fault_of 映射单测（Tls→AM_FAULT_TLS，Network/Timeout 等回退不变）"
+      "sha256": "09690d41297cb003a764621dc4ea0110f2dbbec0a1f15bebb62eeb78a00d400b",
+      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e, 0b8b0c5 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；2026-12-04（Issue #14 线 A）：补 fault_of 映射单测（Tls→AM_FAULT_TLS，Network/Timeout 等回退不变）; Issue #31: deterministic reconnect test uses a short injected retry policy and asserts generation advance; production defaults unchanged"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/native.rs",
