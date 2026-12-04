@@ -388,6 +388,23 @@ class TlsGuardTests(unittest.TestCase):
 
 
 class TlsChainStagingTests(unittest.TestCase):
+    def test_native_source_gmp_search_paths_precede_inherited_flags(self):
+        prefix = Path("/build/private prefix")
+        parent = {"CPPFLAGS": "-DTEST", "LDFLAGS": "-pthread", "LD_LIBRARY_PATH": "/existing"}
+        env = chain.native_source_gmp_environment(prefix, parent)
+        self.assertTrue(env["CPPFLAGS"].startswith("'-I"))
+        self.assertTrue(env["CPPFLAGS"].endswith("' -DTEST"))
+        self.assertTrue(env["LDFLAGS"].endswith("' -pthread"))
+        self.assertEqual(env["LD_LIBRARY_PATH"], os.pathsep.join((str(prefix / "lib"), "/existing")))
+        self.assertEqual(parent["CPPFLAGS"], "-DTEST")
+
+    def test_absolute_rpath_and_runpath_are_detected(self):
+        dynamic = ("0x0 (NEEDED) Shared library: [libgmp.so.10]\n"
+                   "0x1 (RUNPATH) Library runpath: [$ORIGIN:/temporary/prefix/lib]\n"
+                   "0x2 (RPATH) Library rpath: [/second/prefix/lib]")
+        self.assertEqual(chain.absolute_search_paths(dynamic), ["/temporary/prefix/lib", "/second/prefix/lib"])
+        self.assertEqual(chain.absolute_search_paths("0x1 (RUNPATH) Library runpath: [$ORIGIN]"), [])
+
     @staticmethod
     def write_chain_install(root):
         install_lib = root / "lib"
