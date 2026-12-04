@@ -1,4 +1,26 @@
 use super::*;
+
+#[test]
+fn single_probe_keeps_its_deadline_while_waiting_for_the_process_gate() {
+    let run = Mutex::new(());
+    let _busy = run.lock().unwrap();
+    let budget = IoBudget::Until {
+        deadline: Instant::now() + Duration::from_millis(20),
+        cancelled: Arc::new(|| false),
+    };
+    assert!(matches!(
+        acquire_probe_run(&run, &budget),
+        Ok(Err(IoError::Timeout))
+    ));
+    let cancelled = IoBudget::Until {
+        deadline: Instant::now(),
+        cancelled: Arc::new(|| true),
+    };
+    assert!(matches!(
+        acquire_probe_run(&run, &cancelled),
+        Ok(Err(IoError::Closed))
+    ));
+}
 #[test]
 fn borrowed_strings_validate_without_owning_or_scanning_past_limit() {
     let good = c"unsupported:test";
