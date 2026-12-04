@@ -20,6 +20,23 @@ PROFILES = {
 }
 
 
+CONFIDENCE_CASES = {
+    "high-f32": ("1.00000001", None),
+    "low-f32": ("-1e-50", None),
+    "high-f64": ("1.0000000000000000001", None),
+    "low-f64": ("-1e-400", None),
+    "high-exponent": ("1e99999999999999999999", None),
+    "zero": ("0", [1, 2]),
+    "one": ("1", []),
+    "one-exponent": ("0.0100e+2", []),
+    "below-one": ("0.9999999999999999999", []),
+    "tiny-positive": ("1e-400", [1, 2]),
+    "negative-zero": ("-0e99999999999999999999", [1, 2]),
+    "default": (None, [1, 2]),
+    "explicit": ("0.6", [1]),
+}
+
+
 def generate(root):
     import numpy as np
     import onnx
@@ -27,18 +44,21 @@ def generate(root):
 
     root.mkdir(parents=True, exist_ok=True)
 
-    def graph(name, size, outputs, config=None, bad_digest=False):
+    def graph(name, size, outputs, config=None, bad_digest=False, *, dtype=TensorProto.FLOAT,
+              confidence_token=None):
         nodes = []
         descriptors = []
         for i, values in enumerate(outputs):
             output = f"output{i}"
             nodes.append(helper.make_node("Constant", [], [output], value=numpy_helper.from_array(values)))
             descriptors.append(helper.make_tensor_value_info(output, TensorProto.FLOAT, values.shape))
-        image = helper.make_tensor_value_info("images", TensorProto.FLOAT, [1, 3, size, size])
+        image = helper.make_tensor_value_info("images", dtype, [1, 3, size, size])
         model = helper.make_model(helper.make_graph(nodes, name, [image], descriptors),
                                   opset_imports=[helper.make_opsetid("", 17)], ir_version=9)
         if config is not None:
             wire = json.dumps(config, ensure_ascii=False, separators=(",", ":"))
+            if confidence_token is not None:
+                wire = wire[:-1] + ',"confidence":' + confidence_token + "}"
             helper.set_model_props(model, {"framebraid.profile_config.v1": wire,
                                           "framebraid.profile_config.sha256":
                                               ("0" * 64 if bad_digest else hashlib.sha256(wire.encode()).hexdigest())})
@@ -80,6 +100,12 @@ def generate(root):
     graph("bad-field", 320, [head(320, 3)], dict(config("detect"), layout="row-major"))
     graph("bad-names", 320, [head(320, 3)], dict(config("detect"), classNames=["x"]))
     graph("bad-size", 320, [head(320, 3)], dict(config("detect"), inputSize=321))
+    graph("configured-double", 320, [head(320, 3)], config("detect"), dtype=TensorProto.DOUBLE)
+    graph("fixed-double", 640, [head(640, 80)], dtype=TensorProto.DOUBLE)
+    threshold_config = config("detect")
+    del threshold_config["confidence"]
+    for case, (token, _) in CONFIDENCE_CASES.items():
+        graph(f"confidence-{case}", 320, [head(320, 3)], threshold_config, confidence_token=token)
 
 
 def image_input():
@@ -134,6 +160,53 @@ def boxes(value):
     assert value.task == a.AM_TASK_DETECT
     return [(item.class_id, item.class_name_utf8, tuple(item.bounds), item.confidence)
             for item in value.detect.boxes[:value.detect.count]]
+
+
+def edges(vision, ctx, root):
+    image = image_input()
+    observations = {}
+    expected = {}
+
+    def observe(case, fixture, *, raw=False, memory=False):
+        code, model = load(vision, ctx, root / f"{fixture}.onnx", "detect", raw=raw, memory=memory)
+        result = {"code": code, "handle": bool(model)}
+        try:
+            if code:
+                diagnostic = sized(a.am_error_info_t)
+                check(vision.amv_get_last_error(ctx, c.byref(diagnostic)))
+                result["source"] = diagnostic.source_utf8.decode()
+                result["message"] = diagnostic.message_utf8.decode()
+            elif model:
+                result["classes"] = [item[0] for item in infer(vision, ctx, model, image, boxes)]
+        finally:
+            if model:
+                common.close_model(vision, model)
+        observations[case] = result
+
+    def rejection(code, source, reason):
+        return {"code": code, "handle": False, "source": source, "message": reason}
+
+    for case, memory in (("double-profile-path", False), ("double-profile-memory", True)):
+        observe(case, "configured-double", memory=memory)
+        expected[case] = rejection(a.AM_ERR_VISION_PROFILE_UNSUPPORTED, "vision.profile.config",
+                                   "tensorContractMismatch")
+    for case, fixture, raw in (("double-raw", "configured-double", True),
+                               ("double-fixed", "fixed-double", False)):
+        observe(case, fixture, raw=raw)
+        expected[case] = rejection(a.AM_ERR_VISION_TENSOR_TYPE_UNSUPPORTED, "sdk.object",
+                                   "vision.tensorTypeUnsupported")
+    for case, (_, classes) in CONFIDENCE_CASES.items():
+        observe(case, f"confidence-{case}")
+        if classes is None:
+            expected[case] = rejection(a.AM_ERR_VISION_PROFILE_UNSUPPORTED, "vision.profile.config",
+                                       "confidenceRange")
+        else:
+            expected[case] = {"code": 0, "handle": True, "classes": classes}
+
+    print(json.dumps(observations, ensure_ascii=False), flush=True)
+    mismatches = {case: expected[case] for case, actual in observations.items()
+                  if actual != expected[case]}
+    assert not mismatches, mismatches
 
 
 def functional(vision, ctx, root):
@@ -248,6 +321,7 @@ def main():
     parser.add_argument("--dll-dir", type=Path)
     parser.add_argument("--runtime-dir", type=Path)
     parser.add_argument("--benchmark", type=int)
+    parser.add_argument("--edges", action="store_true")
     args = parser.parse_args()
     if args.generate:
         generate(args.fixtures)
@@ -261,9 +335,12 @@ def main():
     ctx = c.POINTER(a.amv_context_t)()
     check(vision.amv_init(c.byref(init), c.byref(ctx)))
     try:
-        result = (benchmark(vision, ctx, args.fixtures, args.benchmark) if args.benchmark
-                  else functional(vision, ctx, args.fixtures))
-        print(json.dumps(result, ensure_ascii=False))
+        if args.edges:
+            edges(vision, ctx, args.fixtures)
+        else:
+            result = (benchmark(vision, ctx, args.fixtures, args.benchmark) if args.benchmark
+                      else functional(vision, ctx, args.fixtures))
+            print(json.dumps(result, ensure_ascii=False))
     finally:
         state = c.c_uint32()
         check(vision.amv_shutdown(ctx, 5000, c.byref(state)))
