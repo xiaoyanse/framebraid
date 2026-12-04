@@ -117,4 +117,4 @@ python3 -B scripts/sdk/build-ffmpeg-runtime-unix.py \
 
 退出 0 后，`runtime/` 有十个无版本共享库。用 `build-record.json` 对照源码与 NDK 摘要、逐库 SHA-256、NEEDED、段对齐和 C 探针动态导入。`commands.jsonl` 记录构建阶段命令、退出码与耗时，逐库及探针的 `*.readelf.txt` 保留 ELF 读数。失败后可查看同目录日志，并换空目录复跑。
 
-构建记录以 `-experimental` 标记配方并登记 `releaseEligible: false`。正式入口仍拒绝 Android TLS，待设备验证 APK 装载、默认信任根、16 KiB 页兼容和 SDK RTSPS。可信根使用系统集成或应用显式维护的 CA 两条路径仍需目标设备验证；本实验配方未配置默认信任根。
+构建记录以 `-experimental` 标记配方并登记 `releaseEligible: false`。正式入口仍拒绝 Android TLS。4 KiB 设备的装载、SDK 不受信 RTSPS 拒绝与明文 RTSP 已验证。配方没有显式指定 CA 文件，GnuTLS 的 Android 分支仍可读取系统证书目录，本轮 shell 原生探针加载了 129 个系统信任根。应用进程的可信 RTSPS 出帧、匹配的负向用例、16 KiB 页兼容及正式分发待验。[设备补验](../../../docs/verification/pr28-linux-arm64-tls-runtime.md#issue-12-sdk-接入补验2026-12-05)
