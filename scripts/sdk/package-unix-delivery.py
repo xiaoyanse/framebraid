@@ -21,6 +21,7 @@ PLATFORMS = tuple(platform for platform in TARGET_TRIPLES if platform != "window
 MATERIALS = ROOT / "sdk/third-party"
 MANIFEST = "candidate-manifest.json"
 SUMS = "SHA256SUMS.txt"
+SDK_THIRD_PARTY_NOTICE = "sdk/third-party/NOTICE.md"
 
 
 def material_profiles():
@@ -122,7 +123,8 @@ def verify_archive(archive):
     record_name = "sdk/build-record.json" if kind == "sdk" else "build-record.json"
     build_record = json.loads(members[record_name].data)
     if kind == "sdk":
-        required = {"sdk/LICENSE", "sdk/NOTICE", "sdk/INTEGRATION.md", "sdk/RELEASE-NOTES.md",
+        required = {"sdk/LICENSE", "sdk/NOTICE", SDK_THIRD_PARTY_NOTICE,
+                    "sdk/third-party/README.md", "sdk/INTEGRATION.md", "sdk/RELEASE-NOTES.md",
                     "sdk/include/am_camera.h", "sdk/include/am_vision.h",
                     "sdk/bindings/csharp/Native.cs", "sdk/bindings/python/amrt_sdk.py"}
         expected_libs = {prefix + name for name in sdk_library_names(platform)}
@@ -131,12 +133,15 @@ def verify_archive(archive):
                 or build_record["platform"] != platform):
             raise ValueError("invalid SDK archive layout")
     elif kind in ("ffmpeg-decode", "ffmpeg-encode", "onnxruntime-cpu"):
+        materials = material_profiles()
+        if kind == "onnxruntime-cpu":
+            verify_ort_member(members, build_record, platform, materials["onnxruntime"])
         expected_libs = {"runtime/" + row["file"] for row in build_record["binaries"]}
         expected_links = ({} if platform == "android-arm64" else
                           {name: entry.link for filename in expected_libs
                            for name, entry in linux_links(PurePosixPath(filename).name).items()})
         expected_licenses = {"licenses/" + name: sha for name, sha in
-                             runtime_licenses(material_profiles(), kind).items()}
+                             runtime_licenses(materials, kind).items()}
         if ({name for name in libraries if not members[name].link} != expected_libs
                 or {name: entry.link for name, entry in members.items() if entry.link} != expected_links
                 or {name for name in members if name.startswith("licenses/")} != expected_licenses.keys()
@@ -165,6 +170,24 @@ def verify_archive(archive):
 
 def build_record_binary_paths(record, prefix):
     return {prefix + row["file"]: row for row in record["binaries"]}
+
+
+def ort_member_name(source):
+    return PurePosixPath(source["member"]).name
+
+
+def verify_ort_member(members, record, platform, materials):
+    source = materials["platforms"][platform]
+    if (record.get("upstreamPrebuilt") != source or record.get("version") != materials["version"]
+            or record.get("license") != materials["license"] or record.get("schemaVersion") != 1):
+        raise ValueError("ORT upstream provenance does not match the platform lock")
+    filename = ort_member_name(source)
+    rows = record.get("binaries", [])
+    entry = members.get("runtime/" + filename)
+    if len(rows) != 1 or rows[0].get("file") != filename or entry is None or entry.link:
+        raise ValueError("ORT library name does not match the platform lock")
+    if digest(entry.data) != source["memberSha256"]:
+        raise ValueError("ORT library SHA-256 does not match the platform lock")
 
 
 def native_prefix(platform):
@@ -210,9 +233,11 @@ def sdk_package(args):
         filename = row["file"]
         add_record_binary(artifacts, prefix + filename, read_file(args.dll_dir / filename), row, args.platform)
     tracked = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z", "--",
-                                       "sdk/include", "sdk/bindings", "sdk/abi", "sdk/examples"])
+                                       "sdk/include", "sdk/bindings", "sdk/abi", "sdk/examples",
+                                       "sdk/third-party"])
     for relative in tracked.decode("utf-8").strip("\0").split("\0"):
-        if relative and not re.search(r"(?:__pycache__/|\.(?:pyc|exe|dll|lib|onnx|pt|bin)$)", relative, re.I):
+        if relative and not re.search(r"(?:__pycache__/|\.(?:gitattributes|pyc|exe|dll|lib|onnx|pt|bin)$)",
+                                      relative, re.I):
             artifacts[relative] = Entry(read_file(ROOT / relative))
     for name in ("LICENSE", "NOTICE"):
         artifacts["sdk/" + name] = Entry(read_file(ROOT / name))
@@ -311,7 +336,7 @@ def ort_package(args, materials):
         library = archive.read(source["member"])
     if digest(library) != source["memberSha256"]:
         raise ValueError("ORT library SHA-256 does not match the platform lock")
-    name = PurePosixPath(source["member"]).name
+    name = ort_member_name(source)
     row = {"file": name, "sha256": digest(library), "bytes": len(library)}
     record = {"schemaVersion": 1, "target": args.platform, "version": materials["version"],
               "license": materials["license"], "upstreamPrebuilt": source, "binaries": [row]}
