@@ -19,6 +19,11 @@
 - 冻结基线 r17 → r18——r17 为 v0.8.7 发布基线，原字节归档至 `sdk/abi/history/freeze-v1.9-r17.json`；r18 含 `AM_FAULT_TLS=6` 兼容新增（PR #15），C ABI 签名与布局不变（Refs #14）。
 - 冻结基线 r18 → r19——保留 `AM_PROBE_TLS=6` 兼容新增；C ABI 1.9（65545）及既有结构布局不变（Refs #32）。
 
+## [0.8.8-preview.1] - 2026-12-05
+
+- First Linux x86_64 developer preview. The delivery contains both SDK libraries, ABI 1.9 headers and language bindings, an optional LGPL FFmpeg clear-text decode archive and optional ONNX Runtime CPU archive. The archive and SDK build identity checks are documented in the [release checklist](docs/RELEASE_CHECKLIST.md). The source baseline is `d2c37a6`; the scoped preview packaging extends the [platform candidates introduced in #27](https://github.com/xiaoyanse/framebraid/pull/27).
+- 首个 Linux x86_64 开发者预览版。交付两个 SDK 库、ABI 1.9 头文件及语言绑定，配套独立发布 LGPL FFmpeg 明文软解包和 ONNX Runtime CPU 包。基线 `d2c37a6`，沿用 [#27 的跨平台装包](https://github.com/xiaoyanse/framebraid/pull/27)及[发布前核验](docs/RELEASE_CHECKLIST.md)。ARM64、Android、TLS、编码、GPU 和现场部署留在后续版本范围。
+
 ## [0.8.7] - 2026-12-03
 
 实现提交 / Implementation: FILE 源丢首包修复 `5a72f31` · 编码存档推流三道新门 `454ad9c` · 三入口放开 Linux 与安卓（合同先行 `4a25a7b`、错误详情更正 `7e9a5e2`）`10e65ae` · Windows 运行库依赖从运行库目录解析 `dac971a` · Unix 编码档构建脚本 `fcc2f68`/`cd14e4d`/`86dd24b` · 跨平台第五批读数登记 `6ed4868` · 凭据等待态合同澄清 `717ebae` · 存档门读回臂 `f22c0a3`/登记 `517df0a` · 运行库来源与按平台许可清单 `b7eeea0` · 安卓推流两臂读数 `db3cc4f` · 模块生命周期门 Linux 分支 `64d5d5a` · 共享帧回收断言更正 `9d351d2` · 安卓全量单元测试与布局断言登记 `51e04d8` · 装载诊断门主版本不符用例 `fda3392` · Linux 不可卸载标记 `da27169`/登记 `aa280a0` · 安卓装载诊断读数登记 `3e4ccb8` · 安卓抓拍能力位 `593f9d5`/登记 `5348703` · Windows 资源门两处更正 `2e62d49`/`421a964` · Windows 卸载泄漏修复 `a53bd5b`/登记与取证 `e0df49d`/`20503de` · 安卓不可卸载标记 `2048baf`/登记 `1ce3f02` · 安卓独立解码器 `9384cbc`/登记 `1ce3f02` · 官方示例跨平台 `b2e1ccc`/登记 `72cc991` · Linux 持续集成作业 `3349889` · 平台中性测试修复 `8493204` · CI 首跑与安卓交付形态读数登记 `0fa23d4`/`5d66854` · 按平台性能基线 `7170344`/`9b30b41` · 跨平台第三批 `89dfe47`/`6cf6722`/`f927eba`/`2fd45ea`/`b954972`/`47fc467`/`0a0552f`/`3199ab6`/`3e169bc`/`b45b6d1`/`ce8a14d`/`2946a2a`/`fc2e78f` · 跨平台第二批 `6f0b816`/`4e10448`/`d1bbfcc`/`a41c078`/`f531f61`/`689dfa2`/`c902664`/`f8b9e5d` · 跨平台第一批 `c1fa836` · 命名查重与定案 `ebefd6d`/`2f803cf`/`a495efa` · 各批文档登记 `11c2c6f`/`ecd4902`。

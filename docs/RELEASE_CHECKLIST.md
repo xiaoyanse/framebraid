@@ -68,6 +68,8 @@ v0.2.1 实例：1-4 路并发；ISAPI HTTP 抓图 + RTSP H.264/H.265 + MJPEG 流
 
 ### Artifact set / 附件形态固定清单（每版逐项勾选）
 
+Linux x86_64 开发者预览版按当版声明的范围核验。附件为 SDK、LGPL FFmpeg 明文软解、ONNX Runtime CPU、对应 SDK 源码和 FFmpeg 对应源码；GitHub 以预发布方式登记。现有 Windows 正式版继续使用下方固定清单。Linux 预览包通过 `package-unix-delivery.py --public-preview` 明确生成，版本和目标受校验。对实际归档执行完整性、原生装载、明文读取、CPU 推理及关闭验收，并在发布页逐项列出范围和实测条件。
+
 v0.3.2 起最低形态：
 
 - [ ] `am_camera.dll` + `am_vision.dll`（裸 DLL，直取即用）
