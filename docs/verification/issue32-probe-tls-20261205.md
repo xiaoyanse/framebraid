@@ -2,7 +2,7 @@
 
 ## Candidate and scope
 
-Local Windows x64 Release build from isolated branch `codex/issue32-probe-tls`, based on `dff91f4ff81e22d6b2590f53260805c4b6d62c34`. The implementation DLL SHA-256 is `13c902288e30f849b755c91c0fbcd50c34a7c49be08d3f97fe90fe3e1b5ddf34`. Build output: `.local/build/issue32-probe-tls`; runtime: the existing local Windows FFmpeg `ffmpeg-build-20261026`. No remote CI was run.
+Implementation commit: `eccf3c5fe0e72021f5921695e889a2d695c43802` on `codex/issue32-probe-tls`, based on `dff91f4ff81e22d6b2590f53260805c4b6d62c34`. The local Windows x64 Release DLL SHA-256 is `13c902288e30f849b755c91c0fbcd50c34a7c49be08d3f97fe90fe3e1b5ddf34`. It was built from the same source tree before the commit existed, so the build identity was dirty; a clean pinned post-commit DLL gate remains pending. Build output: `.local/build/issue32-probe-tls`; runtime: the existing local Windows FFmpeg `ffmpeg-build-20261026`. No remote CI was run.
 
 ## Verification
 
@@ -27,4 +27,4 @@ Local Windows x64 Release build from isolated branch `codex/issue32-probe-tls`, 
 
 ## Limits
 
-The TLS test above exercised the changed probe through the existing synthetic ISAPI loopback and independently checked the fixture counter delta. It was run against the local worktree DLL before a clean pinned build identity was available; a clean Release candidate rerun and its source commit identity will be recorded in the follow-up checkpoint. This does not establish TLS mapping behavior on Linux/Android or other backends, real camera behavior, field acceptance, or release readiness. Existing PR #26 Linux x86_64 TLS loopback predates this status addition and does not cover it.
+The TLS test above exercised the changed probe through the existing synthetic ISAPI loopback and independently checked the fixture counter delta. A clean pinned post-commit Release DLL rerun remains pending. This does not establish TLS mapping behavior on Linux/Android or other backends, real camera behavior, field acceptance, or release readiness. Existing PR #26 Linux x86_64 TLS loopback predates this status addition and does not cover it.

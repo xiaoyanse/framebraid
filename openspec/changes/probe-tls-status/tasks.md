@@ -9,4 +9,4 @@
 - [x] Map positively classified TLS probe failures separately from network failures.
 - [x] Add mapping regressions and HTTPS certificate-rejection loopback coverage.
 - [x] Run targeted probe tests, generators, ABI freeze, boundary, docs, bindings, and OpenSpec strict validation.
-- [ ] Record candidate identity, actual exit codes, platform and fixture limits.
+- [x] Record candidate commit and DLL identity, actual exit codes, platform, fixture limits, and the pending clean pinned Release rerun.
