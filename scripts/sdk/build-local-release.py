@@ -25,6 +25,18 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def sdk_version():
+    metadata = json.loads(subprocess.check_output(
+        ["cargo", "metadata", "--format-version", "1", "--no-deps", "--locked", "--offline"],
+        cwd=ROOT,
+    ))
+    members = set(metadata["workspace_members"])
+    versions = {package["version"] for package in metadata["packages"] if package["id"] in members}
+    if len(versions) != 1:
+        raise ValueError("SDK workspace members must agree on the package version")
+    return versions.pop()
+
+
 def inputs():
     names = git("ls-files").splitlines()
     selected = [name for name in names if name.startswith(("crates/", "src/")) or
@@ -94,6 +106,7 @@ if __name__ == "__main__":
     commit = git("rev-parse", "HEAD")
     toolchain = toolchain_info(args.platform, args.target_libc)
     before = inputs()
+    version = sdk_version()
     triple = target_triple(args.platform)
     command = ["cargo", "build", "--release"]
     if args.platform != "windows":
@@ -116,6 +129,7 @@ if __name__ == "__main__":
                  "sha256": digest(artifacts / name)}
                 for name in sdk_library_names(args.platform)]
     data = {"schemaVersion": 1, "configuration": "release", "exitCode": 0,
+            "sdkVersion": version,
             "sourceCommit": commit, "command": command, "compiler": compiler,
             "elapsedSeconds": round(time.monotonic() - start, 3),
             "buildTimingScope": "Actual Cargo invocation; may reuse unchanged compilation artifacts",

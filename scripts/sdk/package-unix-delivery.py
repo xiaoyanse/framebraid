@@ -1,4 +1,4 @@
-"""Create and recheck local Linux and Android candidate archives."""
+"""Create and recheck local candidates and explicitly scoped Linux preview archives."""
 import argparse
 from dataclasses import dataclass
 import hashlib
@@ -22,6 +22,11 @@ MATERIALS = ROOT / "sdk/third-party"
 MANIFEST = "candidate-manifest.json"
 SUMS = "SHA256SUMS.txt"
 SDK_THIRD_PARTY_NOTICE = "sdk/third-party/NOTICE.md"
+
+
+def preview_scope(platform, version, kind):
+    return (platform == "linux-x64" and re.fullmatch(r"\d+\.\d+\.\d+-preview\.\d+", version)
+            and kind in {"sdk", "ffmpeg-decode", "onnxruntime-cpu"})
 
 
 def material_profiles():
@@ -110,7 +115,11 @@ def verify_archive(archive):
     if sums != checksum_entry(members):
         raise ValueError("archive SHA256SUMS.txt differs from actual files")
     members.pop(MANIFEST)
-    if (manifest.get("schemaVersion") != 1 or manifest.get("releaseEligible") is not False
+    approved_preview = (manifest.get("distribution") == "developer-preview"
+                        and manifest.get("releaseEligible") is True
+                        and preview_scope(manifest["platform"], manifest["version"], manifest["kind"]))
+    local_candidate = (manifest.get("distribution") is None and manifest.get("releaseEligible") is False)
+    if (manifest.get("schemaVersion") != 1 or not (approved_preview or local_candidate)
             or manifest.get("members") != [describe(name, entry)
                                            for name, entry in sorted(members.items())]):
         raise ValueError("archive member inventory differs from manifest")
@@ -130,7 +139,8 @@ def verify_archive(archive):
         expected_libs = {prefix + name for name in sdk_library_names(platform)}
         if (not required <= members.keys() or set(libraries) != expected_libs
                 or any(name.startswith("runtime/") for name in members)
-                or build_record["platform"] != platform):
+                or build_record["platform"] != platform
+                or approved_preview and build_record.get("sdkVersion") != manifest["version"]):
             raise ValueError("invalid SDK archive layout")
     elif kind in ("ffmpeg-decode", "ffmpeg-encode", "onnxruntime-cpu"):
         materials = material_profiles()
@@ -219,8 +229,13 @@ def add_record_binary(members, name, data, record, platform, mode=0o755):
 def sdk_package(args):
     record_data = read_file(args.build_record)
     record = json.loads(record_data)
+    if args.public_preview:
+        checkout = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
+        if record.get("sourceCommit") != checkout:
+            raise ValueError("public preview build record does not match checkout")
     sdk_names = set(sdk_library_names(args.platform))
     if (record.get("platform") != args.platform or record.get("targetTriple") != TARGET_TRIPLES[args.platform]
+            or args.public_preview and record.get("sdkVersion") != args.version
             or record.get("configuration") != "release" or record.get("exitCode") != 0
             or {row["file"] for row in record["binaries"]} != sdk_names
             or len(record["binaries"]) != len(sdk_names)
@@ -245,14 +260,23 @@ def sdk_package(args):
         artifacts["sdk/" + name] = Entry(read_file(ROOT / name))
     for name in ("README.md", "INTEGRATION.md"):
         artifacts["sdk/" + name] = Entry(read_file(ROOT / "sdk" / name))
+    scope = (
+        "Linux x86_64 developer preview. The accompanying runtime archives cover clear-text media "
+        "read/decode and CPU ONNX inference. TLS, encoding, GPU, ARM64 and Android are outside this delivery.\n\n"
+        "Linux x86_64 开发者预览版。配套运行库覆盖明文媒体读取、软解和 ONNX CPU 推理。"
+        "本次交付范围不含 TLS、编码、GPU、ARM64 和 Android。\n\n"
+        if args.public_preview else
+        "Local verification candidate / 本地核验候选。\n\n"
+    )
     notes = (
         f"# FrameBraid {args.version} · {args.platform}\n\n"
         f"Source commit / 源码提交: `{record['sourceCommit']}`\n\n"
         f"Target / 目标: `{record['targetTriple']}`\n\n"
-        "Local verification candidate. Match the C headers and language bindings in this archive. "
+        f"{scope}"
+        "Match the C headers and language bindings in this archive. "
         "Deploy the matching FFmpeg and ONNX Runtime from their separate runtime archives. "
         "See the integration guide for native library paths.\n\n"
-        "本地核验候选。请配套使用包内 C 头文件和语言绑定。FFmpeg 与 ONNX Runtime 从对应档包部署，"
+        "请配套使用包内 C 头文件和语言绑定。FFmpeg 与 ONNX Runtime 从对应档包部署，"
         "原生库路径见接入说明。\n\n"
         "Build provenance / 构建记录: [build-record.json](build-record.json). "
         "Checksums / 逐件校验值: [SHA256SUMS.txt](SHA256SUMS.txt).\n"
@@ -349,10 +373,14 @@ def ort_package(args, materials):
     return artifacts
 
 
-def write_archive(archive, members, platform, kind, version):
+def write_archive(archive, members, platform, kind, version, *, public_preview=False):
+    if public_preview and not preview_scope(platform, version, kind):
+        raise ValueError("public preview covers only Linux x86_64 SDK, LGPL decode, and ORT CPU")
     manifest = {"schemaVersion": 1, "platform": platform, "kind": kind, "version": version,
-                "releaseEligible": False, "members": [describe(name, entry)
+                "releaseEligible": public_preview, "members": [describe(name, entry)
                                                       for name, entry in sorted(members.items())]}
+    if public_preview:
+        manifest["distribution"] = "developer-preview"
     members[MANIFEST] = json_entry(manifest)
     members["sdk/" + SUMS if kind == "sdk" else SUMS] = checksum_entry(members)
     if archive.suffix == ".zip":
@@ -420,7 +448,8 @@ def package(args):
         for kind, members in packages.items():
             label = "SDK" if kind == "sdk" else "Runtime-" + kind
             archive = Path(temporary) / f"FrameBraid-{label}-{args.platform}-{args.version}{extension}"
-            write_archive(archive, members, args.platform, kind, args.version)
+            write_archive(archive, members, args.platform, kind, args.version,
+                          public_preview=args.public_preview)
             results.append(verify_archive(archive))
         for result in results:
             (Path(temporary) / result["file"]).rename(output / result["file"])
@@ -433,6 +462,7 @@ def main():
     parser.add_argument("--output", type=Path)
     parser.add_argument("--platform", choices=PLATFORMS)
     parser.add_argument("--version")
+    parser.add_argument("--public-preview", action="store_true")
     for name in ("dll-dir", "build-record", "ffmpeg-dir", "ffmpeg-record", "ffmpeg-archive", "ort-archive"):
         parser.add_argument("--" + name, type=Path)
     args = parser.parse_args()
