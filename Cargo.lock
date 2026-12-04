@@ -65,6 +65,7 @@ dependencies = [
  "ort",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror",
 ]
 
