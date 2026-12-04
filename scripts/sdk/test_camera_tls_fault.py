@@ -39,6 +39,26 @@ class CameraTlsFaultTests(unittest.TestCase):
         self.sdk["error"]["message"] = entry["HOSTNAME"]
         self.assertEqual(verdict("rtsp", "mismatch", self.sdk, self.fixture, True), [])
 
+    def test_native_probe_requires_platform_evidence_and_fixture_contact(self):
+        verdict = entry["native_verdict"]
+        tls = dict(self.fixture, tlsAccepted=1, tlsRejected=0)
+        for platform, (code, diagnostic) in entry["NATIVE_CERTIFICATE_REJECTION"].items():
+            with self.subTest(platform=platform):
+                raw = f"[tls @ <context>] {diagnostic}"
+                self.assertEqual(verdict(platform, 0, code, raw, tls), [])
+                self.assertEqual(len(verdict(platform, 0, -138, "TCP refused",
+                                             dict(tls, accepted=0, tlsAccepted=0))), 3)
+                self.assertIn("native probe sent an application request or plaintext to the expired fixture",
+                              verdict(platform, 0, code, raw, dict(tls, plaintextOnTls=1)))
+                self.assertIn("missing backend certificate rejection log",
+                              verdict(platform, 0, code, "[tcp @ <context>] " + diagnostic, tls))
+
+    def test_native_refused_control_requires_expired_rtsp(self):
+        args = entry["arguments"](self.cli + ["--case", "expired", "--entry", "rtsp", "--native-refused-control"])
+        self.assertTrue(args.native_refused_control)
+        with redirect_stderr(StringIO()), self.assertRaises(SystemExit):
+            entry["arguments"](self.cli + ["--entry", "mjpeg", "--case", "expired", "--native-refused-control"])
+
 
 if __name__ == "__main__":
     unittest.main()

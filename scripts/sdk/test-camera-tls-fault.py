@@ -27,6 +27,10 @@ HOSTNAME = "tls: certificate hostname mismatch"
 CLOSE_MS = 5000
 VARIANTS = ("untrusted", "mismatch", "expired", "refused", "stall", "plain", "trusted")
 PROTOCOLS = ("rtsp", "mjpeg", "isapi")
+NATIVE_CERTIFICATE_REJECTION = {
+    "nt": (-1313558101, "Creating security context failed (0x80090325)"),
+    "posix": (-5, "Peer certificate failed verification"),
+}
 
 
 def arguments(argv=None):
@@ -41,6 +45,8 @@ def arguments(argv=None):
     parser.add_argument("--case", choices=VARIANTS)
     parser.add_argument("--entry", choices=PROTOCOLS)
     parser.add_argument("--negative-control", action="store_true", help="deliberately invert the untrusted control")
+    parser.add_argument("--native-refused-control", action="store_true",
+                        help="send only the native expiry probe to an unlistened loopback port")
     parser.add_argument("--native-url", help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     if not args.native_url and (not args.sdk or not args.expected_sdk_sha):
@@ -49,6 +55,8 @@ def arguments(argv=None):
         parser.error("--expected-sdk-sha must be a full lowercase Git SHA")
     if args.negative_control and args.case not in (None, "untrusted"):
         parser.error("--negative-control requires the untrusted fixture")
+    if args.native_refused_control and (args.case != "expired" or args.entry not in (None, "rtsp")):
+        parser.error("--native-refused-control requires the expired RTSPS fixture")
     if args.case == "trusted" and not args.container_trust:
         parser.error("the trusted fixture requires --container-trust")
     if args.case == "trusted" and args.entry not in (None, "rtsp"):
@@ -207,7 +215,7 @@ def native_expiry(runtime, url):
                     raise RuntimeError("cannot set native probe option")
             code = avformat.avformat_open_input(c.byref(handle), url.encode(), None, c.byref(options))
             print(json.dumps({"nativeOpenCode": code}))
-            return int(code >= 0)
+            return int(code != NATIVE_CERTIFICATE_REJECTION[os.name][0])
         finally:
             if handle:
                 avformat.avformat_close_input(c.byref(handle))
@@ -224,6 +232,46 @@ def version_identity(context, sdk, expected):
         raise ValueError("loaded SDK build identity does not match its pinned clean Release source")
     return {"source": expected, "abi": context.library.amc_get_abi_version(),
             "sha256": hashlib.sha256(sdk.read_bytes()).hexdigest()}
+
+
+def native_verdict(platform, process_exit, native_code, ffmpeg_log, fixture):
+    expected_code, expected_message = NATIVE_CERTIFICATE_REJECTION[platform]
+    failures = []
+    if process_exit != 0 or native_code != expected_code:
+        failures.append("wrong FFmpeg native certificate rejection code")
+    if not any(line.partition("] ")[2].strip() == expected_message
+               for line in ffmpeg_log.splitlines() if line.startswith("[tls @ ")):
+        failures.append("missing backend certificate rejection log")
+    if not fixture["accepted"] or fixture["tlsAccepted"] + fixture["tlsRejected"] == 0:
+        failures.append("native probe did not contact and negotiate TLS with the expired fixture")
+    if fixture["requests"] or fixture["plaintextOnTls"]:
+        failures.append("native probe sent an application request or plaintext to the expired fixture")
+    return failures
+
+
+def run_native_expiry(runtime, fixture_root, samples, refused_control):
+    with ExitStack() as stack:
+        server = stack.enter_context(Loopback("rtsp", "expired", fixture_root, samples))
+        port = server.server_address[1]
+        if refused_control:
+            refused = stack.enter_context(socket.socket(socket.AF_INET, socket.SOCK_STREAM))
+            refused.bind((HOST, 0))
+            port = refused.getsockname()[1]
+        url = f"rtsps://{HOST}:{port}/fixture"
+        result = subprocess.run([sys.executable, "-B", __file__, "--runtime-dir", str(runtime),
+                                 "--native-url", url], capture_output=True, text=True,
+                                encoding="utf-8", errors="replace", timeout=15)
+        try:
+            native_code = json.loads(result.stdout)["nativeOpenCode"]
+        except (ValueError, KeyError, TypeError):
+            native_code = None
+        native_log = re.sub(r"(?<= @ )(?:0x)?[0-9a-fA-F]+(?=\])", "<context>", result.stderr).strip()
+        if not refused_control:
+            server.tls_observed.wait(timeout=1)
+        fixture = server.snapshot()
+        return {"probeExit": result.returncode, "nativeOpenCode": native_code, "ffmpegLog": native_log,
+                "fixture": fixture, "refusedControl": refused_control,
+                "failures": native_verdict(os.name, result.returncode, native_code, native_log, fixture)}
 
 
 def run_case(context, protocol, variant, root, samples, args, cancel=False):
@@ -276,22 +324,18 @@ def main(argv=None):
                     if protocol == "rtsp" and not args.case:
                         state["cases"].append(run_case(context, protocol, "stall", fixture_root, samples, args, cancel=True))
             if args.entry in (None, "rtsp") and args.case in (None, "expired"):
-                with Loopback("rtsp", "expired", fixture_root, samples) as server:
-                    url = f"rtsps://{HOST}:{server.server_address[1]}/fixture"
-                    result = subprocess.run([sys.executable, "-B", __file__, "--runtime-dir", str(runtime),
-                                             "--native-url", url], capture_output=True, text=True,
-                                            encoding="utf-8", errors="replace", timeout=15)
-                    native_log = re.sub(r"(?<= @ )(?:0x)?[0-9a-fA-F]+(?=\])", "<context>", result.stderr)
-                    state["nativeExpired"] = {"probeExit": result.returncode, "stdout": result.stdout.strip(),
-                                              "ffmpegLog": native_log.strip(), "fixture": server.snapshot()}
+                state["nativeExpired"] = run_native_expiry(runtime, fixture_root, samples, args.native_refused_control)
     state["scratchRemoved"] = not Path(temporary.name).exists()
     state["pass"] = (bool(state["cases"]) and not any(case["failures"] for case in state["cases"])
-                     and state["scratchRemoved"] and state.get("nativeExpired", {}).get("probeExit", 0) == 0)
+                     and state["scratchRemoved"] and not state.get("nativeExpired", {}).get("failures"))
     if args.json:
         print(json.dumps(state, ensure_ascii=False, indent=2))
     else:
         for case in state["cases"]:
             print(case["protocol"], case["case"], "PASS" if not case["failures"] else case["failures"])
+        if state.get("nativeExpired"):
+            native = state["nativeExpired"]
+            print("rtsp native expiry", native["failures"] or "PASS")
     return int(not state["pass"])
 
 

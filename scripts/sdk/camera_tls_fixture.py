@@ -103,6 +103,7 @@ class Loopback(socketserver.ThreadingTCPServer):
         self.variant = variant
         self.samples = samples
         self.stop = threading.Event()
+        self.tls_observed = threading.Event()
         self.lock = threading.Lock()
         self.counts = dict(accepted=0, tlsAccepted=0, requests=0, plaintextOnTls=0, tlsRejected=0)
         self.tls = None
@@ -114,6 +115,8 @@ class Loopback(socketserver.ThreadingTCPServer):
     def bump(self, key):
         with self.lock:
             self.counts[key] += 1
+        if key in ("tlsAccepted", "tlsRejected"):
+            self.tls_observed.set()
 
     def snapshot(self):
         with self.lock:
