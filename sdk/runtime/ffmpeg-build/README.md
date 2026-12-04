@@ -85,6 +85,7 @@ if [ "$build_rc" -ne 0 ]; then exit "$build_rc"; fi
 ```
 
 - 在 `build-record.json` 对照实际 `gmpRoute`、GMP 版本或归档哈希、编译器、目标、配置和逐库指纹。系统路线核目标系统包、实际 `libgmp.so.10` 路径和运行时版本。源码路线核暂存目录里的 GMP 6.3.0、匹配源码与许可。
+- 源码路线由配方为 Nettle/Hogweed 和 GnuTLS 传入本轮暂存前缀。复建直接执行上述命令。将产生的运行库目录移动到另一处，使用新目录核对实际装载，并确认 ELF 没有绝对 RPATH 或 RUNPATH。
 - 核查 `config.h` 中 GNUTLS、GPL、NONFREE、VERSION3，以及 `config_components.h` 中 TLS_PROTOCOL 与 HTTPS_PROTOCOL。用 `readelf -h -d` 检查每个 ELF 的 AArch64 架构、SONAME 和 NEEDED，核对每条暂存链接实际指向同目录正确文件。用 `LD_LIBRARY_PATH="$out/runtime" ldd "$out/runtime/libavformat.so.63"` 检查依赖实际归属、缺库和宿主意外回退。SDK 仍需经正式入口显式传运行库目录独立装载验证。
 - 用对应 SDK 的 Release 库查询版本、构建身份和 FFmpeg 许可串。准备每个实装库的来源、配置、对应源码与许可材料。Linux x86_64 容器证据仅供复核装载方式。
 - 等 #24 与 #26 前置满足后，用其入库夹具跑同一候选的 SDK RTSPS。记录可信且主机名匹配出帧、不信任签发者、主机名不匹配、适用的过期证书、超时、取消、关闭、夹具侧明文零回退，以及独立的明文 RTSP 成功对照。逐项记环境、退出码、耗时和脱敏日志。

@@ -1,6 +1,7 @@
 """TLS 依赖链（GnuTLS/Nettle/libtasn1/GMP）的构建、落盘与闭包断言；配方常量单源在 ffmpeg_unix_profiles。"""
 import ctypes
 import os
+import shlex
 import shutil
 import subprocess
 from pathlib import Path
@@ -35,6 +36,20 @@ def verify_archives(archives_dir):
     return archives
 
 
+def native_source_gmp_environment(prefix, env):
+    env = dict(env)
+    library = str(prefix / "lib")
+    for name, flag in (("CPPFLAGS", "-I" + str(prefix / "include")), ("LDFLAGS", "-L" + library)):
+        env[name] = " ".join(filter(None, (shlex.quote(flag), env.get(name))))
+    env["LD_LIBRARY_PATH"] = os.pathsep.join(filter(None, (library, env.get("LD_LIBRARY_PATH"))))
+    return env
+
+
+def absolute_search_paths(dynamic):
+    return [part for line in dynamic.splitlines() if "(RPATH)" in line or "(RUNPATH)" in line
+            for part in line.partition("[")[2].partition("]")[0].split(":") if part.startswith("/")]
+
+
 def build_tls_chain(archives_dir, root, jobs, android_env=None, ledger=None):
     archives = verify_archives(archives_dir)
     version_text = None if android_env is not None else query_system_gmp()
@@ -55,8 +70,12 @@ def build_tls_chain(archives_dir, root, jobs, android_env=None, ledger=None):
         build_dir = root / ("tls-" + name + "-build")
         build_dir.mkdir(exist_ok=True)
         options = profiles.tls_chain_configure_args(name, prefix, android_build)
-        configure[name] = options
         env = dict(os.environ if android_env is None else android_env)
+        if android_env is None and route == "source" and name in {"nettle", "gnutls"}:
+            env = native_source_gmp_environment(prefix, env)
+            if name == "gnutls":
+                options.append("--disable-rpath")
+        configure[name] = options
         if name == "gnutls":
             if android_env is None:
                 env["PKG_CONFIG_PATH"] = str(prefix / "lib" / "pkgconfig")
@@ -124,7 +143,7 @@ def chain_import_problems(target, imports, staged):
     return profiles.unexpected_imports(target, imports, sonames=allowed)
 
 
-def inspect_chain_binaries(target, readelf_command, runtime_dir, staged):
+def inspect_chain_binaries(target, readelf_command, runtime_dir, staged, *, reject_absolute_paths=False):
     binaries = []
     for name in chain_stage_order(staged):
         path = Path(runtime_dir) / staged[name]
@@ -133,8 +152,10 @@ def inspect_chain_binaries(target, readelf_command, runtime_dir, staged):
         if machine_value != profiles.EXPECTED_MACHINES[target]:
             raise ValueError(f"TLS 链 {name} 目标架构不符：期望 "
                              f"{profiles.EXPECTED_MACHINES[target]}，实际 {machine_value}")
-        imports = profiles.parse_needed(
-            steps.command_output("readelf -d", readelf_command + ["-d", path]))
+        dynamic = steps.command_output("readelf -d", readelf_command + ["-d", path])
+        if reject_absolute_paths and absolute_search_paths(dynamic):
+            raise ValueError(f"TLS 链 {name} 含绝对运行库搜索路径")
+        imports = profiles.parse_needed(dynamic)
         if problems := chain_import_problems(target, imports, staged):
             raise ValueError("TLS 链闭包存在未登记依赖：" + "、".join(problems))
         binaries.append({"group": "tls-chain", "file": path.name, "sha256": steps.digest(path),

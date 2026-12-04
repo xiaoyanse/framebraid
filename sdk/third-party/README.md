@@ -87,6 +87,10 @@ The Linux `tls` profile adds GnuTLS, TLS and HTTPS to the decode profile. The sc
 
 Linux `tls` 档在解码档基础上启用 GnuTLS、TLS 与 HTTPS。脚本校验冻结源码与落盘许可原文的摘要。Nettle 链接完整 GMP。Linux 配方检测到 `libgmp-dev` >= 6.2 时使用系统版，否则构建钉死的 GMP 6.3.0。GnuTLS 带 `--with-included-unistring --without-p11-kit --without-idn`，Linux 默认信任库为 `/etc/ssl/certs/ca-certificates.crt`。实际依赖、材料与待决策事项见下。安卓仍不在正式 `tls` 配方支持范围内。
 
+For the Linux bundled GMP route, the recipe supplies the build's private staging prefix to Nettle/Hogweed and GnuTLS. The resulting ELF files are checked for absolute search paths. Verify the resolved GMP version and corresponding source and license materials after relocating the staged runtime.
+
+Linux 源码 GMP 路线由配方给 Nettle/Hogweed 和 GnuTLS 指定私有暂存前缀，并检查 ELF 的绝对搜索路径。迁移整个暂存运行库后，核对实际装载的 GMP 版本及其对应源码和许可材料。
+
 | Component / 组件 | Version / 版本 | Source archive / 源码包 | Archive SHA-256 / 归档摘要 | Shipped license text / 随分发件许可文本 | Text SHA-256 / 文本摘要 |
 | --- | --- | --- | --- | --- | --- |
 | GnuTLS | 3.8.14 | `gnutls-3.8.14.tar.xz` | `7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a` | 源码树 `COPYING.LESSERv2`（LGPLv2.1+，另含 GPLv3 文本） | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |

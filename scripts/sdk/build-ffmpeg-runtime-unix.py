@@ -306,12 +306,16 @@ def build(args):
         sonames.add(f"libgmp.so.{profiles.GMP_SONAME_MAJOR}")
     binaries = []
     ffmpeg_imports = {}
+    reject_absolute_paths = args.profile == "tls" and not experimental and chain_info["gmpRoute"] == "source"
     for library in (() if experimental else profiles.LIBRARIES):
         path = runtime_file_name(target, install_lib, library)
         machine_value = profiles.readelf_machine(steps.command_output("readelf -h", readelf_command + ["-h", path]))
         if machine_value != profiles.EXPECTED_MACHINES[target]:
             raise ValueError(f"{library} 目标架构不符：期望 {profiles.EXPECTED_MACHINES[target]}，实际 {machine_value}")
-        imports = profiles.parse_needed(steps.command_output("readelf -d", readelf_command + ["-d", path]))
+        dynamic = steps.command_output("readelf -d", readelf_command + ["-d", path])
+        if reject_absolute_paths and tls_chain.absolute_search_paths(dynamic):
+            raise ValueError(f"{library} 含绝对运行库搜索路径")
+        imports = profiles.parse_needed(dynamic)
         unexpected = profiles.unexpected_imports(target, imports, sonames)
         if unexpected:
             raise ValueError("存在意外的编译器运行库动态依赖：" + "、".join(unexpected))
@@ -323,8 +327,9 @@ def build(args):
     elif args.profile == "tls":
         if "libgnutls.so.30" not in ffmpeg_imports["avformat"]:
             raise ValueError("tls 档 avformat 的 NEEDED 缺少 libgnutls.so.30")
-        binaries += tls_chain.inspect_chain_binaries(target, readelf_command, runtime_dir,
-                                                     staged_chain)
+        binaries += tls_chain.inspect_chain_binaries(
+            target, readelf_command, runtime_dir, staged_chain,
+            reject_absolute_paths=reject_absolute_paths)
     versions, licenses, library_configurations = {}, {}, {}
     if target == "android-arm64":
         include_root = root / "install/include"

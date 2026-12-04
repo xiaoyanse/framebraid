@@ -24,6 +24,8 @@
 
 Linux x86_64 受验 ELF 路径为 FFmpeg `libavformat` → GnuTLS → libtasn1、Nettle、Hogweed、GMP，Hogweed 也依赖 GMP。该构建用 Debian 12 的系统 GMP 6.2.1，容器装载核实了解析结果。另有钉死的 GMP 6.3.0 源码路线，Linux ARM64 以目标上的实际探测和 ELF 结果登记。SONAME 链接须在暂存目录内解析到匹配的带版本文件。只登记 `DT_NEEDED` 无法证明能装载到该文件。
 
+Linux 源码 GMP 路线由配方为 Nettle/Hogweed 与 GnuTLS 指定本轮暂存前缀，配置探测及编译只在各子进程中补充头文件、链接和动态装载搜索路径。产物的 ELF 搜索路径不得内嵌绝对构建路径。独立装载时将运行库整体移动到另一处，核对暂存库的装载归属、GMP 实际版本和许可文件。Linux 系统 GMP 与 Android 实验配方继续使用各自的既有前缀及闭包检查。
+
 Android ARM64 实验配方从钉死的 Linux x86_64 NDK r27c 与源码归档开始，目标为 API 30，固定使用源码 GMP。目标 pkg-config 只搜索本次构建的依赖。Nettle 与 Hogweed 在链接时使用无版本 SONAME，GnuTLS 从实际链接命令去掉指向构建目录的 RUNPATH 参数，重链后核对 SONAME、NEEDED 与导出名称。十库 ELF 审计和 NDK 探针交叉链接通过后写实验构建记录。正式 Android TLS 入口保留守卫，设备信任根、APK 装载、16 KiB 页及 SDK 读取仍待验。
 
 加密档材料核对逐个候选记录 ELF、来源、配置、直接与传递依赖及内置代码。系统 GMP 与源码 GMP 要分别登记宿主支持边界与对应源码、许可材料义务。GnuTLS 的内置 libunistring 配置和传递依赖一并审阅。正式材料清单与路线选择待审核，构建时输出的 FFmpeg 许可串用于核对该组件。[TLS 链许可材料](../../../sdk/third-party/README.md#transport-encryption-chain-tls-profile--传输层加密档的-tls-链)
