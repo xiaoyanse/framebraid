@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shlex
 import shutil
 import sys
 
@@ -236,8 +237,12 @@ def build(args):
     elif args.profile == "tls":
         chain_info = tls_chain.build_tls_chain(args.tls_archives.resolve(strict=True),
                                                root, args.jobs)
-        configure_env = dict(os.environ,
-                             PKG_CONFIG_PATH=str(Path(chain_info["prefix"]) / "lib" / "pkgconfig"))
+        tls_prefix = Path(chain_info["prefix"])
+        configure_env = dict(os.environ, PKG_CONFIG_PATH=str(tls_prefix / "lib" / "pkgconfig"))
+        if chain_info["gmpRoute"] == "source":
+            configure_env = tls_chain.native_source_gmp_environment(tls_prefix, configure_env)
+            staged_library = shlex.quote(str(tls_prefix / "lib"))
+            extra_options = [f"--extra-ldflags=-Wl,-rpath-link,{staged_library}"]
     source_dir = steps.extract_source(archive, root / "source", args.resume,
                                 "FFmpeg-" + reference.SOURCE_COMMIT)
     build_dir = root / "build"
