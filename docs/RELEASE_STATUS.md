@@ -7,6 +7,14 @@
 
 Windows x64 随包 Schannel 与 Linux x86_64 容器 GnuTLS 已使用含 #24 接线的 Release SDK 实测 RTSPS、HTTPS MJPEG 与 ISAPI。Windows 17 案和 Linux 18 案均退出 0。两平台过期 RTSPS 均为 TLS 6、506 及签发者不受信，未取得过期专指日志。Linux 容器可信 RTSPS 出帧，可信链下错名可独立识别。构建身份、真实退出码、适用范围和未验项见 [相机证书回环验证](verification/pr26-camera-tls-loopback.md)。
 
+## 模型档案实例配置（本地候选）
+
+五类固定视觉档案的配置、诊断与 RAW 对照已在 Windows x64 CPU 上通过合成模型验证。锁定 Pose 的同路径复核输出一致，ABI 1.9 布局保持一致。MET-2 读数及待验范围见[模型档案实例配置验证](verification/sdk-profile-config-20261204.md)。
+
+评审返修补验了配置 PROFILE 的 DOUBLE 输入诊断和 JSON 置信阈值的精确范围检查。Windows Release 反例、五类回归和同路径 MET-2 读数见[评审返修验证](verification/sdk-profile-config-20261204.md#评审返修)。
+
+合法 F32 配置模型在 Windows 随包 OpenVINO Native 非严格模式下，路径与内存加载均已实证回退到 CPU 并成功推理。严格模式和真实配置失配的对照见 [OpenVINO Native 回退返修](verification/sdk-profile-config-20261204.md#openvino-native-回退返修)。
+
 ## 未发布：传输安全故障诊断（Issue #14）
 
 | 入口与平台 | 已有证据 | 待验范围 |
