@@ -534,6 +534,16 @@ namespace AmrtSdk {
         public uint @shared_pool_state;
     }
 
+    public enum am_probe_status_e : int {
+        AM_PROBE_OK = 0,
+        AM_PROBE_TIMEOUT = 1,
+        AM_PROBE_AUTH_FAILED = 2,
+        AM_PROBE_UNREACHABLE = 3,
+        AM_PROBE_UNSUPPORTED = 4,
+        AM_PROBE_PENDING = 5,
+        AM_PROBE_TLS = 6,
+    }
+
     public static class AbiConstants {
         public const uint AbiVersion = 65545U;
         public const uint PixelViewMagic = 1095585880U;

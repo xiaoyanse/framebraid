@@ -54,6 +54,10 @@ def generate():
                 target = typename(value)
             lines.append("        public %s @%s;" % (target, field))
         lines += ["    }", ""]
+    lines += ["    public enum am_probe_status_e : int {"]
+    lines += ["        AM_PROBE_%s = %d," % (name, getattr(a, "AM_PROBE_" + name))
+              for name in ("OK", "TIMEOUT", "AUTH_FAILED", "UNREACHABLE", "UNSUPPORTED", "PENDING", "TLS")]
+    lines += ["    }", ""]
     lines += ["    public static class AbiConstants {",
               "        public const uint AbiVersion = %dU;" % a.AM_ABI_VERSION,
               "        public const uint PixelViewMagic = %dU;" % a.AM_PIXEL_VIEW_MAGIC,
