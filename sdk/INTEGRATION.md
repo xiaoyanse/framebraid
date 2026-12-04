@@ -408,6 +408,10 @@ python "$SDK_ROOT/examples/camera.py" --dll-dir "$DLL_DIR" --runtime-dir "$FFMPE
 
 使用 `bindings/csharp/*.cs` 全部文件。无 NuGet 依赖；可用 .NET Framework 的 x64 C# 编译器，也可纳入自己的 .NET 项目。P/Invoke 是 Cdecl，字符串由封装转 UTF-8。
 
+**Linux 与 Android 候选包。** 从匹配版本候选的 `sdk/bindings/csharp/` 将全部 `*.cs` 纳入调用方项目，由项目生成程序集。绑定以 `am_camera`、`am_vision` 为 P/Invoke 词干，由 .NET 解析为 `libam_camera.so`、`libam_vision.so`。Linux 选与进程架构一致的候选，将两个 SDK 库复制到应用输出目录，或在首次 P/Invoke 前由应用为绑定程序集注册解析器并用绝对路径装载。Android ARM64 将 ZIP 的 `jniLibs/arm64-v8a/` 两库作为 Android 原生库输入；在 .NET for Android 项目中把它们登记为 `AndroidNativeLibrary`、ABI 为 `arm64-v8a`，确认构建的 APK 包含 `lib/arm64-v8a/` 下两库。FFmpeg 与 ORT 从各自档包部署，按初始化参数提供目标上的绝对运行库目录。Android 的 APK 装载与 C# 设备实跑待验。
+
+**Linux and Android candidates.** Compile all `*.cs` files from the matching package's `sdk/bindings/csharp/` into your application or binding assembly. .NET resolves the P/Invoke stems `am_camera` and `am_vision` to `libam_camera.so` and `libam_vision.so`. On Linux, match the process architecture and copy both SDK libraries to the application output directory, or register an application-owned resolver for the binding assembly before its first P/Invoke and load from absolute paths. On Android ARM64, import the two libraries from `jniLibs/arm64-v8a/` as `AndroidNativeLibrary` items for `arm64-v8a` in the .NET for Android project, and check that the resulting APK includes them under `lib/arm64-v8a/`. Deploy FFmpeg and ORT from their separate runtime archives and pass their absolute on-target directories at initialization. APK loading and C# execution on Android devices are pending.
+
 真实模型的调用主线如下；`weights`、`jpeg`、`ortDir` 为调用方已有绝对路径：
 
 ```csharp

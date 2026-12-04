@@ -111,13 +111,14 @@ The package sets resolved for all four targets are covered by [rust/inventory.js
 
 ### Open items / 未闭合项
 
-Four items remain open: the Windows encode profile's `libx264-165.dll` is registered only down to "prebuilt from MSYS2" plus a binary fingerprint, without package-level provenance (pre-existing Windows gap, owned by the packaging task); binary fingerprints and build records for the Unix runtimes are not yet committed; the Unix runtimes have no machine-readable material archive yet (the packaging task decides its form — this section is documentation only); and for the transport-encryption profile the controlled build script and the source pins above landed on 2026-12-03, while the distribution license-closure review of the TLS chain, the Linux ARM64 device build and the Android story remain open (tracked in the cross-platform change and its encryption issue).
+The Windows encode build's `libx264-165.dll` matches `mingw64/bin/libx264-165.dll` in the MSYS2 `mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst` package. The archive SHA-256 is `1d47bc2ebe6211c745db7304ed2e8f5959c857392b7974dea0404764d31f9574`; the member matches the existing lock's SHA-256 `3cda80e1c872fe1aae0bc8cd62cec6bb729a0bac6365697488783ab48e7651d7`. Package metadata labels its license `custom`. This establishes byte provenance for the existing DLL. [MSYS2 archive](https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst)
+
+Non-encrypted Unix runtime candidates include per-artifact build or upstream provenance records and matching license texts. The [machine-readable materials profile](unix-runtime-materials.json) locks ORT package/member digests and the FFmpeg and ORT license texts. Distribution review and the transport-encryption profile remain open.
 
 Known risk, accepted 2026-12-03 (decision maker): the ONNX Runtime source repository was unreachable that day (web, API, raw and clone endpoints all returned 404, anonymous and authenticated alike, while control repositories and the official site responded) and its cause is not externally determinable. The binaries in use come from PyPI and Maven Central, which remain reachable, and their published or recomputed checksums are registered above; they continue to be used. What is affected is only the path of verifying bytes against an upstream tag — re-check reachability before any version upgrade, and keep recording wheel-member hashes as the provenance for license texts.
 
-- Windows 编码档的 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）。
-- Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）。
-- Unix 运行库还没有机器可读的材料档案（形式由打包任务定，本节只是文档登记）。
+- Windows 编码档的 `libx264-165.dll` 与上述 MSYS2 `b35605a-2` 软件包成员逐字节匹配，包与成员摘要据实登记。包元数据把许可标为 `custom`，分发材料仍须评审。
+- 非加密 Unix 档包随附逐件记录与匹配的许可原文。[机器可读档案](unix-runtime-materials.json)钉住 ORT 整包及库成员摘要和 FFmpeg、ORT 许可原文。
 - 传输层加密档：2026-12-03 受控构建脚本与上方来源钉死登记已落地（见「传输层加密档的 TLS 链」一节）；分发许可闭包评审、Linux ARM64 真机构建与安卓路线仍未闭合（见跨平台变更与加密事项）。
 - 已知风险（2026-12-03 决策人接受）：ONNX Runtime 上游源码仓库当日不可达（网页、API、raw、克隆通道匿名与登录态全部 404，对照仓与官网正常），原因从外部无法判定。在用的二进制取自 PyPI 与 Maven Central，两处可达、公布或重算的校验值已登记在上文，继续使用；受影响的只是「按上游标签核对字节」这条路径——升级版本前先复核可达性，许可文本继续以 wheel 成员哈希作为来源依据。
 
