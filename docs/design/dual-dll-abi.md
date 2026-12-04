@@ -282,7 +282,7 @@ AM_API am_status_t amc_probe_streams(amc_context_t* ctx, const am_probe_request_
 AM_API am_status_t amc_probe_result_release(am_probe_result_t* result);
 ```
 
-探测状态六态 `am_probe_status_e`：OK / TIMEOUT / AUTH_FAILED / UNREACHABLE / UNSUPPORTED / PENDING（仍在探测或缓存过期未定）。每候选 `am_probe_candidate_t` 独立返回（reference/codec/width/height/fps/observed_at/valid_until；未知项不伪造），探测成功 TTL 默认 300s、失败 30s（候选值，§9-O1）。不保证任意品牌恰有三条固定流地址；候选由调用方给出（地址生成政策留宿主）。完整结构见附录 §2.3。
+探测状态七态 `am_probe_status_e`：OK / TIMEOUT / AUTH_FAILED / UNREACHABLE / UNSUPPORTED / PENDING（仍在探测或缓存过期未定）/ TLS（已明确识别的证书或 TLS 握手拒绝）。TLS 只表示传输安全校验明确失败，不表示一般网络不可达；未识别的打开失败仍为 UNREACHABLE。超时、认证、资源与关闭结果继续映射到各自既有状态。每候选 `am_probe_candidate_t` 独立返回（reference/codec/width/height/fps/observed_at/valid_until；未知项不伪造），探测成功 TTL 默认 300s、失败 30s（候选值，§9-O1）。不保证任意品牌恰有三条固定流地址；候选由调用方给出（地址生成政策留宿主）。完整结构见附录 §2.3。
 
 ### 2.4 视频源（B04 认证流程 / B12 源身份 / B13 状态机与故障分型）
 
@@ -343,7 +343,7 @@ AM_API am_status_t amc_source_set_loop(amc_source_t* src, uint32_t enabled);
 
 - **RTSPS 平台差异**：Linux x86_64 的 GnuTLS 原生探针日志可区分签发者不受信与主机名不匹配，当前 SDK 接线候选的 Linux 回环待验。PR #24 本地候选 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b` 的 Windows x64 独立回环中，随包 Schannel 运行库在不受信夹具和同时使用不受信证书的错名夹具上均报告不受信，SDK 将两者映射为 `AM_FAULT_TLS` 及同一条签发者文案。可信链下的独立错名仍待验。取消、SDK 截止时间、打开成功及明确的认证或超时返回码优先于日志分类。未识别的打开失败沿用网络类。[结果映射](../../crates/am-camera/src/media/sdk_io/rtsp.rs)、[验证状态](../RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
 - **RTSPS 与宿主日志回调**：SDK 在 `rtsps://` 流源初次连接、重连及探测时，为一次 `avformat_open_input` 临时接管 FFmpeg 运行库的进程全局日志回调。窗口内同一运行库实例的全部日志（含宿主及同进程其他源的日志）只用于分类，不转发。窗口结束恢复 FFmpeg 默认回调，宿主此前安装的回调不会恢复。运行库缺少 `av_log_default_callback` 时保留现有回调，跳过整个窗口并沿用既有打开结果分类。多个 RTSPS 打开共用串行窗口。每次打开均受该请求自身预算约束，预算包含排队等待和实际打开，排队期间也须响应取消和关闭。SDK 中断回调持续检查取消信号和截止时间。普通 `rtsp://` 与本地文件打开不安装该回调，也不进入这条串行队列。[打开窗口](../../crates/am-camera/src/media/sdk_io/rtsp.rs)、[回调生命周期](../../crates/am-camera/src/media/sdk_io/tls_log.rs)、[验证状态](../RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
-- **探测与抓拍的读取入口**：`amc_probe_streams` 将识别到的证书失败记为 `AM_PROBE_UNREACHABLE`，探测状态枚举没有 TLS 类别（Issue #32）。`amc_capture_sync` 失败后，通过同一源句柄调用 `amc_get_last_error` 读取类别及文案。`amc_capture_async` 对应的 `amc_request_query` 快照保留请求错误码，`error->fault_class` 当前恒为 0（Issue #17），源句柄的 `last_error` 仍遵循最近一次对象错误语义。[探测结果](../../crates/camera-ffi/src/probe.rs)、[抓拍错误写入](../../crates/camera-ffi/src/captures/io.rs)、[抓拍请求快照](../../crates/camera-ffi/src/captures/requests.rs)。
+- **探测与抓拍的读取入口**：`amc_probe_streams` 将明确识别的证书或 TLS 握手失败记为 `AM_PROBE_TLS`；其他未识别的网络打开失败仍为 `AM_PROBE_UNREACHABLE`。`amc_capture_sync` 失败后，通过同一源句柄调用 `amc_get_last_error` 读取类别及文案。`amc_capture_async` 对应的 `amc_request_query` 快照保留请求错误码，`error->fault_class` 当前恒为 0（Issue #17），源句柄的 `last_error` 仍遵循最近一次对象错误语义。[探测结果](../../crates/camera-ffi/src/probe.rs)、[抓拍错误写入](../../crates/camera-ffi/src/captures/io.rs)、[抓拍请求快照](../../crates/camera-ffi/src/captures/requests.rs)。
 - **单候选同步探测的请求预算（PR #25）**。`amc_probe_streams` 自 ABI/API 入口起建立绝对截止。SDK 准备、全进程探测队列、线程派发、RTSPS 分类窗口和原生打开共享该截止，进入原生前重查剩余预算。截止后不得开始新的打开，也不得延长预算。已进入随包 FFmpeg 的打开通过中断回调检查截止，同步 API 等原生调用退出后复查同一截止并完成清理，截止耗尽时以候选状态 `AM_PROBE_TIMEOUT` 返回。配置预算确定截止时间，调用到返回的实耗还包含原生退出、清理和调度所需时间。PR #24 本地最终候选 `02bb8385` 在指定 Windows x64 合成回环中通过独立验收，输入预算 `1200 ms`，调用到返回的验收上限 `1350 ms`。结论限于该场景，硬实时性与其他平台不在验收范围内。[完整候选身份、实测与待验项](../RELEASE_STATUS.md#pr-25-单候选同步探测预算)。
 - 重连退避默认 1s 起、上限 30s（§9-O8 统一后口径，包络上限 60s）；退避期间 close 可打断（不无限阻塞）。
 - **软件回退预算准入（B13）**：硬解失败转软解须先通过本资源域解码字节预算准入（§6），超限返回 `sdk.resourceExhausted`（fault_class=RESOURCE），不静默把全部路挤到 CPU。

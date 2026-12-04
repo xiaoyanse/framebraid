@@ -82,6 +82,23 @@ def source_status(source):
             "reconnectAttempts": status.reconnect_attempts}
 
 
+def probe_candidate(context, url):
+    references = (c.c_char_p * 1)(url.encode())
+    request = sized(a.am_probe_request_t)
+    request.candidate_count, request.references_utf8 = 1, references
+    request.force_refresh, request.timeout_ms = 1, 3000
+    result = c.POINTER(a.am_probe_result_t)()
+    context._check(context.library.amc_probe_streams(
+        context._require(), c.byref(request), c.byref(result)), "TLS probe")
+    try:
+        assert result and result.contents.candidate_count == 1
+        row = result.contents.candidates[0]
+        assert row.struct_size == c.sizeof(a.am_probe_candidate_t)
+        return int(row.status)
+    finally:
+        context._check(context.library.amc_probe_result_release(result), "release TLS probe")
+
+
 def open_source(context, protocol, url):
     if protocol != "mjpeg":
         return context.open_source(url, username="", password="", rtsp=protocol == "rtsp", reuse=False)
@@ -287,12 +304,37 @@ def run_case(context, protocol, variant, root, samples, args, cancel=False):
         scheme = "rtsp" if protocol == "rtsp" else "http"
         scheme += "" if variant == "plain" else "s"
         path = "/ISAPI/Streaming/channels/1/picture" if protocol == "isapi" else "/fixture"
-        actual = measure(context, protocol, f"{scheme}://{HOST}:{port}{path}", variant in ("trusted", "plain"), cancel)
+        url = f"{scheme}://{HOST}:{port}{path}"
+        actual = measure(context, protocol, url, variant in ("trusted", "plain"), cancel)
         fixture = server.snapshot() if server else {"accepted": 0, "requests": 0}
         problems = verdict(protocol, variant, actual, fixture, args.container_trust,
                            args.negative_control and variant == "untrusted", cancel)
         result = {"protocol": protocol, "case": "cancel" if cancel else variant, "fixture": fixture,
                   "sdk": actual, "failures": problems}
+        if protocol == "isapi" and variant == "untrusted" and not cancel:
+            before_probe = server.snapshot()
+            probe_status = probe_candidate(context, url)
+            probe_deadline = time.monotonic() + 1
+            fixture = server.snapshot()
+            while fixture["tlsRejected"] <= before_probe["tlsRejected"] and time.monotonic() < probe_deadline:
+                time.sleep(0.01)
+                fixture = server.snapshot()
+            probe_failures = []
+            if args.negative_control:
+                if probe_status != a.AM_PROBE_UNREACHABLE:
+                    probe_failures.append("negative control did not retain unreachable status")
+            elif probe_status != a.AM_PROBE_TLS:
+                probe_failures.append(f"certificate rejection status was {probe_status}, expected AM_PROBE_TLS")
+            if fixture["tlsRejected"] <= before_probe["tlsRejected"]:
+                probe_failures.append("TLS probe did not independently reach certificate rejection")
+            if (fixture["requests"] != before_probe["requests"]
+                    or fixture["plaintextOnTls"] != before_probe["plaintextOnTls"]):
+                probe_failures.append("TLS probe sent application data or did not reach certificate rejection")
+            result["probe"] = {"status": probe_status,
+                                "expected": a.AM_PROBE_UNREACHABLE if args.negative_control else a.AM_PROBE_TLS,
+                                "fixtureBefore": before_probe, "fixtureAfter": fixture,
+                                "failures": probe_failures}
+            result["failures"].extend(probe_failures)
         return result
 
 
