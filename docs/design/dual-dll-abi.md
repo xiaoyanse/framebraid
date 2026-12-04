@@ -1127,6 +1127,8 @@ AM_API const char* amv_status_name(am_status_t status);
 
 实际 I/O 不符合已配置档案时，诊断原因为 `tensorContractMismatch`。SDK 按 JSON 原始十进制值检查 `confidence` 是否在闭区间 [0,1] 内，然后转为 F32。越界诊断原因为 `confidenceRange`。
 
+原始 ONNX 的 I/O 合同失配适用配置诊断。OpenVINO Native 无法提供档案所需的编译后端口时，该候选按后端不可用处理，由既有严格模式及候选顺序决定返回或回退。
+
 预测结果使用原有类型。配置检测框和分类条目可填原有 `class_name_utf8`，名字随结果存活。分割和 OBB 用已有 `class_id` 在模型配置类别表中索引，Pose 固定单类和 COCO-17 顺序。图像请求的空参数使用模型配置默认阈值，显式参数仍优先。范围和实际 I/O 示例见 [OpenSpec](../../openspec/changes/configure-vision-profiles/design.md)。
 
 ```json

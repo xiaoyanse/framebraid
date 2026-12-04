@@ -125,11 +125,13 @@ def image_input():
     return image
 
 
-def load(vision, ctx, path, task, *, memory=False, raw=False):
+def load(vision, ctx, path, task, *, memory=False, raw=False, policy=None):
     handle = c.POINTER(a.amv_model_t)()
     p = sized(a.am_model_memory_desc_t if memory else a.am_model_desc_t)
     p.load_mode = a.AM_LOAD_RAW if raw else a.AM_LOAD_PROFILE
     p.profile_id = PROFILES[task].encode()
+    if policy is not None:
+        p.backend = c.pointer(policy)
     if memory:
         data = (c.c_ubyte * path.stat().st_size).from_buffer_copy(path.read_bytes())
         p.bytes, p.size = data, len(data)
@@ -287,6 +289,55 @@ def functional(vision, ctx, root):
             common.close_model(vision, model)
 
 
+def native_fallback(vision, ctx, root):
+    cases = (
+        ("detect", False, 0, a.AM_OK, None),
+        ("detect", False, 1, a.AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE, None),
+        ("configured-double", False, 0, a.AM_ERR_VISION_PROFILE_UNSUPPORTED, "tensorContractMismatch"),
+        ("configured-double", False, 1, a.AM_ERR_VISION_PROFILE_UNSUPPORTED, "tensorContractMismatch"),
+        ("wrong-classes", False, 1, a.AM_ERR_VISION_PROFILE_UNSUPPORTED, "tensorContractMismatch"),
+        ("configured-double", True, 1, a.AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE, None),
+        ("fixed-double", False, 1, a.AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE, None),
+    )
+    image = image_input()
+    failures = []
+    for memory in (False, True):
+        for fixture, raw, strict, expected, reason in cases:
+            policy = sized(a.am_backend_policy_t)
+            policy.requested, policy.strict = a.AM_BACKEND_OPENVINO_NATIVE, strict
+            code, model = load(vision, ctx, root / f"{fixture}.onnx", "detect",
+                               memory=memory, raw=raw, policy=policy)
+            observed = {"fixture": fixture, "memory": memory, "strict": strict,
+                        "raw": raw, "code": code, "handle": bool(model)}
+            correct = code == expected and bool(model) == (expected == a.AM_OK)
+            try:
+                if model:
+                    info = sized(a.am_model_info_t)
+                    check(vision.amv_model_get_info(model, c.byref(info)))
+                    actual = info.execution
+                    classes = [item[0] for item in infer(vision, ctx, model, image, boxes)]
+                    observed.update(backend=actual.actual, fallback=bool(actual.fallback_reason_utf8),
+                                    classes=classes)
+                    correct &= actual.actual == a.AM_BACKEND_CPU and bool(actual.fallback_reason_utf8)
+                    correct &= classes == [1]
+                else:
+                    diagnostic = sized(a.am_error_info_t)
+                    check(vision.amv_get_last_error(ctx, c.byref(diagnostic)))
+                    observed.update(source=diagnostic.source_utf8.decode(),
+                                    message=diagnostic.message_utf8.decode())
+                    if reason is not None:
+                        correct &= (observed["source"], observed["message"]) == ("vision.profile.config", reason)
+                    elif expected == a.AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE:
+                        correct &= observed["source"] == "vision.backend.openvino-native"
+            finally:
+                if model:
+                    common.close_model(vision, model)
+            print(json.dumps(observed, ensure_ascii=False), flush=True)
+            if not correct:
+                failures.append(observed)
+    assert not failures, failures
+
+
 def benchmark(vision, ctx, root, rounds):
     code, model = load(vision, ctx, root / "fixed.onnx", "detect")
     check(code)
@@ -320,8 +371,10 @@ def main():
     parser.add_argument("--generate", action="store_true")
     parser.add_argument("--dll-dir", type=Path)
     parser.add_argument("--runtime-dir", type=Path)
-    parser.add_argument("--benchmark", type=int)
-    parser.add_argument("--edges", action="store_true")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--benchmark", type=int)
+    mode.add_argument("--edges", action="store_true")
+    mode.add_argument("--native-fallback", action="store_true")
     args = parser.parse_args()
     if args.generate:
         generate(args.fixtures)
@@ -337,6 +390,8 @@ def main():
     try:
         if args.edges:
             edges(vision, ctx, args.fixtures)
+        elif args.native_fallback:
+            native_fallback(vision, ctx, args.fixtures)
         else:
             result = (benchmark(vision, ctx, args.fixtures, args.benchmark) if args.benchmark
                       else functional(vision, ctx, args.fixtures))

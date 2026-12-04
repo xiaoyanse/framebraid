@@ -435,8 +435,17 @@ impl Model {
                 Ok(match target.backend {
                     // OV 原生：selector 在场即 GPU 定向（§3.5b：DXGI 已校验，厂商
                     // 核对词随行）；不在场保持 E1 首版 CPU 现状（零变化）。
-                    4 => ModelEngine::Ov(std::sync::Arc::new(
-                        crate::engine::openvino::create(
+                    4 => {
+                        if let Some(config) = &configuration {
+                            super::onnx::validate_profile_ports(&bytes, &config.profile).map_err(
+                                |error| selection::AttemptError {
+                                    error,
+                                    stage: "model_session",
+                                    native_code: None,
+                                },
+                            )?;
+                        }
+                        let engine = crate::engine::openvino::create(
                             &bytes,
                             match (ov_native_vendor, policy.device.as_ref()) {
                                 (vendor, Some(selector)) => {
@@ -444,14 +453,27 @@ impl Model {
                                 }
                                 (_, None) => crate::engine::openvino::CompileDevice::Cpu,
                             },
-                            configuration.is_some(),
                         )
                         .map_err(|failure| selection::AttemptError {
                             error: failure.error,
                             stage: failure.stage,
                             native_code: failure.native_code,
-                        })?,
-                    )),
+                        })?;
+                        if let Some(config) = &configuration {
+                            if !matches_profile_io(
+                                &engine.inputs,
+                                &engine.outputs,
+                                &config.profile,
+                                true,
+                            ) {
+                                return Err(selection::AttemptError::key(
+                                    "vision.backendStrictUnavailable",
+                                    "model_session",
+                                ));
+                            }
+                        }
+                        ModelEngine::Ov(std::sync::Arc::new(engine))
+                    }
                     _ => ModelEngine::Ort(super::session::create(
                         source, &bytes, target, threads, cuda_fp32, ov_gpu,
                     )?),
@@ -492,40 +514,7 @@ impl Model {
                 ModelEngine::Ov(engine) => (engine.inputs.clone(), engine.outputs.clone(), 0),
             };
             if let Some(profile) = configuration.as_deref().map(|config| &config.profile).or(p) {
-                // text-encoder 档案（A1）：ids 输入为 I64（dtype=2，合同 §4.1），
-                // 其余档案输入恒 F32；输出一律 F32。
-                let text_encoder = profile.task == profiles::Task::TextEncoder;
-                let matches =
-                    |actual: &[TensorInfo], expected: &[profiles::TensorSpec], input: bool| {
-                        actual.len() == expected.len()
-                            && expected.iter().all(|e| {
-                                actual.iter().any(|a| {
-                                    let dtype_ok =
-                                        a.dtype == 0 || (input && text_encoder && a.dtype == 2);
-                                    a.name == e.name
-                                        && dtype_ok
-                                        && a.shape.iter().copied().zip(&e.shape).all(|(a, d)| {
-                                            if configuration.is_some() {
-                                                a == *d as i64
-                                            } else if *d == 0 {
-                                                // 动态维：符号维（a<0）或固定 1（native_batch=1
-                                                // 的单帧模型常态；world-head images 即此形态）
-                                                a < 0 || a == 1
-                                            } else {
-                                                // 固定声明：实际精确相等，或模型侧为符号维
-                                                // （批 D：模型比档案声明更泛——world.onnx 的
-                                                // height/width 符号维 vs 档案钉死 640，SDK 按
-                                                // 档案前处理恒喂 640，合法；固定≠固定仍拒）
-                                                a == *d as i64 || a < 0
-                                            }
-                                        })
-                                        && a.shape.len() == e.shape.len()
-                                })
-                            })
-                    };
-                if !matches(&inputs, &profile.inputs, true)
-                    || !matches(&outputs, &profile.outputs, false)
-                {
+                if !matches_profile_io(&inputs, &outputs, profile, configuration.is_some()) {
                     return Err(if configuration.is_some() {
                         profiles::configuration::rejected("tensorContractMismatch")
                     } else {
@@ -927,6 +916,44 @@ impl Model {
 }
 
 /// ORT 候选的 IO 规格提取：先拒绝超出SDK合同的数量，再复制名称与形状；原生会话内存另计。
+fn matches_profile_io(
+    inputs: &[TensorInfo],
+    outputs: &[TensorInfo],
+    profile: &profiles::Profile,
+    configured: bool,
+) -> bool {
+    let matches = |actual: &[TensorInfo], expected: &[profiles::TensorSpec], allow_i64| {
+        actual.len() == expected.len()
+            && expected.iter().all(|spec| {
+                actual.iter().any(|port| {
+                    port.name == spec.name
+                        && (port.dtype == 0 || (allow_i64 && port.dtype == 2))
+                        && port.shape.len() == spec.shape.len()
+                        && port
+                            .shape
+                            .iter()
+                            .copied()
+                            .zip(&spec.shape)
+                            .all(|(dim, size)| {
+                                if configured {
+                                    dim == *size as i64
+                                } else if *size == 0 {
+                                    // Existing dynamic profiles also allow a fixed single frame.
+                                    dim < 0 || dim == 1
+                                } else {
+                                    dim == *size as i64 || dim < 0
+                                }
+                            })
+                })
+            })
+    };
+    matches(
+        inputs,
+        &profile.inputs,
+        profile.task == profiles::Task::TextEncoder,
+    ) && matches(outputs, &profile.outputs, false)
+}
+
 fn ort_io_and_batch(
     session: &Session,
     configured: bool,
