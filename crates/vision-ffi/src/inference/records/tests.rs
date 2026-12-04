@@ -32,6 +32,7 @@ fn record() -> Record {
         slot: 1,
         state: AM_REQ_DONE as u32,
         code: 0,
+        fault_class: AM_FAULT_NONE as u32,
         created: 0,
         started: 0,
         finished: 0,

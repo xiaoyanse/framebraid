@@ -1,6 +1,22 @@
 use super::*;
 
 #[test]
+fn io_failure_classes_match_capture_status_reporting() {
+    use am_camera_core::media::sdk_io::TlsReason;
+
+    assert_eq!(fault_class(IoError::Network), AM_FAULT_NETWORK as u32);
+    assert_eq!(fault_class(IoError::Timeout), AM_FAULT_NETWORK as u32);
+    assert_eq!(fault_class(IoError::Auth), AM_FAULT_AUTH as u32);
+    assert_eq!(fault_class(IoError::Resource), AM_FAULT_RESOURCE as u32);
+    assert_eq!(fault_class(IoError::Unsupported), AM_FAULT_NETWORK as u32);
+    assert_eq!(
+        fault_class(IoError::Tls(TlsReason::UntrustedIssuer)),
+        AM_FAULT_TLS as u32
+    );
+    assert_eq!(fault_class(IoError::Closed), AM_FAULT_NONE as u32);
+}
+
+#[test]
 fn cache_storage_failure_completes_and_removes_the_coalesced_flight() {
     with_state(|state, camera| {
         let key = (99, 1000);
@@ -40,15 +56,20 @@ fn cache_storage_failure_completes_and_removes_the_coalesced_flight() {
             done_tx
                 .send((
                     !wait.timed_out(),
-                    matches!(result.as_ref(), Some(Err(AM_ERR_SDK_RESOURCE_EXHAUSTED))),
+                    matches!(
+                        result.as_ref(),
+                        Some(Err(failure)) if failure.code == AM_ERR_SDK_RESOURCE_EXHAUSTED
+                    ),
                 ))
                 .unwrap();
         });
         ready_rx.recv_timeout(Duration::from_secs(2)).unwrap();
-        let outcome = cache_recent(state, camera, key, &image).map(|()| image.clone());
+        let outcome = cache_recent(state, camera, key, &image)
+            .map(|()| image.clone())
+            .map_err(CaptureFailure::from);
         assert!(matches!(
             finish(state, 99, &flight, outcome),
-            Err(AM_ERR_SDK_RESOURCE_EXHAUSTED)
+            Err(failure) if failure.code == AM_ERR_SDK_RESOURCE_EXHAUSTED
         ));
         assert_eq!(
             done_rx.recv_timeout(Duration::from_secs(2)).unwrap(),

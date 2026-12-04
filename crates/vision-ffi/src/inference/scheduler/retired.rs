@@ -75,6 +75,7 @@ mod tests {
             slot: 1,
             state,
             code: 0,
+            fault_class: AM_FAULT_NONE as u32,
             created: 0,
             started: 0,
             finished: 0,

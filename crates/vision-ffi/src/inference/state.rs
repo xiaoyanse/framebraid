@@ -15,6 +15,7 @@ pub struct Record {
     pub slot: u64,
     pub state: u32,
     pub code: i32,
+    pub fault_class: u32,
     pub created: i64,
     pub started: i64,
     pub finished: i64,
@@ -22,6 +23,16 @@ pub struct Record {
     pub result: Option<Arc<ResultBuffer>>,
     pub canceled: bool,
     pub offline: bool,
+}
+pub fn request_fault_class(code: i32) -> u32 {
+    match code {
+        AM_ERR_SDK_RESOURCE_EXHAUSTED => AM_FAULT_RESOURCE as u32,
+        AM_ERR_VISION_IMAGE_DECODE_FAILED
+        | AM_ERR_VISION_IMAGE_FORMAT_UNKNOWN
+        | AM_ERR_VISION_ORIENTATION_INVALID
+        | AM_ERR_VISION_OUTPUT_SHAPE_MISMATCH => AM_FAULT_DECODE as u32,
+        _ => AM_FAULT_NONE as u32,
+    }
 }
 pub struct State {
     pub ctx: Weak<Entry>,

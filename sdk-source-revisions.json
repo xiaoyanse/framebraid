@@ -348,20 +348,20 @@
     {
       "path": "crates/camera-ffi/src/captures/images.rs",
       "previousSha256": "6363e851b83c2b4ce3f1aa40c87200ebf552a5926c41182b919afaf035a4a504",
-      "sha256": "ea42751b434a616158c87a533aa20928b10a446d864a784c1c43f72b55fd8367",
-      "reason": "Reviewed default frame budget raise 96->128MiB with cpu-frame scratch precision 8->7 B/px (2160p downstream feedback); workspace green; C ABI unchanged"
+      "sha256": "59e418229e57a1a32645b44aaab1d81e134c9ebe93ab49bab32bda74c83fcf3e",
+      "reason": "Reviewed default frame budget raise 96->128MiB with cpu-frame scratch precision 8->7 B/px (2160p downstream feedback); workspace green; C ABI unchanged; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/io.rs",
       "previousSha256": "4204dcb3ecebe86b53ac7d3b8b8a5bbd83c8a3dbf5352b798b43fad908312c18",
-      "sha256": "504e13ac2bd6d1635c91e498c431e39451417842ff9be8a29514a00f0df61b7d",
-      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定"
+      "sha256": "30cff107966b5ea71ffc149f93273769ae5a8ce628358a47dc9541e7bf1e6d34",
+      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/io/tests.rs",
       "previousSha256": null,
-      "sha256": "5489cb6ae64b84b60732218d1912d119256fe0288945a293a8ad03638cdf1c34",
-      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged；2026-12-04（Issue #14 线 A）：补 Tls 状态码映射单测（与 Network 同为 UNREACHABLE）"
+      "sha256": "4f8010a2bbc8ca0ec0a182a3e7224a13726184f75b9434a6caa1dfb126a93cd9",
+      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged；2026-12-04（Issue #14 线 A）：补 Tls 状态码映射单测（与 Network 同为 UNREACHABLE）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/mod.rs",
@@ -372,14 +372,14 @@
     {
       "path": "crates/camera-ffi/src/captures/requests.rs",
       "previousSha256": "0b8b6901fb88baf76225e8f6bdf43d218304fe1c00ff39591f06360983ce2e2a",
-      "sha256": "0a0e19252b9cafffa0233f11e50d4b4ebe2f202dddc6f749f0a5b4f09b2ce19c",
-      "reason": "Reviewed ABI1.1 r10 Media Context shared worker admission for eight C ABI paths, live/peak observations, scoped pixel pre-admission and bounded probe groups; native quota/isolation/Closing/RTSP and language checks; no existing layout change"
+      "sha256": "8a5c909c09acb11a7786a8c6a989bf70256eccfe857cefdecc6911bed08ad2a2",
+      "reason": "Reviewed ABI1.1 r10 Media Context shared worker admission for eight C ABI paths, live/peak observations, scoped pixel pre-admission and bounded probe groups; native quota/isolation/Closing/RTSP and language checks; no existing layout change; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/state.rs",
       "previousSha256": "359e0f5443f1420f6adcadc3c72897babc78cbd0227843ae6bd6fa309a389be5",
-      "sha256": "0a1a3dd54d796b455a8bc70b615b375532b274ec9b463fd0fe23824e2bd53dc9",
-      "reason": "R3 bounded borrowed hardware-report serialization and fixed service-body measurements; unchanged C ABI and JSON fields, checked targeted capacity and native decoding/fallback"
+      "sha256": "3aa4f7a877f61b133d67366aca4df4e8859065fc803be7ec5b4b1fa08f005b45",
+      "reason": "R3 bounded borrowed hardware-report serialization and fixed service-body measurements; unchanged C ABI and JSON fields, checked targeted capacity and native decoding/fallback; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/tables.rs",
@@ -1212,8 +1212,8 @@
     {
       "path": "crates/vision-ffi/src/inference/exports_tests.rs",
       "previousSha256": null,
-      "sha256": "18d0f291cfc1cba69f6ecb49882d45db4a315faf48161b738299d76e5d90caf2",
-      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers；sdk-fixb audit F03: stub handle initializer gains the cuda_ordinal mirror field (prior SHA-256: 6ecfae7fdf5c85f0578f7c0f37e86eda8ca89b4e40254719002173a5f4ab3084)"
+      "sha256": "82cd292171eceb8ab44e589253b4b710ba010ac5667d43de4a846849f1b0d1be",
+      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers；sdk-fixb audit F03: stub handle initializer gains the cuda_ordinal mirror field (prior SHA-256: 6ecfae7fdf5c85f0578f7c0f37e86eda8ca89b4e40254719002173a5f4ab3084); PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/gpu_cascade_e2e_tests.rs",
@@ -1308,14 +1308,14 @@
     {
       "path": "crates/vision-ffi/src/inference/records/tests.rs",
       "previousSha256": null,
-      "sha256": "9e3f74bfcce1d8a952a514a2743b6496f3488a2ec30882550065037b2cc59bb4",
-      "reason": "M5 hot swap batch: swap exports/tests/state/models + E1 constants; workspace 397 green; C ABI compatible addition"
+      "sha256": "0afd9eb2cd64fef522ddad45c8999e40b0512f72f71c9844ff055f150d5c2867",
+      "reason": "M5 hot swap batch: swap exports/tests/state/models + E1 constants; workspace 397 green; C ABI compatible addition; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/results.rs",
       "previousSha256": "dfaa707d24d014f51b1ef0cd0f1e0844ef75e70fd6626ff8efaf1c84eeaf6ccd",
-      "sha256": "26a76d2fb4123f932c24a2b86f154b53db62187b3f6c4c6156484f9a6f080713",
-      "reason": "cascade C1 observability: am_cascade_result_t tail skipped_count (three-state: null / empty+0 / skipped>0, integrator confirm-round note); regen + impl + e2e asserts; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "e32ca24f15cbdc47c7a94afde87bba583c81de75cf97efdc5ade697b3cbb4e87",
+      "reason": "cascade C1 observability: am_cascade_result_t tail skipped_count (three-state: null / empty+0 / skipped>0, integrator confirm-round note); regen + impl + e2e asserts; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler.rs",
@@ -1326,8 +1326,8 @@
     {
       "path": "crates/vision-ffi/src/inference/scheduler/admission.rs",
       "previousSha256": "891f92ae2f7b52fb990b787732ec9ad95b0069fa734b247b79a022027b4f52e6",
-      "sha256": "0c49f11bbb3e8ee509d4f29e23af48b3d198fd5f0f032b592334610020d4d837",
-      "reason": "Reviewed R3 request-table backing storage and overlap admission, idle accounting and no external close barrier; actual CPU low-budget, ID/replacement, batch/cancel/notify and pressure verification; no C ABI change；自适应攒批R5-2.1：双导出/窗口状态机/逐项准入接线与生成物同步；批C：capture传入model；非parking原生路径收集逐项params进Payload::Native（逐项decode参数载体）；批E：预处理入账分期（挂起期按capture实驻留、执行期补账合并/ORT份额解锁攒批窗口凑批；上限与护栏语义不变）"
+      "sha256": "7c92c16fd8b8e781a6169be6403347ed2b04f45ee32b046fe11194e6a5599300",
+      "reason": "Reviewed R3 request-table backing storage and overlap admission, idle accounting and no external close barrier; actual CPU low-budget, ID/replacement, batch/cancel/notify and pressure verification; no C ABI change；自适应攒批R5-2.1：双导出/窗口状态机/逐项准入接线与生成物同步；批C：capture传入model；非parking原生路径收集逐项params进Payload::Native（逐项decode参数载体）；批E：预处理入账分期（挂起期按capture实驻留、执行期补账合并/ORT份额解锁攒批窗口凑批；上限与护栏语义不变）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/batching.rs",
@@ -1356,8 +1356,8 @@
     {
       "path": "crates/vision-ffi/src/inference/scheduler/execution.rs",
       "previousSha256": "9f6ae70618829faaff832f432183087eb789265e42a4c9761fdca8e7685d9183",
-      "sha256": "a9b31644740af1846a68833d38a7316aff9a88a318b43fb54c36b7fc874682d3",
-      "reason": "sdk-intel-direct I-B: single-frame GPU path matches the GpuFrame enum (CUDA run_gpu unchanged; Ov run_ov_remote with exec-failure diagnostics recorded to last_error)；interim 2ddbc0e7bc0918ae593655997a0eb8ee175b04a68204175f25656b452863d4b8；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 9ee0063b0d947b905c714ecfe3849701b3d1f104176784d76e78732d5b04397f; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "798036ad3c719f9bbc9da4abd82e05f5de4b611aaa4c7091c9bb0313f2d65b78",
+      "reason": "sdk-intel-direct I-B: single-frame GPU path matches the GpuFrame enum (CUDA run_gpu unchanged; Ov run_ov_remote with exec-failure diagnostics recorded to last_error)；interim 2ddbc0e7bc0918ae593655997a0eb8ee175b04a68204175f25656b452863d4b8；GPU NV12 cascade integration candidate based on b230ecd. Adds bounded request-owned snapshot, optional intra-frame batch 4, lifecycle checks and replay validation. Prior approved SHA-256: 9ee0063b0d947b905c714ecfe3849701b3d1f104176784d76e78732d5b04397f; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/execution/gpu_cascade.rs",
@@ -1374,8 +1374,8 @@
     {
       "path": "crates/vision-ffi/src/inference/scheduler/retired.rs",
       "previousSha256": null,
-      "sha256": "69f6507ccd3d790b8fa71aa8bd0a5cb6a50fd612114aad2f601763af7c3934ef",
-      "reason": "Reviewed R3 request-table backing storage and overlap admission, idle accounting and no external close barrier; actual CPU low-budget, ID/replacement, batch/cancel/notify and pressure verification; no C ABI change；自适应攒批R5-2.1：双导出/窗口状态机/逐项准入接线与生成物同步；批C：Payload::Native解构补逐项params字段（忽略项）"
+      "sha256": "069c353bff799212d9f97307a577300014144e6ad051bb952dd3793a12fcb97c",
+      "reason": "Reviewed R3 request-table backing storage and overlap admission, idle accounting and no external close barrier; actual CPU low-budget, ID/replacement, batch/cancel/notify and pressure verification; no C ABI change；自适应攒批R5-2.1：双导出/窗口状态机/逐项准入接线与生成物同步；批C：Payload::Native解构补逐项params字段（忽略项）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/storage.rs",
@@ -1386,8 +1386,8 @@
     {
       "path": "crates/vision-ffi/src/inference/scheduler/storage_tests.rs",
       "previousSha256": null,
-      "sha256": "1e0a16e92ee3bafc426cf2eab8862df9afbf9fbe176f2e7863160ebcdeb70a43",
-      "reason": "M5 hot swap batch: swap exports/tests/state/models + E1 constants; workspace 397 green; C ABI compatible addition；批C：Payload::Native构造补逐项params字段；批E：预处理入账分期（挂起期按capture实驻留、执行期补账合并/ORT份额解锁攒批窗口凑批；上限与护栏语义不变）"
+      "sha256": "5eef21863f4c5d670998325d30b19099bc206e3781fdba8944eba4bdd2a3a7a2",
+      "reason": "M5 hot swap batch: swap exports/tests/state/models + E1 constants; workspace 397 green; C ABI compatible addition；批C：Payload::Native构造补逐项params字段；批E：预处理入账分期（挂起期按capture实驻留、执行期补账合并/ORT份额解锁攒批窗口凑批；上限与护栏语义不变）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/scheduler/tests.rs",
@@ -1416,8 +1416,8 @@
     {
       "path": "crates/vision-ffi/src/inference/state.rs",
       "previousSha256": "02f60c1f980df11b5fcf944e21fc69efd857885620dd8160cb24a1460296fd55",
-      "sha256": "fccbe24d7bd98645a82eef8514a5a4601b5d2eea27baae3909342496a243a437",
-      "reason": "M5 reviewed model hot swap (handle-rebind architecture preserving in-flight semantics; 8-thread sustained inference across swap zero failures; AM_SWAP_DETACH generator constant); workspace 397 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "d4d378bf93b75a21515372cef61f2bc79b5e123434a0b6d75a5b97868483e466",
+      "reason": "M5 reviewed model hot swap (handle-rebind architecture preserving in-flight semantics; 8-thread sustained inference across swap zero failures; AM_SWAP_DETACH generator constant); workspace 397 green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
     },
     {
       "path": "crates/vision-ffi/src/inference/submission.rs",
