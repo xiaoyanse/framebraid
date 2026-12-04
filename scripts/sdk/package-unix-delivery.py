@@ -233,11 +233,13 @@ def sdk_package(args):
         filename = row["file"]
         add_record_binary(artifacts, prefix + filename, read_file(args.dll_dir / filename), row, args.platform)
     tracked = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z", "--",
-                                       "sdk/include", "sdk/bindings", "sdk/abi", "sdk/examples",
-                                       "sdk/third-party"])
+                                       "sdk/include", "sdk/bindings", "sdk/abi", "sdk/examples"])
     for relative in tracked.decode("utf-8").strip("\0").split("\0"):
-        if relative and not re.search(r"(?:__pycache__/|\.(?:gitattributes|pyc|exe|dll|lib|onnx|pt|bin)$)",
-                                      relative, re.I):
+        if relative and not re.search(r"(?:__pycache__/|\.(?:pyc|exe|dll|lib|onnx|pt|bin)$)", relative, re.I):
+            artifacts[relative] = Entry(read_file(ROOT / relative))
+    third_party = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z", "--", "sdk/third-party"])
+    for relative in third_party.decode("utf-8").split("\0"):
+        if relative and Path(relative).name != ".gitattributes":
             artifacts[relative] = Entry(read_file(ROOT / relative))
     for name in ("LICENSE", "NOTICE"):
         artifacts["sdk/" + name] = Entry(read_file(ROOT / name))
