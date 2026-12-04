@@ -16,6 +16,7 @@ static IDENTITIES: AtomicU64 = AtomicU64::new(1);
 pub struct Record {
     pub state: u32,
     pub code: i32,
+    pub fault_class: u32,
     pub created: i64,
     pub finished: i64,
     pub expires: i64,

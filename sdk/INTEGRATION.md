@@ -471,9 +471,9 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 | SDK 还未加载 | Python `SdkLoadError.__cause__ / system_code`；C# `SdkLoadException.InnerException`；C/C++ 系统装载错误 | 先查 DLL 路径、文件、x64 位数及传递依赖；Windows 126 不能单凭代码确定缺哪一库 |
 | 初始化失败 | `am?_get_init_error`；Python/C# 已封装详情 | 缺 ORT、格式或版本不兼容、显式运行库目录不正确分别处理 |
 | 对象操作失败 | `am?_get_last_error`；语言异常的 SDK 码、详情和来源 | 不仅显示数字状态；相机异步连接还需查询源状态/事件 |
-| 相机源故障分型 | `amc_source_get_status` 的 `state` 与 `fault_class` | 重连期间可读取当前态与故障类别。每次重连失败都更新源句柄的 `amc_get_last_error` 快照，后续失败覆盖前次。恢复 LIVE 后仍保留最近一次失败详情，直到新错误写入 |
-| 传输安全失败 | HTTPS MJPEG 与 RTSPS 流源查看 `amc_source_get_status` 的 `fault_class` 和源句柄的 `amc_get_last_error`；ISAPI HTTPS 同步抓拍失败后查同一源句柄的 `amc_get_last_error`；异步抓拍用 `amc_request_query` 读取请求错误码 | 识别到的证书或握手失败报 `AM_FAULT_TLS`（6），沿用 `camera.timeout` / `camera.unreachable` 码族。异步抓拍请求快照 `error->fault_class` 当前恒为 0（Issue #17） |
-| 单个异步请求失败 | `amv_request_query` 的错误快照 | 先复制详情再 release 快照，避免请求错误互相覆盖 |
+| 相机源故障分型 | `amc_source_get_status` 的 `state`、`fault_class` 与 `amc_get_last_error` 文案 | 证书或握手失败报 `AM_FAULT_TLS`（6），与网络类区分，沿用既有状态码族。每次重连失败都更新源句柄最近一次失败详情，后续失败覆盖前次；恢复 `LIVE` 后仍保留最近失败，直到新错误写入。`reuse=1` 的真实源级故障广播至仍打开的别名；关闭别名不接收后续广播 |
+| 传输安全失败 | HTTPS MJPEG/RTSPS 源读 `amc_source_get_status` 的 `fault_class` 与源句柄 `amc_get_last_error`；ISAPI HTTPS 同步抓拍读源句柄 `amc_get_last_error`；异步请求读 `amc_request_query` | 识别到的证书拒绝或握手失败报 `AM_FAULT_TLS`；Windows Schannel 的已测错名夹具未安装根证书，结果仍为签发者不受信。异步快照按请求记录使用既有分类，不沿用早期 `fault_class=0` 的缺口描述。未验路径见[验证记录](../docs/verification/pr30-async-snapshot-20261204.md) |
+| 同步与异步请求失败分类 | 相机 `amc_get_last_error` 与 `amc_request_query`；推理 `amv_get_last_error` 与 `amv_request_query` | 两种入口使用同一错误分类映射；单次请求失败只更新发起句柄，不污染共享源别名。异步成功为 `AM_FAULT_NONE`，终态按 `request_id` 不可变并保留至 TTL；对象级失败快照每次失败更新，后续成功不清除。先复制请求错误详情再 release 快照。PR #30 证据见[验证记录](../docs/verification/pr30-async-snapshot-20261204.md) |
 
 Python SDK 异常有 `code/message/source/retryable/fault_class`；C# 有 `Status/Detail/SourceKey`。初始化严格失败后，纠正环境并在无登记上下文的屏障下显式调用 `amv_backend_retry`，不要无限重复初始化或静默换后端。共享帧专用模式不受“必须安装 ORT”要求约束。
 

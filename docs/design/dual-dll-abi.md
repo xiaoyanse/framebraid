@@ -470,6 +470,8 @@ AM_API am_status_t amc_image_release(am_captured_image_t* img);
 
 异步抓图调用流程（外部开发者仅凭本节可写出）：`capture_async` → `amc_request_query` 轮询快照句柄 `am_request_snapshot_t*`（§2.10，state+不可覆盖错误详情；P3 三轮句柄制）→ state=Done 后 `amc_captured_image_fetch` 取图 → `amc_captured_image_ack` 释放缓存引用（可选）→ 读毕 `amc_request_snapshot_release` 释放快照句柄（相机库分配、回相机库释放，P3 四轮分库） → 用毕 `amc_image_release`。完成记录默认保留 60s（TTL，§6）；失败/取消/过期终态一经写入**不可覆盖**，错误详情经快照读取（B03；已移交快照至 release 前字符串可读，出账后 query 返回 sdk.resultExpired）。`am_captured_image_t` 含输出类型（编码 JPEG 字节或 CPU 帧视图）+ 时间元数据（clock_mask，B12：接收时间可得、设备采集时间可得时才填）。
 
+**请求错误快照（B03，适用于相机与推理）**：`am_request_snapshot_t.error` 是该 `request_id` 的请求级快照，不是对象级 `am?_get_last_error` 的副本。Pending/Running 与成功 Done 的 `error.code=AM_OK`、`fault_class=AM_FAULT_NONE`；进入失败终态时，`fault_class` 按 §7 对该错误的既有分类填写（含相机 TLS 等分类），不因异步执行而改用另一套映射。取消、过期或替换终态按其错误原因的既有映射填写；没有故障分类的终态为 `AM_FAULT_NONE`。终态详情（包括 `fault_class`）随该请求不可变，保留至请求 TTL 出账；另一个请求失败或成功都不覆盖它，也不会让成功请求继承前一次请求的故障类别。这里不存在跨请求共享的“最近一次异步错误”槽；调用方按各自 request_id 读取与保留其快照。同步失败调用的对象级 `am?_get_last_error` 与该请求使用同一既有错误分类映射；相机抓拍从捕获/解码实际错误生成详情，视觉同步推理从终态请求记录复用类别。`reuse=1` 的多个源句柄共享真实源状态：源工作线程产生的重连/传输故障写入全部仍打开的别名；单次 API 请求产生的错误（如该次抓图的格式/解码失败）只更新发起句柄，不改写未发起请求的别名历史。句柄关闭后不再接收后续源级故障广播，已写入的最近错误在句柄销毁前仍可查询。对象级错误快照在每次失败调用后更新，随后成功调用不清除它；状态码与 C ABI 布局不变。
+
 **连续取图订阅（N02/SDK-DEC-04）**：
 
 ```c
@@ -552,6 +554,7 @@ typedef void (*am_source_event_fn)(amc_source_t* src, am_source_event_e kind,
 ```c
 /* 终态快照查询（P3 三轮改快照句柄制）：Pending/Running → Done/Failed/Canceled/Expired/Replaced 恰一；
    返回 DLL 拥有的快照句柄 am_request_snapshot_t*（state + 不可覆盖错误详情 + 时间戳，B03/B09，附录 §1.3）；
+   错误 fault_class 遵循该请求错误的既有分类：成功为 AM_FAULT_NONE，失败按实际错误映射；
    终态一经写入不可覆盖；保留期内可重复 query（每次移交独立句柄引用，内容一致），用毕 release；
    已移交句柄至 release 前内容冻结可读（含 error 字符串）——请求记录 TTL 出账不影响已移交快照，
    彻底消除「出账期间读取字符串失效」窗口；请求已出账（曾接受且保留期过）→ sdk.resultExpired，
@@ -1097,6 +1100,7 @@ AM_API am_status_t amv_result_device_readout(amv_context_t* ctx, const amv_resul
 ```c
 /* 终态快照查询（B03；P3 三轮改快照句柄制，与 §2.10 相机侧同构）：Pending/Running →
    Done/Failed/Canceled/Expired/Replaced 恰一；返回 DLL 拥有的快照句柄（含不可覆盖错误详情），
+   成功为 AM_FAULT_NONE，失败按该请求实际错误的既有分类写入快照，不覆盖/继承其他 request_id 的故障；
    保留期内可重复 query、已移交句柄至 amv_request_snapshot_release 前内容冻结可读
    （P3 四轮分库：推理库句柄回推理库释放，跨库传入返回 sdk.handleInvalid）；
    请求已出账 → sdk.resultExpired；从未存在 → sdk.requestUnknown；

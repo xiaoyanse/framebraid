@@ -208,6 +208,7 @@ pub(super) fn finish(model: &ModelHandle, id: u64, result: Result<Arc<ResultBuff
                         Err(code) => {
                             r.state = AM_REQ_FAILED as u32;
                             r.code = code;
+                            r.fault_class = super::super::state::request_fault_class(code);
                             state.metrics.failed.fetch_add(1, Ordering::AcqRel);
                         }
                     }
