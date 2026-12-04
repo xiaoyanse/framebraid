@@ -5,7 +5,10 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import platform as host_platform
+import re
 import subprocess
+import sys
 import time
 from build_record_platforms import TARGET_TRIPLES, output_subdir, sdk_library_names, target_triple
 from local_paths import local_path
@@ -45,11 +48,25 @@ def ndk_version():
     return revision
 
 
-def toolchain_info(platform):
+def toolchain_info(platform, target_libc=None):
+    if target_libc is not None:
+        if platform not in ("linux-x64", "linux-arm64"):
+            raise ValueError("--target-libc is only for Linux cross-build records")
+        target = target_libc.read_bytes()
+        expected_machine = 62 if platform == "linux-x64" else 183
+        release = re.search(rb"GNU C Library [^\x00\r\n]*release version ([0-9.]+[0-9])", target)
+        if (target[:7] != b"\x7fELF\x02\x01\x01"
+                or int.from_bytes(target[18:20], "little") != expected_machine or not release):
+            raise ValueError("--target-libc must be the target ELF64 GNU libc.so.6")
+        return {"glibcVersion": release[1].decode("ascii"),
+                "glibcSource": "target libc.so.6", "glibcSha256": hashlib.sha256(target).hexdigest()}
     if platform == "windows":
         return {}
     if platform == "android-arm64":
         return {"ndkVersion": ndk_version()}
+    machine = "aarch64" if platform == "linux-arm64" else "x86_64"
+    if not sys.platform.startswith("linux") or host_platform.machine() != machine:
+        raise ValueError("Linux cross-build requires --target-libc from the target sysroot")
     try:
         first = subprocess.run(["ldd", "--version"], capture_output=True, text=True,
                                check=False).stdout.splitlines()
@@ -67,6 +84,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--record", type=Path, required=True)
     parser.add_argument("--platform", default="windows", choices=sorted(TARGET_TRIPLES))
+    parser.add_argument("--target-libc", type=Path, help="libc.so.6 from the selected Linux cross sysroot")
     args = parser.parse_args()
     if git("status", "--porcelain"):
         raise ValueError("Build record requires a clean committed checkout")
@@ -74,6 +92,7 @@ if __name__ == "__main__":
     if record.with_suffix(".log").exists():
         raise ValueError("Refuse existing build log")
     commit = git("rev-parse", "HEAD")
+    toolchain = toolchain_info(args.platform, args.target_libc)
     before = inputs()
     triple = target_triple(args.platform)
     command = ["cargo", "build", "--release"]
@@ -101,7 +120,7 @@ if __name__ == "__main__":
             "elapsedSeconds": round(time.monotonic() - start, 3),
             "buildTimingScope": "Actual Cargo invocation; may reuse unchanged compilation artifacts",
             "platform": args.platform, "targetTriple": triple,
-            "toolchain": toolchain_info(args.platform),
+            "toolchain": toolchain,
             "buildInputs": before, "binaries": binaries}
     record.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"sourceCommit": commit, "binaries": binaries}))
