@@ -17,6 +17,35 @@ fn io_failure_classes_match_capture_status_reporting() {
 }
 
 #[test]
+fn capture_failure_detail_keeps_the_class_and_safe_source() {
+    let tls = CaptureFailure::with_message(
+        AM_ERR_CAMERA_UNREACHABLE,
+        AM_FAULT_TLS as u32,
+        "tls: certificate issuer not trusted",
+    )
+    .detail();
+    assert_eq!(tls.fault_class, AM_FAULT_TLS as u32);
+    assert_eq!(tls.source, c"camera.isapi");
+    assert_eq!(
+        tls.message.to_bytes(),
+        b"tls: certificate issuer not trusted"
+    );
+
+    let decode =
+        CaptureFailure::new(AM_ERR_CAMERA_CODEC_UNSUPPORTED, AM_FAULT_DECODE as u32).detail();
+    assert_eq!(decode.fault_class, AM_FAULT_DECODE as u32);
+    assert_eq!(decode.source, c"camera.isapi");
+}
+
+#[test]
+fn final_auth_status_keeps_the_auth_class_for_synchronous_history() {
+    let failure = CaptureFailure::from(AM_ERR_CAMERA_AUTH_FINAL_FAILED);
+    assert_eq!(failure.code, AM_ERR_CAMERA_AUTH_FINAL_FAILED);
+    assert_eq!(failure.fault_class, AM_FAULT_AUTH as u32);
+    assert_eq!(failure.detail().fault_class, AM_FAULT_AUTH as u32);
+}
+
+#[test]
 fn cache_storage_failure_completes_and_removes_the_coalesced_flight() {
     with_state(|state, camera| {
         let key = (99, 1000);

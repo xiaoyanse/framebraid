@@ -106,7 +106,7 @@ impl Image {
         kind: u32,
         timeout: Duration,
     ) -> Result<Arc<Self>> {
-        Self::build(io::acquire(state, source, timeout)?, kind, &source.state)
+        Self::capture_detailed(state, source, kind, timeout).map_err(|failure| failure.code)
     }
     pub fn capture_detailed(
         state: &Arc<state::State>,
@@ -114,11 +114,12 @@ impl Image {
         kind: u32,
         timeout: Duration,
     ) -> io::CaptureResult<Arc<Self>> {
-        Self::build_detailed(
-            io::acquire_detailed(state, source, timeout)?,
-            kind,
-            &source.state,
-        )
+        let result = io::acquire_detailed(state, source, timeout)
+            .and_then(|raw| Self::build_detailed(raw, kind, &source.state));
+        if let Err(failure) = &result {
+            source.record_failure(failure.code, failure.detail());
+        }
+        result
     }
     pub fn continuous(
         state: &Arc<state::State>,

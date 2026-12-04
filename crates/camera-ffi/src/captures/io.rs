@@ -24,24 +24,51 @@ pub struct Flight {
 pub struct CaptureFailure {
     pub code: i32,
     pub fault_class: u32,
+    pub message: &'static std::ffi::CStr,
 }
 impl CaptureFailure {
     pub(crate) fn new(code: i32, fault_class: u32) -> Self {
-        Self { code, fault_class }
+        let message = match code {
+            AM_ERR_CAMERA_AUTH_FAILED | AM_ERR_CAMERA_AUTH_FINAL_FAILED => c"camera.authFailed",
+            AM_ERR_CAMERA_TIMEOUT | AM_ERR_CAMERA_UNREACHABLE => c"camera.captureFailed",
+            AM_ERR_SDK_RESOURCE_EXHAUSTED => c"sdk.resourceExhausted",
+            AM_ERR_CAMERA_URL_INVALID | AM_ERR_CAMERA_CODEC_UNSUPPORTED => c"camera.badImageData",
+            AM_ERR_SDK_HANDLE_CLOSED => c"sdk.handleClosed",
+            _ => c"camera.captureFailed",
+        };
+        Self {
+            code,
+            fault_class,
+            message,
+        }
+    }
+    pub(crate) fn with_message(code: i32, fault_class: u32, message: &str) -> Self {
+        Self {
+            code,
+            fault_class,
+            message: am_sdk_support::diagnostics::intern(message),
+        }
+    }
+    pub(crate) fn detail(self) -> am_sdk_support::diagnostics::Detail {
+        am_sdk_support::diagnostics::Detail {
+            message: self.message,
+            source: c"camera.isapi",
+            fault_class: self.fault_class,
+        }
     }
 }
 impl From<i32> for CaptureFailure {
     fn from(code: i32) -> Self {
         let fault_class = match code {
             AM_ERR_SDK_RESOURCE_EXHAUSTED => AM_FAULT_RESOURCE as u32,
-            AM_ERR_CAMERA_AUTH_FAILED => AM_FAULT_AUTH as u32,
+            AM_ERR_CAMERA_AUTH_FAILED | AM_ERR_CAMERA_AUTH_FINAL_FAILED => AM_FAULT_AUTH as u32,
             AM_ERR_CAMERA_TIMEOUT
             | AM_ERR_CAMERA_UNREACHABLE
             | AM_ERR_CAMERA_URL_INVALID
             | AM_ERR_CAMERA_CODEC_UNSUPPORTED => AM_FAULT_NETWORK as u32,
             _ => AM_FAULT_NONE as u32,
         };
-        Self { code, fault_class }
+        Self::new(code, fault_class)
     }
 }
 pub type CaptureResult<T> = std::result::Result<T, CaptureFailure>;
@@ -131,13 +158,6 @@ pub fn fault_class(error: IoError) -> u32 {
         }
         IoError::Closed => AM_FAULT_NONE as u32,
     }
-}
-pub fn acquire(
-    state: &Arc<state::State>,
-    source: &Arc<SharedSource>,
-    timeout: Duration,
-) -> Result<Arc<Raw>> {
-    acquire_for(state, source, timeout, None)
 }
 pub fn acquire_detailed(
     state: &Arc<state::State>,
@@ -295,7 +315,15 @@ fn capture(source: &Arc<SharedSource>, timeout: Duration) -> CaptureResult<Arc<R
                 c"camera.badImageData",
             );
         }
-        CaptureFailure::new(code, fault_class)
+        let message = match e {
+            IoError::Tls(reason) => reason.message(),
+            IoError::Auth => "camera.authFailed",
+            IoError::Timeout | IoError::Network => "camera.captureFailed",
+            IoError::Invalid | IoError::Unsupported => "camera.badImageData",
+            IoError::Resource => "sdk.resourceExhausted",
+            IoError::Closed => "sdk.handleClosed",
+        };
+        CaptureFailure::with_message(code, fault_class, message)
     })?;
     if source.stop.load(Ordering::Acquire) {
         return Err(AM_ERR_SDK_HANDLE_CLOSED.into());

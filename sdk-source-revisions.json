@@ -348,20 +348,20 @@
     {
       "path": "crates/camera-ffi/src/captures/images.rs",
       "previousSha256": "6363e851b83c2b4ce3f1aa40c87200ebf552a5926c41182b919afaf035a4a504",
-      "sha256": "59e418229e57a1a32645b44aaab1d81e134c9ebe93ab49bab32bda74c83fcf3e",
-      "reason": "Reviewed default frame budget raise 96->128MiB with cpu-frame scratch precision 8->7 B/px (2160p downstream feedback); workspace green; C ABI unchanged; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
+      "sha256": "30a771f8c11531fe1ae618a3c464974133475846a517f5f1c0bca6318c069357",
+      "reason": "Reviewed default frame budget raise 96->128MiB with cpu-frame scratch precision 8->7 B/px (2160p downstream feedback); workspace green; C ABI unchanged; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/io.rs",
       "previousSha256": "4204dcb3ecebe86b53ac7d3b8b8a5bbd83c8a3dbf5352b798b43fad908312c18",
-      "sha256": "30cff107966b5ea71ffc149f93273769ae5a8ce628358a47dc9541e7bf1e6d34",
-      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
+      "sha256": "c18862968b05246748ab9dc45ff5123a8503cce0bbd37ba2f603281fb2a8bde4",
+      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/io/tests.rs",
       "previousSha256": null,
-      "sha256": "4f8010a2bbc8ca0ec0a182a3e7224a13726184f75b9434a6caa1dfb126a93cd9",
-      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged；2026-12-04（Issue #14 线 A）：补 Tls 状态码映射单测（与 Network 同为 UNREACHABLE）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged"
+      "sha256": "3c7a2c0be1e224a946a37af6a7ff6ba3fedfa148002a32eb0472c78430832ed1",
+      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged；2026-12-04（Issue #14 线 A）：补 Tls 状态码映射单测（与 Network 同为 UNREACHABLE）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged"
     },
     {
       "path": "crates/camera-ffi/src/captures/mod.rs",
