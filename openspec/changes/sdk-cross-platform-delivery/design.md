@@ -24,7 +24,7 @@
 
 Linux x86_64 受验 ELF 路径为 FFmpeg `libavformat` → GnuTLS → libtasn1、Nettle、Hogweed、GMP，Hogweed 也依赖 GMP。该构建用 Debian 12 的系统 GMP 6.2.1，容器装载核实了解析结果。另有钉死的 GMP 6.3.0 源码路线，Linux ARM64 以目标上的实际探测和 ELF 结果登记。SONAME 链接须在暂存目录内解析到匹配的带版本文件。只登记 `DT_NEEDED` 无法证明能装载到该文件。
 
-Linux 源码 GMP 路线由配方为 Nettle/Hogweed 与 GnuTLS 指定本轮暂存前缀，配置探测及编译只在各子进程中补充头文件、链接和动态装载搜索路径。若 GNU Libtool 写入绝对暂存路径，按实际 GnuTLS 链接命令去掉该路径并重链，核对 SONAME、NEEDED 和导出符号。产物的 ELF 搜索路径不得内嵌绝对构建路径。独立装载时将运行库整体移动到另一处，核对暂存库的装载归属、GMP 实际版本和许可文件。Linux 系统 GMP 与 Android 实验配方继续使用各自的既有前缀及闭包检查。
+Linux 源码 GMP 路线由配方为 Nettle/Hogweed 与 GnuTLS 指定本轮暂存前缀，配置探测及编译只在各子进程中补充头文件、链接和动态装载搜索路径。若 GNU Libtool 写入绝对暂存路径，按实际 GnuTLS 链接命令去掉该路径并重链，核对 SONAME、NEEDED 和导出符号。FFmpeg 的配置及链接从相同前缀解析传递依赖，链接器搜索路径仅在构建期使用。产物的 ELF 搜索路径不得内嵌绝对构建路径。独立装载时将运行库整体移动到另一处，核对暂存库的装载归属、GMP 实际版本和许可文件。Linux 系统 GMP 与 Android 实验配方继续使用各自的既有前缀及闭包检查。
 
 Android ARM64 实验配方从钉死的 Linux x86_64 NDK r27c 与源码归档开始，目标为 API 30，固定使用源码 GMP。目标 pkg-config 只搜索本次构建的依赖。Nettle 与 Hogweed 在链接时使用无版本 SONAME，GnuTLS 从实际链接命令去掉指向构建目录的 RUNPATH 参数，重链后核对 SONAME、NEEDED 与导出名称。十库 ELF 审计和 NDK 探针交叉链接通过后写实验构建记录。正式 Android TLS 入口保留守卫，设备信任根、APK 装载、16 KiB 页及 SDK 读取仍待验。
 
