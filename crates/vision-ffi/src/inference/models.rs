@@ -90,6 +90,7 @@ pub struct Info {
     pub key: AtomicUsize,
     pub uid: u64,
     pub profile: CString,
+    pub profile_configuration: Option<Arc<am_vision_core::profiles::Configuration>>,
     pub mode: u32,
     pub actual: u32,
     pub device: CString,
@@ -223,6 +224,25 @@ enum LoadKind<'a> {
     ),
 }
 
+fn load_error(ctx: usize, failure: am_vision_core::Error) -> i32 {
+    let detail = failure
+        .0
+        .strip_prefix("vision.profileUnsupported|profileConfig.");
+    if let Some(detail) = detail {
+        am_sdk_support::diagnostics::record(
+            crate::domain(),
+            ctx,
+            AM_ERR_VISION_PROFILE_UNSUPPORTED,
+            am_sdk_support::diagnostics::Detail {
+                message: super::intern_detail(detail),
+                source: c"vision.profile.config",
+                fault_class: AM_FAULT_NONE as u32,
+            },
+        );
+    }
+    error(failure)
+}
+
 unsafe fn load_inner(
     ctx: usize,
     mode: u32,
@@ -340,7 +360,7 @@ unsafe fn load_inner(
             Ok(model) => attempt.record(model.selection_report()).map(|()| model),
             Err(failure) => attempt
                 .record(&failure.report)
-                .and(Err(error(failure.error))),
+                .and_then(|()| Err(load_error(ctx, failure.error))),
         }
     } else {
         Model::load_with_precision(
@@ -351,7 +371,7 @@ unsafe fn load_inner(
             threads as usize,
             cuda_fp32,
         )
-        .map_err(error)
+        .map_err(|failure| load_error(ctx, failure))
     };
     let model = match model {
         Ok(m) => m,
@@ -387,6 +407,7 @@ unsafe fn load_inner(
                 uid: MODEL_ID.fetch_add(1, Ordering::Relaxed),
                 profile: CString::new(profile.unwrap_or_default())
                     .map_err(|_| AM_ERR_SDK_INVALID_ARGUMENT)?,
+                profile_configuration: model.configuration.clone(),
                 mode,
                 actual: model.actual_backend,
                 // 设备标签由核心层 selection 结果回填（CUDA:{ordinal}/DML[:{dxgi}]/
@@ -469,6 +490,7 @@ impl Info {
             key: AtomicUsize::new(0),
             uid: MODEL_ID.fetch_add(1, Ordering::Relaxed),
             profile: CString::new("swap-stub").unwrap(),
+            profile_configuration: None,
             mode: AM_LOAD_RAW,
             actual: 0,
             device: CString::new("CPU").unwrap(),

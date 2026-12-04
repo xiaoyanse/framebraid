@@ -254,6 +254,7 @@ pub struct Model {
     pub inputs: Vec<TensorInfo>,
     pub outputs: Vec<TensorInfo>,
     pub profile: Option<&'static profiles::Profile>,
+    pub configuration: Option<std::sync::Arc<profiles::Configuration>>,
     pub actual_backend: u32,
     /// 实际执行设备标签（am_backend_actual_t.device_utf8 语义）：CUDA:{ordinal}/
     /// DML[{:dxgi}]/OpenVINO:{CPU|GPU}/CPU——定向命中后反映解析结果（§3.5b）。
@@ -267,6 +268,13 @@ pub struct Model {
     selection: super::selection::BackendSelectionReport,
 }
 impl Model {
+    pub fn effective_profile(&self) -> Option<&profiles::Profile> {
+        self.configuration
+            .as_deref()
+            .map(|config| &config.profile)
+            .or(self.profile)
+    }
+
     pub fn load(
         source: ModelSource<'_>,
         profile: Option<&str>,
@@ -391,13 +399,33 @@ impl Model {
             };
             let p = profile.map(profiles::find).transpose()?;
             let bytes = source::read(source)?;
+            let configuration = if let Some(base) = p {
+                super::onnx::profile_configuration(&bytes)?
+                    .map(|(json, digest)| profiles::Configuration::parse(base, json, digest))
+                    .transpose()?
+                    .map(std::sync::Arc::new)
+            } else {
+                None
+            };
+            let source = if configuration.is_some() {
+                ModelSource::Memory(&bytes)
+            } else {
+                source
+            };
             super::onnx::validate_external(
                 &bytes,
                 match source {
                     ModelSource::Path(path) => Some(path),
                     _ => None,
                 },
-            )?;
+            )
+            .map_err(|error| {
+                if configuration.is_some() && error.0 == "vision.externalDataUnsupported" {
+                    profiles::configuration::rejected("externalWeightsUnsupported")
+                } else {
+                    error
+                }
+            })?;
             let engine = selection::choose(&effective, legacy, &mut selection, |target| {
                 admit(target).map_err(|error| selection::AttemptError {
                     error,
@@ -407,8 +435,17 @@ impl Model {
                 Ok(match target.backend {
                     // OV 原生：selector 在场即 GPU 定向（§3.5b：DXGI 已校验，厂商
                     // 核对词随行）；不在场保持 E1 首版 CPU 现状（零变化）。
-                    4 => ModelEngine::Ov(std::sync::Arc::new(
-                        crate::engine::openvino::create(
+                    4 => {
+                        if let Some(config) = &configuration {
+                            super::onnx::validate_profile_ports(&bytes, &config.profile).map_err(
+                                |error| selection::AttemptError {
+                                    error,
+                                    stage: "model_session",
+                                    native_code: None,
+                                },
+                            )?;
+                        }
+                        let engine = crate::engine::openvino::create(
                             &bytes,
                             match (ov_native_vendor, policy.device.as_ref()) {
                                 (vendor, Some(selector)) => {
@@ -421,8 +458,22 @@ impl Model {
                             error: failure.error,
                             stage: failure.stage,
                             native_code: failure.native_code,
-                        })?,
-                    )),
+                        })?;
+                        if let Some(config) = &configuration {
+                            if !matches_profile_io(
+                                &engine.inputs,
+                                &engine.outputs,
+                                &config.profile,
+                                true,
+                            ) {
+                                return Err(selection::AttemptError::key(
+                                    "vision.backendStrictUnavailable",
+                                    "model_session",
+                                ));
+                            }
+                        }
+                        ModelEngine::Ov(std::sync::Arc::new(engine))
+                    }
                     _ => ModelEngine::Ort(super::session::create(
                         source, &bytes, target, threads, cuda_fp32, ov_gpu,
                     )?),
@@ -459,43 +510,16 @@ impl Model {
                 _ => 0,
             };
             let (inputs, outputs, batch) = match &engine {
-                ModelEngine::Ort(session) => ort_io_and_batch(session)?,
+                ModelEngine::Ort(session) => ort_io_and_batch(session, configuration.is_some())?,
                 ModelEngine::Ov(engine) => (engine.inputs.clone(), engine.outputs.clone(), 0),
             };
-            if let Some(profile) = p {
-                // text-encoder 档案（A1）：ids 输入为 I64（dtype=2，合同 §4.1），
-                // 其余档案输入恒 F32；输出一律 F32。
-                let text_encoder = profile.task == profiles::Task::TextEncoder;
-                let matches =
-                    |actual: &[TensorInfo], expected: &[profiles::TensorSpec], input: bool| {
-                        actual.len() == expected.len()
-                            && expected.iter().all(|e| {
-                                actual.iter().any(|a| {
-                                    let dtype_ok =
-                                        a.dtype == 0 || (input && text_encoder && a.dtype == 2);
-                                    a.name == e.name
-                                        && dtype_ok
-                                        && a.shape.iter().copied().zip(&e.shape).all(|(a, d)| {
-                                            if *d == 0 {
-                                                // 动态维：符号维（a<0）或固定 1（native_batch=1
-                                                // 的单帧模型常态；world-head images 即此形态）
-                                                a < 0 || a == 1
-                                            } else {
-                                                // 固定声明：实际精确相等，或模型侧为符号维
-                                                // （批 D：模型比档案声明更泛——world.onnx 的
-                                                // height/width 符号维 vs 档案钉死 640，SDK 按
-                                                // 档案前处理恒喂 640，合法；固定≠固定仍拒）
-                                                a == *d as i64 || a < 0
-                                            }
-                                        })
-                                        && a.shape.len() == e.shape.len()
-                                })
-                            })
-                    };
-                if !matches(&inputs, &profile.inputs, true)
-                    || !matches(&outputs, &profile.outputs, false)
-                {
-                    return Err(Error("vision.formatIncompatible".into()));
+            if let Some(profile) = configuration.as_deref().map(|config| &config.profile).or(p) {
+                if !matches_profile_io(&inputs, &outputs, profile, configuration.is_some()) {
+                    return Err(if configuration.is_some() {
+                        profiles::configuration::rejected("tensorContractMismatch")
+                    } else {
+                        Error("vision.formatIncompatible".into())
+                    });
                 }
             }
             selection.model_accepted = true;
@@ -504,6 +528,7 @@ impl Model {
                 inputs,
                 outputs,
                 profile: p,
+                configuration,
                 actual_backend,
                 device_label,
                 cuda_ordinal,
@@ -614,7 +639,7 @@ impl Model {
         if h > 0 && w > 0 {
             return Some((h as u32, w as u32));
         }
-        let profile = self.profile?;
+        let profile = self.effective_profile()?;
         let shape = &profile.input.shape;
         let (h, w) = (shape[2], shape[3]);
         (h > 0 && w > 0).then_some((h as u32, w as u32))
@@ -891,23 +916,71 @@ impl Model {
 }
 
 /// ORT 候选的 IO 规格提取：先拒绝超出SDK合同的数量，再复制名称与形状；原生会话内存另计。
-fn ort_io_and_batch(session: &Session) -> Result<(Vec<TensorInfo>, Vec<TensorInfo>, u32)> {
+fn matches_profile_io(
+    inputs: &[TensorInfo],
+    outputs: &[TensorInfo],
+    profile: &profiles::Profile,
+    configured: bool,
+) -> bool {
+    let matches = |actual: &[TensorInfo], expected: &[profiles::TensorSpec], allow_i64| {
+        actual.len() == expected.len()
+            && expected.iter().all(|spec| {
+                actual.iter().any(|port| {
+                    port.name == spec.name
+                        && (port.dtype == 0 || (allow_i64 && port.dtype == 2))
+                        && port.shape.len() == spec.shape.len()
+                        && port
+                            .shape
+                            .iter()
+                            .copied()
+                            .zip(&spec.shape)
+                            .all(|(dim, size)| {
+                                if configured {
+                                    dim == *size as i64
+                                } else if *size == 0 {
+                                    // Existing dynamic profiles also allow a fixed single frame.
+                                    dim < 0 || dim == 1
+                                } else {
+                                    dim == *size as i64 || dim < 0
+                                }
+                            })
+                })
+            })
+    };
+    matches(
+        inputs,
+        &profile.inputs,
+        profile.task == profiles::Task::TextEncoder,
+    ) && matches(outputs, &profile.outputs, false)
+}
+
+fn ort_io_and_batch(
+    session: &Session,
+    configured: bool,
+) -> Result<(Vec<TensorInfo>, Vec<TensorInfo>, u32)> {
+    let io_error = |error| {
+        if configured {
+            profiles::configuration::rejected("tensorContractMismatch")
+        } else {
+            error
+        }
+    };
     if session.inputs().is_empty()
         || session.outputs().is_empty()
         || session.inputs().len() > 32
         || session.outputs().len() > 32
     {
-        return Err(Error("vision.ioUnsupported".into()));
+        return Err(io_error(Error("vision.ioUnsupported".into())));
     }
     let inputs = session
         .inputs()
         .iter()
-        .map(|v| info(v.name(), v.dtype()))
+        .map(|v| info(v.name(), v.dtype()).map_err(io_error))
         .collect::<Result<Vec<_>>>()?;
     let outputs = session
         .outputs()
         .iter()
-        .map(|v| info(v.name(), v.dtype()))
+        .map(|v| info(v.name(), v.dtype()).map_err(io_error))
         .collect::<Result<Vec<_>>>()?;
     let batch = super::batch::from_session(session, &inputs, &outputs)?;
     Ok((inputs, outputs, batch))
