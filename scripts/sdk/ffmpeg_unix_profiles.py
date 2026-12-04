@@ -131,7 +131,7 @@ def expected_license(profile):
     return ENCODE_LICENSE if profile == "encode" else DECODE_LICENSE
 
 
-def tls_chain_configure_args(component, prefix):
+def tls_chain_configure_args(component, prefix, android_build=None):
     options = ["--prefix=" + str(prefix), "--libdir=" + str(prefix) + "/lib"]
     if component == "gnutls":
         options += ["--with-included-unistring", "--without-p11-kit", "--without-idn",
@@ -141,6 +141,12 @@ def tls_chain_configure_args(component, prefix):
         options += ["--disable-documentation", "--disable-example"]
     elif component == "libtasn1":
         options += ["--disable-doc"]
+    if android_build:
+        options += ["--build=" + android_build, "--host=aarch64-linux-android",
+                    "--enable-shared", "--disable-static"]
+        if component == "gnutls":
+            options.remove("--with-default-trust-store-file=" + GNUTLS_TRUST_STORE)
+            options.append("--without-default-trust-store-file")
     return options
 
 
@@ -179,7 +185,8 @@ def check_tls_archive_arg(profile, tls_archives):
 
 def check_tls_target(profile, target):
     if profile == "tls" and target == "android-arm64":
-        raise ValueError("tls 档不支持 android-arm64：TLS 链的安卓交叉构建未经验证，仅限 Linux 两目标")
+        raise ValueError("tls 档不支持 android-arm64 的正式构建：设备运行未经验证。"
+                         "本机交叉构建请显式使用 --experimental-android-tls。")
 
 
 def check_tls_x86asm(profile, disable_x86asm):
