@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- 明确异步请求错误快照合同（Refs #17）：成功请求的 `fault_class` 为 `AM_FAULT_NONE`，失败按该请求错误的既有映射填写；终态快照按 request_id 不可变并保留至 TTL，不被其他请求覆盖，也不从历史失败继承故障类别。C ABI 布局不变。合同文档先行；实现与验证待本任务完成后登记。
+- **Async request error snapshot contract (Refs #17):** successful requests report `AM_FAULT_NONE`; failed requests use the existing classification for that request's error. Terminal snapshots are immutable per request ID and retained until TTL expiry; other requests neither overwrite nor inherit the fault. No C ABI layout change. The contract is recorded first; implementation and validation will be registered when complete.
 - 新增传输安全故障类别 `AM_FAULT_TLS`（值 6，`am_fault_class_e` 末尾兼容追加，C ABI 版本不变）：证书签发者不受信、主机名不匹配、证书过期与 TLS 握手失败在 `fault_class` 上与网络故障可区分；适用于 RTSPS 流源与 HTTPS MJPEG 流源，ISAPI HTTPS 抓拍经请求级错误快照上报。合同先行（[设计文档](docs/design/dual-dll-abi.md) §2.4），实现随后登记（Refs #14）。
 - 冻结基线 r17 → r18——r17 为 v0.8.7 发布基线，原字节归档至 `sdk/abi/history/freeze-v1.9-r17.json`；r18 含 `AM_FAULT_TLS=6` 兼容新增（PR #15），C ABI 签名与布局不变（Refs #14）。
 
