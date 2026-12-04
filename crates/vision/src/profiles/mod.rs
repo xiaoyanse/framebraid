@@ -1,9 +1,11 @@
 //! 五类固定导出档案；纯后处理不加载ORT、不连接设备、不接触业务数据。
+pub(crate) mod configuration;
 mod geometry;
 mod mask;
 mod registry;
 mod results;
 
+pub use configuration::Configuration;
 pub use registry::{all, find, release_for_sdk_unload, Layout, Profile, Task, TensorSpec};
 pub use results::{
     ClassScore, Detection, Output, Prediction, RotatedDetection, Segment, TensorView, VocabHit,
@@ -90,7 +92,17 @@ pub fn decode(
     options: Options,
     vocab: Option<&results::VocabLayout>,
 ) -> Result<Prediction> {
-    let profile = find(profile_id)?;
+    decode_profile(find(profile_id)?, tensors, mapping, options, vocab, false)
+}
+
+pub fn decode_profile(
+    profile: &Profile,
+    tensors: &[TensorView<'_>],
+    mapping: ImageMapping,
+    options: Options,
+    vocab: Option<&results::VocabLayout>,
+    configured: bool,
+) -> Result<Prediction> {
     let affinity =
         profile.task == Task::Detect && profile.classes.is_none() && profile.inputs.len() > 1;
     if profile.task == Task::Detect && profile.classes.is_none() && !affinity {
@@ -162,7 +174,13 @@ pub fn decode(
             detections.truncate(options.max_detections);
             Output::Pose(detections)
         }
-        Task::Classify => Output::Classify(results::classify(ordered[0], options.top_k)?),
+        Task::Classify => {
+            let mut scores = results::classify(ordered[0], options.top_k)?;
+            if configured {
+                scores.retain(|score| score.probability > options.confidence);
+            }
+            Output::Classify(scores)
+        }
         Task::Detect if affinity && let Some(layout) = vocab => {
             let (detections, hits) = results::decode_affinity(
                 profile,
