@@ -90,7 +90,7 @@ if [ "$build_rc" -ne 0 ]; then exit "$build_rc"; fi
 - 用对应 SDK 的 Release 库查询版本、构建身份和 FFmpeg 许可串。准备每个实装库的来源、配置、对应源码与许可材料。Linux x86_64 容器证据仅供复核装载方式。
 - 等 #24 与 #26 前置满足后，用其入库夹具跑同一候选的 SDK RTSPS。记录可信且主机名匹配出帧、不信任签发者、主机名不匹配、适用的过期证书、超时、取消、关闭、夹具侧明文零回退，以及独立的明文 RTSP 成功对照。逐项记环境、退出码、耗时和脱敏日志。
 
-本机准备的是命令与验收清单。Linux ARM64 正式配方构建和上述 SDK 回环仍待执行。[TLS 链许可材料](../../third-party/README.md#transport-encryption-chain-tls-profile--传输层加密档的-tls-链)
+Linux ARM64 在测试设备上以默认命令完成源码 GMP 构建，十库通过重定位和装载。SDK 加密回环另行验收。[真机构建与重定位读数](../../../docs/verification/pr28-linux-arm64-tls-runtime.md) · [TLS 链许可材料](../../third-party/README.md#transport-encryption-chain-tls-profile--传输层加密档的-tls-链)
 
 ### Android ARM64 加密链交叉构建验证
 
