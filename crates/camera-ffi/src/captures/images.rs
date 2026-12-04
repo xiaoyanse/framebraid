@@ -103,21 +103,24 @@ impl Image {
     pub fn capture(
         state: &Arc<state::State>,
         source: &Arc<SharedSource>,
+        source_key: usize,
         kind: u32,
         timeout: Duration,
     ) -> Result<Arc<Self>> {
-        Self::capture_detailed(state, source, kind, timeout).map_err(|failure| failure.code)
+        Self::capture_detailed(state, source, source_key, kind, timeout)
+            .map_err(|failure| failure.code)
     }
     pub fn capture_detailed(
         state: &Arc<state::State>,
         source: &Arc<SharedSource>,
+        source_key: usize,
         kind: u32,
         timeout: Duration,
     ) -> io::CaptureResult<Arc<Self>> {
         let result = io::acquire_detailed(state, source, timeout)
             .and_then(|raw| Self::build_detailed(raw, kind, &source.state));
         if let Err(failure) = &result {
-            source.record_failure(failure.code, failure.detail());
+            source.record_handle_failure(source_key, failure.code, failure.detail());
         }
         result
     }
