@@ -9,6 +9,7 @@ import platform
 import shutil
 import sys
 
+import ffmpeg_android_tls as android_tls
 import ffmpeg_unix_build_steps as steps
 import ffmpeg_tls_chain as tls_chain
 import ffmpeg_unix_profiles as profiles
@@ -172,12 +173,23 @@ def build(args):
         raise ValueError("缺少 --target / --source-archive / --output-root 之一")
     profiles.check_x264_arg(args.profile, args.x264_archive)
     profiles.check_tls_archive_arg(args.profile, args.tls_archives)
-    profiles.check_tls_target(args.profile, args.target)
+    experimental = args.experimental_android_tls
+    if experimental:
+        if (args.profile, args.target) != ("tls", "android-arm64"):
+            raise ValueError("--experimental-android-tls 只用于 tls 档 android-arm64")
+        if args.ndk_archive is None or args.ndk is not None or args.api != android_tls.API or args.resume:
+            raise ValueError("Android 实验配方需要 --ndk-archive、API 30 和干净输出，不接受 --ndk 或 --resume")
+    else:
+        profiles.check_tls_target(args.profile, args.target)
+        if args.ndk_archive is not None:
+            raise ValueError("--ndk-archive 只用于 --experimental-android-tls")
     profiles.check_tls_x86asm(args.profile, args.disable_x86asm)
     if not 1 <= args.jobs <= 32:
         raise ValueError("jobs 范围 1～32")
     target = args.target
     machine = platform.machine()
+    if experimental and machine != "x86_64":
+        raise ValueError("Android 实验配方需要 Linux x86_64 主机")
     required_machine = {"linux-x64": "x86_64", "linux-arm64": "aarch64"}.get(target)
     if required_machine and machine != required_machine:
         raise ValueError(f"{target} 只支持 {required_machine} 主机原生构建，不支持交叉")
@@ -192,21 +204,36 @@ def build(args):
     repo_root = Path(__file__).resolve().parents[2]
     if root == archive.parent or root == repo_root:
         raise ValueError("输出必须使用专属构建目录")
+    if experimental and root.exists() and (not root.is_dir() or any(root.iterdir())):
+        raise ValueError("Android 实验配方要求空的专属构建目录")
     root.mkdir(parents=True, exist_ok=True)
+    ledger = root / "commands.jsonl" if experimental else None
     revision = None
     compiler_command = ["gcc", "--version"]
     readelf_command = ["readelf"]
     tools = x264_prefix = x264_source_dir = extra_options = configure_env = None
     chain_info = None
     if target == "android-arm64":
-        if args.ndk is None:
+        if experimental:
+            ndk = android_tls.unpack_ndk(args.ndk_archive.resolve(strict=True), root, ledger)
+        elif args.ndk is None:
             raise ValueError("android-arm64 必须提供 --ndk")
-        tools, revision, clang = android_tools(args.ndk.resolve(), args.api, root / "tools")
+        else:
+            ndk = args.ndk.resolve()
+        tools, revision, clang = android_tools(ndk, args.api, root / "tools")
+        if experimental and revision != android_tls.NDK_REVISION:
+            raise ValueError("NDK 归档的 Pkg.Revision 与实验配方不符")
         readelf_command = [tools["readelf"]]
         compiler_command = [clang, "--version"]
     elif shutil.which("readelf") is None:
         raise ValueError("缺少 readelf")
-    if args.profile == "tls":
+    if experimental:
+        tls_prefix = root / "tls-install"
+        configure_env = android_tls.target_environment(tls_prefix, tools)
+        chain_info = tls_chain.build_tls_chain(args.tls_archives.resolve(strict=True), root,
+                                               args.jobs, android_env=configure_env, ledger=ledger)
+        android_tls.relink_gnutls(root, tools, tls_prefix, configure_env, ledger)
+    elif args.profile == "tls":
         chain_info = tls_chain.build_tls_chain(args.tls_archives.resolve(strict=True),
                                                root, args.jobs)
         configure_env = dict(os.environ,
@@ -217,10 +244,10 @@ def build(args):
     build_dir.mkdir(exist_ok=True)
     prefix = str(root / "install")
     android_pkg_config = None
-    if args.profile == "encode" and target == "android-arm64":
+    if experimental or (args.profile == "encode" and target == "android-arm64"):
         android_pkg_config = shutil.which("pkg-config")
         if android_pkg_config is None:
-            raise ValueError("encode 档 android 交叉构建需要宿主 PATH 上有 pkg-config")
+            raise ValueError("此 Android 交叉构建需要宿主 PATH 上有 pkg-config")
     if args.profile == "encode":
         x264_prefix, x264_source_dir = build_x264(args, root, tools)
         extra_options = profiles.x264_link_options(x264_prefix, android=target == "android-arm64")
@@ -235,14 +262,16 @@ def build(args):
     options_file.write_text(json.dumps(options, indent=2) + "\n", encoding="utf-8")
     if not resume:
         steps.run_step("configure", [source_dir / "configure"] + options,
-                       root / "configure.log", build_dir, env=configure_env)
-    steps.run_step("编译", ["make", "-j", str(args.jobs)], root / "build.log", build_dir, env=configure_env)
-    steps.run_step("安装", ["make", "install"], root / "install.log", build_dir, env=configure_env)
+                       root / "configure.log", build_dir, env=configure_env, ledger=ledger)
+    steps.run_step("编译", ["make", "-j", str(args.jobs)], root / "build.log", build_dir, env=configure_env, ledger=ledger)
+    steps.run_step("安装", ["make", "install"], root / "install.log", build_dir, env=configure_env, ledger=ledger)
     config_text = (build_dir / "config.h").read_text(encoding="utf-8")
     tokens = profiles.profile_config_tokens(args.profile)
     if missing_tokens := profiles.missing_config_tokens(config_text, tokens):
         raise ValueError("构建策略未生效：" + "、".join(missing_tokens))
     component_tokens = profiles.profile_component_tokens(args.profile)
+    if experimental:
+        component_tokens += ("#define CONFIG_RTSP_DEMUXER 1",)
     if component_tokens:
         components_path = build_dir / "config_components.h"
         component_text = (components_path.read_text(encoding="utf-8")
@@ -257,24 +286,27 @@ def build(args):
     install_lib = root / "install/lib"
     runtime_dir = root / "runtime"
     staged_chain = {}
-    if args.profile == "tls":
+    if experimental:
+        staged_chain = android_tls.stage_chain(tls_prefix, runtime_dir)
+        extra_names = list(staged_chain.values())
+    elif args.profile == "tls":
         staged_chain = tls_chain.stage_tls_chain(Path(chain_info["prefix"]) / "lib", runtime_dir,
                                                  chain_info["gmpRoute"] == "source")
         extra_names = list(staged_chain.values()) + tls_chain.chain_symlink_names(staged_chain)
     else:
         extra_names = ()
     stage_runtime(target, install_lib, runtime_dir, extra_names=extra_names)
-    if args.profile == "tls":
+    if args.profile == "tls" and not experimental:
         tls_chain.preload_chain_libraries(runtime_dir, staged_chain)
     smoke_runtime(target, runtime_dir, args.profile)
     sonames = {f"lib{library}.so" if target == "android-arm64"
                else f"lib{library}.so.{profiles.LIBRARIES[library]}" for library in profiles.LIBRARIES}
-    if args.profile == "tls":
+    if args.profile == "tls" and not experimental:
         sonames |= set(tls_chain.chain_symlink_names(staged_chain))
         sonames.add(f"libgmp.so.{profiles.GMP_SONAME_MAJOR}")
     binaries = []
     ffmpeg_imports = {}
-    for library in profiles.LIBRARIES:
+    for library in (() if experimental else profiles.LIBRARIES):
         path = runtime_file_name(target, install_lib, library)
         machine_value = profiles.readelf_machine(steps.command_output("readelf -h", readelf_command + ["-h", path]))
         if machine_value != profiles.EXPECTED_MACHINES[target]:
@@ -286,7 +318,9 @@ def build(args):
         ffmpeg_imports[library] = imports
         binaries.append({"group": "ffmpeg", "file": path.name, "sha256": steps.digest(path),
                          "bytes": path.stat().st_size, "directImports": imports})
-    if args.profile == "tls":
+    if experimental:
+        binaries, probe = android_tls.audit_runtime(root, tools, runtime_dir, staged_chain, ledger)
+    elif args.profile == "tls":
         if "libgnutls.so.30" not in ffmpeg_imports["avformat"]:
             raise ValueError("tls 档 avformat 的 NEEDED 缺少 libgnutls.so.30")
         binaries += tls_chain.inspect_chain_binaries(target, readelf_command, runtime_dir,
@@ -335,6 +369,14 @@ def build(args):
                  if args.profile == "tls" else {})}
     if args.profile == "tls":
         record["tlsChainConfigure"] = chain_info["configure"]
+    if experimental:
+        record.update(profile="ffmpeg-sdk-tls-android-arm64-experimental",
+                      scope="Experimental cross-build only; device runtime pending.",
+                      releaseEligible=False, defaultTrustStoreConfigured=False,
+                      pendingValidation=["APK/device loading", "trust anchors",
+                                         "16 KiB page compatibility", "SDK RTSPS"],
+                      linkProbe=probe)
+        toolchain.update(api=args.api, archiveSha256=android_tls.NDK_SHA256)
     if target == "linux-x64":
         record["x86Assembly"] = not args.disable_x86asm
     record_path = root / "build-record.json"
@@ -350,6 +392,9 @@ def make_parser():
     parser.add_argument("--source-archive", type=Path)
     parser.add_argument("--output-root", type=Path)
     parser.add_argument("--ndk", type=Path)
+    parser.add_argument("--ndk-archive", type=Path, help="实验配方的冻结 Linux x86_64 NDK r27c 归档")
+    parser.add_argument("--experimental-android-tls", action="store_true",
+                        help="仅做 Android TLS 实验交叉构建，设备运行待验")
     parser.add_argument("--api", type=int, default=30)
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--disable-x86asm", action="store_true")

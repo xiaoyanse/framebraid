@@ -100,3 +100,20 @@ if [ "$build_rc" -ne 0 ]; then exit "$build_rc"; fi
 最终十个 AArch64 ELF 的 SONAME 均与 `lib*.so` 文件名一致，直接依赖全在候选闭包或 Android 系统库内，未发现 RPATH/RUNPATH。FFmpeg 配置启用 GnuTLS、TLS、HTTPS、RTSP 解复用，保留 LGPL 2.1+ 配置。用同一 NDK 对 `avformat_license` 和 `avformat_network_init` 的调用做交叉链接，检查产出解释器为 `/system/bin/linker64`，并确认入口依赖 `libavformat.so`。本轮 ELF 的 `PT_LOAD` 对齐为 4 KiB。
 
 候选构建和交叉链接证据已取得。正式 `android-arm64 --profile tls` 入口仍显式拒绝。设备上的 APK/动态装载命名空间、实际信任锚与 SDK RTSPS 行为等待验证。需要支持 16 KiB 页设备时，还要核对构建与 APK 对齐。
+
+#### 复建 Android ARM64 实验运行库
+
+在 Linux x86_64 主机或容器内准备 Python 3、GCC、GNU make、m4、pkg-config 和 unzip。准备上文钉死的 FFmpeg 归档及四份 TLS 源码归档，其中必须包含 GMP 6.3.0。使用 Google 的 [Linux x86_64 NDK r27c 归档](https://dl.google.com/android/repository/android-ndk-r27c-linux.zip)，SHA-256 为 `59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc`。
+
+从仓库根运行，使用 Linux 原生文件系统上的空目录或尚未创建的独立目录。构建路径请勿包含空格。启动前确认主机没有其他编译链。构建过程使用本地归档，可在断网容器中运行。
+
+```sh
+python3 -B scripts/sdk/build-ffmpeg-runtime-unix.py \
+  --target android-arm64 --profile tls --experimental-android-tls \
+  --source-archive "$ffmpeg_archive" --tls-archives "$tls_archives" \
+  --ndk-archive "$ndk_archive" --api 30 --jobs 6 --output-root "$out"
+```
+
+退出 0 后，`runtime/` 有十个无版本共享库。用 `build-record.json` 对照源码与 NDK 摘要、逐库 SHA-256、NEEDED、段对齐和 C 探针动态导入。`commands.jsonl` 记录构建阶段命令、退出码与耗时，逐库及探针的 `*.readelf.txt` 保留 ELF 读数。失败后可查看同目录日志，并换空目录复跑。
+
+构建记录以 `-experimental` 标记配方并登记 `releaseEligible: false`。正式入口仍拒绝 Android TLS，待设备验证 APK 装载、默认信任根、16 KiB 页兼容和 SDK RTSPS。可信根使用系统集成或应用显式维护的 CA 两条路径仍需目标设备验证；本实验配方未配置默认信任根。
