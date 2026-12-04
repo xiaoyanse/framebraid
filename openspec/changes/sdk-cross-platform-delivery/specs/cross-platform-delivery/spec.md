@@ -72,3 +72,14 @@
 
 - **WHEN** 在 Windows x64 上运行既有发版门
 - **THEN** 结果与改动前一致
+
+### Requirement: Android 加密实验运行库可从固定输入重建
+
+Android ARM64 加密实验配方 SHALL 通过 Unix 运行库构建入口显式选择，使用固定 SHA-256 的 FFmpeg、GnuTLS、Nettle、libtasn1、完整 GMP 和 Linux x86_64 NDK r27c 归档，目标为 API 30。正式 Android 加密构建入口 SHALL 继续拒绝，实验制品 SHALL 标记设备运行待验。
+
+#### Scenario: 从干净输出构建并审计
+
+- **WHEN** 使用实验入口和空的专属输出目录按钉源构建
+- **THEN** 暂存的十个共享库均为 ELF64 AArch64，使用与文件名一致的无版本 SONAME，没有 RPATH 或 RUNPATH，且依赖闭包只包含候选库与 Android 系统库
+- **AND** FFmpeg 的 TLS 解码档仍启用 GnuTLS、TLS、HTTPS 和 RTSP，NDK 探针实际导入 avformat 函数并完成交叉链接
+- **AND** 构建记录包含输入与制品摘要、依赖、对齐读数、链接探针及验证边界。APK/设备装载、默认信任根、16 KiB 页和 SDK RTSPS 待验

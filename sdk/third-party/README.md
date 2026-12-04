@@ -83,16 +83,37 @@ Unix 两档与 Windows 用同一 FFmpeg 提交 `303510f9d1` 的源码归档（SH
 
 ### Transport-encryption chain (tls profile) / 传输层加密档的 TLS 链
 
-Since 2026-12-03 the Unix runtime build scripts can also build a transport-encryption profile (`tls`): the decode configuration plus the `https,tls` protocols and GnuTLS, built and asserted by `scripts/sdk/build-ffmpeg-runtime-unix.py` with the chain logic in `scripts/sdk/ffmpeg_tls_chain.py` and the pinned constants in `scripts/sdk/ffmpeg_unix_profiles.py`. The chain sources are pinned by archive SHA-256 and each shipped license text is verified against a pinned text hash at build time. The FFmpeg license string stays `LGPL version 2.1 or later`. Recorded facts: `libavformat` directly imports `libgnutls.so.30`; the gnutls runtime closure is libtasn1, libnettle, libhogweed and libgmp; nettle must be built against full GMP (a mini-gmp build leaves unresolved `mpz_inits` references and FFmpeg linking fails). When the host provides `libgmp-dev` >= 6.2 the chain uses the system libgmp and does not distribute it (registered as a host prerequisite); otherwise GMP 6.3.0 is built from the pinned source below. GnuTLS is configured with `--with-included-unistring --without-p11-kit --without-idn` and bakes `/etc/ssl/certs/ca-certificates.crt` as the default trust store. Android arm64 is explicitly refused by the script for this profile (no verified Android cross-build exists). This registration is documentation only: the distribution license-closure review for the TLS chain has NOT been performed and no redistributability conclusion is asserted here.
+The Linux `tls` profile adds GnuTLS, TLS and HTTPS to the decode profile. The scripts pin source archive and copied license-text hashes. Nettle builds against full GMP. The Linux recipe uses system GMP when `libgmp-dev` >= 6.2 is detected, or builds the pinned GMP 6.3.0 from source. GnuTLS uses `--with-included-unistring --without-p11-kit --without-idn` and the Linux default trust-store file `/etc/ssl/certs/ca-certificates.crt`. Material checks and unresolved distribution decisions are recorded below. Android remains outside the supported `tls` recipe.
 
-自 2026-12-03 起 Unix 运行库构建脚本可另建传输层加密档（`tls`）：解码档配置加 `https,tls` 协议与 GnuTLS，由 `scripts/sdk/build-ffmpeg-runtime-unix.py` 构建并断言，链构建逻辑在 `scripts/sdk/ffmpeg_tls_chain.py`，钉死常量在 `scripts/sdk/ffmpeg_unix_profiles.py`。链源码按归档 SHA-256 钉死，随分发件的每份许可文本在构建时按钉死文本哈希校验。FFmpeg 许可串仍为 `LGPL version 2.1 or later`。登记的事实：`libavformat` 直接依赖 `libgnutls.so.30`；gnutls 运行时闭包为 libtasn1、libnettle、libhogweed 与 libgmp；nettle 必须用完整 GMP 构建（mini-gmp 版本留有未解析的 `mpz_inits` 引用，FFmpeg 链接必败）。宿主有 `libgmp-dev` >= 6.2 时链用系统 libgmp 且不随运行库分发（登记为主机前置）；否则用下方钉死的 GMP 6.3.0 源码构建。GnuTLS 以 `--with-included-unistring --without-p11-kit --without-idn` 配置，默认信任库烘焙为 `/etc/ssl/certs/ca-certificates.crt`。安卓 arm64 对该档被脚本显式拒绝（没有经验证的安卓交叉构建）。本节仅文档登记：TLS 链的分发许可闭包评审未做，不在此断言可分发结论。
+Linux `tls` 档在解码档基础上启用 GnuTLS、TLS 与 HTTPS。脚本校验冻结源码与落盘许可原文的摘要。Nettle 链接完整 GMP。Linux 配方检测到 `libgmp-dev` >= 6.2 时使用系统版，否则构建钉死的 GMP 6.3.0。GnuTLS 带 `--with-included-unistring --without-p11-kit --without-idn`，Linux 默认信任库为 `/etc/ssl/certs/ca-certificates.crt`。实际依赖、材料与待决策事项见下。安卓仍不在正式 `tls` 配方支持范围内。
+
+For the Linux bundled GMP route, the recipe supplies the build's private staging prefix to Nettle/Hogweed and GnuTLS. The resulting ELF files are checked for absolute search paths. Verify the resolved GMP version and corresponding source and license materials after relocating the staged runtime.
+
+Linux 源码 GMP 路线由配方给 Nettle/Hogweed 和 GnuTLS 指定私有暂存前缀，并检查 ELF 的绝对搜索路径。迁移整个暂存运行库后，核对实际装载的 GMP 版本及其对应源码和许可材料。
 
 | Component / 组件 | Version / 版本 | Source archive / 源码包 | Archive SHA-256 / 归档摘要 | Shipped license text / 随分发件许可文本 | Text SHA-256 / 文本摘要 |
 | --- | --- | --- | --- | --- | --- |
 | GnuTLS | 3.8.14 | `gnutls-3.8.14.tar.xz` | `7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a` | 源码树 `COPYING.LESSERv2`（LGPLv2.1+，另含 GPLv3 文本） | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |
 | Nettle（含 libhogweed） | 3.10.2 | `nettle_3.10.2.orig.tar.gz` | `fe9ff51cb1f2abb5e65a6b8c10a92da0ab5ab6eaf26e7fc2b675c45f1fb519b5` | 源码树 `COPYING.LESSERv3`（LGPLv3+，另含 GPLv2/GPLv3 文本） | `a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c` |
 | libtasn1 | 4.21.0 | `libtasn1-4.21.0.tar.gz` | `1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87` | 源码树 `COPYING.LESSERv2`（LGPLv2.1+，另含 GPLv3 文本） | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |
-| GMP（系统前置或源码构建） | 6.3.0（源码构建路线） | `gmp-6.3.0.tar.xz` | `a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898` | 源码构建时随分发 `COPYING.LESSERv3`（LGPLv3+）；系统路线不随分发 | `a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c` |
+| GMP（系统前置或源码构建） | 6.3.0（源码构建路线） | `gmp-6.3.0.tar.xz` | `a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898` | 源码构建的 LGPLv3+ 路线取 `COPYING.LESSERv3`。源码另声明 GPLv2+ 选项。系统路线将 GMP 登记为宿主依赖 | `a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c` |
+
+**Linux x86_64 candidate dependency check.** The recorded build uses Debian 12 `libgmp-dev` and `libgmp10` at package version `2:6.2.1+dfsg1-1.1`. The packaged FFmpeg and TLS-chain ELF files matched the hashes and direct imports in the build record. In the build container the loader resolved the imports from the staged runtime, and both GnuTLS and Hogweed depend on the host's `libgmp.so.10` (GMP 6.2.1). The runtime directory does not contain GMP. The Debian copyright file and the pinned GMP 6.3.0 source both describe an LGPL-3.0-or-later / GPL-2.0-or-later choice. Nettle/Hogweed's source likewise gives the LGPL-3.0-or-later and GPL-2.0-or-later choices. The observed FFmpeg runtime string applies to FFmpeg.
+
+**Linux x86_64 候选依赖核对。** 构建记录使用 Debian 12 的 `libgmp-dev` 与 `libgmp10`，包版本 `2:6.2.1+dfsg1-1.1`。FFmpeg 与 TLS 链 ELF 的摘要和直接依赖逐件与构建记录一致。由修正后的 SONAME 链接组装后，容器装载器从暂存运行库目录解析其余 TLS 组件。GnuTLS 与 Hogweed 均依赖宿主 `libgmp.so.10`，实际 GMP 6.2.1，运行库目录无 GMP。Debian 版权声明与钉死的 GMP 6.3.0 源码均给出 LGPL-3.0-or-later 或 GPL-2.0-or-later。Nettle/Hogweed 源码也给出这两项许可选择。FFmpeg 运行时许可字符串只登记 FFmpeg。
+
+**Materials to review for a separate TLS package / 加密档另包待审材料**
+
+| Component / 组件 | Original text and matching material / 原文与对应材料 |
+| --- | --- |
+| FFmpeg | `COPYING.LGPLv2.1`、`LICENSE.md`、对应源码、配置、补丁和构建步骤 / matching source, configuration, patches and build instructions |
+| GnuTLS、libtasn1 | 分别从对应源码归档取 `COPYING.LESSERv2` 与版权声明。保留归档内 `COPYING` 的 GPLv3 原文。GnuTLS 配方使用内置 libunistring，审阅对应源码中实际编入的 libunistring、gnulib 文件及其声明 / retain both originals and review the compiled-in sources and notices |
+| Nettle、Hogweed | 两个库来自同一 Nettle 归档。按 LGPLv3+ 路线核 `COPYING.LESSERv3` 及其引用的 GPLv3 正文（`COPYINGv3`），保留归档内替代许可 `COPYINGv2` / review LGPLv3 and the referenced GPLv3 text |
+| GMP | 系统路线登记宿主版本、SONAME、软件包来源与受支持发行版，由验收方核对解析结果。源码路线随组件纳入对应归档、构建配置、版权声明、`COPYING.LESSERv3` 和 GPLv3 正文，保留归档内 GPLv2 许可原文 / record the host package on the system route or include matching source and texts on the bundled route |
+
+For each shipped ELF, record its SHA-256, SONAME, direct imports, resolved dependencies and source provenance. Record the exact materials available to recipients, replacement of compatible shared libraries, and the terms and notices that apply to the selected distribution route. The current build's copied license files are an inventory input. Selection of system GMP for distribution and approval of the separate TLS package are open.
+
+每个出包 ELF 需核对指纹、SONAME、直接依赖、实际解析的依赖与来源。另核接收方取得对应材料及替换兼容共享库的途径，并按选定分发路线核对声明和适用义务。当前构建复制出的许可文件是核对输入。正式分发采用系统 GMP 与否、加密档独立出包均待决策。
 
 ### Per-platform components / 按平台的第三方组件与系统前置
 
@@ -118,7 +139,7 @@ Known risk, accepted 2026-12-03 (decision maker): the ONNX Runtime source reposi
 - Windows 编码档的 `libx264-165.dll` 来源只登记到「MSYS2 预编译」与二进制指纹，没有到包级的来源登记（Windows 既有缺口，归打包任务）。
 - Unix 运行库的二进制指纹与构建记录还没入库（归打包任务）。
 - Unix 运行库还没有机器可读的材料档案（形式由打包任务定，本节只是文档登记）。
-- 传输层加密档：2026-12-03 受控构建脚本与上方来源钉死登记已落地（见「传输层加密档的 TLS 链」一节）；分发许可闭包评审、Linux ARM64 真机构建与安卓路线仍未闭合（见跨平台变更与加密事项）。
+- 传输层加密档的 Linux x86_64 候选依赖与许可材料事实已登记。正式分发路线、Linux ARM64 正式配方真机构建与安卓运行验证仍待完成。
 - 已知风险（2026-12-03 决策人接受）：ONNX Runtime 上游源码仓库当日不可达（网页、API、raw、克隆通道匿名与登录态全部 404，对照仓与官网正常），原因从外部无法判定。在用的二进制取自 PyPI 与 Maven Central，两处可达、公布或重算的校验值已登记在上文，继续使用；受影响的只是「按上游标签核对字节」这条路径——升级版本前先复核可达性，许可文本继续以 wheel 成员哈希作为来源依据。
 
 ## Distribution gates / 分发检查

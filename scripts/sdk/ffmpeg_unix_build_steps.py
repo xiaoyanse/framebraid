@@ -1,7 +1,9 @@
 """Unix 运行库构建共用执行步骤：归档摘要、源码解包、带日志的命令执行；不含配方与断言常量。"""
 import hashlib
+import json
 import subprocess
 import tarfile
+import time
 from pathlib import Path
 
 
@@ -24,10 +26,17 @@ def command_output(description, command):
     return completed.stdout
 
 
-def run_step(description, command, log_path, cwd, env=None):
+def run_step(description, command, log_path, cwd, env=None, ledger=None):
+    argv = [str(item) for item in command]
+    started = time.monotonic()
     with Path(log_path).open("wb") as log:
-        completed = subprocess.run([str(item) for item in command], stdout=log,
+        completed = subprocess.run(argv, stdout=log,
                                    stderr=subprocess.STDOUT, cwd=str(cwd), env=env)
+    if ledger is not None:
+        with ledger.open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"argv": argv, "cwd": str(cwd), "log": str(log_path),
+                                     "exit": completed.returncode,
+                                     "elapsedSeconds": round(time.monotonic() - started, 3)}) + "\n")
     if completed.returncode != 0:
         raise ValueError(f"{description}失败（退出码 {completed.returncode}），日志：{log_path}")
 
