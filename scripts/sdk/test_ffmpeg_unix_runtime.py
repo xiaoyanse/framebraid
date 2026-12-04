@@ -326,6 +326,27 @@ class TlsChainConstantTests(unittest.TestCase):
 
 
 class TlsGuardTests(unittest.TestCase):
+    def test_experimental_android_requires_pinned_archive_and_clean_build(self):
+        parser = unix.make_parser()
+        base = ["--profile", "tls", "--target", "android-arm64", "--source-archive", "ffmpeg",
+                "--output-root", "output", "--tls-archives", "tls", "--experimental-android-tls"]
+        for options in ([], ["--ndk-archive", "ndk.zip", "--api", "29"],
+                        ["--ndk-archive", "ndk.zip", "--resume"],
+                        ["--ndk-archive", "ndk.zip", "--ndk", "unpacked"]):
+            with self.subTest(options=options), self.assertRaisesRegex(ValueError, "API 30"):
+                unix.build(parser.parse_args(base + options))
+        with self.assertRaisesRegex(ValueError, "只用于 tls 档 android-arm64"):
+            unix.build(parser.parse_args(base + ["--target", "linux-x64"]))
+
+    def test_experimental_android_rejects_altered_ndk_before_unpack(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            archive = root / "ndk.zip"
+            archive.write_bytes(b"altered input")
+            with self.assertRaisesRegex(ValueError, "NDK r27c 归档 SHA-256"):
+                unix.android_tls.unpack_ndk(archive, root, root / "commands.jsonl")
+            self.assertFalse((root / "ndk").exists())
+
     def test_tls_archive_argument_rules(self):
         profiles.check_tls_archive_arg("tls", Path("t/archives"))
         profiles.check_tls_archive_arg("decode", None)
@@ -367,6 +388,29 @@ class TlsGuardTests(unittest.TestCase):
 
 
 class TlsChainStagingTests(unittest.TestCase):
+    def test_native_source_gmp_search_paths_precede_inherited_flags(self):
+        prefix = Path("/build/private prefix")
+        parent = {"CPPFLAGS": "-DTEST", "LDFLAGS": "-pthread", "LD_LIBRARY_PATH": "/existing"}
+        env = chain.native_source_gmp_environment(prefix, parent)
+        self.assertTrue(env["CPPFLAGS"].startswith("'-I"))
+        self.assertTrue(env["CPPFLAGS"].endswith("' -DTEST"))
+        self.assertTrue(env["LDFLAGS"].endswith("' -pthread"))
+        self.assertEqual(env["LD_LIBRARY_PATH"], os.pathsep.join((str(prefix / "lib"), "/existing")))
+        self.assertEqual(parent["CPPFLAGS"], "-DTEST")
+
+    def test_absolute_rpath_and_runpath_are_detected(self):
+        dynamic = ("0x0 (NEEDED) Shared library: [libgmp.so.10]\n"
+                   "0x1 (RUNPATH) Library runpath: [$ORIGIN:/temporary/prefix/lib]\n"
+                   "0x2 (RPATH) Library rpath: [/second/prefix/lib]")
+        self.assertEqual(chain.absolute_search_paths(dynamic), ["/temporary/prefix/lib", "/second/prefix/lib"])
+        self.assertEqual(chain.absolute_search_paths("0x1 (RUNPATH) Library runpath: [$ORIGIN]"), [])
+
+    def test_native_relink_removes_only_the_exact_staging_pair(self):
+        pair = ["-Wl,-rpath", "-Wl,/fixture/lib"]
+        other = ["-Wl,-rpath", "-Wl,$ORIGIN"]
+        self.assertEqual(chain.without_staging_rpath(["gcc", *pair, "-lgmp", *pair, *other], "/fixture/lib"),
+                         ["gcc", "-lgmp", *other])
+
     @staticmethod
     def write_chain_install(root):
         install_lib = root / "lib"
@@ -391,8 +435,12 @@ class TlsChainStagingTests(unittest.TestCase):
             self.assertEqual(chain.chain_symlink_names(staged),
                              ["libgmp.so.10", "libtasn1.so.6", "libnettle.so.8",
                               "libhogweed.so.6", "libgnutls.so.30"])
+            self.assertEqual(chain.stage_tls_chain(install_lib, runtime_dir, include_gmp=True), staged)
             for soname in chain.chain_symlink_names(staged):
-                self.assertTrue((runtime_dir / soname).is_symlink())
+                library = soname.split(".so.", 1)[0]
+                link = runtime_dir / soname
+                self.assertTrue(link.is_symlink())
+                self.assertEqual(link.resolve(strict=True), runtime_dir / reals[library])
             listing = sorted(path.name for path in runtime_dir.iterdir())
             self.assertEqual(listing, sorted(list(reals.values()) + chain.chain_symlink_names(staged)))
 
