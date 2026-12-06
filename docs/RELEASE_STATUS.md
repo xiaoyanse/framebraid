@@ -1,19 +1,21 @@
 # Release status / 交付状态
 
-Linux x86_64 开发者预览版 `v0.8.8-preview.1` 的验收范围为明文视频读取、软解和 ONNX CPU 推理。最终制品与实测结果以该版 [GitHub 发布页](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.8-preview.1)为准。下列 Windows 正式版本记录继续适用。
+主干历史于 2026-12-06 做过作者身份规范化改写：此前记录引用的提交哈希已按映射更新，改写前页面显示的旧哈希对应关系见登记议题 [#45](https://github.com/xiaoyanse/framebraid/issues/45)。
+
+预览版 `v0.8.8-preview.1` 已撤回（2026-12-06）；Linux x86_64 二进制尚未对外发布，对外支持仍只登记 Windows x64。撤回前的预览记录见 [CHANGELOG](../CHANGELOG.md#088-preview1--2026-12-05) 与 [SDK 发布说明](../sdk/RELEASE-NOTES.md)。下列 Windows 正式版本记录继续适用。
 
 当前公开版本：**v0.8.7**（2026-12-03，[发布页](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.7)，**Windows 修复版**：三处修复、C ABI **1.9 不变**；发布附件六件齐全并已逐件下载回验；验证见下文「v0.8.7 验证状态快照」）。前版 **v0.8.6**（2026-12-02，[发布页](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.6)，**主干线正式版**：v0.8.4 之后第一个附 Windows 二进制的发布版，C ABI **1.9**（65545，接口与 v0.8.4 声明的一致、其后未增未改）——在 v0.8.4 内容之上有 `amc_frame_encode_gpu` 实现（v0.8.4 只有公开头声明）、`amc_frame_encode` 紧密/宽对齐 NV12 视图误拒修复、执行池丢唤醒修复（与维护版 v0.8.5 同一修复）和两个 DLL 的 Windows 文件属性；二进制附件六件齐全并已下载回验（发版补记见下文 v0.8.6 快照）；验证见下文「v0.8.6 验证状态快照」。维护版 [v0.8.5](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.5)（2026-12-02，**基于 v0.8.3**：仅含执行池 `Lease::drop` 丢唤醒修复与回归用例，**不含 0.8.4 改动**，C ABI **1.8 不变**，二进制附件六件齐全并已下载回验；验证见下文「v0.8.5 验证状态快照」）。主干线前版 **v0.8.4**（2026-11-21；**仅源码版**：发布页未附二进制附件，2026-12-01 决策人裁定不回补，需要二进制请取 v0.8.6，或 C ABI 1.8 的 v0.8.3 与基于它的维护版 v0.8.5，详见下方"二进制附件状态登记"；C ABI 1.8→**1.9 兼容新增**（65545）：**设备驻留输出（§3.6a：opt-in 驻留+两段式 readout+声明式筛选+独立 device 显存账本+计数语义两形态分列）+GPU 帧编码导出 `amc_frame_encode_gpu`+UV 寻址 P1 修复+subresource 扁平 slice 口径澄清**——G.2 ABI 1.8 向后兼容门双径过门（真机径+AM-RT 1.8 消费形态回执互补）；MJPEG 测试域稳定性修复两条（test-only）；全量门禁七门绿（其中 clippy、boundary、doc-coverage 三项后经勘误为当时假绿，见下方 v0.8.4 快照④⑤）。定版提交链：UV 修复 `c75e92b`/合并 `88ddf40` · U3-A `b160f11` · U3-B+文档批 `2fd836e` · 合并 `3d9a014`。前版 [v0.8.3](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.3)（2026-11-19，C ABI 1.7→**1.8 兼容新增**（65544）：**Intel 侧 GPU 帧直传（OV remote 链）+vision CUDA 依赖预载+五资产档案冻结参考输出**——OV remote 直传真机收口（30s×3 长窗 7144 帧身份零漂移+回退矩阵三档+三臂量化双口径+三条路径限定入合同）；CUDA 依赖预载双挂点（内部稳健化，公开接口/ABI/行为零变化）；参考输出经独立参考实现交叉确认。前版 [v0.8.2](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.2)（2026-11-16，C ABI **1.7 不变**（65543）：**深度审计修复版**——5 项 P1（DML 严格选择真实性/GPU 分类 center crop 内核化/CUDA ordinal 全链接线/bind_vocab 越界写复核/RTMP 网络 IO 可中断）+9 项 P2（OV 预算时序与端口释放/首轮重连计数/同色彩对照臂/冻结摘要硬验/像素变换独立冻结/单物理批断言/boundary 完备性 297→303 等）+legacy PoseModel 同修，全部 RED→GREEN 实证；workspace 555/0。前版 [v0.8.1](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.1)（ABI 1.6→1.7 兼容新增：RTMP 状态导出+OV GPU 定向+prepare 3×）。历史版本 [v0.8.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.8.0)（设备定向选择器，ABI 1.6）、[v0.7.2](https://github.com/xiaoyanse/framebraid/releases/tag/v0.7.2)（质量收尾批，ABI 1.5）、[v0.7.1](https://github.com/xiaoyanse/framebraid/releases/tag/v0.7.1)（GPU NV12 级联 opt-in+池封装，ABI 1.5）、[v0.7.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.7.0)（推理池编排 API，ABI 1.4）、[v0.6.5](https://github.com/xiaoyanse/framebraid/releases/tag/v0.6.5)、[v0.6.4](https://github.com/xiaoyanse/framebraid/releases/tag/v0.6.4)、[v0.6.3](https://github.com/xiaoyanse/framebraid/releases/tag/v0.6.3)、[v0.6.2](https://github.com/xiaoyanse/framebraid/releases/tag/v0.6.2)、[v0.6.1](https://github.com/xiaoyanse/framebraid/releases/tag/v0.6.1)、[v0.6.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.6.0)、[v0.4.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.4.0)、[v0.3.2](https://github.com/xiaoyanse/framebraid/releases/tag/v0.3.2)、[v0.3.1](https://github.com/xiaoyanse/framebraid/releases/tag/v0.3.1)、[v0.1.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.1.0)。
 当前本地源码与发布版一致时以 Git 提交核对；领先时以本页登记。发布流程见 [发布清单](RELEASE_CHECKLIST.md)，逐项验证证据见 [verification 目录](verification/)（按主题命名，含过程记录）。
 
 ## PR #30 异步请求故障快照与本地集成候选
 
-合同先行提交 `3050c50225fa66e6e2bc9b385b13b1cb75a0001d`；实现候选 `ce92d92ca8c41268dcd6b9779c5049f9dae32f1c`（分支 `handoff/issue17-async-snapshot`，PR #30，未推送）。相机与视觉请求快照从各自请求记录读取 `fault_class`：成功为 `AM_FAULT_NONE`，失败使用现有分类；请求 ID 之间不覆盖或继承，C ABI 布局保持不变。相机保留 TLS 原始分类，即使 TLS 与网络错误共享 `AM_ERR_CAMERA_UNREACHABLE` 状态码。
+合同先行提交 `539e6953f3f5f47bcaee0673a6bf047d88858a29`；实现候选 `dd6fca866bc1d81cabbd4170ce4269d363d597f7`（分支 `handoff/issue17-async-snapshot`，PR #30，未推送）。相机与视觉请求快照从各自请求记录读取 `fault_class`：成功为 `AM_FAULT_NONE`，失败使用现有分类；请求 ID 之间不覆盖或继承，C ABI 布局保持不变。相机保留 TLS 原始分类，即使 TLS 与网络错误共享 `AM_ERR_CAMERA_UNREACHABLE` 状态码。
 
 Windows 本机定向验证：相机 FFI 138 通过、25 忽略；视觉 FFI 88 通过、23 忽略；改动 crate clippy、三生成器、ABI 冻结、绑定、文档覆盖、受控源边界与格式检查通过。完整命令及退出码见[PR #30 验证记录](verification/pr30-async-snapshot-20261204.md)。未验：真实 HTTPS/TLS 相机请求端到端回环、真实 ORT 推理失败路径、Linux/其他平台及现场设备；以上状态仅适用于该历史 SHA，当时未推送且没有该 SHA 的远端 CI。此记录不是发布或现场验收。
 
 ### 评审返修：同步与异步类别一致性
 
-评审发现旧本地候选 `d04cb7d1a14b9684ccb14faae75a0c48b69356df` 的新源同步错误历史类别为 `AM_FAULT_NONE`，异步为认证/网络/资源/解码类别 2/1/3/5。实现候选更新为 `7066c393d831f2f499b861423e5dac0e3b817dc5`（父 `1e5d0f1df9e4c60c5e2f173e2a09d09426eb03a9`，其父为上述 `d04cb7d1...`；分支 `handoff/issue17-async-snapshot`，PR #30，均为本地候选、未推送）。相机同步抓拍现在记录同一详细错误映射；认证最终失败保留既有状态码并归类 `AM_FAULT_AUTH`。视觉同步推理从终态请求记录复用类别。成功调用不清除对象最近一次失败详情，异步终态仍按 request_id 隔离且不可变；C ABI 布局未变。
+评审发现旧本地候选 `f3239f54d183a866ae38a75fea301da65b7bd704` 的新源同步错误历史类别为 `AM_FAULT_NONE`，异步为认证/网络/资源/解码类别 2/1/3/5。实现候选更新为 `d7fd76b68cfc919278fafdc7c06dc000de1408fc`（父 `a8a831932c4a3a1cc990ae6942fe840531a1966c`，其父为上述 `f3239f54...`；分支 `handoff/issue17-async-snapshot`，PR #30，均为本地候选、未推送）。相机同步抓拍现在记录同一详细错误映射；认证最终失败保留既有状态码并归类 `AM_FAULT_AUTH`。视觉同步推理从终态请求记录复用类别。成功调用不清除对象最近一次失败详情，异步终态仍按 request_id 隔离且不可变；C ABI 布局未变。
 
 Windows x64 随包 Release DLL 的公开 C ABI 合成回环：认证、网络、资源、解码分别同步/异步一致为状态码/类别 `503/2`、`506/1`、`8/3`、`509/5`；TLS 同步和异步均为 `506/6`。同一认证源再次请求给出既有最终失败码 `504`、类别 2。网络请求后成功，成功为 `AM_FAULT_NONE`，先前请求快照仍为 `506/1`。合成 ONNX Gather 越界通过实际 ORT 执行，同步与异步均为 `1019/AM_FAULT_NONE`（该错误按既有映射无故障类别）；随后成功请求及先前失败记录均保留各自快照。命令、原始退出码和受验 DLL/模型路径记录见[验证记录](verification/pr30-async-snapshot-20261204.md)及忽略证据目录 `.local/evidence/pr30-r1/`。
 
@@ -21,16 +23,16 @@ Windows x64 随包 Release DLL 的公开 C ABI 合成回环：认证、网络、
 
 ### 共享源别名请求错误隔离
 
-双句柄串写失败实际对应旧候选 `712bade224d17c9d89fd19cf6664ba6ce0205cdd`：独立评审日志 `.local/evidence/pr30-independent-712bade2/alias.log` 记录 A 同步解码失败 `509/5` 后，未发请求的 B 从 `0/0` 被改写为 `509/5`。旧对照 `d04cb7d1a14b9684ccb14faae75a0c48b69356df` 的 `baseline-alias.log` 显示 B 保持 `0/0`，不能把串写失败归属到该对照。开发方当时提供的 DLL 自报源提交 `712bade224d17c9d89fd19cf6664ba6ce0205cdd`、`source_state=dirty`：相机 DLL SHA-256 `CD474FC95E7B95F0CDC2C62BF3984CCF4D7FFBB41CC9B9F7CEC6B18B4EF8628A`，视觉 DLL SHA-256 `06AD0F524351BB08F5BBE344096D93F5C2156A8F8325B1E5F6D035EF32EBF76B`。
+双句柄串写失败实际对应旧候选 `fe9cd0e848aff5581049de85eb257182a0e96d9f`：独立评审日志 `.local/evidence/pr30-independent-712bade2/alias.log` 记录 A 同步解码失败 `509/5` 后，未发请求的 B 从 `0/0` 被改写为 `509/5`。旧对照 `f3239f54d183a866ae38a75fea301da65b7bd704` 的 `baseline-alias.log` 显示 B 保持 `0/0`，不能把串写失败归属到该对照。开发方当时提供的 DLL 自报源提交 `fe9cd0e848aff5581049de85eb257182a0e96d9f`、`source_state=dirty`：相机 DLL SHA-256 `CD474FC95E7B95F0CDC2C62BF3984CCF4D7FFBB41CC9B9F7CEC6B18B4EF8628A`，视觉 DLL SHA-256 `06AD0F524351BB08F5BBE344096D93F5C2156A8F8325B1E5F6D035EF32EBF76B`。
 
-随后对修复候选 `bffba6840df62324e65dfa4692cc0245ae699973` 独立构建的 Windows x64 Release DLL，自报 `source_state=clean`，实际指纹为相机 `bc8c37495ed1efb9ea77cbf5773a1806909642ed53270fdc1c733ba26c1b12ae`、视觉 `14be49f0d6aede1a7ea8e1249524976a380ff8269ec09381ad100643a69cc2c0`。该组身份、开发方 DLL 注记及独立生命周期回归分别见 `.local/evidence/pr30-independent-bffba684/identity.log`、`developer-notes.log`、`alias-lifecycle.log`；命令与真实退出码见 `ledger.jsonl`。独立 DLL 的公开 C ABI 生命周期日志确认 A 解码失败后 B 仍为 `0/0`；B 网络失败为 `506/1` 而 A 保留 `509/5`；B 后续成功及释放句柄后已取出的失败快照仍保留；关闭 B 后其历史仍可读，存活的 A 仍能请求。独立构建、相机和视觉 FFI、clippy 及上述回环命令在 ledger 中均退出 0。源工作线程故障广播的组件测试随该候选的相机 FFI 测试运行通过。
+随后对修复候选 `99bf75a8d514a0bd02d0de504f37028cbd803258` 独立构建的 Windows x64 Release DLL，自报 `source_state=clean`，实际指纹为相机 `bc8c37495ed1efb9ea77cbf5773a1806909642ed53270fdc1c733ba26c1b12ae`、视觉 `14be49f0d6aede1a7ea8e1249524976a380ff8269ec09381ad100643a69cc2c0`。该组身份、开发方 DLL 注记及独立生命周期回归分别见 `.local/evidence/pr30-independent-bffba684/identity.log`、`developer-notes.log`、`alias-lifecycle.log`；命令与真实退出码见 `ledger.jsonl`。独立 DLL 的公开 C ABI 生命周期日志确认 A 解码失败后 B 仍为 `0/0`；B 网络失败为 `506/1` 而 A 保留 `509/5`；B 后续成功及释放句柄后已取出的失败快照仍保留；关闭 B 后其历史仍可读，存活的 A 仍能请求。独立构建、相机和视觉 FFI、clippy 及上述回环命令在 ledger 中均退出 0。源工作线程故障广播的组件测试随该候选的相机 FFI 测试运行通过。
 
 上述本地独立 DLL 与合成回环不代表真实 RTSPS 受信恢复/出帧及后续 I/O、Linux/其他平台或现场验收；远端 CI 未运行。候选未推送、未合并、未发布。完整记录见[验证记录](verification/pr30-async-snapshot-20261204.md)。
 
 
 ### 最新主干集成状态
 
-PR #30 远端 head `32d45ee3275c257c1998b0d51f32f3e8a0736265` 的 Windows Rust、Ubuntu Rust 与 ABI generator drift 三项 CI 均已通过。当前工作树在该 head 上真实 merge 远端 `main` `f70405c2bd5e6ef53dd92bf5fbeff05f17e04068`；本轮随后保存该合并，并接入 #26、#28、#27。Windows x64 两个 FFI 包的本机回归、工作区 Clippy、ABI 生成与冻结、绑定、文档、零语义和来源边界检查均通过。远端 CI 以最终 PR 候选为准。下列验证记录中较早候选的本地状态和未验范围均按各自 SHA 保留。
+PR #30 远端 head `478972c8928900387d9079b661384914a66402a5` 的 Windows Rust、Ubuntu Rust 与 ABI generator drift 三项 CI 均已通过。当前工作树在该 head 上真实 merge 远端 `main` `01b8e61dd784710740ee57ac5240869b5cdec16e`；本轮随后保存该合并，并接入 #26、#28、#27。Windows x64 两个 FFI 包的本机回归、工作区 Clippy、ABI 生成与冻结、绑定、文档、零语义和来源边界检查均通过。远端 CI 以最终 PR 候选为准。下列验证记录中较早候选的本地状态和未验范围均按各自 SHA 保留。
 
 ## TLS 运行库源码 GMP 路线（PR #28）
 
@@ -58,19 +60,19 @@ Windows x64 随包 Schannel 与 Linux x86_64 容器 GnuTLS 已使用含 #24 接�
 
 | 入口与平台 | 已有证据 | 待验范围 |
 | --- | --- | --- |
-| HTTPS MJPEG 流、ISAPI HTTPS 同步抓拍（rustls） | Windows x64 在 PR #21 的实现构建上通过自签证书拒绝、连接被拒和超时回环对照（22 条断言）。五类原因映射有单测。实现 `f25f4ac`，合入 `152ca74` | 错名、有效期等其余原因的 SDK 回环实测及其他平台验证 |
-| RTSPS，Windows x64（Schannel） | PR #24 本地最终候选 `02bb8385` 的 `shared-frames` Release DLL 通过 PR #25 合同指定的合成回环独立验收。截止、取消、关闭、双候选及同一源句柄错误快照覆盖的证据见下文 | 真实 RTSPS 受信恢复 `LIVE`、出帧及后续 TCP I/O、可信链下的独立错名、过期证书和现场验收仍待验证 |
-| RTSPS，Linux x86_64 容器（GnuTLS） | 早期 SDK 回环证据覆盖可信源出帧、两种证书拒绝及不回退明文（`f16825d`）。运行库探针可区分不受信和主机名不匹配，分类设施 `928c9f5` | 含 RTSPS 接线的 SDK 分型、重连错误快照及过期证书待 PR #26 回环实测 |
+| HTTPS MJPEG 流、ISAPI HTTPS 同步抓拍（rustls） | Windows x64 在 PR #21 的实现构建上通过自签证书拒绝、连接被拒和超时回环对照（22 条断言）。五类原因映射有单测。实现 `b9d6c22`，合入 `4b1022a` | 错名、有效期等其余原因的 SDK 回环实测及其他平台验证 |
+| RTSPS，Windows x64（Schannel） | PR #24 本地最终候选 `386a38e9` 的 `shared-frames` Release DLL 通过 PR #25 合同指定的合成回环独立验收。截止、取消、关闭、双候选及同一源句柄错误快照覆盖的证据见下文 | 真实 RTSPS 受信恢复 `LIVE`、出帧及后续 TCP I/O、可信链下的独立错名、过期证书和现场验收仍待验证 |
+| RTSPS，Linux x86_64 容器（GnuTLS） | 早期 SDK 回环证据覆盖可信源出帧、两种证书拒绝及不回退明文（`c3b6512`）。运行库探针可区分不受信和主机名不匹配，分类设施 `4e34687` | 含 RTSPS 接线的 SDK 分型、重连错误快照及过期证书待 PR #26 回环实测 |
 | RTSPS，Linux ARM64、Android arm64 | 本批无设备证据 | 加密读取及故障诊断待真机验证 |
 
-**PR #24 旧候选本地 Windows x64 回环**对应 `ffbf1f54d63b2af3c9ce70686e3bb7858e01f64d`。受验 `am_camera.dll` 的 SHA-256 为 `10b7916f82a59b2ce8e604e6f423c7bfa79b27ca848033fd40ea69e6dcbc93b5`，构建输入的差异指纹已与该提交核对。测试沿用宿主证书信任存储与 hosts 配置。以下读数仅适用于该旧候选。
+**PR #24 旧候选本地 Windows x64 回环**对应 `786640a67356d4632866ba76420f946d54fea548`。受验 `am_camera.dll` 的 SHA-256 为 `10b7916f82a59b2ce8e604e6f423c7bfa79b27ca848033fd40ea69e6dcbc93b5`，构建输入的差异指纹已与该提交核对。测试沿用宿主证书信任存储与 hosts 配置。以下读数仅适用于该旧候选。
 
 - 签发者不受信与主机名不匹配两个夹具均在第二次连接失败进入 `RECONNECT_WAIT` 时报告 `fault_class=6`。`amc_get_last_error` 的错误码为 `506`，故障类为 `6`，文案均为 `tls: certificate issuer not trusted`。错名夹具的根证书也未安装，Schannel 在两种情况下均报告签发者不受信，可信链下的独立错名仍待验。
 - RTSPS 连接被拒时报网络类 `1`。明文 RTSP 对照拉取 3 帧并进入 `LIVE`，故障类 `0`。单源已开始 TLS 握手并卡住时，关闭订阅与源耗时 `113.352 ms`，该读数只覆盖此场景。已在 SDK 实际加载的 `avutil-61.dll` 实例上确认 Windows 默认日志回调恢复输出。
 - **打开预算偏差**：排队探测请求预算为 `200 ms`，实耗约 `5097 ms`，超出该请求自身预算。
 - **错误快照偏差**：同一源句柄先报 TLS 错误 `506`、类 `6`，随后连接被拒、当前故障转为网络类 `1` 时，`amc_get_last_error` 仍携带前次 TLS 诊断。
 
-**PR #24 父候选本地 Windows x64 独立复验**对应 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b`。独立评审回报 `review-5fd17244-r2` 以命令清单及同名日志记录结果。受验 `shared-frames` Release `am_camera.dll` 自报该完整 SHA 和 `clean`，SHA-256 为 `0a13a9d51bbee953ffdb32cc51b65e094f033b6fc631111903c4479deda14f01`。以下结果仅适用于该本地候选。
+**PR #24 父候选本地 Windows x64 独立复验**对应 `d27a4144903efb4e4c20daa916e8e155fec1711f`。独立评审回报 `review-5fd17244-r2` 以命令清单及同名日志记录结果。受验 `shared-frames` Release `am_camera.dll` 自报该完整 SHA 和 `clean`，SHA-256 为 `0a13a9d51bbee953ffdb32cc51b65e094f033b6fc631111903c4479deda14f01`。以下结果仅适用于该本地候选。
 
 - 排队探测预算 `200 ms`，实测 `201 ms`，返回 `AM_PROBE_TIMEOUT`。排队源关闭预算 `600 ms`，实测 `4.667 ms`，持有方仍在握手，排队源未进入原生连接。已进入 TLS 握手并卡住的源，关闭订阅与源实测 `114.749 ms`。
 - 排队至少 `650 ms` 后获准打开，第二端收到 TLS ClientHello。配置总预算为 `1200 ms`，独立复验首测为 `1208.204 ms`，超出预算 `8.204 ms`。据本群评审回报，同一 DLL 追加五次的端到端读数为 `1304.388`、`1229.265`、`1217.919`、`1234.043`、`1223.013 ms`。六次均返回 `AM_PROBE_TIMEOUT`，端到端耗时均超过配置预算。证据支持该候选的排队和原生打开共用截止时间。`1550 ms` 仅用于夹具断言，以识别预算重置。以上两组历史数据均早于 PR #25 合同修订，最终候选按修订合同独立验收，见下节。
@@ -79,7 +81,7 @@ Windows x64 随包 Schannel 与 Linux x86_64 容器 GnuTLS 已使用含 #24 接�
 
 ### PR #25 单候选同步探测预算
 
-- **本地最终候选与证据**。PR #24 候选为 `02bb8385e7b6efaa6425de231af20de9b94213b2`，父候选为 `5fd17244bfa14b3b52b039413efc5c85ffb0c19b`。独立评审 `review-02bb8385-r1` 按 PR #25 合同提交 `f0ad4438a4d6ce61e38b2b728638b32a2b462649` 判定。隔离工作树构建的 Windows x64 `shared-frames` Release `am_camera.dll` 自报该完整候选 SHA 和 `clean`，DLL SHA-256 为 `0301d428bbf7e4032cad67cf720354f830b69f89fd9c614b0c8ea58290b89b45`。
+- **本地最终候选与证据**。PR #24 候选为 `386a38e99abe6ad3d6da27296244f317239eb493`，父候选为 `d27a4144903efb4e4c20daa916e8e155fec1711f`。独立评审 `review-02bb8385-r1` 按 PR #25 合同提交 `7eedb522ed66c7efe4ad62f2fd2cfdd38410098f` 判定。隔离工作树构建的 Windows x64 `shared-frames` Release `am_camera.dll` 自报该完整候选 SHA 和 `clean`，DLL SHA-256 为 `0301d428bbf7e4032cad67cf720354f830b69f89fd9c614b0c8ea58290b89b45`。
 - **合同与验收上限**。本次输入预算为 `1200 ms`，从 ABI/API 入口建立单候选绝对截止，SDK 准备、全进程探测队列、线程派发、RTSPS 分类窗口及原生打开共享该截止，进入原生前重查剩余时间。截止后不得开始新的打开或延长预算。同步 API 等待已开始的原生打开退出及清理，截止耗尽时以候选状态 `AM_PROBE_TIMEOUT` 返回。指定 Windows x64 合成回环从调用到返回的验收上限为 `1350 ms`，包含原生轮询观察中断、清理和调度余量。结论适用范围仅为该场景，硬实时性及其他平台不在验收范围内。[ABI §2.4](design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)
 - **独立实测通过**。干净 DLL 的 20/20 轮均观察到第二端 TLS ClientHello 并返回 `AM_PROBE_TIMEOUT`，调用到返回实测 `1211.3751–1309.3837 ms`，最慢一轮距上限 `40.6163 ms`。各轮主机 CPU 忙碌率 `20.94%–53.60%`，平均 `36.02%`。独立评审的 `review.txt` 绑定候选与合同，`release-identity.log` 记录 DLL 自报信息，`deadline-sample-01.log` 至 `deadline-sample-20.log` 和 `sample-load.jsonl` 保留原始读数，`commands.jsonl` 中 51 条命令均退出 0。
 - **定向回归**。全进程队列与 RTSPS 分类窗口各以 `200 ms` 预算单独探测，分别耗时 `200.639 ms` 和 `200.539 ms`，均返回 `AM_PROBE_TIMEOUT`，过期请求均未建立原生连接。排队与活跃握手时取消上下文，分别在 `10.796 ms` 和 `110.382 ms` 返回 `AM_PROBE_PENDING`。预算为 `600 ms` 的排队源关闭耗时 `4.595 ms`，窗口持有方仍在握手。单工作线程下两个候选各用 `200 ms` 预算，两端分别持有 `217.8434 ms` 和 `215.7694 ms`，总耗时 `444.802 ms`，两候选均超时。真实同源 RTSPS 从 TLS 失败转到拒连时，错误快照从 `506/TLS 6` 更新为 `505/NETWORK 1`、`camera.timeout`。明文 RTSP 对照拉取 3 帧并进入 `LIVE`。

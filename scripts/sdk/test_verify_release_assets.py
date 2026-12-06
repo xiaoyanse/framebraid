@@ -18,7 +18,7 @@ spec.loader.exec_module(verify)
 
 FILE_DLL_A = b"MZ fake camera dll payload\n"
 FILE_DLL_B = b"\x00\x01fake vision dll\x02"
-FILE_RECORD = b'{"commit": "871ed0c"}\n'
+FILE_RECORD = b'{"commit": "480963e"}\n'
 BASE_FILES = {"am_camera.dll": FILE_DLL_A, "am_vision.dll": FILE_DLL_B, "build-record.json": FILE_RECORD}
 
 

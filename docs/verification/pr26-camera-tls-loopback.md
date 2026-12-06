@@ -4,8 +4,8 @@ PR #26（Refs #14、Refs #12）。验证使用含 #24 接线的干净 Release SD
 
 | 平台 | SDK 构建提交 | 相机库 SHA-256 | 随包运行库 |
 | --- | --- | --- | --- |
-| Windows x64 | `02bb8385e7b6efaa6425de231af20de9b94213b2` | `0301d428bbf7e4032cad67cf720354f830b69f89fd9c614b0c8ea58290b89b45` | FFmpeg `303510f9d1`，Schannel |
-| Linux x86_64 容器 | `6453b05dc4cd8baaaacb05ed4d365e3bec543963` | `b26b4f4bfe4319bce145778b1330e54470145a4306f324de50c812b639b938ea` | FFmpeg `303510f9d1`，GnuTLS 3.8.14，运行库只读挂载 |
+| Windows x64 | `386a38e99abe6ad3d6da27296244f317239eb493` | `0301d428bbf7e4032cad67cf720354f830b69f89fd9c614b0c8ea58290b89b45` | FFmpeg `303510f9d1`，Schannel |
+| Linux x86_64 容器 | `0b3bd9e35360b039a01973980f115d44a243ee0e` | `b26b4f4bfe4319bce145778b1330e54470145a4306f324de50c812b639b938ea` | FFmpeg `303510f9d1`，GnuTLS 3.8.14，运行库只读挂载 |
 
 ## 运行结果
 
@@ -31,4 +31,4 @@ PR #26（Refs #14、Refs #12）。验证使用含 #24 接线的干净 Release SD
 
 `scripts/sdk/test-camera-tls-fault.py --sdk <库路径> --runtime-dir <运行库目录> --expected-sdk-sha <完整构建提交> --json`。用 `--ffmpeg` 与 `--openssl` 指定合成资源工具。私钥写入 `PM_TMP_ROOT` 的专用临时目录。未设时使用 `D:/scratch`。Linux 在断网、用完即销毁的 Docker 容器内设 `PM_TMP_ROOT=/tmp`，对运行库使用只读挂载，设置指向该目录的 `LD_LIBRARY_PATH`，加 `--container-trust`。Windows 保留宿主信任库。用 `--entry rtsp --case untrusted --negative-control` 复核故障类判错。
 
-详细命令、真实退出码、外层时限与逐案读数保存在原工作树 `.local/evidence/`。
+详细命令、真实退出码、外层时限与逐案读数保存在原工作树 `.local/evidence/`。（2026-12-06 注：原工作树已回收，证据已按原相对布局迁至本仓忽略目录 `.local/archive/worktrees-20261206/pr26/evidence/`。）

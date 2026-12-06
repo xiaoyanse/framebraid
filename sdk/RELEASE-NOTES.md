@@ -2,6 +2,8 @@
 
 ## v0.8.8-preview.1 (2026-12-05) — Linux x86_64 developer preview / 开发者预览版
 
+> **Withdrawn / 已撤回（2026-12-06）**：发布页与标签已删除，该版二进制不再提供；内容并入后续正式版。The release page and tag were deleted and binaries are no longer provided; the content is folded into the next formal release.
+
 - Scope: Linux x86_64 with C ABI 1.9. SDK, LGPL FFmpeg clear-text decode and ONNX Runtime CPU ship as separate archives. Use the C header and Python/C# bindings from the same SDK archive and load the native libraries from the unpacked runtime directories.
 - 首版仅覆盖 Linux x86_64 的明文视频读取、软解和 ONNX CPU 推理。C ABI 为 1.9。配套使用本包头文件和绑定，按接入说明装载各自解包的运行库。Linux ARM64、Android、TLS、编码和 GPU 不在本次交付范围内。
 
