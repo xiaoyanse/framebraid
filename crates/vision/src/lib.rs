@@ -18,8 +18,8 @@ pub use am_vision_types::{
     ExecutionInfo, InferenceBackend, Keypoint, PoseDetection, PoseFrame, PoseModelInfo,
 };
 pub use backend::{
-    backend_key, cuda_available, openvino_available, openvino_remote_available, parse_backend,
-    probe_gpu, trt_available,
+    backend_key, cuda_available, locate_gpu_runtime, locate_runtime, openvino_available,
+    openvino_remote_available, parse_backend, probe_gpu, runtime_present, trt_available,
 };
 use ort::{
     session::Session,
@@ -35,6 +35,41 @@ use std::path::PathBuf;
 pub struct Error(pub String);
 pub type Result<T> = std::result::Result<T, Error>;
 
+/// 测试专用进程级环境纪律：ORT 定位变量用例共用一把锁互斥，并把变量恢复到
+/// 进程启动时的原始值（其他用例在此窗口首次触发装载会把失败永久缓存在进程里）。
+#[cfg(test)]
+pub(crate) mod test_env {
+    use std::ffi::OsString;
+    use std::sync::{Mutex, MutexGuard, OnceLock};
+
+    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    static ORIGINAL_ORT_CPU: OnceLock<Option<OsString>> = OnceLock::new();
+    static ORIGINAL_ORT_GPU: OnceLock<Option<OsString>> = OnceLock::new();
+
+    pub(crate) fn env_lock() -> MutexGuard<'static, ()> {
+        ENV_LOCK
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+    }
+
+    pub(crate) fn restore_ort_env() {
+        let cpu = ORIGINAL_ORT_CPU
+            .get_or_init(|| std::env::var_os("AM_RT_ORT_LIBRARY"))
+            .clone();
+        let gpu = ORIGINAL_ORT_GPU
+            .get_or_init(|| std::env::var_os("AM_RT_ORT_GPU_LIBRARY"))
+            .clone();
+        match &cpu {
+            Some(dir) => std::env::set_var("AM_RT_ORT_LIBRARY", dir),
+            None => std::env::remove_var("AM_RT_ORT_LIBRARY"),
+        }
+        match &gpu {
+            Some(dir) => std::env::set_var("AM_RT_ORT_GPU_LIBRARY", dir),
+            None => std::env::remove_var("AM_RT_ORT_GPU_LIBRARY"),
+        }
+    }
+}
+
 /// ort 运行库初始化按后端分线：CPU/OpenVINO 与 CUDA 各自独立目录同名 DLL，
 /// worker 进程单后端存活，两条 OnceLock 在同进程内互不覆盖（池槽位互斥保证不混线）。
 fn runtime_for(backend: InferenceBackend) -> Result<()> {
@@ -47,11 +82,7 @@ fn runtime_for(backend: InferenceBackend) -> Result<()> {
         _ => &CPU,
     };
     cell.get_or_init(|| {
-        // CUDA 线只认 GPU 包目录；其余沿用环境变量 → exe 旁 → vendor 探测。
-        let path = match backend {
-            InferenceBackend::Cuda => backend::locate_gpu_runtime(),
-            _ => backend::locate_runtime(),
-        };
+        let path = backend::locate_for(backend);
         let Some(path) = path else {
             return Err(if matches!(backend, InferenceBackend::Cuda) {
                 "vision.gpuRuntimeMissing".into()

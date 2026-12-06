@@ -114,6 +114,20 @@ pub fn locate_gpu_runtime() -> Option<PathBuf> {
     resolve_runtime(candidate_dirs(true), library_name())
 }
 
+/// 按后端取定位线（探测与装载的唯一分线）：CUDA 查 GPU 包线，其余后端走 CPU 包线。
+pub(crate) fn locate_for(backend: InferenceBackend) -> Option<PathBuf> {
+    if matches!(backend, InferenceBackend::Cuda) {
+        locate_gpu_runtime()
+    } else {
+        locate_runtime()
+    }
+}
+
+/// 运行库在场探测（文件级，不装载、不改状态）：与装载共用 locate_for 同一条定位分线（议题 #38）。
+pub fn runtime_present(backend: InferenceBackend) -> bool {
+    locate_for(backend).is_some()
+}
+
 /// OpenVINO 提供器伴随文件名（与核心 DLL 同目录）。
 fn provider_files() -> &'static [&'static str] {
     if cfg!(windows) {
@@ -386,6 +400,56 @@ mod tests {
         let absent_file = dir.join(library_name());
         assert!(resolve_runtime(vec![absent_file, dir.clone()], library_name()).is_none());
         let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// 议题 #38：在场探测「在/不在」两态、分线映射（CUDA 走 GPU 线、其余走 CPU 线）
+    /// 与装载同源锁定（覆盖当前全部枚举值，逐一断言 runtime_present 与 locate_for
+    /// 同值）。ORT 定位变量为进程级：取 crate::test_env 共享锁互斥，各臂串行，
+    /// 结束恢复进程启动时的原始值。
+    #[test]
+    fn runtime_present_two_states_and_line_mapping() {
+        let _guard = crate::test_env::env_lock();
+        crate::test_env::restore_ort_env();
+        let cpu_dir = temp_dir("present-cpu");
+        let gpu_dir = temp_dir("present-gpu");
+        std::env::set_var("AM_RT_ORT_LIBRARY", &cpu_dir);
+        std::env::set_var("AM_RT_ORT_GPU_LIBRARY", &gpu_dir);
+        let all = [
+            InferenceBackend::Cpu,
+            InferenceBackend::OpenVINO,
+            InferenceBackend::Cuda,
+            InferenceBackend::DirectML,
+        ];
+        for backend in all {
+            assert!(!runtime_present(backend), "{backend:?} 空目录不应在场");
+            assert_eq!(
+                runtime_present(backend),
+                locate_for(backend).is_some(),
+                "{backend:?} 的探测与装载定位线应同源"
+            );
+        }
+        touch(&cpu_dir, library_name());
+        for backend in [
+            InferenceBackend::Cpu,
+            InferenceBackend::OpenVINO,
+            InferenceBackend::DirectML,
+        ] {
+            assert!(runtime_present(backend), "{backend:?} CPU 包在场应点亮");
+            assert_eq!(
+                runtime_present(backend),
+                locate_for(backend).is_some(),
+                "{backend:?} 的探测与装载定位线应同源"
+            );
+        }
+        assert!(
+            !runtime_present(InferenceBackend::Cuda),
+            "CPU 包在场不应点亮 CUDA 线"
+        );
+        touch(&gpu_dir, library_name());
+        assert!(runtime_present(InferenceBackend::Cuda));
+        crate::test_env::restore_ort_env();
+        let _ = std::fs::remove_dir_all(cpu_dir);
+        let _ = std::fs::remove_dir_all(gpu_dir);
     }
 }
 
