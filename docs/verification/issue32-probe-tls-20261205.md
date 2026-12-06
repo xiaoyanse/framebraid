@@ -2,7 +2,7 @@
 
 ## Candidate and scope
 
-Implementation commit: `eccf3c5fe0e72021f5921695e889a2d695c43802` on `codex/issue32-probe-tls`, based on `dff91f4ff81e22d6b2590f53260805c4b6d62c34`. The local Windows x64 Release DLL SHA-256 is `13c902288e30f849b755c91c0fbcd50c34a7c49be08d3f97fe90fe3e1b5ddf34`. It was built from the same source tree before the commit existed, so the build identity was dirty; a clean pinned post-commit DLL gate remains pending. Build output: `.local/build/issue32-probe-tls`; runtime: the existing local Windows FFmpeg `ffmpeg-build-20261026`. No remote CI was run.
+Implementation commit: `9612435f2a29edfee3aa0741769e95630ce7c15f` on `codex/issue32-probe-tls`, based on `f54832ae03f5e49740638315b48836b243792da7`. The local Windows x64 Release DLL SHA-256 is `13c902288e30f849b755c91c0fbcd50c34a7c49be08d3f97fe90fe3e1b5ddf34`. It was built from the same source tree before the commit existed, so the build identity was dirty; a clean pinned post-commit DLL gate remains pending. Build output: `.local/build/issue32-probe-tls`; runtime: the existing local Windows FFmpeg `ffmpeg-build-20261026`. No remote CI was run. (Note added 2026-12-06: the original worktree was recycled; its artifacts were moved with their original relative layout to the repository-ignored directory `.local/archive/worktrees-20261206/issue32-probe-tls/`, so the worktree-relative paths in this record no longer resolve.)
 
 ## Verification
 
@@ -18,12 +18,12 @@ Implementation commit: `eccf3c5fe0e72021f5921695e889a2d695c43802` on `codex/issu
 | ABI generators: `generate-abi.mjs --check`, `generate-rust-abi.mjs --check`, `generate-python-abi.mjs --check`, `generate-csharp-types.py --check` | Each exit 0. |
 | `node scripts/sdk/freeze-abi.mjs --check` | Exit 0; 11 frozen artifacts, ABI 1.9 / 65545, r19. |
 | `node scripts/sdk/check-bindings.mjs` | Exit 0; 4 structures, 32 fields, 0 issues. |
-| `python scripts/sdk/test-language-bindings.py --output <absolute worktree>/.local/tests/issue32-bindings` | Exit 0; Python syntax/ownership and C# compile passed. |
+| `python scripts/sdk/test-language-bindings.py --output <absolute worktree>/.local/tests/issue32-bindings` | Exit 0; Python syntax/ownership and C# compile passed. (2026-12-06: moved to `.local/archive/worktrees-20261206/issue32-probe-tls/tests/issue32-bindings` with the recycled worktree.) |
 | `node scripts/sdk/check-doc-coverage.mjs` | Exit 0; 201 symbols, 0 unmentioned, 0 stale allowances. |
 | `node scripts/sdk/check-boundary.mjs` | Exit 0; 324 source files, 0 business dependencies, 0 external local paths. |
 | `node scripts/sdk/check-zero-semantics.mjs` | Exit 0; 0 problems. |
 | `npx --yes @fission-ai/openspec validate probe-tls-status --strict` | Exit 0; change valid. |
-| r18 archive comparison with `git show dff91f4:sdk/abi/freeze-v1.json` | Exit 0; archive byte-identical, SHA-256 `ce9d34ade7aa9dfc5a4376ce2702d6e0dcb6034e923d89a6beeef73efaec5259` (2076 bytes). |
+| r18 archive comparison with `git show f54832a:sdk/abi/freeze-v1.json` | Exit 0; archive byte-identical, SHA-256 `ce9d34ade7aa9dfc5a4376ce2702d6e0dcb6034e923d89a6beeef73efaec5259` (2076 bytes). |
 
 ## Limits
 
