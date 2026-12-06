@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- 本地文件源经 `media::rtsp::open_input` 打开输入不再套用实时流低延迟选项（修复循环播放丢首包）：nobuffer 使探测读掉的包不可回放，H264 软解会话与编码探测读本地文件因此丢首包；RTSP 源六项打开选项逐项逐序不变。Refs #37。
+- 相机地址生成失败时 `camera.addressInvalid` 消息在既有键后附解析器原因（如 `invalid port number`），不新增错误变体、键前缀不变；纯校验失败的消息保持原文。Refs #40。
+- 识别库新增 Rust 公开函数 `runtime_present(backend)`（兼容新增，不涉 C ABI）：按推理后端文件级探测 onnxruntime 核心运行库是否在场（CUDA 走 GPU 包定位线、其余后端走 CPU 包线，与装载共用同一条定位链）；只查文件，不装载、不改状态。另将既有定位函数 `locate_runtime` / `locate_gpu_runtime` 纳入公开导出。Refs #38。
 - `amc_probe_streams` adds `AM_PROBE_TLS = 6` for positively classified certificate or TLS handshake rejection. Existing status values and candidate layout are unchanged; C ABI remains 1.9. Refs #32.
 - The earlier note below that probe certificate rejection reports `AM_PROBE_UNREACHABLE` describes the pre-#32 candidate. The new `AM_PROBE_TLS` status reports positively classified TLS failures; other network failures remain unreachable.
 - 新增 Linux x86_64、Linux ARM64 和 Android ARM64 的本地 SDK 与非加密运行库归档入口，支持逐件回验，并补齐 C# 候选包接入说明。平台实际验证范围以交付状态页为准（Refs #11）。

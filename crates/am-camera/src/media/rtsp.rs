@@ -207,10 +207,17 @@ fn probe_tcp_reachable(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// 低延迟打开参数全集（复刻参考 read_frames input_params，子进程/进程内同源）：
+/// RTSP/RTSPS 源判定（打开选项与生效校验共用同一分源口径）。
+fn is_rtsp_url(url: &str) -> bool {
+    url.starts_with("rtsp://") || url.starts_with("rtsps://")
+}
+
+/// RTSP 源低延迟打开参数全集（复刻参考 read_frames input_params，子进程/进程内同源）：
 /// fmt 层（fflags/probesize/analyzeduration/max_delay）+ rtsp 私有（transport/reorder_queue_size）。
 /// 生效位置：fmt 级选项由 avformat_open_input 消费后写 fmt_ctx 字段；
 /// reorder_queue_size 是 rtsp demuxer 私有选项，仅 RTSP 源消费。
+/// 本地文件源不带本清单（nobuffer 使探测读掉的包不可回放，文件丢首包），
+/// 文件源选项复用 sdk_io::open_options 单源的 FILE 清单。
 const OPEN_OPTIONS: [(&str, &str); 6] = [
     ("rtsp_transport", "tcp"),
     ("fflags", "nobuffer"),
@@ -220,8 +227,8 @@ const OPEN_OPTIONS: [(&str, &str); 6] = [
     ("reorder_queue_size", "0"),
 ];
 
-/// 打开参数生效验证：fmt 层四项字段读回 + RTSP 专属项 dict 消费检查。
-/// 返回 Err 表示选项未被 FFmpeg 消费（构建异常或版本行为变化，fail fast）。
+/// 打开参数生效验证（按源分表）：RTSP 源验 fmt 层四项 + 专属项 dict 消费；
+/// 文件源验 nobuffer 未置位且其余项读回等于 FILE 清单值（漂移即失败，fail fast）。
 fn verify_open_options(
     lib: &super::ffmpeg_lib::FfmpegApi,
     fmt_ctx: *mut AVFormatContext,
@@ -237,27 +244,52 @@ fn verify_open_options(
             (*fmt_ctx).max_delay,
         )
     };
-    if flags & AVFMT_FLAG_NOBUFFER == 0 {
-        return Err("低延迟选项未生效: fflags=nobuffer".into());
-    }
-    if probesize <= 0 || probesize > 32 {
-        return Err(format!("低延迟选项未生效: probesize={probesize}"));
-    }
-    if analyzed > 0 {
-        return Err(format!("低延迟选项未生效: analyzeduration={analyzed}"));
-    }
-    if max_delay != 0 {
-        return Err(format!("低延迟选项未生效: max_delay={max_delay}"));
-    }
-    // rtsp 专属项：RTSP 源必须被 demuxer 消费（留在 dict = 未生效）；本地文件不认属预期
-    let is_rtsp = url.starts_with("rtsp://") || url.starts_with("rtsps://");
+    let is_rtsp = is_rtsp_url(url);
     if is_rtsp {
+        if flags & AVFMT_FLAG_NOBUFFER == 0 {
+            return Err("低延迟选项未生效: fflags=nobuffer".into());
+        }
+        if probesize <= 0 || probesize > 32 {
+            return Err(format!("低延迟选项未生效: probesize={probesize}"));
+        }
+        if analyzed > 0 {
+            return Err(format!("低延迟选项未生效: analyzeduration={analyzed}"));
+        }
+        if max_delay != 0 {
+            return Err(format!("低延迟选项未生效: max_delay={max_delay}"));
+        }
+        // rtsp 专属项：RTSP 源必须被 demuxer 消费（留在 dict = 未生效）
         for key in ["rtsp_transport", "reorder_queue_size"] {
             let key_c = CString::new(key).map_err(|_| "选项键非法".to_string())?;
             // SAFETY：dict 为本函数创建的有效字典；返回项指向 dict 内部存储。
             let leftover = unsafe { (lib.av_dict_get)(dict, key_c.as_ptr(), std::ptr::null(), 0) };
             if !leftover.is_null() {
                 return Err(format!("低延迟选项未被 RTSP 源消费: {key}"));
+            }
+        }
+    } else {
+        if flags & AVFMT_FLAG_NOBUFFER != 0 {
+            return Err("文件源不应带低延迟选项: fflags=nobuffer".into());
+        }
+        for (key, value) in super::sdk_io::open_options::open_options(true) {
+            let name = key.to_str().map_err(|_| "选项键非法")?;
+            let want: i64 = match name {
+                "probesize" | "analyzeduration" | "max_delay" => value
+                    .to_str()
+                    .map_err(|_| "选项值非法")?
+                    .parse()
+                    .map_err(|_| format!("文件源清单值非法: {name}"))?,
+                _ => continue,
+            };
+            let read_back = match name {
+                "probesize" => probesize,
+                "analyzeduration" => analyzed,
+                _ => i64::from(max_delay),
+            };
+            if read_back != want {
+                return Err(format!(
+                    "文件源打开选项漂移: {name}={read_back} 应为 {want}"
+                ));
             }
         }
     }
@@ -292,15 +324,27 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Stri
     }
     // SAFETY：dict 空初始；set 仅写入选项键值。
     let mut dict: *mut AVDictionary = std::ptr::null_mut();
-    for (key, value) in OPEN_OPTIONS {
-        let key = CString::new(key).map_err(|_| "选项键非法".to_string())?;
-        let value = CString::new(value).map_err(|_| "选项值非法".to_string())?;
-        // SAFETY：dict 指针有效，键值 NUL 结尾。
-        let rc = unsafe { (lib.av_dict_set)(&mut dict, key.as_ptr(), value.as_ptr(), 0) };
-        if rc != 0 {
-            // SAFETY：dict 由本函数创建。
-            unsafe { (lib.av_dict_free)(&mut dict) };
-            return Err(format!("设置打开选项失败: {}", lib.errstr(rc)));
+    if is_rtsp_url(url) {
+        for (key, value) in OPEN_OPTIONS {
+            let key = CString::new(key).map_err(|_| "选项键非法".to_string())?;
+            let value = CString::new(value).map_err(|_| "选项值非法".to_string())?;
+            // SAFETY：dict 指针有效，键值 NUL 结尾。
+            let rc = unsafe { (lib.av_dict_set)(&mut dict, key.as_ptr(), value.as_ptr(), 0) };
+            if rc != 0 {
+                // SAFETY：dict 由本函数创建。
+                unsafe { (lib.av_dict_free)(&mut dict) };
+                return Err(format!("设置打开选项失败: {}", lib.errstr(rc)));
+            }
+        }
+    } else {
+        for &(key, value) in super::sdk_io::open_options::open_options(true) {
+            // SAFETY：dict 指针有效，键值为 CStr（NUL 结尾）。
+            let rc = unsafe { (lib.av_dict_set)(&mut dict, key.as_ptr(), value.as_ptr(), 0) };
+            if rc != 0 {
+                // SAFETY：dict 由本函数创建。
+                unsafe { (lib.av_dict_free)(&mut dict) };
+                return Err(format!("设置打开选项失败: {}", lib.errstr(rc)));
+            }
         }
     }
     // SAFETY：fmt_ctx 来自 alloc（失败时 FFmpeg 置 NULL 且内部已清理）；dict 为本函数创建。

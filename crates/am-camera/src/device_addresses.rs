@@ -35,7 +35,7 @@ impl CameraEndpoint {
             host.to_owned()
         };
         let parsed = reqwest::Url::parse(&format!("http://{literal}:{http_port}/"))
-            .map_err(|_| Error::Invalid("camera.addressInvalid".into()))?;
+            .map_err(|error| Error::Invalid(format!("camera.addressInvalid: {error}")))?;
         if parsed.host_str().is_none()
             || !parsed.username().is_empty()
             || parsed.password().is_some()
@@ -126,5 +126,42 @@ mod tests {
         assert!(CameraEndpoint::new("localhost", 0, 554, 101).is_err());
         assert!(CameraEndpoint::new("localhost", 80, 554, 0).is_err());
         assert!(CameraEndpoint::new("localhost", 80, 554, u16::MAX).is_err());
+    }
+
+    /// 议题 #40：地址解析失败的原因并入 Invalid 消息（键前缀不变，不新增变体，
+    /// 不回显主机输入）；纯校验路径消息保持原文。
+    #[test]
+    fn parse_failure_reason_carried_in_invalid_message() {
+        let error = CameraEndpoint::new("camera:9000", 80, 554, 101).unwrap_err();
+        let text = error.to_string();
+        eprintln!("[issue40] 解析失败消息: {text:?}");
+        let reason = text
+            .strip_prefix("camera.addressInvalid: ")
+            .expect("消息应以 'camera.addressInvalid: ' 开头");
+        assert!(!reason.is_empty(), "冒号后应带解析器原因");
+        let expected_reason = reqwest::Url::parse("http://camera:9000:80/")
+            .unwrap_err()
+            .to_string();
+        assert_eq!(reason, expected_reason, "原因应为解析器自己的文案");
+        assert!(
+            !text.contains("camera:9000"),
+            "消息不应回显主机输入，实际 {text:?}"
+        );
+        for host in ["", "http://camera"] {
+            assert_eq!(
+                CameraEndpoint::new(host, 80, 554, 101)
+                    .unwrap_err()
+                    .to_string(),
+                "camera.addressInvalid",
+                "纯校验路径消息应保持原文"
+            );
+        }
+        assert_eq!(
+            CameraEndpoint::new("localhost", 0, 554, 101)
+                .unwrap_err()
+                .to_string(),
+            "camera.addressInvalid",
+            "端口 0 的纯校验消息应保持原文"
+        );
     }
 }

@@ -8,8 +8,8 @@ use super::ffmpeg_sys::{AVFMT_FLAG_NOBUFFER, AV_CODEC_FLAG_LOW_DELAY};
 use super::rtsp::{apply_low_latency, open_input};
 use super::testkit::{ensure_mediamtx, which_ffmpeg};
 
-/// 本地文件源：fmt 层四项（nobuffer/probesize/analyzeduration/max_delay）字段读回生效。
-/// open_input 内部验证失败会返回 Err，此处再独立读回快照断言并输出证据。
+/// 本地文件源：实时流低延迟选项不得套用（议题 #37：nobuffer 使探测读掉的包不可回放，
+/// 文件循环播放丢首包）——nobuffer 不置位、probesize/analyzeduration 不再是低延迟档。
 #[test]
 #[ignore = "需要显式FFmpeg运行库（AM_RT_FFMPEG_DIR）；CI无运行库环境跳过"]
 fn open_options_applied_on_local_file() {
@@ -20,18 +20,56 @@ fn open_options_applied_on_local_file() {
         return;
     }
     let input = open_input(sample.to_str().unwrap(), std::ptr::null())
-        .expect("本地文件打开应成功（含 fmt 层四项选项验证）");
+        .expect("本地文件打开应成功（含打开选项验证）");
     let (flags, probesize, analyzed, max_delay) = input.open_option_state();
     eprintln!(
         "[媒体整改] 本地文件读回: flags={flags:#x} probesize={probesize} analyzeduration={analyzed} max_delay={max_delay}"
     );
-    assert!(flags & AVFMT_FLAG_NOBUFFER != 0, "nobuffer 位应置位");
     assert!(
-        probesize > 0 && probesize <= 32,
-        "probesize 应为 32，实际 {probesize}"
+        flags & AVFMT_FLAG_NOBUFFER == 0,
+        "文件源不应带 nobuffer（探测读掉的包须可回放）"
     );
-    assert!(analyzed <= 0, "analyzeduration 应为 0，实际 {analyzed}");
-    assert_eq!(max_delay, 0, "max_delay 应为 0");
+    assert!(
+        probesize > 32,
+        "文件源不应带极小 probesize=32，实际 {probesize}"
+    );
+    assert!(
+        analyzed > 0,
+        "文件源不应带 analyzeduration=0，实际 {analyzed}"
+    );
+    assert_eq!(max_delay, 0, "max_delay 两源同为 0");
+}
+
+/// 本地文件源探测后读回：首包应从文件时间轴起点开始且为关键帧
+/// （议题 #37 现象复现：nobuffer 探测丢首包时首读 pts 前移且缺 IDR）。
+#[test]
+#[ignore = "需要显式FFmpeg运行库（AM_RT_FFMPEG_DIR）；CI无运行库环境跳过"]
+fn file_source_first_packet_preserved_after_probe() {
+    let sample = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("src/media/testdata/probe_source.mp4");
+    if !sample.is_file() {
+        eprintln!("[媒体整改] 本地样本缺失，跳过");
+        return;
+    }
+    let mut input =
+        open_input(sample.to_str().unwrap(), std::ptr::null()).expect("本地文件打开应成功");
+    let video = input.probe_video().expect("流探测应成功");
+    let first = loop {
+        match input.read_video_packet(video.stream_index) {
+            Ok(Some(packet)) => break packet,
+            Ok(None) => continue,
+            Err(error) => panic!("读包失败: {error}"),
+        }
+    };
+    eprintln!(
+        "[issue37] 首包读数: pts={} dts={} keyframe={}",
+        first.pts, first.dts, first.keyframe
+    );
+    assert_eq!(
+        first.pts, 0,
+        "文件源首包应从时间轴起点开始（探测读掉的包须可回放）"
+    );
+    assert!(first.keyframe, "文件首包应带关键帧标志（起头 IDR）");
 }
 
 /// RTSP 真源（mediamtx+ffmpeg 自产，同 live_pipeline 模式）：

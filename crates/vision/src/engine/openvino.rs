@@ -743,7 +743,7 @@ mod tests {
     use crate::sdk::{byte_count, selection::BackendTarget, Model, ModelSource};
     use std::ffi::OsString;
     use std::path::{Path, PathBuf};
-    use std::sync::{Mutex, MutexGuard, OnceLock};
+    use std::sync::{MutexGuard, OnceLock};
 
     const PARITY_MODEL: &str = concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -754,13 +754,11 @@ mod tests {
     const PARITY_ABS_FLOOR: f32 = 1.0e-5;
     // AM_SDK_OPENVINO_DIR 是进程级环境变量；对拍与回退各档互斥执行，
     // 且每测试先恢复进程启动时的原始值，避免回退档遗留状态污染后续测试。
-    static ENV_LOCK: Mutex<()> = Mutex::new(());
+    // 互斥锁由 crate::test_env 共享：backend 的 ORT 定位变量用例同锁互斥。
     static ORIGINAL_OV_DIR: OnceLock<Option<OsString>> = OnceLock::new();
 
     fn env_lock() -> MutexGuard<'static, ()> {
-        ENV_LOCK
-            .lock()
-            .unwrap_or_else(|poisoned| poisoned.into_inner())
+        crate::test_env::env_lock()
     }
 
     fn restore_ov_dir() {
