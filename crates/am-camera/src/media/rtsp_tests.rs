@@ -230,3 +230,20 @@ fn rtsp_mjpeg_header_and_probe_cancellation() {
     drop(input);
     server.join().unwrap();
 }
+
+/// 加密/HTTP 形态在入口拒绝（守卫在运行库装载之前，无需 FFmpeg、不联网）。
+#[test]
+fn open_input_rejects_non_rtsp_url_schemes_at_entry() {
+    for url in [
+        "rtsps://127.0.0.1:322/live",
+        "https://127.0.0.1:1/ISAPI/x",
+        "http://127.0.0.1:1/mjpeg",
+    ] {
+        let error = match open_input(url, std::ptr::null()) {
+            Ok(_) => panic!("{url}: non-rtsp scheme should be rejected"),
+            Err(error) => error,
+        };
+        assert_eq!(error, "不支持的源地址方案：只接受 rtsp:// 与本地文件路径");
+        assert!(!error.contains("tls") && !error.contains("加密"), "{error}");
+    }
+}

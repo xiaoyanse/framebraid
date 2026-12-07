@@ -167,26 +167,18 @@ impl Drop for InputGuard {
 /// connect 快速失败由 Rust 侧承担，FFmpeg 侧用 interrupt 回调管握手与读超时；
 /// localhost 豁免探测：单会话 listen 源（测试用）会被探测连接占掉 accept。
 fn probe_tcp_reachable(url: &str) -> Result<(), String> {
-    let Some(rest) = url
-        .strip_prefix("rtsp://")
-        .or_else(|| url.strip_prefix("rtsps://"))
-    else {
+    let Some(rest) = url.strip_prefix("rtsp://") else {
         return Ok(()); // 本地文件等非 RTSP 源不探测
     };
     let authority = rest.split('/').next().unwrap_or(rest);
     // 容错 URL 内嵌凭据（契约禁止，但探测不应因此 panic）
     let authority = authority.rsplit('@').next().unwrap_or(authority);
-    let default_port = if url.starts_with("rtsps://") {
-        322
-    } else {
-        554
-    };
     let (host, port) = match authority.rsplit_once(':') {
         Some((host, port)) if !authority.ends_with(']') => (
             host.to_string(),
             port.parse::<u16>().map_err(|_| "端口非法".to_string())?,
         ),
-        _ => (authority.to_string(), default_port),
+        _ => (authority.to_string(), 554),
     };
     let host = host.trim_start_matches('[').trim_end_matches(']');
     if host.eq_ignore_ascii_case("localhost")
@@ -207,9 +199,9 @@ fn probe_tcp_reachable(url: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// RTSP/RTSPS 源判定（打开选项与生效校验共用同一分源口径）。
+/// RTSP 源判定（打开选项与生效校验共用同一分源口径）。
 fn is_rtsp_url(url: &str) -> bool {
-    url.starts_with("rtsp://") || url.starts_with("rtsps://")
+    url.starts_with("rtsp://")
 }
 
 /// RTSP 源低延迟打开参数全集（复刻参考 read_frames input_params，子进程/进程内同源）：
@@ -299,6 +291,12 @@ fn verify_open_options(
 /// 打开 RTSP/文件源：TCP 传输 + 低延迟参数全集 + interrupt 中断（deadline/stop）。
 /// `stop` 指向租约释放标志（可为 null：一次性调用无停机需求）。
 pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, String> {
+    // 方案段白名单：加密/HTTP 形态在入口拒绝，不交给 FFmpeg；单字母段是盘符写法。
+    if let Some((scheme, _)) = url.split_once("://") {
+        if scheme.len() > 1 && !scheme.eq_ignore_ascii_case("rtsp") {
+            return Err("不支持的源地址方案：只接受 rtsp:// 与本地文件路径".into());
+        }
+    }
     let lib = api().map_err(|c| c.to_string())?;
     network_init(lib);
     probe_tcp_reachable(url)?;

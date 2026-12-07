@@ -6,8 +6,8 @@
     {
       "path": "crates/am-camera/Cargo.toml",
       "previousSha256": "c49aef7faba6a39e41250fd91227ae9e9849714740e0f3b264abc9fd847fe6af",
-      "sha256": "7761f93a69e3e1bc7beb55492706fe0adda5b36a977a9aa64ec629c7dd3ece9f",
-      "reason": "Reviewed JPEG fast path via zune-jpeg direct RGBA decode (R6: -41%/-23% at 720p/1080p, EXIF orientation preserved, benchmark test staged); workspace green; C ABI unchanged; batch H: add jpeg-encoder 0.7.1 (std+simd) as the JPEG export encoding core (AVX2 runtime-detected, scalar fallback); C ABI unchanged；2026-12-04（Issue #14 线 A）：新增 rustls 直依赖 default-features=false 仅 std 特性——TLS 故障分型需直配 rustls::Error（reqwest 不 re-export）；不引入第二 crypto provider，锁文件包集合不变"
+      "sha256": "511dab5ddc18b593e27960ad1221e9df667a592db57bb13f6bf41ae5059cf1a0",
+      "reason": "Reviewed JPEG fast path via zune-jpeg direct RGBA decode (R6: -41%/-23% at 720p/1080p, EXIF orientation preserved, benchmark test staged); workspace green; C ABI unchanged; batch H: add jpeg-encoder 0.7.1 (std+simd) as the JPEG export encoding core (AVX2 runtime-detected, scalar fallback); C ABI unchanged；2026-12-04（Issue #14 线 A）：新增 rustls 直依赖 default-features=false 仅 std 特性——TLS 故障分型需直配 rustls::Error（reqwest 不 re-export）；不引入第二 crypto provider，锁文件包集合不变；2026-12-07 remove-encrypted-input：移除相机传输加密——reqwest 去 rustls-tls 特性并删除 rustls 直依赖（TLS 链闭包随锁文件掉出），OpenSpec change remove-encrypted-input，Prior approved SHA-256 7761f93a69e3e1bc7beb55492706fe0adda5b36a977a9aa64ec629c7dd3ece9f"
     },
     {
       "path": "crates/am-camera/src/credentials.rs",
@@ -96,8 +96,8 @@
     {
       "path": "crates/am-camera/src/media/ffmpeg_lib.rs",
       "previousSha256": "7e15b984c11b22d53ce994508289f7fdd30ea1d436e81b18a56c85ffb9fa6592",
-      "sha256": "9d312c045bcdadd298d634b5e96f546cca0b59a7739fb2ae7a07f531433fd0f2",
-      "reason": "Issue14 TLS 分类设施段（2026-12-04）：FfmpegApi 装载 av_log_set_callback 与 av_log_format_line（后者为自定义日志回调的格式化配套 API，tls_log 窗口回调把 va_list 原样转交它再按字面量表分类）；AvioOpen2Fn 末参类型自 *mut AVDictionary 修正为 *mut *mut AVDictionary（C 契约为 AVDictionary**，probe.c 经 &d 传入可证；既有调用点仅传 null 行为不变，Windows 真实装载冒烟以真实字典路径实测）；va_list 按指针透传（Win64 为 char*，SysV/AArch64 结构体按不可见引用传参，均指针大小），Rust 不构造 va_list；C ABI 不变；previous SHA-256 77705df1b37f7f495d961c11c72652c1205873a6dafbfa7366f023d57beb20f6: Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)；跨平台（2026-12-02）：装载清单改组件标识单源（COMPONENTS/major_version/file_name），装载文件名按平台三档取值（Windows 五个 .dll 逐字不变，Linux lib<组件>.so.<主版本>，安卓运行库文件名不带主版本号 lib<组件>.so），vendor 探测叶子非 Windows 按平台取（linux-x64/linux-arm64/android-arm64 + lib），Windows 行为零变化；跨平台第二批拆分（2026-12-02）：文件名表与 vendor 叶子拆出独立模块 media::ffmpeg_names（810→646 行），本文件只留装载逻辑，FfmpegLoadError::file() 留在本文件；Windows 装载器依赖解析修复（2026-12-03）：LoadLibraryExW 依赖搜索标志从 0 改 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS——编码档运行库的 avcodec-63.dll 依赖 libx264-165.dll 而 SDK 只显式装载五个 FFmpeg 组件，flags=0 的经典搜索序不含被装载库所在目录，运行库目录不在 PATH 时装载报错误 126（自首个公开快照起存在）；头注释按真实机制改写，OS 错误码捕获逻辑不变 Issue #14 PR #24, prior SHA-256 14acc0819fa64f31a465ce316b1291abf50421aed9f1228d29f8067ad4c79f26: Resolve the same runtime instance default log callback optionally so missing symbols preserve existing loading behavior."
+      "sha256": "16003fe3b70ce383b9ac1c9b0c47c71e2e3566a075ab2318f41755d8603e0cfc",
+      "reason": "Issue14 TLS 分类设施段（2026-12-04）：FfmpegApi 装载 av_log_set_callback 与 av_log_format_line（后者为自定义日志回调的格式化配套 API，tls_log 窗口回调把 va_list 原样转交它再按字面量表分类）；AvioOpen2Fn 末参类型自 *mut AVDictionary 修正为 *mut *mut AVDictionary（C 契约为 AVDictionary**，probe.c 经 &d 传入可证；既有调用点仅传 null 行为不变，Windows 真实装载冒烟以真实字典路径实测）；va_list 按指针透传（Win64 为 char*，SysV/AArch64 结构体按不可见引用传参，均指针大小），Rust 不构造 va_list；C ABI 不变；previous SHA-256 77705df1b37f7f495d961c11c72652c1205873a6dafbfa7366f023d57beb20f6: Audit 2026-11-16 F05 fix (sdk-fixc): bind avio_open2 replacing avio_open so the network URLContext receives the interrupt callback (deadline+stop) — handshake/write/close-flush interruptible; loopback gates + three directed black-hole arms green; C ABI unchanged; prior approved 2150b3cc = FILE stage 2 control plane (P1-9)；跨平台（2026-12-02）：装载清单改组件标识单源（COMPONENTS/major_version/file_name），装载文件名按平台三档取值（Windows 五个 .dll 逐字不变，Linux lib<组件>.so.<主版本>，安卓运行库文件名不带主版本号 lib<组件>.so），vendor 探测叶子非 Windows 按平台取（linux-x64/linux-arm64/android-arm64 + lib），Windows 行为零变化；跨平台第二批拆分（2026-12-02）：文件名表与 vendor 叶子拆出独立模块 media::ffmpeg_names（810→646 行），本文件只留装载逻辑，FfmpegLoadError::file() 留在本文件；Windows 装载器依赖解析修复（2026-12-03）：LoadLibraryExW 依赖搜索标志从 0 改 LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR|LOAD_LIBRARY_SEARCH_DEFAULT_DIRS——编码档运行库的 avcodec-63.dll 依赖 libx264-165.dll 而 SDK 只显式装载五个 FFmpeg 组件，flags=0 的经典搜索序不含被装载库所在目录，运行库目录不在 PATH 时装载报错误 126（自首个公开快照起存在）；头注释按真实机制改写，OS 错误码捕获逻辑不变 Issue #14 PR #24, prior SHA-256 14acc0819fa64f31a465ce316b1291abf50421aed9f1228d29f8067ad4c79f26: Resolve the same runtime instance default log callback optionally so missing symbols preserve existing loading behavior.；2026-12-07 remove-encrypted-input：移除相机传输加密——删除仅供 TLS 日志窗口的 av_log_set_callback/av_log_default_callback 装载项与配套类型（av_log_set_level/get_level/format_line 保留），OpenSpec change remove-encrypted-input，Prior approved SHA-256 9d312c045bcdadd298d634b5e96f546cca0b59a7739fb2ae7a07f531433fd0f2"
     },
     {
       "path": "crates/am-camera/src/media/ffmpeg_names.rs",
@@ -198,8 +198,8 @@
     {
       "path": "crates/am-camera/src/media/mjpeg.rs",
       "previousSha256": null,
-      "sha256": "c3332f50e2a77f3599c143103629b0763ef315110780be3a312da3dc089d4ded",
-      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only；2026-12-04（Issue #14 线 A）：帧读错误闭包对内嵌 reqwest 错误走 tls_classify::classify（建连路径经 network() 自动分类）"
+      "sha256": "727446b87e58daa5bade39613ea744a15b1322509d2d55df1490cdd1f9e5cd0d",
+      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only；2026-12-04（Issue #14 线 A）：帧读错误闭包对内嵌 reqwest 错误走 tls_classify::classify（建连路径经 network() 自动分类）；2026-12-07 remove-encrypted-input：移除相机传输加密——帧读错误闭包删除 reqwest 错误 TLS 分类分支，一律回退 Timeout/Network，OpenSpec change remove-encrypted-input，Prior approved SHA-256 c3332f50e2a77f3599c143103629b0763ef315110780be3a312da3dc089d4ded"
     },
     {
       "path": "crates/am-camera/src/media/mod.rs",
@@ -228,14 +228,14 @@
     {
       "path": "crates/am-camera/src/media/rtsp.rs",
       "previousSha256": "610f0fc2def67f708d706af1447f7c32788671674b2437fa8013e3ec917ef21f",
-      "sha256": "abc936ca1faa6d01abcd7dacb2b9ee7450a1e101ba3d070c751ba3087f1098ee",
-      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge；v0.3.1 audit fix applied; issue #37: local FILE source no longer applies the six RTSP low-latency open options in media::rtsp::open_input; RTSP list values and order unchanged, FILE source reuses the sdk_io open_options single source; per-source open verification added"
+      "sha256": "6f51e2dd4407711282814e56b05201b5381269367c0e572c5ccd8181fdebebdd",
+      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge；v0.3.1 audit fix applied; issue #37: local FILE source no longer applies the six RTSP low-latency open options in media::rtsp::open_input; RTSP list values and order unchanged, FILE source reuses the sdk_io open_options single source; per-source open verification added；2026-12-07 remove-encrypted-input：移除相机传输加密——open_input 入口方案段守卫只接受 rtsp:// 与本地文件路径（加密/HTTP 形态在装载运行库前拒绝），probe_tcp_reachable 与 is_rtsp_url 去 rtsps 形态、默认端口只留 554，OpenSpec change remove-encrypted-input，Prior approved SHA-256 abc936ca1faa6d01abcd7dacb2b9ee7450a1e101ba3d070c751ba3087f1098ee"
     },
     {
       "path": "crates/am-camera/src/media/rtsp_tests.rs",
       "previousSha256": "95612225fa8ea084f57daf874a6b8772baddab37be8e3d3eb36ab4fb08310978",
-      "sha256": "f61efd7317026621aabafd42f916cad4166ffe67564f248085e35b0a47a0d886",
-      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge; issue #37: FILE-source cases now assert no nobuffer and first packet pts=0 with keyframe flag (red then green evidence against the fixed build)"
+      "sha256": "bd47f0b4b86efbf45e32de445119b4f20b6124435b63d5bc2d216b2b8bcfb3e4",
+      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge; issue #37: FILE-source cases now assert no nobuffer and first packet pts=0 with keyframe flag (red then green evidence against the fixed build)；2026-12-07 remove-encrypted-input：测试随动（新增 open_input 入口方案守卫用例：rtsps/https/http 固定文案拒绝，无运行库不联网），OpenSpec change remove-encrypted-input，Prior approved SHA-256 f61efd7317026621aabafd42f916cad4166ffe67564f248085e35b0a47a0d886"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/digest.rs",
@@ -246,14 +246,14 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/http.rs",
       "previousSha256": "aae6ff0df8b1d113d1f37468120e40ca7e03ca8d437b2763d7e66f1cd9a9c468",
-      "sha256": "feb874e107b136ca3a0b816b78e8f224e3a240133f13c137bef74da60d4c647d",
-      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network Issue #14 PR #24 API-entry deadline, prior SHA-256 0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447: Carry the single-candidate deadline through HTTP preparation and request retries."
+      "sha256": "5673cb8cf66de56e604a40a7eb1c58b996f274d994e4af46784ef19052f8aca4",
+      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network Issue #14 PR #24 API-entry deadline, prior SHA-256 0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447: Carry the single-candidate deadline through HTTP preparation and request retries.；2026-12-07 remove-encrypted-input：移除相机传输加密——network() 固定回 Network、读错误闭包删除 TLS 分类分支，Digest 认证与挑战缓存不动，OpenSpec change remove-encrypted-input，Prior approved SHA-256 feb874e107b136ca3a0b816b78e8f224e3a240133f13c137bef74da60d4c647d"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/mod.rs",
       "previousSha256": "9ffebd6aa0082b136524436ac07fe0b64859478261df18b621ae0da4e7295cc4",
-      "sha256": "0a9982f30a5afc2587ef9b70999eca660681fd07e78357ce6fe14af0a022546b",
-      "reason": "Issue14 TLS 两线合并登记（2026-12-04，PR #21 与 PR #19 并入主干时按合并后文件重算）：在线 A 版本上追加 mod tls_log 声明行（TLS 日志类别捕获设施的模块注册，其余内容与线 A 版本逐行相同）；previous SHA-256 72bc0f1d147e57c6ae0e42510437fe5810f8e91e6f9386c07971c946db098422: FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)；2026-12-04（Issue #14 线 A）：IoError 末尾追加 Tls(TlsReason) 变体（既有七变体顺序与语义不变），新增 TlsReason 五值枚举与脱敏固定文案 message() Issue #14 PR #24 API-entry deadline, prior SHA-256 64d2da85d8ae35e7f470f6fd0327fc4d0ebf2494fb30aee6f491adee2b965a5a: Carry an API-entry deadline and cancellation through single-candidate network I/O.; issue #37: open_options module raised to pub(crate) for media::rtsp reuse"
+      "sha256": "6786d8bae2c3fd52815d96305187508a2208908e2762acb5f4523b2b7b3bd9b0",
+      "reason": "Issue14 TLS 两线合并登记（2026-12-04，PR #21 与 PR #19 并入主干时按合并后文件重算）：在线 A 版本上追加 mod tls_log 声明行（TLS 日志类别捕获设施的模块注册，其余内容与线 A 版本逐行相同）；previous SHA-256 72bc0f1d147e57c6ae0e42510437fe5810f8e91e6f9386c07971c946db098422: FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 8538541ddd7c17e045a646642521135a6b71ad67c637f767505875979eb88ea2: R7 module visibility for mjpeg stream reader (pub(crate) http helpers); C ABI unchanged; previous SHA-256 69c91c57a1c753770ac9fda5c2b2b734ce2b6d82d4bdc60e5c7b24ad5a002c30: FILE source stage 1 (P1-8): validate_file_path + FileCheckError (path/os_error detail)；2026-12-04（Issue #14 线 A）：IoError 末尾追加 Tls(TlsReason) 变体（既有七变体顺序与语义不变），新增 TlsReason 五值枚举与脱敏固定文案 message() Issue #14 PR #24 API-entry deadline, prior SHA-256 64d2da85d8ae35e7f470f6fd0327fc4d0ebf2494fb30aee6f491adee2b965a5a: Carry an API-entry deadline and cancellation through single-candidate network I/O.; issue #37: open_options module raised to pub(crate) for media::rtsp reuse；2026-12-07 remove-encrypted-input：移除相机传输加密——删除 IoError::Tls 变体、TlsReason 枚举与 message() 脱敏文案、tls_classify/tls_log 模块声明，validate_url 白名单收敛为 isapi 仅 http、流源仅 rtsp，OpenSpec change remove-encrypted-input，Prior approved SHA-256 0a9982f30a5afc2587ef9b70999eca660681fd07e78357ce6fe14af0a022546b"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/nal.rs",
@@ -276,20 +276,14 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/rtsp.rs",
       "previousSha256": "2b58e9388876c08c0bac992a6983f9e8ef55087f0e09e89c576840bd7edddced",
-      "sha256": "d1e23251eae617ebcd2fb9d44e9e391ef92f8f909d9329bdc2aa17a567f7b70b",
-      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5: audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green Issue #14 PR #24, prior SHA-256 8e48a43914da99cf11b4ce676e7d4139ba2f704c462561608e030be34167dbd0: Capture RTSPS handshake class only during open with the existing budget applied to FFmpeg TCP timeout, and preserve interrupt/return-code priority. Issue #14 PR #24 review repair, prior SHA-256 fc2b5c92804e280f10a62fda606d0e180f91dd01e2eb77fe60ec8f396a563d88: Check cancellation and remaining open time before FFmpeg, keeping its native timeout for later TCP I/O. Issue #14 PR #24 API-entry deadline, prior SHA-256 a8331aa1841abf5da54b11b50744bbd63fc730a92ea827a4ddaca652dec297cf: Cap the native single-probe open at the remaining API-entry budget and preserve stream I/O timeouts."
+      "sha256": "4618b5f62b90b50d36cc310901969bc5144cc7607eb2487277f8dee9be59c974",
+      "reason": "FILE source first-packet loss fix: open options single-sourced in sdk_io/open_options.rs, FILE input drops fflags=nobuffer (nobuffer keeps probe-consumed packets unreplayed, so the MP4 first IDR was eaten and read-back lost the first packet with a P frame mislabeled keyframe); RTSP option list unchanged item-for-item and in order; unit tests pin both lists; C ABI unchanged; previous SHA-256 d0f67b554a6dee04e1fd9741a93528ac8b3995e291a0508627554437b7f2aca5: audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green Issue #14 PR #24, prior SHA-256 8e48a43914da99cf11b4ce676e7d4139ba2f704c462561608e030be34167dbd0: Capture RTSPS handshake class only during open with the existing budget applied to FFmpeg TCP timeout, and preserve interrupt/return-code priority. Issue #14 PR #24 review repair, prior SHA-256 fc2b5c92804e280f10a62fda606d0e180f91dd01e2eb77fe60ec8f396a563d88: Check cancellation and remaining open time before FFmpeg, keeping its native timeout for later TCP I/O. Issue #14 PR #24 API-entry deadline, prior SHA-256 a8331aa1841abf5da54b11b50744bbd63fc730a92ea827a4ddaca652dec297cf: Cap the native single-probe open at the remaining API-entry budget and preserve stream I/O timeouts.；2026-12-07 remove-encrypted-input：移除相机传输加密——Interrupt::result 去 TLS 类别参数（未归类返回码回 Network）、删除 rtsps 方案判定与 TlsClassifyGuard 日志窗口安装、单探测超时分支收为 single_probe 单条件，OpenSpec change remove-encrypted-input，Prior approved SHA-256 d1e23251eae617ebcd2fb9d44e9e391ef92f8f909d9329bdc2aa17a567f7b70b"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/tests.rs",
       "previousSha256": "e5d388b38affd066342ab305539a3f65e2c6924f41187e2e325b8638f9e02e74",
-      "sha256": "0f2c6bb596ce41baf86a7b640e08e0e316b68b108aab8d706d39a1e20dd6196c",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; test-only cleanup for strict Clippy at GPU ROI integration"
-    },
-    {
-      "path": "crates/am-camera/src/media/sdk_io/tls_log.rs",
-      "previousSha256": null,
-      "sha256": "cda5f40083cb85e89f6470eca306726946bca215313539a2cdc6040ab29a6ccb",
-      "reason": "Issue14 TLS 失败类别捕获设施（2026-12-04 第一段，仅设施不接线）：TlsClassifyGuard 进程级 Mutex 串行打开窗口（av_log 回调为进程全局原子指针，多源并发打开排队，不在帧路径上）；所有权登记只卸 SDK 自装的回调（FFmpeg 无 av_log_get_callback 读不到宿主回调，不保存恢复；宿主窗口内自装的会被卸，限制已写模块注释）；RAII 保证成功/失败/早退均卸载（DLL 卸载安全）；回调体无 panic 无堆分配（av_log_format_line 仅格式化，FFmpeg 配套 API 不重入日志）；va_list 按指针透传；字面量识别表（GnuTLS 不受信/主机名不符与 Schannel 0x80090325/SNI 特判/握手兜底，标记取自 .local/tests/issue14-probe 实测），未识别后端归 None 不硬归类，双重失败链检查先行归 Untrusted，Schannel 过期码未实测留 Handshake 兜底；单测覆盖串行化/配对卸载/早退卸载/互斥/畸形输入，Windows 真实装载冒烟通过；新增文件，无提取清单前值 Issue #14 PR #24, prior SHA-256 cb8d737a4d017ad7bb03076f4fe7efc33d83d097f3c1af9b81d22295d865e563: Restore FFmpeg default logging after the RTSPS window, with success, failure and missing-symbol regressions. Issue #14 PR #24 review repair, prior SHA-256 3a98dc1fb1f72a10f995041ecae48afaeeab0311cd1c80d5469c07edd7af2be1: Bound classification window acquisition by the caller deadline and cancellation, with concurrent regressions."
+      "sha256": "ce809680423326808c2b529bb0e51e358d79aca4877ae3e8f96c8f53769f63c7",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; test-only cleanup for strict Clippy at GPU ROI integration；2026-12-07 remove-encrypted-input：测试随动（新增 https ISAPI 抓拍地址被拒为 Invalid 的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 0f2c6bb596ce41baf86a7b640e08e0e316b68b108aab8d706d39a1e20dd6196c"
     },
     {
       "path": "crates/am-camera/src/media/stream.rs",
@@ -354,14 +348,14 @@
     {
       "path": "crates/camera-ffi/src/captures/io.rs",
       "previousSha256": "4204dcb3ecebe86b53ac7d3b8b8a5bbd83c8a3dbf5352b798b43fad908312c18",
-      "sha256": "c01af8de5d1532175b09b3e35cebf84879c4a20d9ee611faf98d6124a2c07f59",
-      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
+      "sha256": "fb17a02c694050fe9e2c195e2d13ffbf82cc2ac9c021d302ad3d744288cd8853",
+      "reason": "R8 reviewed bad-image-data fault observability (decode failure -> RECONNECT_WAIT + NETWORK fault via camera.badImageData; five fault modes locally reproduced, baddata gap closed); workspace green; C ABI unchanged；2026-12-04（Issue #14 线 A）：error() 补 Tls→UNREACHABLE；map_err 新增 TLS 分支——RECONNECT_WAIT+AM_FAULT_TLS 上报并经 record_failure 写请求级错误快照（同步路径经线程局部作用域随本次失败落盘），先于超时/不可达兜底判定; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-07 remove-encrypted-input：移除相机传输加密——error()/fault_class() 删除 Tls 映射、capture 失败快照删除 camera.tlsFailed 分支与 TLS 文案，OpenSpec change remove-encrypted-input，Prior approved SHA-256 c01af8de5d1532175b09b3e35cebf84879c4a20d9ee611faf98d6124a2c07f59"
     },
     {
       "path": "crates/camera-ffi/src/captures/io/tests.rs",
       "previousSha256": null,
-      "sha256": "3c7a2c0be1e224a946a37af6a7ff6ba3fedfa148002a32eb0472c78430832ed1",
-      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged；2026-12-04（Issue #14 线 A）：补 Tls 状态码映射单测（与 Network 同为 UNREACHABLE）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged"
+      "sha256": "2b5445993b8d7f6496d3d2740518bb2e815965aa19a1539947eac465afcb337d",
+      "reason": "Reviewed R3 capture record/coalescing/cadence/consumer/subscription backing storage and Flight body credits; overlap/idle ownership, terminal cache failure and closed-index reuse; native loopback and quota tests, C ABI unchanged；2026-12-04（Issue #14 线 A）：补 Tls 状态码映射单测（与 Network 同为 UNREACHABLE）; PR #30 Issue #17: store and query each async request fault_class from existing camera/vision error classification; ABI layout unchanged；PR #30 review repair: synchronous capture now records the same detailed failure used by async requests; AUTH_FINAL_FAILED keeps AM_FAULT_AUTH; C ABI unchanged；2026-12-07 remove-encrypted-input：测试随动（TLS 状态映射用例删除、TLS 详情用例改写为网络类、Network 状态映射保留），OpenSpec change remove-encrypted-input，Prior approved SHA-256 2b5445993b8d7f6496d3d2740518bb2e815965aa19a1539947eac465afcb337d"
     },
     {
       "path": "crates/camera-ffi/src/captures/mod.rs",
@@ -528,14 +522,14 @@
     {
       "path": "crates/camera-ffi/src/probe.rs",
       "previousSha256": "6f760a9de14fa8822b394de33ed3d0230c1000a54ce574597f95a3de09b278b0",
-      "sha256": "778736ba75a4c066ab3a0aa7b88c2138040da0b22bfaa26200596bf3163387a0",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报） Issue #14 PR #24 API-entry deadline, prior SHA-256 7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0: Start the single-candidate deadline at the C ABI entry, including gate and worker scheduling.; Issue #32: map positively classified IoError::Tls probe failures to appended AM_PROBE_TLS=6; ordinary network and existing timeout/auth/resource/close mappings remain unchanged. Contract preserves candidate layout and ABI 1.9."
+      "sha256": "b36ada7d74f0d331599f5b4c3bde2e6670511c3e042213a5d8414ba503ed1236",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged; previous SHA-256 4cb2ab79d52af6ddec6660e23c8a495d6c7b3db91e15c17bd92e270b19230165: FILE source stage 1 fix batch: Reader file-mode entry (skip rtsp validation/credential injection), BudgetedReader file passthrough, subscribe credential guard for file sources, subscriber-wait before demux, test fixes；2026-12-04（Issue #14 线 A）：探测状态映射补 Tls→UNREACHABLE（IoError 新变体的编译强制点；am_probe_status_e 无 TLS 类别，按不可达报） Issue #14 PR #24 API-entry deadline, prior SHA-256 7eb288e90a676c8c0cc826bd9042d2ef5115e87bb39c13886545dca917410dd0: Start the single-candidate deadline at the C ABI entry, including gate and worker scheduling.; Issue #32: map positively classified IoError::Tls probe failures to appended AM_PROBE_TLS=6; ordinary network and existing timeout/auth/resource/close mappings remain unchanged. Contract preserves candidate layout and ABI 1.9.；2026-12-07 remove-encrypted-input：移除相机传输加密——探测状态映射删除 Tls→AM_PROBE_TLS、http/rtsp 前缀分派删除 https/rtsps（加密地址由白名单在候选校验层拒绝），OpenSpec change remove-encrypted-input，Prior approved SHA-256 778736ba75a4c066ab3a0aa7b88c2138040da0b22bfaa26200596bf3163387a0"
     },
     {
       "path": "crates/camera-ffi/src/probe/planning.rs",
       "previousSha256": null,
-      "sha256": "a44b11cc84054c725c44e209d47b2ca3db963b825b1a5fc713a1111bea9992e4",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged"
+      "sha256": "75789f9b5d69ee5b83549aa0835976370a8685b9a09c9ea8c94bf3885971fecd",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged；2026-12-07 remove-encrypted-input：移除相机传输加密——候选分派结构保持现状（加密方案仍路由到白名单校验拒绝），仅加一行说明注释，OpenSpec change remove-encrypted-input，Prior approved SHA-256 a44b11cc84054c725c44e209d47b2ca3db963b825b1a5fc713a1111bea9992e4"
     },
     {
       "path": "crates/camera-ffi/src/probe/storage.rs",
@@ -546,8 +540,8 @@
     {
       "path": "crates/camera-ffi/src/probe/tests.rs",
       "previousSha256": null,
-      "sha256": "09432819e75a500f5c98324b156e6a645c8e8f3b22c63dcb012fa706fac5b4eb",
-      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged Issue #14 PR #24 API-entry deadline, prior SHA-256 b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a: Exercise one request deadline across the process gate and verify cancellation precedence.; Issue #32: add probe status mapping matrix for TLS/network/timeout/auth/unsupported/resource/closed outcomes."
+      "sha256": "c3cab67a66bb154f64cc35c1b8aeda166555975e3670de65cf787f5b5cd7ecf0",
+      "reason": "R3 probe backing/complete result ownership and pre-copy admission, cache optional under pressure, native IO preflight with real CPU boundary; C ABI unchanged Issue #14 PR #24 API-entry deadline, prior SHA-256 b74d373dfb8f4386bacda369316facf701b0c50802b49e09208417a2e2d9626a: Exercise one request deadline across the process gate and verify cancellation precedence.; Issue #32: add probe status mapping matrix for TLS/network/timeout/auth/unsupported/resource/closed outcomes.；2026-12-07 remove-encrypted-input：测试随动（TLS 映射矩阵用例删除、新增 rtsps/https 候选整次调用返回 URL_INVALID 的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 09432819e75a500f5c98324b156e6a645c8e8f3b22c63dcb012fa706fac5b4eb"
     },
     {
       "path": "crates/camera-ffi/src/reader.rs",
@@ -570,8 +564,8 @@
     {
       "path": "crates/camera-ffi/src/sources/api.rs",
       "previousSha256": "841e4ee17a261cf3174d213728d5b46d6fd14397986fdd9004e577d273c5ddc1",
-      "sha256": "bc7a7dfd9325c7a57d94414478e948416d2f43de52d2a07ba20aa73aedfeb106",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green"
+      "sha256": "e8e1567e3f3c04ba50de35eeb6affd6abd20777d79f8778937707b3192e89918",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green；2026-12-07 remove-encrypted-input：移除相机传输加密——DEVICE_REF 的 ISAPI 判定删除 https:// 前缀（加密地址由白名单拒绝为 URL_INVALID），OpenSpec change remove-encrypted-input，Prior approved SHA-256 bc7a7dfd9325c7a57d94414478e948416d2f43de52d2a07ba20aa73aedfeb106"
     },
     {
       "path": "crates/camera-ffi/src/sources/credentials.rs",
@@ -624,8 +618,8 @@
     {
       "path": "crates/camera-ffi/src/sources/tests.rs",
       "previousSha256": "fe71c967664d88c30de9c724b58906010eddeeb09eeb089a0d50f314e727f706",
-      "sha256": "53c4092956bf7ffd70308b5766d03ea14206e5ff06fde037198d782796f32f6e",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
+      "sha256": "3304a94bddcf4e77b825bafb714c1ae7b8311c4fc076773b925a9c2e83e2da24",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-07 remove-encrypted-input：测试随动（新增 rtsps 流源与 https MJPEG/ISAPI 地址返回 URL_INVALID 且详情无 TLS 字样的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 53c4092956bf7ffd70308b5766d03ea14206e5ff06fde037198d782796f32f6e"
     },
     {
       "path": "crates/camera-ffi/src/stream.rs",
@@ -636,8 +630,8 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub.rs",
       "previousSha256": "3f72a71551e2a207dfea086b86648de02224cb2df07da00f29310a7eb138d6c5",
-      "sha256": "9049da13c0da20890030e4531a23bd551b89c45e34c0206c56bedbf1709dfbfc",
-      "reason": "sdk-v08 V8.3: subscription decode config construction gains device:None (RTSP source targeting not in contract scope) Issue #14 PR #24, prior SHA-256 c3592d8623be5c01ebeeb269816ccdd4065bc41d81c5b90e1cf86666573f3b6a: Publish RTSPS reconnect TLS faults and per-handle sanitized diagnostics before the state transition. Issue #14 PR #24 review repair, prior SHA-256 cc7a87f013619c72f50447308c1dcfeb181f6ad575a9d85b5599d887bf3974a3: Publish sanitized per-attempt diagnostics before the RTSP source failure state."
+      "sha256": "0bb8d22c8a68882b50c85fbb1cf89165ecd13c4af86a6c7ce874c50362396a41",
+      "reason": "sdk-v08 V8.3: subscription decode config construction gains device:None (RTSP source targeting not in contract scope) Issue #14 PR #24, prior SHA-256 c3592d8623be5c01ebeeb269816ccdd4065bc41d81c5b90e1cf86666573f3b6a: Publish RTSPS reconnect TLS faults and per-handle sanitized diagnostics before the state transition. Issue #14 PR #24 review repair, prior SHA-256 cc7a87f013619c72f50447308c1dcfeb181f6ad575a9d85b5599d887bf3974a3: Publish sanitized per-attempt diagnostics before the RTSP source failure state.；2026-12-07 remove-encrypted-input：移除相机传输加密——report_rtsp_reconnect_failure 删除 Tls 映射与 TLS 专属文案（其余错误类别经 status_name 的脱敏文案不变），OpenSpec change remove-encrypted-input，Prior approved SHA-256 9049da13c0da20890030e4531a23bd551b89c45e34c0206c56bedbf1709dfbfc"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/consume.rs",
@@ -654,14 +648,14 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/mjpeg.rs",
       "previousSha256": null,
-      "sha256": "bea37ab2cb847d5b1977ef094c9dee73e53116090f26615c5febb0c6e9ec938f",
-      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green；2026-12-04（Issue #14 线 A）：故障映射提为 fault_of 并加 Tls→AM_FAULT_TLS 分支；TLS 失败经 source.record_failure 写对象级错误快照（合同 §2.4 重连期可观测：脱敏文案+fault_class=TLS）"
+      "sha256": "f9eba6680ecbc2892f7ee8ed72b205fae4cd20ceb5e8fe581e13a3b9e3ad6e24",
+      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green；2026-12-04（Issue #14 线 A）：故障映射提为 fault_of 并加 Tls→AM_FAULT_TLS 分支；TLS 失败经 source.record_failure 写对象级错误快照（合同 §2.4 重连期可观测：脱敏文案+fault_class=TLS）；2026-12-07 remove-encrypted-input：移除相机传输加密——删除 TLS 失败快照块与 fault_of 的 Tls→AM_FAULT_TLS 分支，OpenSpec change remove-encrypted-input，Prior approved SHA-256 bea37ab2cb847d5b1977ef094c9dee73e53116090f26615c5febb0c6e9ec938f"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/mjpeg/tests.rs",
       "previousSha256": null,
-      "sha256": "09690d41297cb003a764621dc4ea0110f2dbbec0a1f15bebb62eeb78a00d400b",
-      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e, 0b8b0c5 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；2026-12-04（Issue #14 线 A）：补 fault_of 映射单测（Tls→AM_FAULT_TLS，Network/Timeout 等回退不变）; Issue #31: deterministic reconnect test uses a short injected retry policy and asserts generation advance; production defaults unchanged"
+      "sha256": "3982838093a7b7f790684f1e796eafbcc8e33237cb11f24c35ec01801c464ae7",
+      "reason": "R7 reconnect test + test module split to independent file (production code byte-identical, repo pattern); workspace 389 green; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e, 0b8b0c5 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；2026-12-04（Issue #14 线 A）：补 fault_of 映射单测（Tls→AM_FAULT_TLS，Network/Timeout 等回退不变）; Issue #31: deterministic reconnect test uses a short injected retry policy and asserts generation advance; production defaults unchanged；2026-12-07 remove-encrypted-input：测试随动（TLS 映射断言删除，Network/Timeout/Resource 回退保留），OpenSpec change remove-encrypted-input，Prior approved SHA-256 09690d41297cb003a764621dc4ea0110f2dbbec0a1f15bebb62eeb78a00d400b"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/native.rs",
@@ -738,8 +732,8 @@
     {
       "path": "crates/camera-ffi/src/subscriptions/hub/tests.rs",
       "previousSha256": null,
-      "sha256": "9da1c68da6c7f5edcd33c5f7321f09ee581092732f368b6110211bf29611dd36",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green Issue #14 PR #24, prior SHA-256 aed89a3aa2ebf37589842e31f271abe60bbe4280c26ef7801a6551de12ef8046: Exercise object diagnostics and current fault through reconnect failure and recovery. Issue #14 PR #24 review repair, prior SHA-256 c70908a748099b548ccb9833517efb6cb85c5b31cd66c97921799cd0e1e434b8: Exercise TLS and network failure replacement and retention of the last failure after recovery on one source."
+      "sha256": "ab7f2dfad3a81abfe03cd7adf97cdfecec89116cd90543201942aea51c5d0f5c",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green Issue #14 PR #24, prior SHA-256 aed89a3aa2ebf37589842e31f271abe60bbe4280c26ef7801a6551de12ef8046: Exercise object diagnostics and current fault through reconnect failure and recovery. Issue #14 PR #24 review repair, prior SHA-256 c70908a748099b548ccb9833517efb6cb85c5b31cd66c97921799cd0e1e434b8: Exercise TLS and network failure replacement and retention of the last failure after recovery on one source.；2026-12-07 remove-encrypted-input：测试随动（TLS 重连失败循环删除、源地址改 rtsp://，Timeout/Network 分支与恢复语义保留），OpenSpec change remove-encrypted-input，Prior approved SHA-256 9da1c68da6c7f5edcd33c5f7321f09ee581092732f368b6110211bf29611dd36"
     },
     {
       "path": "crates/camera-ffi/src/subscriptions/mod.rs",
@@ -786,14 +780,14 @@
     {
       "path": "crates/sdk-abi/src/base.rs",
       "previousSha256": "47423241a0db43fe884e1af3b59478494de2ea9b18adf27b867c3bd078dcf08b",
-      "sha256": "bbdab7944f7909b3a2b3b7fdab7d7c610764e40284daff6ed0f1b30b88a0f532",
-      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c；2026-12-04（Issue #14 线 A）：generate-rust-abi.mjs 重生成同步合同常量 AM_FAULT_TLS=6（PR #15 设计文档已定，本生成文件此前漏同步）；仅追加一行常量，其余生成文件逐字节不变; Issue #32: regenerate probe status constant AM_PROBE_TLS=6 from the ABI contract; existing values and ABI version remain unchanged."
+      "sha256": "cc0e6af7c1fd6accf3606d7919e68691b5a275d39c33589480ff42a4af5bfe8b",
+      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c；2026-12-04（Issue #14 线 A）：generate-rust-abi.mjs 重生成同步合同常量 AM_FAULT_TLS=6（PR #15 设计文档已定，本生成文件此前漏同步）；仅追加一行常量，其余生成文件逐字节不变; Issue #32: regenerate probe status constant AM_PROBE_TLS=6 from the ABI contract; existing values and ABI version remain unchanged; 2026-12-07 remove-encrypted-input: ABI 2.0 major bump (AM_ABI_VERSION 65545->131072, abiMajor 1->2) removes AM_FAULT_TLS and AM_PROBE_TLS constants (value 6 reserved, unassigned); generator resync. Prior approved SHA-256 (Issue #32): bbdab7944f7909b3a2b3b7fdab7d7c610764e40284daff6ed0f1b30b88a0f532"
     },
     {
       "path": "crates/sdk-abi/src/constants.rs",
       "previousSha256": "167d12d1b72f202fe6f09a5bb41c23b3e150e70f8b70a57ffe4491e66a081103",
-      "sha256": "6e2d506f0f42671a0dd1d8f7742027f0e67c126bd5517ee59375e664b1b1bafd",
-      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - AM_ABI_VERSION 65542->65543, amc_stream_get_status export, am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests); sdk-intel-direct batch I-A: AM_ABI_VERSION 65543->65544 via generator (abiMinor 1.7->1.8 compatible addition, capability lists unchanged). Prior approved SHA-256 (sdk-rtmp-wip): a601fffa03a173df53226c794a723e91aa666ada72f8db7099a3ffe12491b380; sdk-abi19 batch U3-A generator resync (ABI 1.9 65545, contract main 3.6a resident outputs): AM_ABI_VERSION 65544->65545. Prior approved SHA-256 (sdk-intel-direct I-A): 968ceef78ad18c5b8db91fcd8ab4dc7c9f11db17520cdba0e6795f246a8ecac8"
+      "sha256": "4734b7054c71a6029034b6710bb9667ab15e51d2eaf97720e324c15d123c205c",
+      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - AM_ABI_VERSION 65542->65543, amc_stream_get_status export, am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests); sdk-intel-direct batch I-A: AM_ABI_VERSION 65543->65544 via generator (abiMinor 1.7->1.8 compatible addition, capability lists unchanged). Prior approved SHA-256 (sdk-rtmp-wip): a601fffa03a173df53226c794a723e91aa666ada72f8db7099a3ffe12491b380; sdk-abi19 batch U3-A generator resync (ABI 1.9 65545, contract main 3.6a resident outputs): AM_ABI_VERSION 65544->65545. Prior approved SHA-256 (sdk-intel-direct I-A): 968ceef78ad18c5b8db91fcd8ab4dc7c9f11db17520cdba0e6795f246a8ecac8; 2026-12-07 remove-encrypted-input: AM_ABI_VERSION 65545->131072 via generator (abiMajor 1->2, abiMinor 9->0, incompatible change removing encrypted camera input, OpenSpec change remove-encrypted-input). Prior approved SHA-256 (sdk-abi19 U3-A): 6e2d506f0f42671a0dd1d8f7742027f0e67c126bd5517ee59375e664b1b1bafd"
     },
     {
       "path": "crates/sdk-abi/src/defaults.rs",
@@ -1044,8 +1038,8 @@
     {
       "path": "crates/sdk-support/src/context.rs",
       "previousSha256": "5bbc555780e27a91f722499d4012582970535cd96ac8da7dc5a34a2a9c88a170",
-      "sha256": "df0d12d3cca624135a41365d47bdf774a01765f4ae8ba47b515c25ef64fddf77",
-      "reason": "R3 reviewed pending Context admission, fixed foundation registries and shared-frame index ownership; allocation/boundary unit evidence, integrated workspace and real DLL regressions; no C ABI change；feedback batch A；跨平台（2026-12-02）：测试按 C 字符串读取初始化错误，字符类型为无符号的平台不再触发多余转换告警"
+      "sha256": "b768c6fbfbbc11d3559ba020a5afdce19979e2a6b261ee19be48122ac23b35ec",
+      "reason": "R3 reviewed pending Context admission, fixed foundation registries and shared-frame index ownership; allocation/boundary unit evidence, integrated workspace and real DLL regressions; no C ABI change；feedback batch A；跨平台（2026-12-02）：测试按 C 字符串读取初始化错误，字符类型为无符号的平台不再触发多余转换告警；2026-12-07 remove-encrypted-input：测试随动（ABI 版本测试按接口主版本 2.0 语义改写：0x0002_0000 与 AM_ABI_VERSION 接受，AM_ABI_VERSION+1、0x0001_xxxx、0 拒绝），OpenSpec change remove-encrypted-input，Prior approved SHA-256 df0d12d3cca624135a41365d47bdf774a01765f4ae8ba47b515c25ef64fddf77"
     },
     {
       "path": "crates/sdk-support/src/diagnostics.rs",
@@ -1934,12 +1928,6 @@
       "previousSha256": null,
       "sha256": "9ab4299b3de6b69e830042d38b48b5b1ebccb5fe36626890a6d97b39f4ac8a96",
       "reason": "新增（2026-12-02）：build-support/version_info.rs 纯函数的单元测试（版本号解析、版权行解析、资源文本生成与入参校验、注册表输出解析、资源编译器查找与版本目录排序）；测试专用，不进任何发布制品；跨平台（2026-12-02）：三条按 Windows 路径写法断言的资源编译器查找测试改为只在 Windows 运行，Path 导入随之只在 Windows 使用；仅测试代码"
-    },
-    {
-      "path": "crates/am-camera/src/media/sdk_io/tls_classify.rs",
-      "previousSha256": null,
-      "sha256": "8da02bd0e9fccd407b2ba1a91924bc00ca980c5f36fef8c91d075971fb0c2127",
-      "reason": "新增（2026-12-04，Issue #14 线 A）：reqwest 错误归类纯函数——is_timeout 先行，沿 source 链下探、对 io::Error 经 get_ref 穿透取 rustls::Error（纯 source 链断在 kind=Other 的 io 层，取证实测）；证书失败细分为五类 TlsReason，非证书 rustls 错误归 Handshake；单测覆盖五类、空链与 get_ref 穿透"
     },
     {
       "path": "crates/vision/src/profiles/configuration.rs",

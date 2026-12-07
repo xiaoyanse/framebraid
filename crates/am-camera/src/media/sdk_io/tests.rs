@@ -262,3 +262,23 @@ fn reader_seek_moves_to_keyframe() {
         previous = pts;
     }
 }
+
+#[test]
+fn capture_rejects_https_isapi_urls_as_invalid() {
+    let secret = Secret {
+        username: String::new(),
+        password: String::new(),
+    };
+    let error = match capture(
+        "https://127.0.0.1:1/ISAPI/x",
+        &secret,
+        Duration::from_secs(1),
+        1024 * 1024,
+        1024 * 1024,
+        false,
+    ) {
+        Ok(_) => panic!("https ISAPI capture should be rejected"),
+        Err(error) => error,
+    };
+    assert_eq!(error, IoError::Invalid);
+}

@@ -541,11 +541,10 @@ namespace AmrtSdk {
         AM_PROBE_UNREACHABLE = 3,
         AM_PROBE_UNSUPPORTED = 4,
         AM_PROBE_PENDING = 5,
-        AM_PROBE_TLS = 6,
     }
 
     public static class AbiConstants {
-        public const uint AbiVersion = 65545U;
+        public const uint AbiVersion = 131072U;
         public const uint PixelViewMagic = 1095585880U;
         public const uint SubscriptionPull = 1U;
     }

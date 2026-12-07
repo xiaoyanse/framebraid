@@ -12,8 +12,6 @@ mod quiet;
 mod rtsp;
 #[cfg(test)]
 mod tests;
-pub(crate) mod tls_classify;
-mod tls_log;
 
 pub use http::{capture, decode_image};
 pub use rtsp::{Packet, Reader, StreamInfo};
@@ -27,7 +25,6 @@ pub enum IoError {
     Unsupported,
     Resource,
     Closed,
-    Tls(TlsReason),
 }
 
 /// 逐次操作预算，或从调用入口继承的单次探测截止点。
@@ -87,28 +84,6 @@ pub(crate) fn remaining(deadline: Instant) -> Result<Duration, IoError> {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TlsReason {
-    UntrustedIssuer,
-    HostnameMismatch,
-    CertExpiredOrNotYet,
-    CertOther,
-    Handshake,
-}
-
-impl TlsReason {
-    /// 脱敏固定文案：不含主机名、URL、证书内容或原生日志文本。
-    pub fn message(self) -> &'static str {
-        match self {
-            TlsReason::UntrustedIssuer => "tls: certificate issuer not trusted",
-            TlsReason::HostnameMismatch => "tls: certificate hostname mismatch",
-            TlsReason::CertExpiredOrNotYet => "tls: certificate expired or not yet valid",
-            TlsReason::CertOther => "tls: certificate rejected",
-            TlsReason::Handshake => "tls: handshake failed",
-        }
-    }
-}
-
 pub struct Image {
     pub encoded: Vec<u8>,
     pub rgba: Option<Vec<u8>>,
@@ -122,9 +97,9 @@ pub fn validate_url(url: &str, isapi: bool) -> Result<(), IoError> {
     }
     let parsed = reqwest::Url::parse(url).map_err(|_| IoError::Invalid)?;
     let valid_scheme = if isapi {
-        matches!(parsed.scheme(), "http" | "https")
+        matches!(parsed.scheme(), "http")
     } else {
-        matches!(parsed.scheme(), "rtsp" | "rtsps")
+        matches!(parsed.scheme(), "rtsp")
     };
     let authority = url
         .split_once("://")
@@ -205,5 +180,19 @@ mod url_tests {
             validate_url("http://localhost/a", false),
             Err(IoError::Invalid)
         );
+    }
+
+    #[test]
+    fn rejects_encrypted_schemes() {
+        assert_eq!(
+            validate_url("rtsps://localhost:322/live", false),
+            Err(IoError::Invalid)
+        );
+        assert_eq!(
+            validate_url("https://localhost/ISAPI/a", true),
+            Err(IoError::Invalid)
+        );
+        assert!(validate_url("rtsp://localhost:554/live", false).is_ok());
+        assert!(validate_url("http://localhost/ISAPI/a", true).is_ok());
     }
 }

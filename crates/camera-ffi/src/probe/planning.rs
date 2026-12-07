@@ -104,6 +104,7 @@ impl<'a> Plan<'a> {
         let mut references = exact_vec(count)?;
         for url in &self.urls[..count] {
             let scheme = url.split_once("://").map(|(s, _)| s);
+            // 加密方案仍走校验，由白名单拒绝。
             if matches!(scheme, Some("http" | "https")) {
                 sdk_io::validate_url(url, true).map_err(|_| AM_ERR_CAMERA_URL_INVALID)?;
             } else if matches!(scheme, Some("rtsp" | "rtsps")) {

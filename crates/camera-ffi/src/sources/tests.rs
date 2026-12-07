@@ -214,6 +214,50 @@ fn file_source_missing_path_reports_details_with_null_and_empty_stream() {
 }
 
 #[test]
+fn encrypted_source_urls_are_rejected_as_url_invalid() {
+    let f = Fixture::new();
+    let cases = [
+        (
+            AM_SRC_RTSP_URL as u32,
+            c"rtsps://127.0.0.1:322/live".as_ptr(),
+        ),
+        (
+            AM_SRC_MJPEG_URL as u32,
+            c"https://127.0.0.1:1/mjpeg".as_ptr(),
+        ),
+        (
+            AM_SRC_ISAPI_URL as u32,
+            c"https://127.0.0.1:1/ISAPI/x".as_ptr(),
+        ),
+    ];
+    for (kind, url) in cases {
+        let desc = am_source_desc_t {
+            kind,
+            url_utf8: url,
+            ..Default::default()
+        };
+        let mut out = std::ptr::null_mut();
+        assert_eq!(
+            unsafe { amc_source_open(f.ctx as _, &desc, &mut out) },
+            AM_ERR_CAMERA_URL_INVALID,
+            "{}",
+            unsafe { CStr::from_ptr(url) }.to_string_lossy()
+        );
+        assert!(out.is_null());
+        let mut error = am_error_info_t::default();
+        assert_eq!(
+            unsafe { crate::amc_get_last_error(f.ctx as _, &mut error) },
+            0
+        );
+        let message = unsafe { CStr::from_ptr(error.message_utf8) }.to_string_lossy();
+        assert!(
+            !message.to_lowercase().contains("tls") && !message.contains("加密"),
+            "{message}"
+        );
+    }
+}
+
+#[test]
 #[ignore = "显式设置 AM_RT_FFMPEG_DIR 和 AM_SDK_FILE_SOURCE_SAMPLE（合成 MP4 文件）"]
 fn file_source_pull_drains_after_eof() {
     use std::ffi::CString;

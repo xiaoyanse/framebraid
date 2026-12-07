@@ -1,5 +1,5 @@
 pub(crate) use super::remaining;
-use super::{digest, tls_classify, validate_url, Image, IoBudget, IoError};
+use super::{digest, validate_url, Image, IoBudget, IoError};
 use crate::credentials::Secret;
 use image::ImageDecoder as _;
 use std::{
@@ -151,9 +151,6 @@ pub fn capture(
         let count = bounded.read(&mut chunk).map_err(|e| {
             if e.kind() == std::io::ErrorKind::TimedOut {
                 IoError::Timeout
-            } else if let Some(error) = e.get_ref().and_then(|e| e.downcast_ref::<reqwest::Error>())
-            {
-                tls_classify::classify(error)
             } else {
                 IoError::Network
             }
@@ -305,8 +302,8 @@ pub fn decode_image(encoded: Vec<u8>, max_pixels: u64, decode: bool) -> Result<I
     })
 }
 
-pub(crate) fn network(error: reqwest::Error) -> IoError {
-    tls_classify::classify(&error)
+pub(crate) fn network(_error: reqwest::Error) -> IoError {
+    IoError::Network
 }
 fn image_error(error: image::ImageError) -> IoError {
     if matches!(error, image::ImageError::Limits(_)) {

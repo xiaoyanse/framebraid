@@ -2,34 +2,25 @@ use super::*;
 
 #[test]
 fn io_failure_classes_match_capture_status_reporting() {
-    use am_camera_core::media::sdk_io::TlsReason;
-
     assert_eq!(fault_class(IoError::Network), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Timeout), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Auth), AM_FAULT_AUTH as u32);
     assert_eq!(fault_class(IoError::Resource), AM_FAULT_RESOURCE as u32);
     assert_eq!(fault_class(IoError::Unsupported), AM_FAULT_NETWORK as u32);
-    assert_eq!(
-        fault_class(IoError::Tls(TlsReason::UntrustedIssuer)),
-        AM_FAULT_TLS as u32
-    );
     assert_eq!(fault_class(IoError::Closed), AM_FAULT_NONE as u32);
 }
 
 #[test]
 fn capture_failure_detail_keeps_the_class_and_safe_source() {
-    let tls = CaptureFailure::with_message(
+    let network = CaptureFailure::with_message(
         AM_ERR_CAMERA_UNREACHABLE,
-        AM_FAULT_TLS as u32,
-        "tls: certificate issuer not trusted",
+        AM_FAULT_NETWORK as u32,
+        "camera.captureFailed",
     )
     .detail();
-    assert_eq!(tls.fault_class, AM_FAULT_TLS as u32);
-    assert_eq!(tls.source, c"camera.isapi");
-    assert_eq!(
-        tls.message.to_bytes(),
-        b"tls: certificate issuer not trusted"
-    );
+    assert_eq!(network.fault_class, AM_FAULT_NETWORK as u32);
+    assert_eq!(network.source, c"camera.isapi");
+    assert_eq!(network.message.to_bytes(), b"camera.captureFailed");
 
     let decode =
         CaptureFailure::new(AM_ERR_CAMERA_CODEC_UNSUPPORTED, AM_FAULT_DECODE as u32).detail();
@@ -241,15 +232,6 @@ fn retiring_last_consumer_serializes_with_inflight_cache_submission() {
 }
 
 #[test]
-fn tls_capture_maps_to_unreachable_status_like_network() {
-    use am_camera_core::media::sdk_io::TlsReason;
-    assert_eq!(
-        error(IoError::Tls(TlsReason::Handshake)),
-        AM_ERR_CAMERA_UNREACHABLE
-    );
-    assert_eq!(
-        error(IoError::Tls(TlsReason::UntrustedIssuer)),
-        AM_ERR_CAMERA_UNREACHABLE
-    );
+fn network_capture_maps_to_unreachable_status() {
     assert_eq!(error(IoError::Network), AM_ERR_CAMERA_UNREACHABLE);
 }

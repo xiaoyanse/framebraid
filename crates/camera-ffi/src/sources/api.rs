@@ -52,8 +52,7 @@ pub unsafe extern "C" fn amc_source_open(
             // MJPEG 与 ISAPI 同为 http(s) 传输；rtsp 校验分支只属于流源。
             let stream_mjpeg = desc.kind == AM_SRC_MJPEG_URL as u32;
             let stream_isapi = desc.kind == AM_SRC_ISAPI_URL as u32
-                || desc.kind == AM_SRC_DEVICE_REF as u32
-                    && (url.starts_with("http://") || url.starts_with("https://"));
+                || desc.kind == AM_SRC_DEVICE_REF as u32 && url.starts_with("http://");
             am_camera_core::media::sdk_io::validate_url(&url, stream_isapi || stream_mjpeg)
                 .map_err(|_| AM_ERR_CAMERA_URL_INVALID)?;
             url
@@ -84,8 +83,7 @@ pub unsafe extern "C" fn amc_source_open(
         reserve_registry(&mut registry.sources)?;
         let mjpeg = desc.kind == AM_SRC_MJPEG_URL as u32;
         let isapi = desc.kind == AM_SRC_ISAPI_URL as u32
-            || desc.kind == AM_SRC_DEVICE_REF as u32
-                && (url.starts_with("http://") || url.starts_with("https://"));
+            || desc.kind == AM_SRC_DEVICE_REF as u32 && url.starts_with("http://");
         let reused = if desc.reuse == 1 {
             registry.shared.iter().filter_map(Weak::upgrade).find(|s| {
                 !s.stop.load(Ordering::Acquire)

@@ -41,7 +41,6 @@ impl Observation {
             IoError::Unsupported | IoError::Invalid => AM_PROBE_UNSUPPORTED,
             IoError::Resource | IoError::Closed => AM_PROBE_PENDING,
             IoError::Network => AM_PROBE_UNREACHABLE,
-            IoError::Tls(_) => AM_PROBE_TLS,
         })
     }
 
@@ -125,7 +124,7 @@ fn probe_io(
     secret: &Secret,
     budget: IoBudget,
 ) -> std::result::Result<Observation, IoError> {
-    if url.starts_with("http://") || url.starts_with("https://") {
+    if url.starts_with("http://") {
         let charge = state
             .charge(4 * 1024 * 1024, false)
             .map_err(|_| IoError::Resource);
@@ -147,7 +146,7 @@ fn probe_io(
                 Observation::success(codec, image.width, image.height, -1.0)
             })
         })
-    } else if url.starts_with("rtsp://") || url.starts_with("rtsps://") {
+    } else if url.starts_with("rtsp://") {
         let runtime = crate::decoder::config::runtime(state);
         budget.remaining()?;
         match runtime {
