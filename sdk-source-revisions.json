@@ -198,8 +198,8 @@
     {
       "path": "crates/am-camera/src/media/mjpeg.rs",
       "previousSha256": null,
-      "sha256": "727446b87e58daa5bade39613ea744a15b1322509d2d55df1490cdd1f9e5cd0d",
-      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only；2026-12-04（Issue #14 线 A）：帧读错误闭包对内嵌 reqwest 错误走 tls_classify::classify（建连路径经 network() 自动分类）；2026-12-07 remove-encrypted-input：移除相机传输加密——帧读错误闭包删除 reqwest 错误 TLS 分类分支，一律回退 Timeout/Network，OpenSpec change remove-encrypted-input，Prior approved SHA-256 c3332f50e2a77f3599c143103629b0763ef315110780be3a312da3dc089d4ded"
+      "sha256": "1facd10ac0e4e2b4c14d0eab3cdcda22cb498bca95c33ba3ad9bb59c661b7f88",
+      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only；2026-12-04（Issue #14 线 A）：帧读错误闭包对内嵌 reqwest 错误走 tls_classify::classify（建连路径经 network() 自动分类）；2026-12-07 remove-encrypted-input：移除相机传输加密——帧读错误闭包删除 reqwest 错误 TLS 分类分支，一律回退 Timeout/Network，OpenSpec change remove-encrypted-input，Prior approved SHA-256 c3332f50e2a77f3599c143103629b0763ef315110780be3a312da3dc089d4ded；2026-12-07 remove-encrypted-input 修复线：明文超时误归网络错误的随批修正——读错误闭包恢复对内嵌 reqwest 错误走 network() 同一归类，send 调用点随签名改引用传参，Prior approved SHA-256 727446b87e58daa5bade39613ea744a15b1322509d2d55df1490cdd1f9e5cd0d"
     },
     {
       "path": "crates/am-camera/src/media/mod.rs",
@@ -246,8 +246,8 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/http.rs",
       "previousSha256": "aae6ff0df8b1d113d1f37468120e40ca7e03ca8d437b2763d7e66f1cd9a9c468",
-      "sha256": "5673cb8cf66de56e604a40a7eb1c58b996f274d994e4af46784ef19052f8aca4",
-      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network Issue #14 PR #24 API-entry deadline, prior SHA-256 0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447: Carry the single-candidate deadline through HTTP preparation and request retries.；2026-12-07 remove-encrypted-input：移除相机传输加密——network() 固定回 Network、读错误闭包删除 TLS 分类分支，Digest 认证与挑战缓存不动，OpenSpec change remove-encrypted-input，Prior approved SHA-256 feb874e107b136ca3a0b816b78e8f224e3a240133f13c137bef74da60d4c647d"
+      "sha256": "622f3234ec5f582b3e1f50948dbe26fd345f0664c61514bd2bb5e544cd76d8fd",
+      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 challenge-cache comment honesty, L2 negative dimension clamp; blind-spot regression tests x9 (7 gaps + stats/copy_report parity); workspace 447 green；2026-12-04（Issue #14 线 A）：network() 改走 tls_classify::classify；响应体读错误闭包对内嵌 reqwest 错误同样走 classify——TLS 握手失败不再一律归 Network Issue #14 PR #24 API-entry deadline, prior SHA-256 0f689550849b1e14eb60872ada428b13128e681931e577c2e82a5c70bc0f6447: Carry the single-candidate deadline through HTTP preparation and request retries.；2026-12-07 remove-encrypted-input：移除相机传输加密——network() 固定回 Network、读错误闭包删除 TLS 分类分支，Digest 认证与挑战缓存不动，OpenSpec change remove-encrypted-input，Prior approved SHA-256 feb874e107b136ca3a0b816b78e8f224e3a240133f13c137bef74da60d4c647d；2026-12-07 remove-encrypted-input 修复线：移除相机加密接入时误将明文 HTTP 请求级超时归类为网络错误——network() 恢复超时归超时、其余归网络（证书类细分随加密移除不保留），capture 读错误闭包恢复对内嵌 reqwest 错误走同一归类，send 调用点随签名改引用传参，Prior approved SHA-256 5673cb8cf66de56e604a40a7eb1c58b996f274d994e4af46784ef19052f8aca4"
     },
     {
       "path": "crates/am-camera/src/media/sdk_io/mod.rs",
@@ -282,8 +282,8 @@
     {
       "path": "crates/am-camera/src/media/sdk_io/tests.rs",
       "previousSha256": "e5d388b38affd066342ab305539a3f65e2c6924f41187e2e325b8638f9e02e74",
-      "sha256": "ce809680423326808c2b529bb0e51e358d79aca4877ae3e8f96c8f53769f63c7",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; test-only cleanup for strict Clippy at GPU ROI integration；2026-12-07 remove-encrypted-input：测试随动（新增 https ISAPI 抓拍地址被拒为 Invalid 的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 0f2c6bb596ce41baf86a7b640e08e0e316b68b108aab8d706d39a1e20dd6196c"
+      "sha256": "dc8bedc81d901bf55db89ad0a2ed202ada55aab72be9ca71220cd62259f01ebf",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; test-only cleanup for strict Clippy at GPU ROI integration；2026-12-07 remove-encrypted-input：测试随动（新增 https ISAPI 抓拍地址被拒为 Invalid 的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 0f2c6bb596ce41baf86a7b640e08e0e316b68b108aab8d706d39a1e20dd6196c；2026-12-07 remove-encrypted-input 修复线：新增本机回环响应头拖延的先红后绿回归用例两条（明文抓拍与 MJPEG 建连超时归 Timeout），Prior approved SHA-256 ce809680423326808c2b529bb0e51e358d79aca4877ae3e8f96c8f53769f63c7"
     },
     {
       "path": "crates/am-camera/src/media/stream.rs",

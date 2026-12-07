@@ -143,6 +143,55 @@ fn oversized_http_body_rejected_before_decode() {
     server.join().unwrap();
 }
 
+fn stall_before_headers_server() -> (std::net::SocketAddr, std::thread::JoinHandle<()>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let server = std::thread::spawn(move || {
+        let (mut stream, _) = listener.accept().unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(2)))
+            .unwrap();
+        let mut request = [0; 4096];
+        let count = stream.read(&mut request).unwrap();
+        assert!(count > 0);
+        std::thread::sleep(Duration::from_secs(3));
+    });
+    (addr, server)
+}
+
+#[test]
+fn plaintext_capture_slow_headers_report_timeout() {
+    let (addr, server) = stall_before_headers_server();
+    let result = capture(
+        &format!("http://{addr}/picture"),
+        &Secret {
+            username: String::new(),
+            password: String::new(),
+        },
+        Duration::from_secs(1),
+        4096,
+        16,
+        false,
+    );
+    assert_eq!(result.err(), Some(IoError::Timeout));
+    server.join().unwrap();
+}
+
+#[test]
+fn plaintext_mjpeg_open_slow_headers_report_timeout() {
+    let (addr, server) = stall_before_headers_server();
+    let result = crate::media::mjpeg::MjpegStream::open(
+        &format!("http://{addr}/stream"),
+        &Secret {
+            username: String::new(),
+            password: String::new(),
+        },
+        Duration::from_secs(1),
+    );
+    assert_eq!(result.err(), Some(IoError::Timeout));
+    server.join().unwrap();
+}
+
 #[test]
 fn rtsp_authority_accepts_separate_credentials() {
     let mut url = reqwest::Url::parse("rtsp://127.0.0.1:8554/test").unwrap();
