@@ -4,7 +4,7 @@
 
 ## 重建
 
-在 Windows x64 上准备 Python 3.12+、MSYS2 MinGW64 GCC、binutils、基础 MSYS shell 工具和 zstd。脚本只向显式输出目录下载、校验并展开 NASM 2.16.03、GNU Make 4.4.1、GNU diffutils 3.12；不会安装系统软件或修改 PATH。实际构建保留 x86 汇编优化。
+在 Windows x64 上准备 Python 3.12+ 与 MSYS2 MinGW64 环境：gcc 15.2.0-9（`mingw-w64-x86_64-gcc`）、binutils、pkgconf（提供 pkg-config，configure 探测 libx264 必需，脚本开工即自检）、libx264 开发包 0.165.r3222.b35605a-2（`mingw-w64-x86_64-libx264`，随附 `libx264-165.dll` 运行库）与 zstd。脚本只向显式输出目录下载、校验并展开 NASM 2.16.03、GNU Make 4.4.1、GNU diffutils 3.12；不会安装系统软件或修改 PATH。实际构建保留 x86 汇编优化。
 
 ```powershell
 python scripts/sdk/build-ffmpeg-runtime.py `
@@ -15,17 +15,20 @@ python scripts/sdk/build-ffmpeg-runtime.py `
 
 源码归档 SHA-256 固定为 `5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a`。归档下载源与原始提交由第三方材料清单登记；脚本不接受同名但不同字节的源码。相同配置的专属构建目录可显式加 `--resume` 继续编译。脚本给出可重复的构建配方，不承诺跨工具链版本、路径与时间的逐字节确定性。
 
-输出包括五个 DLL、实际版本与配置、PE 直接导入列表、源码和工具摘要、构建日志、`config.h`、LGPL 2.1 原文及 GCC Runtime Library Exception / MinGW 运行库许可文本。FFmpeg 使用 Windows 线程；GCC/libatomic 所需的 winpthreads 通过末尾 `EXTRALIBS=-Wl,-Bstatic -lwinpthread -Wl,-Bdynamic` 静态链接，并附其 MIT 类原文。该 make 变量与 configure 参数分别记录，不能仅凭 FFmpeg 的 configuration 字符串推断最终链接内容。若意外引入 libgcc/libwinpthread 动态依赖则拒绝生成完成记录。
+输出包括六个文件——五个 FFmpeg DLL 与 MSYS2 预编译的 `libx264-165.dll`（编码闭包随运行库分发）——以及实际版本与配置、PE 直接导入列表、源码和工具摘要、构建日志、`config.h`、LGPL 2.1 与 GPLv2 原文、`LICENSE.md`、x264 许可文本及 GCC Runtime Library Exception / MinGW 运行库许可文本。FFmpeg 使用 Windows 线程；GCC/libatomic 所需的 winpthreads 通过末尾 `EXTRALIBS=-Wl,-Bstatic -lwinpthread -Wl,-Bdynamic` 静态链接，并附其 MIT 类原文。该 make 变量与 configure 参数分别记录，不能仅凭 FFmpeg 的 configuration 字符串推断最终链接内容。若意外引入 libgcc/libwinpthread 动态依赖则拒绝生成完成记录。
+
+现行 Windows 构建记录为编码档 `encode-20261207.json`（2026-12-07，GPL-2.0-or-later，协议不含 TLS/HTTPS）；`minimal-20261026.json` 是此前保留的历史最小档记录（旧配方含 Schannel 与 https/tls 协议），仅作历史比对，不再按它构建发布运行库。
 
 ## 能力边界
 
 - 解码器及解析器：H.264、HEVC/H.265、MJPEG。
-- 输入：RTSP、RTP/SDP、Annex B、MP4/MOV、Matroska、MPEG-TS、MJPEG；网络 TCP/UDP/RTP/HTTP（2026-12-07 产品方向调整：配方已去 HTTPS/Schannel 与 tls 协议，不再产出带加密的运行库；随包 Windows 运行库二进制在按新配方重出前仍含未被调用的传输加密实现）。
+- 输入：RTSP、RTP/SDP、Annex B、MP4/MOV、Matroska、MPEG-TS、MJPEG；网络 TCP/UDP/RTP/HTTP/RTMP（2026-12-07 按去除传输加密的配方重出并登记，构建记录 `encode-20261207.json`；协议只有 file、tcp、udp、rtp、http、rtmp，无 HTTPS/Schannel 与 tls）。
+- 编码与封装：H.264 编码经 libx264（另有内置 AAC 编码器），封装器 mp4/mov/flv/rtmp。
 - 格式转换：swscale、swresample；H.264/HEVC MP4 到 Annex B 等必要 bitstream filters。
 - Windows 原生 D3D11VA/DXVA2 编译支持。编译开启不代表已在所有显卡通过硬件解码验收；软件解码仍需以 SDK 真实回归为准。
-- 禁用自动外部库探测、GPL、nonfree、version3，不提供 FFmpeg 命令行程序、额外编码器或其他模型/编解码库。
+- 禁用自动外部库探测、nonfree、version3；启用 GPL（随 libx264 整体按 GPL-2.0-or-later 分发），不提供 FFmpeg 命令行程序、其他编码器或模型/编解码库。
 
-不能把这个精简包当成原大包的等价通用 FFmpeg 发行版。是否作为 SDK 默认分发必须先通过 SDK 的 H.264/H.265/MJPEG、网络输入、像素与 ABI 验证；主项目自带运行库不随之替换。最终分发仍需同时携带受控材料清单、对应源码归档和许可证，不能只复制五个 DLL。
+不能把这个精简包当成原大包的等价通用 FFmpeg 发行版。是否作为 SDK 默认分发必须先通过 SDK 的 H.264/H.265/MJPEG、网络输入、像素与 ABI 验证；主项目自带运行库不随之替换。最终分发仍需同时携带受控材料清单、对应源码归档和许可证，不能只复制六件运行库文件。
 
 ## Linux 与安卓
 

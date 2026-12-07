@@ -52,3 +52,13 @@
 - [x] `CHANGELOG.md` 只动 Unreleased：删未发布加密能力条目，加不兼容变更条目并引用迁移小节；历史定版段一字不改。
 - [x] `sdk-cross-platform-delivery` 按本地留档的 OpenSpec 处置建议稿（不入库）就地标注（proposal 2 处、design 8 行、tasks 条目）（另：规格增量两条纯加密需求已移除，见第 1 节）。
 - [x] `sdk-source-revisions.json` 指纹登记：依赖移除后全量盘点、一次补齐（#22）。（check-boundary 全量盘点通过：受控源 322 文件／13 项豁免，退出码 0。）
+
+## 6. 请求二：Windows 运行库重出与登记（2026-12-07，tb-12 执行）
+
+- [x] 重出产物归档核对与构建记录入库：`sdk/runtime/ffmpeg-build/encode-20261207.json` 与归档 build-record.json 逐字节一致（SHA-256 `7b744cec…`），`minimal-20261026.json` 原字节保留；入库前脱敏核对通过（记录内路径均为仓内路径，无账号名与设备信息）。
+- [x] Windows 编码档构建说明现行化：准备工作补全（gcc 15.2.0-9、binutils、pkgconf、libx264 开发包 0.165.r3222.b35605a-2、zstd）、输出六件、能力边界按构建记录实际配置、`minimal-20261026.json` 先后关系交代、删「重出前」句。
+- [x] 构建脚本 pkg-config 开工自检：configure 之前检查，缺失即失败并给补装指引（两场景实测——无 pkg-config 环境立即退出码 1 并出人话提示；在场环境通过自检走到后续步骤）。
+- [x] 「重出前」句清理：合同 `docs/design/dual-dll-abi.md`、`docs/MIGRATION.md` 未验项段、`docs/RELEASE_STATUS.md` 顶部条目、`sdk/runtime/ffmpeg-build/README.md` 四处改为「已按去除传输加密的配方重出并登记」；`docs/verification/sdk-dll-version-info-20261202.md` 为历史记录不改写；change 目录 design/spec 两处为请求一拆分决策与条件性需求条款不改写（理由见验证记录）。
+- [x] 材料锁五 DLL 哈希换新留痕（旧值→新值映射＋换因）、scope 同步；`sdk/third-party/README.md` 与 `docs/RUNTIME-LICENSING.md` 相应段核对同步。
+- [ ] 交付候选打包验证：完整 Windows 候选打包未通过：真实退出码 1；受阻于既有材料对账缺口（材料锁含 DML 组三件而打包入口清单未提供；锁定的 ORT CPU 件哈希 66e62f7b… 在本机常规目录未找到）；FFmpeg 六件独立对账通过仅作旁证。证据与待裁决点见验证记录第 4 节。
+- [x] 登记收尾：`docs/verification/runtime-encode-rebuild-20261207.md` 新增；`CHANGELOG.md` Unreleased 加条目；`docs/RELEASE_STATUS.md` 增「运行库重出登记」段（含官方对表读数：34 门与请求一对照轮逐门退出码相同，33 道为 0、67-archive 两侧同为 1，计时类标参考）。
