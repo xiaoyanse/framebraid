@@ -1,6 +1,7 @@
 //! 显式设备探测；CUDA ordinal独立于视频DXGI索引，不读取宿主配置。
 use serde::Serialize;
 use std::{
+    path::Path,
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -22,6 +23,37 @@ pub struct CudaDevice {
     pub name: String,
     pub uuid: Option<String>,
 }
+/// RK3588 NPU 子报告（合同可选成员 npu，ABI 2.1）：版本/核数可读则报、
+/// 不可读如实标未知（成员缺省=不可用，不以 null 冒充已检出）。
+#[derive(Clone, Debug, Serialize)]
+pub struct NpuDeviceReport {
+    pub vendor: &'static str,
+    pub runtime_version: Option<String>,
+    pub driver_version: Option<String>,
+    pub core_count: Option<u32>,
+}
+/// RK3588 NPU devfreq 节点（存在性判据）：矩阵第六行 hw 臂与探测 npu 组装共用。
+pub const NPU_DEVFREQ_NODE: &str = "/sys/class/devfreq/fdab0000.npu";
+/// 文件级 NPU 存在性（不装载驱动、不改状态）；非 Linux/安卓平台恒否。
+pub fn npu_node_present() -> bool {
+    cfg!(any(target_os = "linux", target_os = "android")) && Path::new(NPU_DEVFREQ_NODE).exists()
+}
+fn detect_npu() -> Option<NpuDeviceReport> {
+    if !npu_node_present() {
+        return None;
+    }
+    Some(NpuDeviceReport {
+        vendor: "rockchip",
+        // 运行库版本随引擎批次可读（本批不装载 librknnrt）；
+        // 驱动版本在 debugfs，非 root 常不可读，不可读如实标未知。
+        runtime_version: None,
+        driver_version: std::fs::read_to_string("/sys/kernel/debug/rknpu/version")
+            .ok()
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty()),
+        core_count: None,
+    })
+}
 #[derive(Clone, Debug, Serialize)]
 pub struct DeviceProbeReport {
     pub schema: &'static str,
@@ -35,6 +67,8 @@ pub struct DeviceProbeReport {
     pub stopped: Option<DeviceProbeFailure>,
     pub elapsed_ms: u64,
     pub soft_budget_exceeded: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub npu: Option<NpuDeviceReport>,
 }
 /// 最多16个设备，预算在原生调用之间检查，不强杀驱动；不创建ORT模型或GPU上下文。
 pub fn probe(budget: Duration) -> std::result::Result<DeviceProbeReport, DeviceProbeFailure> {
@@ -55,6 +89,7 @@ pub fn probe(budget: Duration) -> std::result::Result<DeviceProbeReport, DeviceP
         stopped: None,
         elapsed_ms: 0,
         soft_budget_exceeded: false,
+        npu: detect_npu(),
     };
     report.stopped = walk(&mut report, start, budget).err();
     report.elapsed_ms = start.elapsed().as_millis().min(u128::from(u64::MAX)) as u64;

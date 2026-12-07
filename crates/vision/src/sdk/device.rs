@@ -520,4 +520,14 @@ mod tests {
             .unwrap_err();
         assert_eq!(error.0, "sdk.invalidArgument");
     }
+
+    #[test]
+    fn rknn_candidate_has_no_selector_matching_domain() {
+        // §3.5b（ABI 2.1）：RKNN 行不接设备选择器——匹配域首版不定义，selector
+        // 在场时同步 notSupported，不静默按其他后端匹配域解释。
+        let selector = DeviceSelector::new("npu", 0);
+        let error = resolve_targets(&targets(&[5]), Some(&selector), &cuda_stub(), &dxgi_stub())
+            .unwrap_err();
+        assert_eq!(error.0, "sdk.notSupported");
+    }
 }
