@@ -118,16 +118,6 @@ pub(super) fn run(hub: &Arc<Hub>) {
             continue;
         }
         let fault = fault_of(error);
-        if let IoError::Tls(reason) = error {
-            source.record_failure(
-                AM_ERR_CAMERA_UNREACHABLE,
-                am_sdk_support::diagnostics::Detail::dynamic(
-                    reason.message(),
-                    c"camera.mjpeg",
-                    AM_FAULT_TLS as u32,
-                ),
-            );
-        }
         source.report(
             AM_SRC_RECONNECT_WAIT as u32,
             fault as u32,
@@ -173,7 +163,6 @@ fn fault_of(error: IoError) -> am_fault_class_e {
     match error {
         IoError::Resource => AM_FAULT_RESOURCE,
         IoError::Unsupported | IoError::Invalid => AM_FAULT_DECODE,
-        IoError::Tls(_) => AM_FAULT_TLS,
         _ => AM_FAULT_NETWORK,
     }
 }

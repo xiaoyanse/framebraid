@@ -88,8 +88,6 @@ adb shell /data/local/tmp/lifecycle /data/local/tmp/onnxruntime
 
 `camera.py` 默认单次 ISAPI 抓图，`--rtsp` 拉一张真实解码帧。凭据由调用方安全注入 `AM_SDK_SOURCE_URL/AM_SDK_USERNAME/AM_SDK_PASSWORD`，不写进地址或脚本，不由 SDK 持久化。连续抓图/完整 AU 解码/编码包订阅见低层 `amrt_sdk.py`。
 
-开发版排查 HTTPS 抓拍或 RTSPS 拉流故障时，按[传输安全诊断](../INTEGRATION.md#传输安全诊断--transport-security-diagnostics)读取源状态和错误详情。 For HTTPS capture or RTSPS stream failures in development builds, see [transport security diagnostics](../INTEGRATION.md#传输安全诊断--transport-security-diagnostics) for the source status and error APIs.
-
 推理同步和异步均需处理请求 ID；异步 `wait → fetch → ack` 后，每个外持结果仍须 release。`ack` 释放缓存责任，不替代外持拥有者释放。共享帧须保持 publication/源/帧/代次身份；显式仅共享帧且无运行库目录可不安装 ORT，不能据此执行模型。
 
 ## 依赖错误

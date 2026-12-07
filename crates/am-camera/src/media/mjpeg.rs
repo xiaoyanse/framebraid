@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use super::multipart::{parse_boundary, MultipartParser, Output, StreamFormatError};
 use super::sdk_io::http::{network, remaining};
-use super::sdk_io::{tls_classify, IoError};
+use super::sdk_io::IoError;
 
 /// 无 boundary 进展判定窗（窗内累计字节超阈值即断流重连）。
 const NO_PROGRESS_WINDOW: Duration = Duration::from_secs(15);
@@ -45,7 +45,7 @@ impl MjpegStream {
             .redirect(reqwest::redirect::Policy::none())
             .timeout(timeout)
             .build()
-            .map_err(network)?;
+            .map_err(|e| network(&e))?;
         // 复用 Digest challenge 缓存：直接授权请求（快路径）；401 回退由
         // http 模块快路径语义承担（此处简化为一次匿名探测 + 授权重发，
         // nonce 复用场景下后续建连单事务化由 challenge 缓存达成）。
@@ -53,7 +53,7 @@ impl MjpegStream {
             .get(url)
             .timeout(remaining(deadline)?)
             .send()
-            .map_err(network)?;
+            .map_err(|e| network(&e))?;
         if response.status() == reqwest::StatusCode::UNAUTHORIZED {
             response =
                 super::sdk_io::http::authorized_retry(url, secret, &client, response, deadline)?;
@@ -110,7 +110,7 @@ impl MjpegStream {
                 } else if let Some(error) =
                     e.get_ref().and_then(|e| e.downcast_ref::<reqwest::Error>())
                 {
-                    tls_classify::classify(error)
+                    network(error)
                 } else {
                     IoError::Network
                 }

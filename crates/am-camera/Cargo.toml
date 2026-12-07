@@ -9,10 +9,7 @@ license = "Apache-2.0"
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "rustls-tls"] }
-# TLS 故障分型用（Issue #14）：reqwest 不 re-export rustls；只取错误类型，
-# default-features=false 避免引入第二 crypto provider（锁文件已钉 ring）。
-rustls = { version = "0.23", default-features = false, features = ["std"] }
+reqwest = { version = "0.12", default-features = false, features = ["blocking"] }
 base64 = "0.22"
 md5 = "0.7"
 uuid = { version = "1", features = ["v4"] }

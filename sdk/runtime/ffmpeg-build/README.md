@@ -20,7 +20,7 @@ python scripts/sdk/build-ffmpeg-runtime.py `
 ## 能力边界
 
 - 解码器及解析器：H.264、HEVC/H.265、MJPEG。
-- 输入：RTSP、RTP/SDP、Annex B、MP4/MOV、Matroska、MPEG-TS、MJPEG；网络 TCP/UDP/RTP/HTTP/HTTPS（Windows Schannel）。
+- 输入：RTSP、RTP/SDP、Annex B、MP4/MOV、Matroska、MPEG-TS、MJPEG；网络 TCP/UDP/RTP/HTTP（2026-12-07 产品方向调整：配方已去 HTTPS/Schannel 与 tls 协议，不再产出带加密的运行库；随包 Windows 运行库二进制在按新配方重出前仍含未被调用的传输加密实现）。
 - 格式转换：swscale、swresample；H.264/HEVC MP4 到 Annex B 等必要 bitstream filters。
 - Windows 原生 D3D11VA/DXVA2 编译支持。编译开启不代表已在所有显卡通过硬件解码验收；软件解码仍需以 SDK 真实回归为准。
 - 禁用自动外部库探测、GPL、nonfree、version3，不提供 FFmpeg 命令行程序、额外编码器或其他模型/编解码库。
@@ -63,58 +63,12 @@ x264 来源钉死为提交 `c24e06c2e184345ceb33eb20a15d1024d9fd3497`（X264_BUI
 
 ### Linux ARM64 加密档构建与验收
 
-在获准的 ARM64 Linux 构建环境上原生执行。准备 gcc、make、m4、pkg-config、readelf、Python 3，以及冻结的 FFmpeg 和 TLS 链源码归档。TLS 归档目录应含 GnuTLS、Nettle、libtasn1 和完整 GMP 的钉死归档。启动前确认只有一条编译链。以下命令把实际退出码、GMP 探测与构建输出分别落盘。
-
-```sh
-export LC_ALL=C
-export FFMPEG_ARCHIVE=/path/to/ffmpeg-303510f9d1.tar.gz
-export TLS_ARCHIVES=/path/to/tls-archives
-out="$PWD/.local/build/pr28-linux-arm64-tls"
-evidence="$PWD/.local/evidence/pr28-linux-arm64-tls"
-mkdir -p "$evidence"
-if [ "$(uname -m)" != aarch64 ]; then exit 1; fi
-PYTHONPATH=scripts/sdk python3 -B -c 'from ffmpeg_tls_chain import query_system_gmp; from ffmpeg_unix_profiles import gmp_route; version = query_system_gmp(); print("systemGmpVersion:", version); print("expectedGmpRoute:", gmp_route(version))' \
-  > "$evidence/gmp-route.log" 2>&1 || exit $?
-python3 -B scripts/sdk/build-ffmpeg-runtime-unix.py --profile tls \
-  --target linux-arm64 --source-archive "$FFMPEG_ARCHIVE" \
-  --tls-archives "$TLS_ARCHIVES" --output-root "$out" --jobs 6 \
-  > "$evidence/build.log" 2>&1
-build_rc=$?
-printf '%s\n' "$build_rc" > "$evidence/build.exit"
-if [ "$build_rc" -ne 0 ]; then exit "$build_rc"; fi
-```
-
-- 在 `build-record.json` 对照实际 `gmpRoute`、GMP 版本或归档哈希、编译器、目标、配置和逐库指纹。系统路线核目标系统包、实际 `libgmp.so.10` 路径和运行时版本。源码路线核暂存目录里的 GMP 6.3.0、匹配源码与许可。
-- 源码路线由配方为 Nettle/Hogweed 和 GnuTLS 传入本轮暂存前缀。复建直接执行上述命令。将产生的运行库目录移动到另一处，使用新目录核对实际装载，并确认 ELF 没有绝对 RPATH 或 RUNPATH。
-- 核查 `config.h` 中 GNUTLS、GPL、NONFREE、VERSION3，以及 `config_components.h` 中 TLS_PROTOCOL 与 HTTPS_PROTOCOL。用 `readelf -h -d` 检查每个 ELF 的 AArch64 架构、SONAME 和 NEEDED，核对每条暂存链接实际指向同目录正确文件。用 `LD_LIBRARY_PATH="$out/runtime" ldd "$out/runtime/libavformat.so.63"` 检查依赖实际归属、缺库和宿主意外回退。SDK 仍需经正式入口显式传运行库目录独立装载验证。
-- 用对应 SDK 的 Release 库查询版本、构建身份和 FFmpeg 许可串。准备每个实装库的来源、配置、对应源码与许可材料。Linux x86_64 容器证据仅供复核装载方式。
-- 等 #24 与 #26 前置满足后，用其入库夹具跑同一候选的 SDK RTSPS。记录可信且主机名匹配出帧、不信任签发者、主机名不匹配、适用的过期证书、超时、取消、关闭、夹具侧明文零回退，以及独立的明文 RTSP 成功对照。逐项记环境、退出码、耗时和脱敏日志。
-
-Linux ARM64 在测试设备上以默认命令完成源码 GMP 构建，十库通过重定位和装载。SDK 加密回环另行验收。[真机构建与重定位读数](../../../docs/verification/pr28-linux-arm64-tls-runtime.md) · [TLS 链许可材料](../../third-party/README.md#transport-encryption-chain-tls-profile--传输层加密档的-tls-链)
+本节原讲 Linux ARM64 上 tls 档（FFmpeg＋GnuTLS 链，源码/系统 GMP 两路线）的原生复建步骤与逐项验收清单。该能力已随 2026-12-07 相机加密接入整体移除下线（议题 #48），tls 档配方与构建入口已删除。本节原文与历史构建读数归档至 `.local/archive/remove-encrypted-20261207/`（`ffmpeg-build-README-018aefd.md`；配套验证记录原文为同目录 `pr28-linux-arm64-tls-runtime.md`，本地留档不入库）。现状：Unix 构建入口只有 decode/encode 两档，两档均不含传输层加密。
 
 ### Android ARM64 加密链交叉构建验证
 
-使用 Debian x86_64 容器、NDK r27c（Clang 18.0.3）和目标 `aarch64-linux-android30`，用冻结的源码归档串行构建 GMP 6.3.0、libtasn1 4.21.0、Nettle/Hogweed 3.10.2、GnuTLS 3.8.14，再构建 FFmpeg `303510f9d1` 的 TLS 解码档。目标 `pkg-config` 搜索路径只收录本轮 AArch64 依赖。Nettle 与 Hogweed 用 Android 的无版本 `lib*.so` 文件名和 SONAME 链接。GnuTLS 的默认信任库未配置。
-
-检查中发现 GnuTLS 的 libtool 链接即使配置 `--disable-rpath` 仍生成构建目录的绝对 RUNPATH。候选只重新链接 GnuTLS，从实际链接命令去掉两个指向该目录的 `-rpath` 参数，保留 SONAME、NEEDED、原版本脚本和 1999 个导出名称。其余已构建的共享库复用。
-
-最终十个 AArch64 ELF 的 SONAME 均与 `lib*.so` 文件名一致，直接依赖全在候选闭包或 Android 系统库内，未发现 RPATH/RUNPATH。FFmpeg 配置启用 GnuTLS、TLS、HTTPS、RTSP 解复用，保留 LGPL 2.1+ 配置。用同一 NDK 对 `avformat_license` 和 `avformat_network_init` 的调用做交叉链接，检查产出解释器为 `/system/bin/linker64`，并确认入口依赖 `libavformat.so`。本轮 ELF 的 `PT_LOAD` 对齐为 4 KiB。
-
-候选构建和交叉链接证据已取得。正式 `android-arm64 --profile tls` 入口仍显式拒绝。设备上的 APK/动态装载命名空间、实际信任锚与 SDK RTSPS 行为等待验证。需要支持 16 KiB 页设备时，还要核对构建与 APK 对齐。
+本节原记录 Android ARM64 加密链（NDK r27c 交叉构建 GMP/libtasn1/Nettle/GnuTLS 加 FFmpeg TLS 档）的 ELF 闭包与 C 探针交叉链接验证读数。该能力已随 2026-12-07 相机加密接入整体移除下线（议题 #48）。本节原文与交叉构建读数归档至 `.local/archive/remove-encrypted-20261207/`（`ffmpeg-build-README-018aefd.md`）。现状：构建入口无 tls 档，两档均不含传输层加密。
 
 #### 复建 Android ARM64 实验运行库
 
-在 Linux x86_64 主机或容器内准备 Python 3、GCC、GNU make、m4、pkg-config 和 unzip。准备上文钉死的 FFmpeg 归档及四份 TLS 源码归档，其中必须包含 GMP 6.3.0。使用 Google 的 [Linux x86_64 NDK r27c 归档](https://dl.google.com/android/repository/android-ndk-r27c-linux.zip)，SHA-256 为 `59c2f6dc96743b5daf5d1626684640b20a6bd2b1d85b13156b90333741bad5cc`。
-
-从仓库根运行，使用 Linux 原生文件系统上的空目录或尚未创建的独立目录。构建路径请勿包含空格。启动前确认主机没有其他编译链。构建过程使用本地归档，可在断网容器中运行。
-
-```sh
-python3 -B scripts/sdk/build-ffmpeg-runtime-unix.py \
-  --target android-arm64 --profile tls --experimental-android-tls \
-  --source-archive "$ffmpeg_archive" --tls-archives "$tls_archives" \
-  --ndk-archive "$ndk_archive" --api 30 --jobs 6 --output-root "$out"
-```
-
-退出 0 后，`runtime/` 有十个无版本共享库。用 `build-record.json` 对照源码与 NDK 摘要、逐库 SHA-256、NEEDED、段对齐和 C 探针动态导入。`commands.jsonl` 记录构建阶段命令、退出码与耗时，逐库及探针的 `*.readelf.txt` 保留 ELF 读数。失败后可查看同目录日志，并换空目录复跑。
-
-构建记录以 `-experimental` 标记配方并登记 `releaseEligible: false`。正式入口仍拒绝 Android TLS。4 KiB 设备的装载、SDK 不受信 RTSPS 拒绝与明文 RTSP 已验证。配方没有显式指定 CA 文件，GnuTLS 的 Android 分支仍可读取系统证书目录，本轮 shell 原生探针加载了 129 个系统信任根。应用进程的可信 RTSPS 出帧、匹配的负向用例、16 KiB 页兼容及正式分发待验。[设备补验](../../../docs/verification/pr28-linux-arm64-tls-runtime.md#issue-12-sdk-接入补验2026-12-05)
+本节原给 Android ARM64 实验运行库（`--experimental-android-tls` 与 `--ndk-archive` 参数）的复建步骤与设备补验读数；该实验入口已随 2026-12-07 相机加密接入整体移除从构建脚本删除（议题 #48）。本节原文与设备补验读数归档至 `.local/archive/remove-encrypted-20261207/`（`ffmpeg-build-README-018aefd.md`；配套验证记录原文为同目录 `pr28-linux-arm64-tls-runtime.md`）。现状：构建入口无安卓实验参数，两档均不含传输层加密。

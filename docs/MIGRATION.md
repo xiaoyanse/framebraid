@@ -168,3 +168,25 @@ Who is affected: Windows hosts that repeatedly load/unload the two libraries in 
 How to migrate: replace the two DLLs; no parameter, structure or enum changes. Only on Windows 7 / Server 2008 R2, install KB2533623 (or upgrade) first.
 
 If you don't migrate: staying on v0.8.6 keeps the pre-fix behavior of all three — repeated load/unload keeps leaking, an own-directory encode runtime fails to load, and FILE read-back misses the first packet.
+
+## ABI 1.9 → 2.0（未发布，版本号定版时补；`AM_ABI_VERSION` 65545→131072；不兼容变更）
+
+**变了什么 / What changed**：C ABI 主版本 1→2——相机接入侧的加密功能整体移除。`rtsps://` 流、`https://` MJPEG 流与 ISAPI HTTPS 抓拍三种加密入口不再被接受，打开或抓拍返回既有 `camera.urlInvalid`；探测调用遇到加密候选整次返回 `AM_ERR_CAMERA_URL_INVALID`。故障类别 `AM_FAULT_TLS` 与探测状态 `AM_PROBE_TLS` 移除，数值 6 在两个枚举中保留不分配、不报告、不复用；配套的传输安全分类、固定脱敏文案与日志回调窗口合同一并移除。不再发布带加密的 FFmpeg 运行库档。导出名与两个 DLL 文件名不变。
+
+The C ABI major version moves 1→2 — camera-side encrypted input is removed end to end. `rtsps://` streams, `https://` MJPEG streams and ISAPI HTTPS captures are no longer accepted: opening or capturing returns the existing `camera.urlInvalid`, and a probe call encountering an encrypted candidate fails the whole probe with `AM_ERR_CAMERA_URL_INVALID`. The fault class `AM_FAULT_TLS` and probe status `AM_PROBE_TLS` are removed — value 6 stays reserved in both enums (never allocated, never reported, never reused) — and the companion transport-security classification, fixed sanitized messages and the log-callback window contract are removed with them. No encrypted FFmpeg runtime profile ships anymore. Export names and the two DLL file names are unchanged.
+
+**谁受影响 / Who is affected**：①用了加密地址（`rtsps://` 流、`https://` MJPEG 流、ISAPI HTTPS 端点）的调用方；②读了数值 6 或引用两个已删常量的调用方——C/C++ 侧编译失败，新头文件与绑定不再定义它们；③**全部调用方**——主版本变了，头文件、绑定与两个 DLL 必须同批更换，1.x 的初始化请求会被 2.0 的库拒绝。
+
+(1) Callers using encrypted addresses (`rtsps://` streams, `https://` MJPEG streams, ISAPI HTTPS endpoints); (2) callers reading value 6 or referencing the two removed constants — C/C++ compilation fails, since the new headers and bindings no longer define them; (3) **every caller** — the major version changed, so headers, bindings and the two DLLs must be replaced together; 1.x init requests are rejected by 2.0 libraries.
+
+**怎么迁 / How to migrate**：①同批更换头文件、绑定与两个 DLL，并核对 `am?_get_abi_version()` 返回 131072。②加密地址改明文：`rtsps://…` → `rtsp://…`（默认端口 554）、`https://…` → `http://…`、ISAPI 改用设备 HTTP 端点。③删除依赖数值 6 与两个已删常量的代码；需要同时兼容 1.x 与 2.x 两个版本库的调用方，把 6 当「未知或保留值」容错——1.x 的库会报告它，2.0 不会。④SDK 没有跳过或放宽校验的替代入口；现场确实需要加密传输的，留在 1.x 线的最后一个发布版。
+
+Replace the headers, bindings and the two DLLs together, and verify `am?_get_abi_version()` returns 131072. Switch encrypted URLs to plaintext: `rtsps://…` → `rtsp://…` (default port 554), `https://…` → `http://…`, and use the device's HTTP endpoint for ISAPI. Remove code that depends on value 6 or the two removed constants; callers that must work with both 1.x and 2.x libraries treat 6 as an "unknown or reserved" value — 1.x libraries report it, 2.0 does not. The SDK provides no entry that skips or relaxes verification; deployments that genuinely need encrypted transport should stay on the last 1.x release.
+
+**不迁会怎样 / If you don't migrate**：留在 1.x 的库照常工作，不强制升级。新旧混搭（新库配旧头文件或旧绑定、旧库配新头文件或新绑定）在初始化时返回 `sdk.abiUnsupported`，不会按错误布局执行；把加密地址交给 2.0 的库，按上文「变了什么」所述在入口被拒。
+
+Staying on 1.x libraries keeps working — no forced upgrade. Mixed pairings (new library with old headers or bindings, or the reverse) fail initialization with `sdk.abiUnsupported` and never execute against a wrong layout; handing an encrypted address to a 2.0 library is rejected at the entry as described under "What changed" above.
+
+**未验项 / Unverified items**：本段所述为未发布的源码树状态，发布状态以 [RELEASE_STATUS](RELEASE_STATUS.md) 为准；Windows x64 本机与 Linux x86_64 容器已实测（2026-12-07，受验提交 `ec8556e`，功能门清单 Windows 基线口径 37 门与容器 37 门全绿、读数见 [RELEASE_STATUS](RELEASE_STATUS.md) 验证登记）；Linux ARM64 与安卓尚未实测（设备占用、基线缺失）；随包 Windows 运行库去除加密组件的重出与登记在另一批进行——重出前随包二进制仍含未被调用的传输加密实现。
+
+This section describes an unreleased source tree; release status follows [RELEASE_STATUS](RELEASE_STATUS.md). Windows x64 (host) and Linux x86_64 (container) have been measured (2026-12-07, verified commit `ec8556e`; the Windows baseline-profile 37-gate list and the container 37-gate list are all green — readings in the [RELEASE_STATUS](RELEASE_STATUS.md) verification entry); Linux ARM64 and Android are not yet measured (devices occupied, baselines missing); the Windows bundled-runtime rebuild that strips the encryption components, together with its registration, proceeds in a separate batch — until then the bundled binary still contains the unused transport-encryption implementation.

@@ -319,13 +319,7 @@ fn mjpeg_stream_reconnects_after_connection_drop() {
 }
 
 #[test]
-fn tls_faults_map_to_tls_and_remaining_errors_fall_back() {
-    use am_camera_core::media::sdk_io::TlsReason;
-    assert_eq!(fault_of(IoError::Tls(TlsReason::Handshake)), AM_FAULT_TLS);
-    assert_eq!(
-        fault_of(IoError::Tls(TlsReason::UntrustedIssuer)),
-        AM_FAULT_TLS
-    );
+fn remaining_errors_fall_back_to_expected_faults() {
     assert_eq!(fault_of(IoError::Network), AM_FAULT_NETWORK);
     assert_eq!(fault_of(IoError::Timeout), AM_FAULT_NETWORK);
     assert_eq!(fault_of(IoError::Resource), AM_FAULT_RESOURCE);

@@ -464,26 +464,25 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 - **关闭顺序：** 先停止提交，再释放外持结果/共享借用和注销回调，关闭订阅/模型/源，最后关闭上下文。`CLOSING` 或超时保留句柄，排空后重试；只有 `CLOSED` 才 destroy，不强杀原生线程、不带在途回调卸载 DLL。
 - **共享帧：** 发布、借用、归还使用 publication ID，并携带真实或明确合成的源/帧/代次身份；未知时间不能伪装成真实设备时间。活读者不被超时强回收。异步默认复制与显式保留借用是不同内存策略。
 - **依赖常驻：** ORT/FFmpeg 底层库允许常驻进程，不承诺逐次彻底卸载它们；SDK 自有句柄/线程/回调仍须排空。同进程不可任意切换不兼容 ORT 路径，必要时重启宿主。
-- **无认证的相机源也要带凭据：** `amc_source_open` 的 `desc.creds == NULL` 表示"稍后分步注入凭据"——源停在 `AM_SRC_WAITING_CREDENTIALS`，不发起任何网络连接，也不报错；对没有用户名密码的 RTSP/RTSPS 地址，须传一个用户名与密码均为空字符串的凭据结构，源才会开始连接。Python 高层 `open_source(url, rtsp=True)` 默认不带凭据，须显式写 `username=""`（2026-12-03 实测：不传时源一直不出帧，`amc_source_get_status` 显示等待凭据）。
+- **无认证的相机源也要带凭据：** `amc_source_open` 的 `desc.creds == NULL` 表示"稍后分步注入凭据"——源停在 `AM_SRC_WAITING_CREDENTIALS`，不发起任何网络连接，也不报错；对没有用户名密码的 RTSP 地址，须传一个用户名与密码均为空字符串的凭据结构，源才会开始连接。Python 高层 `open_source(url, rtsp=True)` 默认不带凭据，须显式写 `username=""`（2026-12-03 实测：不传时源一直不出帧，`amc_source_get_status` 显示等待凭据）。
 
 | 出错位置 | 获取方式 | 处理重点 |
 | --- | --- | --- |
 | SDK 还未加载 | Python `SdkLoadError.__cause__ / system_code`；C# `SdkLoadException.InnerException`；C/C++ 系统装载错误 | 先查 DLL 路径、文件、x64 位数及传递依赖；Windows 126 不能单凭代码确定缺哪一库 |
 | 初始化失败 | `am?_get_init_error`；Python/C# 已封装详情 | 缺 ORT、格式或版本不兼容、显式运行库目录不正确分别处理 |
 | 对象操作失败 | `am?_get_last_error`；语言异常的 SDK 码、详情和来源 | 不仅显示数字状态；相机异步连接还需查询源状态/事件 |
-| 相机源故障分型 | `amc_source_get_status` 的 `state`、`fault_class` 与 `amc_get_last_error` 文案 | 证书或握手失败报 `AM_FAULT_TLS`（6），与网络类区分，沿用既有状态码族。每次重连失败都更新源句柄最近一次失败详情，后续失败覆盖前次；恢复 `LIVE` 后仍保留最近失败，直到新错误写入。`reuse=1` 的真实源级故障广播至仍打开的别名；关闭别名不接收后续广播 |
-| 传输安全失败 | HTTPS MJPEG/RTSPS 源读 `amc_source_get_status` 的 `fault_class` 与源句柄 `amc_get_last_error`；ISAPI HTTPS 同步抓拍读源句柄 `amc_get_last_error`；异步请求读 `amc_request_query` | 识别到的证书拒绝或握手失败报 `AM_FAULT_TLS`；Windows Schannel 的已测错名夹具未安装根证书，结果仍为签发者不受信。异步快照按请求记录使用既有分类，不沿用早期 `fault_class=0` 的缺口描述。未验路径见[验证记录](../docs/verification/pr30-async-snapshot-20261204.md) |
+| 相机源故障分型 | `amc_source_get_status` 的 `state`、`fault_class` 与 `amc_get_last_error` 文案 | 网络类失败报 `AM_FAULT_NETWORK`，沿用既有状态码族（自 ABI 2.0 起不存在传输安全类别）。每次重连失败都更新源句柄最近一次失败详情，后续失败覆盖前次；恢复 `LIVE` 后仍保留最近失败，直到新错误写入。`reuse=1` 的真实源级故障广播至仍打开的别名；关闭别名不接收后续广播 |
 | 同步与异步请求失败分类 | 相机 `amc_get_last_error` 与 `amc_request_query`；推理 `amv_get_last_error` 与 `amv_request_query` | 两种入口使用同一错误分类映射；单次请求失败只更新发起句柄，不污染共享源别名。异步成功为 `AM_FAULT_NONE`，终态按 `request_id` 不可变并保留至 TTL；对象级失败快照每次失败更新，后续成功不清除。先复制请求错误详情再 release 快照。PR #30 证据见[验证记录](../docs/verification/pr30-async-snapshot-20261204.md) |
 
 Python SDK 异常有 `code/message/source/retryable/fault_class`；C# 有 `Status/Detail/SourceKey`。初始化严格失败后，纠正环境并在无登记上下文的屏障下显式调用 `amv_backend_retry`，不要无限重复初始化或静默换后端。共享帧专用模式不受“必须安装 ORT”要求约束。
 
-### 传输安全诊断 / Transport security diagnostics
+- `amc_probe_streams` 单候选同步调用的预算从 ABI/API 入口起算。SDK 准备、全进程探测队列、线程派发及原生打开共享同一截止，进入原生前重查剩余时间；同步调用等待已开始的原生打开退出并完成清理，截止耗尽时返回候选状态 `AM_PROBE_TIMEOUT`。PR #24 本地最终候选 `386a38e9` 按指定 Windows x64 合成回环独立验收：输入预算 `1200 ms`，调用到返回的验收上限 `1350 ms`。该上限仅适用于指定回环，硬实时性及其他平台不在验收范围内。预算、截止与中断行为以 [ABI §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型) 为准，候选身份、实测与待验项见[验证状态](../docs/RELEASE_STATUS.md#pr-25-单候选同步探测预算)。
 
-- `amc_probe_streams` 对明确识别的证书/TLS 握手拒绝返回 `AM_PROBE_TLS`（枚举尾追加值 6）；未识别的连接失败仍返回 `AM_PROBE_UNREACHABLE`。该状态不包含具体证书诊断文案，不改变既有状态值、候选布局或 C ABI 1.9。C# 生成绑定公开 `am_probe_status_e`，本项不增加新的探测包装入口。调用方应处理已知值 6，并让整数透传或枚举 `default` 分支兼容未知状态；旧绑定的 switch/enum 分支不应假定状态仅有 0–5。TLS 状态仅在后端明确分类时返回；未验证平台和实际运行库边界见[验证记录](../docs/RELEASE_STATUS.md#issue-32-探测证书故障类别)。
-- HTTPS MJPEG 与 ISAPI HTTPS 走 rustls。按 [ABI 合同 §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型) 的固定文案核对签发者、目标主机名、有效期、其他证书拒绝或握手失败。同步抓拍的详情在源句柄上读取，异步请求快照按请求 ID 查询并经 `amc_request_snapshot_release` 释放。
-- RTSPS 走部署方配置的带 TLS 的 FFmpeg 运行库。PR #26 的 Linux x86_64 GnuTLS 回环覆盖 RTSPS、HTTPS MJPEG 与 ISAPI（[完整记录](../docs/RELEASE_STATUS.md#相机-tls-跨平台合成回环pr-26)）；该证据不覆盖本次新 `AM_PROBE_TLS` 状态映射。PR #24 本地候选 `d27a4144903efb4e4c20daa916e8e155fec1711f` 的 Windows x64 独立回环中，随包 Schannel 在不受信夹具和同时使用不受信证书的错名夹具上均报 `tls: certificate issuer not trusted`，重连源错误快照为 `camera.unreachable`（506）、`AM_FAULT_TLS`（6）。真实 RTSPS 受信恢复 `LIVE`、出帧及后续 TCP I/O、可信链下的独立错名、过期证书和现场均待验。能够识别的其他握手失败报 `tls: handshake failed`。`amc_probe_streams` 对明确识别的 TLS 失败返回 `AM_PROBE_TLS`，对普通网络失败仍返回 `AM_PROBE_UNREACHABLE`；该状态不包含具体证书诊断文案。[Issue #32 探测分类验证](../docs/RELEASE_STATUS.md#issue-32-探测证书故障类别)。
-- 宿主与 SDK 共用同一 FFmpeg 运行库实例时，注意 RTSPS 流源与探测的一次 `avformat_open_input` 会临时替换进程全局日志回调。窗口内日志仅用于分类，结束后恢复 FFmpeg 默认回调，宿主此前设置的回调不会恢复。运行库未导出 `av_log_default_callback` 时跳过该窗口。多个 RTSPS 打开彼此串行。每次打开均受该请求自身预算约束，预算包含排队等待和实际打开，排队期间也须响应取消和关闭。普通 RTSP 和本地文件打开不进入该窗口。
-- `amc_probe_streams` 单候选同步调用的预算从 ABI/API 入口起算。SDK 准备、全进程探测队列、线程派发、RTSPS 分类窗口及原生打开共享同一截止，进入原生前重查剩余时间。同步调用等待已开始的原生打开退出及清理，截止耗尽时返回候选状态 `AM_PROBE_TIMEOUT`。PR #24 本地最终候选 `386a38e9` 按 PR #25 合同通过指定 Windows x64 合成回环独立验收。输入预算 `1200 ms`，调用到返回的验收上限 `1350 ms`，干净 `shared-frames` Release DLL 的 20/20 轮均返回 `AM_PROBE_TIMEOUT`，实测 `1211.3751–1309.3837 ms`。该上限仅适用于指定回环，硬实时性及其他平台不在验收范围内。[ABI §2.4](../docs/design/dual-dll-abi.md#24-视频源b04-认证流程--b12-源身份--b13-状态机与故障分型)、[候选身份、实测与待验项](../docs/RELEASE_STATUS.md#pr-25-单候选同步探测预算)。
+### 加密接入已移除（ABI 2.0）/ Encrypted input removed (ABI 2.0)
+
+相机接入侧的加密功能已移除（自 ABI 2.0 起）：`rtsps://` 与 `https://` 地址、ISAPI HTTPS 端点不再被接受，打开或抓拍返回 `camera.urlInvalid`——请改用明文地址（`rtsp://` / `http://`，ISAPI 用 HTTP 端点）。头文件、绑定与两个 DLL 必须同批更换，并核对 `am?_get_abi_version()` 返回 131072；新旧版本库混搭在初始化时返回 `sdk.abiUnsupported`。完整迁移步骤见 [ABI 迁移指南](../docs/MIGRATION.md)。
+
+(English) Encrypted camera input was removed as of ABI 2.0: `rtsps://` and `https://` URLs and ISAPI HTTPS endpoints are rejected — opening or capturing returns `camera.urlInvalid`; switch to plaintext addresses (`rtsp://` / `http://`, HTTP endpoint for ISAPI). Replace the headers, bindings and the two DLLs together and verify `am?_get_abi_version()` returns 131072; mixed old/new library pairings fail initialization with `sdk.abiUnsupported`. Full migration steps: [ABI migration guide](../docs/MIGRATION.md).
 
 ## 7A. v0.3 扩展能力接入（E1 / M5 / S5）
 

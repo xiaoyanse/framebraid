@@ -144,14 +144,12 @@ pub fn error(error: IoError) -> i32 {
         IoError::Unsupported => AM_ERR_CAMERA_CODEC_UNSUPPORTED,
         IoError::Resource => AM_ERR_SDK_RESOURCE_EXHAUSTED,
         IoError::Closed => AM_ERR_SDK_HANDLE_CLOSED,
-        IoError::Tls(_) => AM_ERR_CAMERA_UNREACHABLE,
     }
 }
 pub fn fault_class(error: IoError) -> u32 {
     match error {
         IoError::Resource => AM_FAULT_RESOURCE as u32,
         IoError::Auth => AM_FAULT_AUTH as u32,
-        IoError::Tls(_) => AM_FAULT_TLS as u32,
         // capture() 把无效/不支持的 HTTP 图像响应归到既有 badImageData 网络故障。
         IoError::Invalid | IoError::Timeout | IoError::Network | IoError::Unsupported => {
             AM_FAULT_NETWORK as u32
@@ -285,12 +283,6 @@ fn capture(source: &Arc<SharedSource>, timeout: Duration) -> CaptureResult<Arc<R
                 AM_FAULT_AUTH as u32,
                 c"camera.authFailed",
             );
-        } else if matches!(e, IoError::Tls(_)) {
-            source.report(
-                AM_SRC_RECONNECT_WAIT as u32,
-                AM_FAULT_TLS as u32,
-                c"camera.tlsFailed",
-            );
         } else if code == AM_ERR_CAMERA_TIMEOUT || code == AM_ERR_CAMERA_UNREACHABLE {
             source.report(
                 AM_SRC_RECONNECT_WAIT as u32,
@@ -308,7 +300,6 @@ fn capture(source: &Arc<SharedSource>, timeout: Duration) -> CaptureResult<Arc<R
             );
         }
         let message = match e {
-            IoError::Tls(reason) => reason.message(),
             IoError::Auth => "camera.authFailed",
             IoError::Timeout | IoError::Network => "camera.captureFailed",
             IoError::Invalid | IoError::Unsupported => "camera.badImageData",

@@ -391,7 +391,6 @@ AM_FAULT_AUTH = 2
 AM_FAULT_RESOURCE = 3
 AM_FAULT_KEYFRAME_WAIT = 4
 AM_FAULT_DECODE = 5
-AM_FAULT_TLS = 6
 
 am_probe_status_e = c_int32
 AM_PROBE_OK = 0
@@ -400,7 +399,6 @@ AM_PROBE_AUTH_FAILED = 2
 AM_PROBE_UNREACHABLE = 3
 AM_PROBE_UNSUPPORTED = 4
 AM_PROBE_PENDING = 5
-AM_PROBE_TLS = 6
 
 am_pixel_format_e = c_int32
 AM_PF_RGBA8 = 0
@@ -1472,7 +1470,7 @@ am_model_info_t._fields_ = [
     ("execution", am_backend_actual_t),
 ]
 
-AM_ABI_VERSION = 65545
+AM_ABI_VERSION = 131072
 AM_BACKEND_STRICT_CUDA_FP32 = 2
 AM_OK = 0
 AM_CODEC_H264 = 1

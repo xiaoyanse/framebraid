@@ -38,30 +38,22 @@ def main():
 
 
 def smoke(old, dll_dir, runtime_dir, model_path):
-    import struct
     sys.path.insert(0, old)
     import amrt_sdk as a
-    from safe_sdk import CameraContext, RgbBuffer, VisionContext, sized
+    from safe_sdk import CameraContext, SdkError, VisionContext
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "sdk/bindings/python"))
     from library_names import library_path
 
     dll_dir = Path(dll_dir)
-    with CameraContext(library_path(dll_dir, "camera")):
-        pass
-    preprocess = sized(a.am_raw_preprocess_t)
-    preprocess.target_w = preprocess.target_h = 2
-    preprocess.resize = a.AM_RESIZE_STRETCH
-    with VisionContext(library_path(dll_dir, "vision"), [runtime_dir]) as vision:
-        with vision.load_model(model_path) as model, RgbBuffer(2, 2, bytes([1, 2, 3] * 4)) as rgb:
-            rid, result = rgb.pixels().infer(model, preprocess=preprocess)
-            with result:
-                _, _, shape, data = result.raw_outputs()[0]
-                assert shape == (1, 3, 2, 2), shape
-                assert struct.unpack("<12f", data) == (1.0,) * 4 + (2.0,) * 4 + (3.0,) * 4
-            vision.ack(rid)
-            candidate_abi = vision.library.amv_get_abi_version()
-    print(json.dumps({"consumerAbi": a.AM_ABI_VERSION, "candidateAbi": candidate_abi,
-                      "media": "init/shutdown/destroy", "vision": "inference/ack/shutdown/destroy"}))
+    for kind, path in ((CameraContext, library_path(dll_dir, "camera")),
+                       (VisionContext, library_path(dll_dir, "vision"))):
+        try:
+            with kind(path):
+                raise AssertionError("previous binding must be rejected by a new major library")
+        except SdkError as error:
+            assert error.code == a.AM_ERR_SDK_ABI_UNSUPPORTED, error.code
+    print(json.dumps({"previous_binding_rejected": True, "consumerAbi": a.AM_ABI_VERSION,
+                      "media": "init rejected", "vision": "init rejected"}))
 
 
 if __name__ == "__main__":

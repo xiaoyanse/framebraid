@@ -83,37 +83,7 @@ Unix 两档与 Windows 用同一 FFmpeg 提交 `303510f9d1` 的源码归档（SH
 
 ### Transport-encryption chain (tls profile) / 传输层加密档的 TLS 链
 
-The Linux `tls` profile adds GnuTLS, TLS and HTTPS to the decode profile. The scripts pin source archive and copied license-text hashes. Nettle builds against full GMP. The Linux recipe uses system GMP when `libgmp-dev` >= 6.2 is detected, or builds the pinned GMP 6.3.0 from source. GnuTLS uses `--with-included-unistring --without-p11-kit --without-idn` and the Linux default trust-store file `/etc/ssl/certs/ca-certificates.crt`. Material checks and unresolved distribution decisions are recorded below. Android remains outside the supported `tls` recipe.
-
-Linux `tls` 档在解码档基础上启用 GnuTLS、TLS 与 HTTPS。脚本校验冻结源码与落盘许可原文的摘要。Nettle 链接完整 GMP。Linux 配方检测到 `libgmp-dev` >= 6.2 时使用系统版，否则构建钉死的 GMP 6.3.0。GnuTLS 带 `--with-included-unistring --without-p11-kit --without-idn`，Linux 默认信任库为 `/etc/ssl/certs/ca-certificates.crt`。实际依赖、材料与待决策事项见下。安卓仍不在正式 `tls` 配方支持范围内。
-
-For the Linux bundled GMP route, the recipe supplies the build's private staging prefix to Nettle/Hogweed and GnuTLS. The resulting ELF files are checked for absolute search paths. Verify the resolved GMP version and corresponding source and license materials after relocating the staged runtime.
-
-Linux 源码 GMP 路线由配方给 Nettle/Hogweed 和 GnuTLS 指定私有暂存前缀，并检查 ELF 的绝对搜索路径。迁移整个暂存运行库后，核对实际装载的 GMP 版本及其对应源码和许可材料。
-
-| Component / 组件 | Version / 版本 | Source archive / 源码包 | Archive SHA-256 / 归档摘要 | Shipped license text / 随分发件许可文本 | Text SHA-256 / 文本摘要 |
-| --- | --- | --- | --- | --- | --- |
-| GnuTLS | 3.8.14 | `gnutls-3.8.14.tar.xz` | `7e2d258071f5db9620aa7ff34259331d004f7beafa3eb18560cfaf60acfbf02a` | 源码树 `COPYING.LESSERv2`（LGPLv2.1+，另含 GPLv3 文本） | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |
-| Nettle（含 libhogweed） | 3.10.2 | `nettle_3.10.2.orig.tar.gz` | `fe9ff51cb1f2abb5e65a6b8c10a92da0ab5ab6eaf26e7fc2b675c45f1fb519b5` | 源码树 `COPYING.LESSERv3`（LGPLv3+，另含 GPLv2/GPLv3 文本） | `a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c` |
-| libtasn1 | 4.21.0 | `libtasn1-4.21.0.tar.gz` | `1d8a444a223cc5464240777346e125de51d8e6abf0b8bac742ac84609167dc87` | 源码树 `COPYING.LESSERv2`（LGPLv2.1+，另含 GPLv3 文本） | `20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95` |
-| GMP（系统前置或源码构建） | 6.3.0（源码构建路线） | `gmp-6.3.0.tar.xz` | `a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898` | 源码构建的 LGPLv3+ 路线取 `COPYING.LESSERv3`。源码另声明 GPLv2+ 选项。系统路线将 GMP 登记为宿主依赖 | `a853c2ffec17057872340eee242ae4d96cbf2b520ae27d903e1b2fef1a5f9d1c` |
-
-**Linux x86_64 candidate dependency check.** The recorded build uses Debian 12 `libgmp-dev` and `libgmp10` at package version `2:6.2.1+dfsg1-1.1`. The packaged FFmpeg and TLS-chain ELF files matched the hashes and direct imports in the build record. In the build container the loader resolved the imports from the staged runtime, and both GnuTLS and Hogweed depend on the host's `libgmp.so.10` (GMP 6.2.1). The runtime directory does not contain GMP. The Debian copyright file and the pinned GMP 6.3.0 source both describe an LGPL-3.0-or-later / GPL-2.0-or-later choice. Nettle/Hogweed's source likewise gives the LGPL-3.0-or-later and GPL-2.0-or-later choices. The observed FFmpeg runtime string applies to FFmpeg.
-
-**Linux x86_64 候选依赖核对。** 构建记录使用 Debian 12 的 `libgmp-dev` 与 `libgmp10`，包版本 `2:6.2.1+dfsg1-1.1`。FFmpeg 与 TLS 链 ELF 的摘要和直接依赖逐件与构建记录一致。由修正后的 SONAME 链接组装后，容器装载器从暂存运行库目录解析其余 TLS 组件。GnuTLS 与 Hogweed 均依赖宿主 `libgmp.so.10`，实际 GMP 6.2.1，运行库目录无 GMP。Debian 版权声明与钉死的 GMP 6.3.0 源码均给出 LGPL-3.0-or-later 或 GPL-2.0-or-later。Nettle/Hogweed 源码也给出这两项许可选择。FFmpeg 运行时许可字符串只登记 FFmpeg。
-
-**Materials to review for a separate TLS package / 加密档另包待审材料**
-
-| Component / 组件 | Original text and matching material / 原文与对应材料 |
-| --- | --- |
-| FFmpeg | `COPYING.LGPLv2.1`、`LICENSE.md`、对应源码、配置、补丁和构建步骤 / matching source, configuration, patches and build instructions |
-| GnuTLS、libtasn1 | 分别从对应源码归档取 `COPYING.LESSERv2` 与版权声明。保留归档内 `COPYING` 的 GPLv3 原文。GnuTLS 配方使用内置 libunistring，审阅对应源码中实际编入的 libunistring、gnulib 文件及其声明 / retain both originals and review the compiled-in sources and notices |
-| Nettle、Hogweed | 两个库来自同一 Nettle 归档。按 LGPLv3+ 路线核 `COPYING.LESSERv3` 及其引用的 GPLv3 正文（`COPYINGv3`），保留归档内替代许可 `COPYINGv2` / review LGPLv3 and the referenced GPLv3 text |
-| GMP | 系统路线登记宿主版本、SONAME、软件包来源与受支持发行版，由验收方核对解析结果。源码路线随组件纳入对应归档、构建配置、版权声明、`COPYING.LESSERv3` 和 GPLv3 正文，保留归档内 GPLv2 许可原文 / record the host package on the system route or include matching source and texts on the bundled route |
-
-For each shipped ELF, record its SHA-256, SONAME, direct imports, resolved dependencies and source provenance. Record the exact materials available to recipients, replacement of compatible shared libraries, and the terms and notices that apply to the selected distribution route. The current build's copied license files are an inventory input. Selection of system GMP for distribution and approval of the separate TLS package are open.
-
-每个出包 ELF 需核对指纹、SONAME、直接依赖、实际解析的依赖与来源。另核接收方取得对应材料及替换兼容共享库的途径，并按选定分发路线核对声明和适用义务。当前构建复制出的许可文件是核对输入。正式分发采用系统 GMP 与否、加密档独立出包均待决策。
+本节原登记 Unix tls 档的第三方材料：GnuTLS、Nettle（含 libhogweed）、libtasn1 与 GMP 的钉源归档与哈希表、随分发许可取材、Linux x86_64 候选依赖核对及「加密档另包待审材料」清单。该档已于 2026-12-07 随相机加密接入整体移除下线（议题 #48），不再登记。本节原文归档至 `.local/archive/remove-encrypted-20261207/`（`third-party-README-018aefd.md`）。现状：仓库内不再有加密档的材料清单，`materials-lock.json` 与 `unix-runtime-materials.json` 无相关条目，不再有加密档待审材料。
 
 ### Per-platform components / 按平台的第三方组件与系统前置
 
@@ -123,12 +93,12 @@ For each shipped ELF, record its SHA-256, SONAME, direct imports, resolved depen
 | FFmpeg 编码档 | 五 DLL（avcodec/avformat/avutil/swresample/swscale，lock artifact `ffmpeg-encode-gpl-build`）+ MSYS2 预编译 `libx264-165.dll`（已核对包级来源，见下）；FFmpeg 许可文本见既有材料锁（GPLv3、LGPLv3、LICENSE.md.original） | `x64-encode-bundle.tgz`；GPL-2.0-or-later；随构建留档 GPLv2 / LGPLv2.1 / LICENSE.md / x264-COPYING 四件 | `arm64-encode-bundle.tgz`；GPL-2.0-or-later；同上四件 | `runtime/` 目录直出；GPL-2.0-or-later；同上四件 |
 | x264 | `libx264-165.dll`（build 165，MSYS2 `0.165.r3222.b35605a-2` 软件包成员，元数据许可字段为 `custom`） | 源码 `c24e06c2` build 164，PIC 静态链入 libavcodec；GPL-2.0-or-later（文本 x264-COPYING `32b1062f…`） | 同左，文本同哈希 | 同左，文本同哈希 |
 | ONNX Runtime | CPU：`onnxruntime_openvino-1.24.1` wheel → `onnxruntime.dll`（`66e62f7b…`）；DML：`onnxruntime-directml-1.24.4` → 3 DLL；MIT，LICENSE 在仓（`c250d627…`，CRLF），ThirdPartyNotices 为外部材料 | PyPI cp312 manylinux wheel（整包 `34b61195…`）；MIT，包内 LICENSE+TPN（`2f07c727…`/`0e07b95f…`） | PyPI cp312 aarch64 wheel（整包 `780add44…`）；MIT，两份文本与 x64 完全同哈希 | Maven `onnxruntime-android-1.24.1.aar`（公布 SHA-1 `b9eb4ff9…`）；MIT（上游）；AAR 内无许可文本 |
-| Rust 依赖 | 122 包（多 `windows-link 0.2.1`、`windows-sys 0.61.2`） | 120 包 | 120 包 | 120 包 |
+| Rust 依赖 | 114 包（多 `windows-link 0.2.1`、`windows-sys 0.61.2`）（2026-12-07 复核更新；加密依赖移除后许可清单 123 包） | 112 包 | 112 包 | 112 包 |
 | 系统前置 | SDK 两个库的直接依赖全是系统 DLL；VC 运行库按既有口径不随包分发 | SDK 两个库的直接依赖全是系统库；ONNX Runtime 依赖宿主的 `libstdc++.so.6` 与 `libgcc_s.so.1`，不随包分发 | 同左（SDK 库另需加载器 `ld-linux-aarch64.so.1`） | SDK 两个库的直接依赖全是系统库；ONNX Runtime 依赖系统的 `liblog.so` 与 `libandroid.so` |
 
-The package sets resolved for all four targets are covered by [rust/inventory.json](rust/inventory.json) (zero missing): the three new targets resolve 120 packages each including build dependencies, while the Windows target resolves 122 and additionally carries `windows-link 0.2.1` and `windows-sys 0.61.2`. Re-check with `cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none` and compare the name-plus-version set against the inventory. On all four platforms the two SDK libraries depend only on system libraries; the non-system files shipped alongside are the five FFmpeg libraries and the single ONNX Runtime library.
+The package sets resolved for all four targets are covered by [rust/inventory.json](rust/inventory.json) (zero missing): the three new targets resolve 112 packages each including build dependencies, while the Windows target resolves 114 and additionally carries `windows-link 0.2.1` and `windows-sys 0.61.2`. Re-checked 2026-12-07 after the encryption-dependency removal (license inventory: 123 packages); re-check with `cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none` and compare the name-plus-version set against the inventory. On all four platforms the two SDK libraries depend only on system libraries; the non-system files shipped alongside are the five FFmpeg libraries and the single ONNX Runtime library.
 
-四个目标解析出的包集合全部被 [rust/inventory.json](rust/inventory.json) 覆盖（缺失 0）：三个新目标各 120 包（含构建依赖），Windows 目标 122 包，多出 `windows-link 0.2.1` 与 `windows-sys 0.61.2`。复核命令：`cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none`，输出去掉带本地路径的 workspace 成员行后取「名+版本」集合与清单比对。四个平台的 SDK 两个库直接依赖全是系统库；随包的非系统件只有 FFmpeg 五件与 ONNX Runtime 一件。
+四个目标解析出的包集合全部被 [rust/inventory.json](rust/inventory.json) 覆盖（缺失 0）：三个新目标各 112 包（含构建依赖），Windows 目标 114 包，多出 `windows-link 0.2.1` 与 `windows-sys 0.61.2`（2026-12-07 复核更新；加密依赖移除后许可清单 123 包）。复核命令：`cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none`，输出去掉带本地路径的 workspace 成员行后取「名+版本」集合与清单比对。四个平台的 SDK 两个库直接依赖全是系统库；随包的非系统件只有 FFmpeg 五件与 ONNX Runtime 一件。
 
 ### Windows x264 provenance / Windows x264 来源
 
@@ -138,12 +108,12 @@ Windows 编码档的 `libx264-165.dll` 与 MSYS2 `mingw-w64-x86_64-libx264-0.165
 
 ### Open items / 未闭合项
 
-Distribution review and the transport-encryption profile remain open.
+Distribution review remains open; the transport-encryption profile was removed with the 2026-12-07 encrypted-input removal and is no longer an open item.
 
 Known risk, accepted 2026-12-03 (decision maker): the ONNX Runtime source repository was unreachable that day (web, API, raw and clone endpoints all returned 404, anonymous and authenticated alike, while control repositories and the official site responded) and its cause is not externally determinable. The binaries in use come from PyPI and Maven Central, which remain reachable, and their published or recomputed checksums are registered above; they continue to be used. What is affected is only the path of verifying bytes against an upstream tag — re-check reachability before any version upgrade, and keep recording wheel-member hashes as the provenance for license texts.
 
 - 正式分发路线与许可闭包仍须评审。
-- 加密档已记录 Linux x86_64 候选和 Linux ARM64 源码 GMP 的原生构建与迁移装载。Android ARM64 仅为实验档，默认信任根、16 KiB 页及 SDK RTSPS 仍待验证。
+- 加密档已记录 Linux x86_64 候选和 Linux ARM64 源码 GMP 的原生构建与迁移装载。Android ARM64 仅为实验档，默认信任根、16 KiB 页及 SDK RTSPS 仍待验证。（2026-12-07 产品方向调整：加密档随相机加密接入移除整体移出范围，上句为历史记录。）
 - 已知风险（2026-12-03 决策人接受）：ONNX Runtime 上游源码仓库当日不可达（网页、API、raw、克隆通道匿名与登录态全部 404，对照仓与官网正常），原因从外部无法判定。在用的二进制取自 PyPI 与 Maven Central，两处可达、公布或重算的校验值已登记在上文，继续使用；受影响的只是「按上游标签核对字节」这条路径——升级版本前先复核可达性，许可文本继续以 wheel 成员哈希作为来源依据。
 
 ## Distribution gates / 分发检查

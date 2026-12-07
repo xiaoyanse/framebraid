@@ -234,14 +234,15 @@ pub unsafe fn initialize_vision(
 mod tests {
     use super::*;
     #[test]
-    fn abi_minor_accepts_old_clients_but_rejects_future_or_other_major() {
-        assert_eq!(version_valid(0x0001_0000), Ok(()));
+    fn abi_same_major_versions_up_to_current_accepted_others_rejected() {
+        assert_eq!(version_valid(0x0002_0000), Ok(()));
         assert_eq!(version_valid(AM_ABI_VERSION), Ok(()));
         assert_eq!(
             version_valid(AM_ABI_VERSION + 1),
             Err(AM_ERR_SDK_ABI_UNSUPPORTED)
         );
-        assert_eq!(version_valid(0x0002_0000), Err(AM_ERR_SDK_ABI_UNSUPPORTED));
+        assert_eq!(version_valid(0x0001_0000), Err(AM_ERR_SDK_ABI_UNSUPPORTED));
+        assert_eq!(version_valid(0x0001_0009), Err(AM_ERR_SDK_ABI_UNSUPPORTED));
         assert_eq!(version_valid(0), Err(AM_ERR_SDK_ABI_UNSUPPORTED));
     }
     #[test]

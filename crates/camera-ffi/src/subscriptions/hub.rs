@@ -23,22 +23,18 @@ mod sampling;
 pub(super) mod tests;
 
 fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoError) {
-    use am_sdk_support::diagnostics::{intern, Detail};
+    use am_sdk_support::diagnostics::Detail;
 
     let (code, fault) = match error {
         IoError::Auth => (AM_ERR_CAMERA_AUTH_FAILED, AM_FAULT_AUTH),
         IoError::Resource => (AM_ERR_SDK_RESOURCE_EXHAUSTED, AM_FAULT_RESOURCE),
         IoError::Unsupported => (AM_ERR_CAMERA_CODEC_UNSUPPORTED, AM_FAULT_DECODE),
         IoError::Invalid => (AM_ERR_CAMERA_URL_INVALID, AM_FAULT_DECODE),
-        IoError::Tls(_) => (AM_ERR_CAMERA_UNREACHABLE, AM_FAULT_TLS),
         IoError::Timeout => (AM_ERR_CAMERA_TIMEOUT, AM_FAULT_NETWORK),
         IoError::Network => (AM_ERR_CAMERA_UNREACHABLE, AM_FAULT_NETWORK),
         IoError::Closed => (AM_ERR_SDK_HANDLE_CLOSED, AM_FAULT_NETWORK),
     };
-    let message = match error {
-        IoError::Tls(reason) => intern(reason.message()),
-        _ => status_name(code).unwrap_or(c"sdk.unknownStatus"),
-    };
+    let message = status_name(code).unwrap_or(c"sdk.unknownStatus");
     source.record_failure(
         code,
         Detail {

@@ -96,7 +96,7 @@ SDK-owned results/frames need SDK release. Acknowledgement does not replace resu
 | Runtime init fails | Explicit directory, ABI/version and provider dependencies; retain structured error |
 | Model rejected | Profile, export settings, dtype and every input/output shape |
 | Timeout or queue rejection | Retain request IDs, inspect budgets/status, ack completed work and release results |
-| No usable RTSP frames | Codec/capabilities, keyframes, reconnect generation and freshness. For `rtsps://` in development builds, see [TLS diagnostics](../sdk/INTEGRATION.md#传输安全诊断--transport-security-diagnostics) |
+| No usable RTSP frames | Codec/capabilities, keyframes, reconnect generation and freshness |
 
 Do not fix loader errors with random DLL copies or silently change backends when dependencies are missing.
 

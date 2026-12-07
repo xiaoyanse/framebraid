@@ -9,6 +9,8 @@
 **ABI 1.2（v0.5.0，2026-11-04 兼容新增）**：`AM_ABI_VERSION` 65537→**65538**。新增面——camera：`amc_source_seek`（三档 `am_seek_mode_e`）/`amc_source_get_duration`/`amc_source_set_rate`/`amc_source_set_loop`（§2.4 FILE 阶段 2，EOF 复活+RESYNC 生效事实源语义）；vision：`amv_vocab_bind`（§4.1 词表绑定）+ `am_vocab_entry_t`/`am_vocab_hit_t`/`am_vocab_hit_map_t` + `amv_result_t` 尾部追加 `vocab_hits` 指针（P2/struct_size 协商）+ `AM_TASK_TEXT_ENCODER=7` + 错误码 `vision.vocabNotBound=1033`。既有语义零变更；旧消费者按 struct_size/枚举尾追加协商，不受影响。
 
 **ABI 1.4（P1 推理池，合同冻结 2026-11-13；实施随 P1.2+，v0.7 交付面）**：`AM_ABI_VERSION` 65539→**65540**（次版本兼容新增，主版本不变）。新增面——vision：推理池编排容器三导出 `amv_pool_create`/`amv_pool_lane_model`/`amv_pool_close`（§3.5a）+ 新结构 `am_pool_desc_t`（附录 §3.4a）。既有语义零变更：不改动任何既有结构布局、枚举值或导出签名，本版无尾部追加，既有读者按 struct_size 协商不受影响（可编译结构面零变化）；旧实现拒绝 1.4 初始化（§1.1 次版本规则），新导出仅对 `amv_get_abi_version` 报告 ≥1.4 的实现可用，调用方先查实际 ABI 再使用，旧 DLL 缺新符号由加载期符号解析失败表达。三导出与结构随生成链同步（P1.2，本文不勾选实施任务）。
+
+**ABI 2.0（移除相机加密接入，2026-12-07 产品方向调整；不兼容变更，主版本另起）**：`AM_ABI_VERSION` 65545→**131072**（`abiMajor` 1→2、`abiMinor` 9→0，两个 DLL 同升）。移除面——camera：三种加密入口（`rtsps://` 流、`https://` MJPEG 流、ISAPI HTTPS 抓拍；加密地址按「不支持的地址方案」返回既有 `camera.urlInvalid`）、故障类别 `AM_FAULT_TLS` 与探测状态 `AM_PROBE_TLS` 及 TLS 分类设施、传输安全失败固定脱敏文案表、RTSPS 平台差异与日志回调窗口契约；加密 FFmpeg 运行库档不再发布。**枚举值 6 已保留（原传输安全类别，已移除）：不分配、不报告、不复用**，其余枚举值不重编号。冻结基线主版本另起（r20），r17–r19 原字节归档 `sdk/abi/history/` 保留。保留范围零变化：明文 `rtsp://`/`http://` 接入、ISAPI 明文 HTTP、FILE 本地文件源。导出名与 DLL 文件名不变；1.x 的初始化请求被拒绝（`sdk.abiUnsupported`），头文件、绑定与两个 DLL 须同批更换（§1.4 修订）。迁移说明见 [迁移指南](../MIGRATION.md)（`docs/MIGRATION.md`，ABI 1.9 → 2.0 一段），`sdk/INTEGRATION.md` 只留指引。
 依据（冲突时以此顺序为准）：camera-sdk (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/camera-sdk/spec.md`)、inference-sdk (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/inference-sdk/spec.md`)、native-sdk-contract (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/native-sdk-contract/spec.md`) 三份 delta spec > [dual-dll-sdk.md](dual-dll-sdk.md) > 本文。本文不勾选任何实施任务。
 
 **交付主体口径（2026-12-02 用户修正，取代 2026-10-25 的「源码 SDK 为交付主体」）**：交付物是**两个 DLL**（`am_camera.dll`、`am_vision.dll`）、C 头文件、Python/C# 绑定与校验清单，宿主经本 C ABI 消费；Rust 源码公开仅供参考、不建议直接使用，Rust API 不是兼容合同。首版验收仍 Windows x64；其他平台单列为「首版设计、后续平台实施」（不默认宣称编译或运行已通过，与 native spec 口径一致），不扩大首版。
@@ -228,7 +230,7 @@ AM_API am_status_t amv_get_init_error(am_init_error_t* out);
 
 - 每个公开结构首字段 `uint32_t struct_size`，调用方填 `sizeof(自身编译版本)`。
 - 小版本兼容：只在**结构尾部追加**字段；DLL 按已知前缀解释，size 更大忽略尾部、更小按旧版处理（旧字段语义不变）；枚举值不复用不重排；释放函数签名永不改；新能力经能力位发现。
-- 破坏兼容：提升 ABI 主版本，导出可区分入口（v2 前缀 `amc2_/amv2_` 或独立 DLL 名），与 v1 可并存加载。
+- 破坏兼容：提升 ABI 主版本并提供迁移说明。导出名与 DLL 文件名默认保持不变（2026-12-07 修订，取代此前「必须提供可区分入口（v2 前缀或独立 DLL 名）」的规定）；新旧主版本由版本协商区分——`am?_init` 对主版本不符的 `abi_version` 返回 `sdk.abiUnsupported`，不按错误布局执行（§1.2）。同一进程内不承诺新旧主版本并存；确需并存的部署另行约定可区分入口。
 - `struct_size` 小于 DLL 认识的最小版本 → `sdk.structSizeInvalid`。
 
 **布局策略（B09 核心，附录为权威蓝本）**：
@@ -282,7 +284,7 @@ AM_API am_status_t amc_probe_streams(amc_context_t* ctx, const am_probe_request_
 AM_API am_status_t amc_probe_result_release(am_probe_result_t* result);
 ```
 
-探测状态七态 `am_probe_status_e`：OK / TIMEOUT / AUTH_FAILED / UNREACHABLE / UNSUPPORTED / PENDING（仍在探测或缓存过期未定）/ TLS（已明确识别的证书或 TLS 握手拒绝）。TLS 只表示传输安全校验明确失败，不表示一般网络不可达；未识别的打开失败仍为 UNREACHABLE。超时、认证、资源与关闭结果继续映射到各自既有状态。每候选 `am_probe_candidate_t` 独立返回（reference/codec/width/height/fps/observed_at/valid_until；未知项不伪造），探测成功 TTL 默认 300s、失败 30s（候选值，§9-O1）。不保证任意品牌恰有三条固定流地址；候选由调用方给出（地址生成政策留宿主）。完整结构见附录 §2.3。
+探测状态六态 `am_probe_status_e`：OK / TIMEOUT / AUTH_FAILED / UNREACHABLE / UNSUPPORTED / PENDING（仍在探测或缓存过期未定）。值 6 已保留（原传输安全类别，已移除）：不分配、不报告、不复用。网络打开失败为 UNREACHABLE。超时、认证、资源与关闭结果继续映射到各自既有状态。每候选 `am_probe_candidate_t` 独立返回（reference/codec/width/height/fps/observed_at/valid_until；未知项不伪造），探测成功 TTL 默认 300s、失败 30s（候选值，§9-O1）。不保证任意品牌恰有三条固定流地址；候选由调用方给出（地址生成政策留宿主）。完整结构见附录 §2.3。
 
 ### 2.4 视频源（B04 认证流程 / B12 源身份 / B13 状态机与故障分型）
 
@@ -291,7 +293,7 @@ AM_API am_status_t amc_probe_result_release(am_probe_result_t* result);
 - **原子流程（推荐）**：`desc.creds != NULL`（或 provider）→ open 返回后源直接进入 CONNECTING 并完成认证。
 - **分步流程**：`desc.creds == NULL` → 源停在 `AM_SRC_WAITING_CREDENTIALS`（**不发起任何网络连接**），调用方随后 `amc_credentials_set/set_provider` → 自动进入 CONNECTING。凭据注入前不产生认证失败。
 
-**地址类型与 DEVICE_REF 解析口径（B04）**：`am_source_kind_e` 三值——`AM_SRC_RTSP_URL`（RTSP 地址直连）、`AM_SRC_ISAPI_URL`（ISAPI 抓图地址，与 RTSP 分开声明，不含内嵌凭据）、`AM_SRC_DEVICE_REF`。**DEVICE_REF 本版只接受"已解析描述"**：`url_utf8` 必须是宿主解析设备引用后得到的具体流地址（RTSP 或 ISAPI URL），SDK 不内建设备引用解析器；`stream_kind_utf8`（"main"/"sub"/"isapi"）仅为宿主提示的类型标注，SDK 按地址协议与流内容实际行为执行。设备三流地址生成、DPAPI 持久化等政策留宿主（camera spec「凭据注入」Requirement）。ISAPI 地址误用于 RTSP 订阅（或反之）按协议探测结果返回 `camera.codecUnsupported`/`camera.urlInvalid`，不猜测。
+**地址类型与 DEVICE_REF 解析口径（B04）**：`am_source_kind_e` 三值——`AM_SRC_RTSP_URL`（RTSP 地址直连）、`AM_SRC_ISAPI_URL`（ISAPI 抓图地址，与 RTSP 分开声明，不含内嵌凭据）、`AM_SRC_DEVICE_REF`。**DEVICE_REF 本版只接受"已解析描述"**：`url_utf8` 必须是宿主解析设备引用后得到的具体流地址（RTSP 或 ISAPI URL），SDK 不内建设备引用解析器；`stream_kind_utf8`（"main"/"sub"/"isapi"）仅为宿主提示的类型标注，SDK 按地址协议与流内容实际行为执行。设备三流地址生成、DPAPI 持久化等政策留宿主（camera spec「凭据注入」Requirement）。ISAPI 地址误用于 RTSP 订阅（或反之）按协议探测结果返回 `camera.codecUnsupported`/`camera.urlInvalid`，不猜测。地址方案只接受明文：流源 `rtsp://`、MJPEG 流源与 ISAPI `http://`、FILE 源为本地路径；`rtsps://`、`https://` 等加密方案一律返回 `camera.urlInvalid`，SDK 不提供跳过或放宽校验的入口（2026-12-07 移除相机传输加密，ABI 2.0）。
 
 **MJPEG 流源（R7，随 v0.3.0 发布）**：`AM_SRC_MJPEG_URL = 3`——HTTP `multipart/x-mixed-replace` MJPEG 流地址（不含内嵌凭据，凭据注入与 ISAPI 同套）。**流语义（boundary 分帧为唯一真相源）**：响应 `Content-Type` 的 `boundary` 参数（≤70B，支持引号包裹）决定分帧；`Content-Length` 不参与分帧，谎报仅计数。分帧仅在行首 `\r\n--boundary` 上下文（流首 boundary 允许无 CRLF 前缀），且 part 头 `Content-Type=image/jpeg` + JPEG SOI/EOI 魔数双校验；载荷内出现 boundary 字节序列不误切，无法区分的极端歧义降级为丢帧。**有界硬约束（防恶意流）**：boundary ≤70B / part 头 ≤64KB / 单帧 ≤8MB——超限丢帧+计数，连续 3 次超限断连进重连退避。**双超时**：无数据（对端黑洞）与无 boundary 进展（有数据但恶意无界流）分别判定，超时断连重连（复用既有指数退避）。JPEG 帧进入既有解码管线（含 EXIF 方向）与像素订阅/预算/统计语义，与 ISAPI 快照一致。
 
@@ -327,24 +329,10 @@ AM_API am_status_t amc_source_set_loop(amc_source_t* src, uint32_t enabled);
 **状态机（B13）**：`WAITING_CREDENTIALS → CONNECTING → LIVE →（断流）RECONNECT_WAIT → … → CLOSING → CLOSED`；LIVE/RECONNECT_WAIT 期间**最终认证失败**（凭据被明确拒绝且重试耗尽；正常 Digest challenge 握手**不算**最终失败）→ `AUTH_WAITING`（停止重试，等 `credentials_set`/provider 更新后自动重连）。`am_source_status_t` 完整定义见附录 §2.4，要点：
 
 - `source_id`（uint64，ctx 内唯一，B12：帧/包/结果关联的源身份）、`generation`（源代次）、`config_generation`（码流/分辨率配置代次）。
-- `fault_class`（`am_fault_class_e`，B13 分型）：NONE / NETWORK / AUTH / RESOURCE / KEYFRAME_WAIT / DECODE / TLS——网络故障、资源不足、等待关键帧、解码失败分开上报，不笼统"断流"；假活（输入活跃但解码停顿）经 fault_class=KEYFRAME_WAIT/DECODE 与 last_frame_at_ms 组合可辨。
-- **AM_FAULT_TLS（传输安全失败，2026-12-03 兼容新增，值 6）**：证书签发者不受信、主机名不匹配、证书过期/未生效、TLS 握手失败归此类，与网络故障在 fault_class 上可区分。**适用来源**：`rtsps://` 流源（TLS 由 FFmpeg 运行库执行，平台运行库各异；证书策略与信任库属部署方配置，SDK 不内建信任库）与 `https://` MJPEG 流源（SDK 内建 rustls 客户端）；ISAPI HTTPS 抓拍走同一 rustls 客户端，属同步单发请求、无源状态机与重连循环，证书失败在请求级错误快照的 `fault_class` 上报。**FILE 源不产生本类别**：仅接受本地路径，本地 demux 无传输安全层。SDK 不提供跳过/放宽证书校验的入口，传输安全失败不自动回退明文（是否重试、换证书或改明文地址由部署方决定）。
-- **重连期间的可观测性**：RECONNECT_WAIT 期间 `amc_source_get_status` 的 `fault_class` 反映当前失败类别（含 TLS），配合 `reconnect_attempts` 可辨反复重连。每次重连失败都更新源句柄的对象级错误快照，后续失败覆盖前次，即使故障类别改变。源句柄的 `amc_get_last_error` 返回最近一次失败的错误码、脱敏文案与故障类别，识别到的重连 TLS 失败报 `camera.unreachable`（506）和 `fault_class=TLS`。恢复 LIVE 后，`amc_source_get_status` 的当前故障类别为 NONE，对象级错误快照仍保留最近一次失败，直到有新错误写入。既有调用失败写入路径仍适用。旧绑定按整数透传未知 `fault_class` 枚举值。[RTSPS 重连错误快照](../../crates/camera-ffi/src/subscriptions/hub.rs)、[验证状态](../RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
-
-**传输安全失败的固定脱敏文案**见下表。[文案定义](../../crates/am-camera/src/media/sdk_io/mod.rs)、[rustls 分类](../../crates/am-camera/src/media/sdk_io/tls_classify.rs)、[FFmpeg 日志分类](../../crates/am-camera/src/media/sdk_io/tls_log.rs)。
-
-| 原因 | HTTPS MJPEG 流、ISAPI HTTPS 抓拍（rustls） | RTSPS 流（FFmpeg） |
-| --- | --- | --- |
-| 签发者不受信 | `tls: certificate issuer not trusted` | `tls: certificate issuer not trusted` |
-| 主机名不匹配 | `tls: certificate hostname mismatch` | `tls: certificate hostname mismatch`（取决于后端日志） |
-| 证书过期或尚未生效 | `tls: certificate expired or not yet valid` | 当前没有独立文案，过期证书实测待 PR #26 |
-| 其他证书拒绝 | `tls: certificate rejected` | 随后端实际日志归类 |
-| TLS 握手失败 | `tls: handshake failed` | `tls: handshake failed`（识别到通用握手失败时） |
-
-- **RTSPS 平台差异**：Linux x86_64 的 GnuTLS 原生探针日志可区分签发者不受信与主机名不匹配，当前 SDK 接线候选的 Linux 回环待验。PR #24 本地候选 `d27a4144903efb4e4c20daa916e8e155fec1711f` 的 Windows x64 独立回环中，随包 Schannel 运行库在不受信夹具和同时使用不受信证书的错名夹具上均报告不受信，SDK 将两者映射为 `AM_FAULT_TLS` 及同一条签发者文案。可信链下的独立错名仍待验。取消、SDK 截止时间、打开成功及明确的认证或超时返回码优先于日志分类。未识别的打开失败沿用网络类。[结果映射](../../crates/am-camera/src/media/sdk_io/rtsp.rs)、[验证状态](../RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
-- **RTSPS 与宿主日志回调**：SDK 在 `rtsps://` 流源初次连接、重连及探测时，为一次 `avformat_open_input` 临时接管 FFmpeg 运行库的进程全局日志回调。窗口内同一运行库实例的全部日志（含宿主及同进程其他源的日志）只用于分类，不转发。窗口结束恢复 FFmpeg 默认回调，宿主此前安装的回调不会恢复。运行库缺少 `av_log_default_callback` 时保留现有回调，跳过整个窗口并沿用既有打开结果分类。多个 RTSPS 打开共用串行窗口。每次打开均受该请求自身预算约束，预算包含排队等待和实际打开，排队期间也须响应取消和关闭。SDK 中断回调持续检查取消信号和截止时间。普通 `rtsp://` 与本地文件打开不安装该回调，也不进入这条串行队列。[打开窗口](../../crates/am-camera/src/media/sdk_io/rtsp.rs)、[回调生命周期](../../crates/am-camera/src/media/sdk_io/tls_log.rs)、[验证状态](../RELEASE_STATUS.md#未发布传输安全故障诊断issue-14)。
-- **探测与抓拍的读取入口**：`amc_probe_streams` 将明确识别的证书或 TLS 握手失败记为 `AM_PROBE_TLS`；其他未识别的网络打开失败仍为 `AM_PROBE_UNREACHABLE`。`amc_capture_sync` 失败后，通过同一源句柄调用 `amc_get_last_error` 读取类别及文案。`amc_capture_async` 对应的 `amc_request_query` 快照保留请求错误码，`error->fault_class` 当前恒为 0（Issue #17），源句柄的 `last_error` 仍遵循最近一次对象错误语义。[探测结果](../../crates/camera-ffi/src/probe.rs)、[抓拍错误写入](../../crates/camera-ffi/src/captures/io.rs)、[抓拍请求快照](../../crates/camera-ffi/src/captures/requests.rs)。
-- **单候选同步探测的请求预算（PR #25）**。`amc_probe_streams` 自 ABI/API 入口起建立绝对截止。SDK 准备、全进程探测队列、线程派发、RTSPS 分类窗口和原生打开共享该截止，进入原生前重查剩余预算。截止后不得开始新的打开，也不得延长预算。已进入随包 FFmpeg 的打开通过中断回调检查截止，同步 API 等原生调用退出后复查同一截止并完成清理，截止耗尽时以候选状态 `AM_PROBE_TIMEOUT` 返回。配置预算确定截止时间，调用到返回的实耗还包含原生退出、清理和调度所需时间。PR #24 本地最终候选 `386a38e9` 在指定 Windows x64 合成回环中通过独立验收，输入预算 `1200 ms`，调用到返回的验收上限 `1350 ms`。结论限于该场景，硬实时性与其他平台不在验收范围内。[完整候选身份、实测与待验项](../RELEASE_STATUS.md#pr-25-单候选同步探测预算)。
+- `fault_class`（`am_fault_class_e`，B13 分型）：NONE / NETWORK / AUTH / RESOURCE / KEYFRAME_WAIT / DECODE——网络故障、资源不足、等待关键帧、解码失败分开上报，不笼统"断流"；假活（输入活跃但解码停顿）经 fault_class=KEYFRAME_WAIT/DECODE 与 last_frame_at_ms 组合可辨。
+- **重连期间的可观测性**：RECONNECT_WAIT 期间 `amc_source_get_status` 的 `fault_class` 反映当前失败类别，配合 `reconnect_attempts` 可辨反复重连。每次重连失败都更新源句柄的对象级错误快照，后续失败覆盖前次，即使故障类别改变。源句柄的 `amc_get_last_error` 返回最近一次失败的错误码、脱敏文案与故障类别，识别到的重连失败报 `camera.unreachable`（506）。恢复 LIVE 后，`amc_source_get_status` 的当前故障类别为 NONE，对象级错误快照仍保留最近一次失败，直到有新错误写入。既有调用失败写入路径仍适用。
+- **探测与抓拍的读取入口**：`amc_probe_streams` 的网络打开失败记为 `AM_PROBE_UNREACHABLE`。`amc_capture_sync` 失败后，通过同一源句柄调用 `amc_get_last_error` 读取类别及文案。`amc_capture_async` 对应的 `amc_request_query` 快照保留请求错误码，`error->fault_class` 当前恒为 0（Issue #17），源句柄的 `last_error` 仍遵循最近一次对象错误语义。[探测结果](../../crates/camera-ffi/src/probe.rs)、[抓拍错误写入](../../crates/camera-ffi/src/captures/io.rs)、[抓拍请求快照](../../crates/camera-ffi/src/captures/requests.rs)。
+- **单候选同步探测的请求预算（PR #25）**。`amc_probe_streams` 自 ABI/API 入口起建立绝对截止。SDK 准备、全进程探测队列、线程派发和原生打开共享该截止，进入原生前重查剩余预算。截止后不得开始新的打开，也不得延长预算。已进入随包 FFmpeg 的打开通过中断回调检查截止，同步 API 等原生调用退出后复查同一截止并完成清理，截止耗尽时以候选状态 `AM_PROBE_TIMEOUT` 返回。配置预算确定截止时间，调用到返回的实耗还包含原生退出、清理和调度所需时间。PR #24 本地最终候选 `386a38e9` 在指定 Windows x64 合成回环中通过独立验收，输入预算 `1200 ms`，调用到返回的验收上限 `1350 ms`。结论限于该场景，硬实时性与其他平台不在验收范围内。[完整候选身份、实测与待验项](../RELEASE_STATUS.md#pr-25-单候选同步探测预算)。
 - 重连退避默认 1s 起、上限 30s（§9-O8 统一后口径，包络上限 60s）；退避期间 close 可打断（不无限阻塞）。
 - **软件回退预算准入（B13）**：硬解失败转软解须先通过本资源域解码字节预算准入（§6），超限返回 `sdk.resourceExhausted`（fault_class=RESOURCE），不静默把全部路挤到 CPU。
 
@@ -470,7 +458,7 @@ AM_API am_status_t amc_image_release(am_captured_image_t* img);
 
 异步抓图调用流程（外部开发者仅凭本节可写出）：`capture_async` → `amc_request_query` 轮询快照句柄 `am_request_snapshot_t*`（§2.10，state+不可覆盖错误详情；P3 三轮句柄制）→ state=Done 后 `amc_captured_image_fetch` 取图 → `amc_captured_image_ack` 释放缓存引用（可选）→ 读毕 `amc_request_snapshot_release` 释放快照句柄（相机库分配、回相机库释放，P3 四轮分库） → 用毕 `amc_image_release`。完成记录默认保留 60s（TTL，§6）；失败/取消/过期终态一经写入**不可覆盖**，错误详情经快照读取（B03；已移交快照至 release 前字符串可读，出账后 query 返回 sdk.resultExpired）。`am_captured_image_t` 含输出类型（编码 JPEG 字节或 CPU 帧视图）+ 时间元数据（clock_mask，B12：接收时间可得、设备采集时间可得时才填）。
 
-**请求错误快照（B03，适用于相机与推理）**：`am_request_snapshot_t.error` 是该 `request_id` 的请求级快照，不是对象级 `am?_get_last_error` 的副本。Pending/Running 与成功 Done 的 `error.code=AM_OK`、`fault_class=AM_FAULT_NONE`；进入失败终态时，`fault_class` 按 §7 对该错误的既有分类填写（含相机 TLS 等分类），不因异步执行而改用另一套映射。取消、过期或替换终态按其错误原因的既有映射填写；没有故障分类的终态为 `AM_FAULT_NONE`。终态详情（包括 `fault_class`）随该请求不可变，保留至请求 TTL 出账；另一个请求失败或成功都不覆盖它，也不会让成功请求继承前一次请求的故障类别。这里不存在跨请求共享的“最近一次异步错误”槽；调用方按各自 request_id 读取与保留其快照。同步失败调用的对象级 `am?_get_last_error` 与该请求使用同一既有错误分类映射；相机抓拍从捕获/解码实际错误生成详情，视觉同步推理从终态请求记录复用类别。`reuse=1` 的多个源句柄共享真实源状态：源工作线程产生的重连/传输故障写入全部仍打开的别名；单次 API 请求产生的错误（如该次抓图的格式/解码失败）只更新发起句柄，不改写未发起请求的别名历史。句柄关闭后不再接收后续源级故障广播，已写入的最近错误在句柄销毁前仍可查询。对象级错误快照在每次失败调用后更新，随后成功调用不清除它；状态码与 C ABI 布局不变。
+**请求错误快照（B03，适用于相机与推理）**：`am_request_snapshot_t.error` 是该 `request_id` 的请求级快照，不是对象级 `am?_get_last_error` 的副本。Pending/Running 与成功 Done 的 `error.code=AM_OK`、`fault_class=AM_FAULT_NONE`；进入失败终态时，`fault_class` 按 §7 对该错误的既有分类填写，不因异步执行而改用另一套映射。取消、过期或替换终态按其错误原因的既有映射填写；没有故障分类的终态为 `AM_FAULT_NONE`。终态详情（包括 `fault_class`）随该请求不可变，保留至请求 TTL 出账；另一个请求失败或成功都不覆盖它，也不会让成功请求继承前一次请求的故障类别。这里不存在跨请求共享的“最近一次异步错误”槽；调用方按各自 request_id 读取与保留其快照。同步失败调用的对象级 `am?_get_last_error` 与该请求使用同一既有错误分类映射；相机抓拍从捕获/解码实际错误生成详情，视觉同步推理从终态请求记录复用类别。`reuse=1` 的多个源句柄共享真实源状态：源工作线程产生的重连/传输故障写入全部仍打开的别名；单次 API 请求产生的错误（如该次抓图的格式/解码失败）只更新发起句柄，不改写未发起请求的别名历史。句柄关闭后不再接收后续源级故障广播，已写入的最近错误在句柄销毁前仍可查询。对象级错误快照在每次失败调用后更新，随后成功调用不清除它；状态码与 C ABI 布局不变。
 
 **连续取图订阅（N02/SDK-DEC-04）**：
 
@@ -670,7 +658,7 @@ AM_API am_status_t amc_stream_get_status(amc_stream_t* stream, am_stream_status_
   最近一次失败的 `am_status_t` 稳定码（成功不清除，重启会话归零）；观察值以调用边界
   为准（write 进行中的中间态不可见，并发返回 tryAgain），不承诺与网络对端状态强一致
 
-**平台补充——Linux 与安卓（跨平台交付，2026-12-03；合同先行，实现与读数随后登记）**：（2026-12-03 追记：实现与读数已登记——`10e65ae`，读数见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节。）Linux（x86_64 与 ARM64）与安卓（ARM64）上，`amc_encoder_create`、`amc_archive_open`、`amc_stream_open` 及各自的配套入口可用；此前这三个入口在非 Windows x64 一律返回 `sdk.notSupported`。走的仍是本节的同一条代码路径——`libx264` 经 FFmpeg 的 H.264 软件编码、MP4 与 FLV 封装、FFmpeg 原生 RTMP；线程与预算的计入口径、队列、所有权、关闭与失败回退、重连退避与状态导出都与 Windows 相同，本节各条照用。运行库由宿主提供，须是含 libx264 与 mp4 / flv 封装器、rtmp 协议的编码档；给的是解码档时，三个入口都返回 `sdk.notSupported`，并经错误详情（`amc_get_last_error`）说明缺的是哪一样、附部署指引：缺编码器时报「FFmpeg encoder is not available in the loaded runtime: libx264. Deploy the encode runtime through runtime_dirs_utf8.」，来源组件 avcodec；缺封装器时报「FFmpeg muxer is not available in the loaded runtime: flv. Deploy the encode runtime through runtime_dirs_utf8.」（存档那一句里是 mp4），来源组件 avformat；错误类别都是资源类。两点是本次的更正，对所有平台生效（Windows x64 只在运行库缺组件时改变，随包运行库下行为不变）：其一，此前运行库缺封装器时存档写与推流返回 `sdk.internalError`，与[运行库许可说明](../RUNTIME-LICENSING.md)写的「返回 sdk.notSupported」不一致；其二，此前缺编码器时只返回状态码，错误详情里只有状态名。推流地址只接受明文 `rtmp://`，`rtmps://` 等其它前缀在所有平台都返回 `camera.urlInvalid`；新平台的运行库不带 HTTPS / TLS，是否带由决策人另定。GPU 帧编码导出（`amc_frame_encode_gpu`）仍只在 Windows x64 可用，在 Linux 与安卓上返回 `sdk.notSupported`（此前没有入口守卫，传入非空纹理指针会被直接解引用；实现随后登记）。编码字节不保证跨平台一致（各平台的 x264 与 FFmpeg 按各自工具链构建，汇编优化路径不同），验收比对在同一平台内进行。
+**平台补充——Linux 与安卓（跨平台交付，2026-12-03；合同先行，实现与读数随后登记）**：（2026-12-03 追记：实现与读数已登记——`10e65ae`，读数见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节。）Linux（x86_64 与 ARM64）与安卓（ARM64）上，`amc_encoder_create`、`amc_archive_open`、`amc_stream_open` 及各自的配套入口可用；此前这三个入口在非 Windows x64 一律返回 `sdk.notSupported`。走的仍是本节的同一条代码路径——`libx264` 经 FFmpeg 的 H.264 软件编码、MP4 与 FLV 封装、FFmpeg 原生 RTMP；线程与预算的计入口径、队列、所有权、关闭与失败回退、重连退避与状态导出都与 Windows 相同，本节各条照用。运行库由宿主提供，须是含 libx264 与 mp4 / flv 封装器、rtmp 协议的编码档；给的是解码档时，三个入口都返回 `sdk.notSupported`，并经错误详情（`amc_get_last_error`）说明缺的是哪一样、附部署指引：缺编码器时报「FFmpeg encoder is not available in the loaded runtime: libx264. Deploy the encode runtime through runtime_dirs_utf8.」，来源组件 avcodec；缺封装器时报「FFmpeg muxer is not available in the loaded runtime: flv. Deploy the encode runtime through runtime_dirs_utf8.」（存档那一句里是 mp4），来源组件 avformat；错误类别都是资源类。两点是本次的更正，对所有平台生效（Windows x64 只在运行库缺组件时改变，随包运行库下行为不变）：其一，此前运行库缺封装器时存档写与推流返回 `sdk.internalError`，与[运行库许可说明](../RUNTIME-LICENSING.md)写的「返回 sdk.notSupported」不一致；其二，此前缺编码器时只返回状态码，错误详情里只有状态名。推流地址只接受明文 `rtmp://`，`rtmps://` 等其它前缀在所有平台都返回 `camera.urlInvalid`；运行库不提供 HTTPS / TLS（2026-12-07 产品方向调整：相机接入侧加密已移除，SDK 不再发布带加密的运行库档）。GPU 帧编码导出（`amc_frame_encode_gpu`）仍只在 Windows x64 可用，在 Linux 与安卓上返回 `sdk.notSupported`（此前没有入口守卫，传入非空纹理指针会被直接解引用；实现随后登记）。编码字节不保证跨平台一致（各平台的 x264 与 FFmpeg 按各自工具链构建，汇编优化路径不同），验收比对在同一平台内进行。
 
 ## 3. am_vision.dll 函数清单
 
@@ -1482,7 +1470,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | camera.credentialRequired / camera.credentialInvalid | 未注入（WAITING_CREDENTIALS 前调用需认证接口）/凭据格式非法 | M |
 | camera.authFailed | 认证失败（与超时区分） | M（换凭据后） |
 | camera.authFinalFailed | 最终认证失败：明确凭据拒绝且重试耗尽；进入 AUTH_WAITING 等凭据更新（正常 Digest challenge 不算，B13） | M（新凭据后） |
-| camera.timeout / camera.unreachable | 网络超时/不可达（fault_class=NETWORK；传输安全失败按 §2.4 记 fault_class=TLS 并以文案区分具体原因） | R |
+| camera.timeout / camera.unreachable | 网络超时/不可达（fault_class=NETWORK） | R |
 | camera.probePending / camera.probeExpired | 探测进行中/缓存过期 | R |
 | camera.codecUnsupported | 编码/封装未支持：含厂商私有流、任意切碎字节流、H.265 误标 H.264 等（N01/B01） | M |
 | camera.pixelFormatUnsupported | 像素格式未支持（含高位深直出请求，§9-O4） | M |
@@ -1561,7 +1549,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | Requirement | 映射 | 备注 |
 |---|---|---|
 | 核心独立且宿主与 DLL 行为一致 | 全部函数仅依赖 ctx 与显式 runtime_dirs；无函数要求 AM-RT 服务/业务库；能力归属分层 §10.1（N03） | 行为等价验证归 SDK-G1；接口侧无缺口 |
-| ABI 类型与版本可协商 | am?_get_abi_version；init.abi_version；struct_size 全结构；§1.4 演进+**布局策略（B09）**；附录权威蓝本 | 小版本尾部追加+能力位；主版本可区分入口；固定叶结构/指针+count/访问器 |
+| ABI 类型与版本可协商 | am?_get_abi_version；init.abi_version；struct_size 全结构；§1.4 演进+**布局策略（B09）**；附录权威蓝本 | 小版本尾部追加+能力位；主版本经版本协商区分（§1.2）；固定叶结构/指针+count/访问器 |
 | 生命周期具有关闭屏障 | **三段式+销毁 §1.1/§5.4（B07/P1）**：对象专属 close + am?_object_query_state + am?_object_request_close + **am?_object_destroy**；四态枚举；父子顺序级联 | CLOSED=屏障达成（句柄在册：可查询/幂等 close/业务调用 handleClosed）；destroy=最终释放（**地址入隔离区：每库上限 4096，未满永不复用、满后最老复用，destroy 后使用=UB，P1 三轮**）；超时保留资源；回调资源屏障后才释放 |
 | 缓冲区由分配方释放且跨 DLL 保持所有权 | §5.1 总表（B06 同步超时行）；retain/release 清单+amv_result_retain（B08）；§5.6 视图协议（void 桥接） | 同步借用/异步复制/显式保留三档；超时后不引用输入或已复制+身份；禁止 A 指针交 B 释放 |
 | 回调线程与重入约定可执行 | §5.3（线程/串行/白名单/**object_request_close 异步入口 B07**/注销屏障/panic→error）；provider.on_drop | 异常不穿越 C ABI；回调内禁同步等待自身关闭 |
@@ -1649,7 +1637,7 @@ C ABI 只有一份：函数签名、结构布局、枚举值、错误码、调�
 两条说明：
 
 1. 运行库目录必须是绝对路径：FFmpeg 运行库按登记目录的绝对路径装载，依赖库先从被装载库所在目录解析，再找程序目录与系统目录，不查 PATH（`crates/am-camera/src/media/ffmpeg_lib.rs:2`、`:328`、`:416`；2026-12-03 追记：Windows 的装载调用此前不带搜索标志，自跨平台第五批起补齐）；目录经 init 的 `runtime_dirs` 显式传入（附录 §1；正文 §1.2、§10.2）。
-2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。新平台是否补带 HTTPS / TLS 的运行库由决策人另行决定，见任务清单。（2026-12-03 追记：三个目标的编码档运行库已建成——linux-x64、linux-arm64、android-arm64，构建读数与留档见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节；构建记录文件尚未入库，按该节登记归「打包」任务。）
+2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。相机接入侧加密已移除，不提供带 HTTPS / TLS 的运行库档（2026-12-07 产品方向调整）；随包 Windows 运行库二进制在重出前仍含未被调用的 TLS 协议实现。（2026-12-03 追记：三个目标的编码档运行库已建成——linux-x64、linux-arm64、android-arm64，构建读数与留档见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节；构建记录文件尚未入库，按该节登记归「打包」任务。）
 
 ---
 

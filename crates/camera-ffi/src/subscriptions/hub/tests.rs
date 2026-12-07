@@ -6,7 +6,6 @@ static CONVERSIONS: AtomicU64 = AtomicU64::new(0);
 
 #[test]
 fn rtsp_reconnect_failure_replaces_details_and_recovery_preserves_last_failure() {
-    use am_camera_core::media::sdk_io::TlsReason;
     use am_sdk_support::diagnostics::snapshot;
 
     let ctx = crate::open_shared_camera_ctx(&amc_init_params_t {
@@ -15,7 +14,7 @@ fn rtsp_reconnect_failure_replaces_details_and_recovery_preserves_last_failure()
     });
     let desc = am_source_desc_t {
         kind: AM_SRC_RTSP_URL as u32,
-        url_utf8: c"rtsps://127.0.0.1/fixture".as_ptr(),
+        url_utf8: c"rtsp://127.0.0.1/fixture".as_ptr(),
         ..Default::default()
     };
     let mut handle = std::ptr::null_mut();
@@ -26,31 +25,6 @@ fn rtsp_reconnect_failure_replaces_details_and_recovery_preserves_last_failure()
     let key = handle as usize;
     let entry = crate::sources::get(key).unwrap();
     let source = &entry.data::<crate::sources::Source>().unwrap().shared;
-
-    for (reason, message) in [
-        (
-            TlsReason::UntrustedIssuer,
-            c"tls: certificate issuer not trusted",
-        ),
-        (
-            TlsReason::HostnameMismatch,
-            c"tls: certificate hostname mismatch",
-        ),
-        (TlsReason::Handshake, c"tls: handshake failed"),
-    ] {
-        report_rtsp_reconnect_failure(source, IoError::Tls(reason));
-        assert_eq!(
-            source.state_code.load(Ordering::Acquire),
-            AM_SRC_RECONNECT_WAIT as u32
-        );
-        assert_eq!(source.fault.load(Ordering::Acquire), AM_FAULT_TLS as u32);
-        let (code, detail) = snapshot(domain(), key).unwrap();
-        let detail = detail.unwrap();
-        assert_eq!(code, AM_ERR_CAMERA_UNREACHABLE);
-        assert_eq!(detail.fault_class, AM_FAULT_TLS as u32);
-        assert_eq!(detail.message, message);
-        assert_eq!(detail.source, c"camera.rtsp");
-    }
 
     for (error, expected_code, expected_fault, expected_message) in [
         (

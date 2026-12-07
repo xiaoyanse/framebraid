@@ -48,6 +48,11 @@ def check(code, operation):
         raise SdkError(code, operation)
 
 
+def _abi_compatible(version):
+    # 2.0 起主版本不同的库直接拒绝；下界取本主版本的 .0。
+    return version >> 16 == a.AM_ABI_VERSION >> 16 and version >= a.AM_ABI_VERSION & 0xFFFF0000
+
+
 class Resource:
     def __init__(self, context, handle, close_function, destroy=True):
         self.context = context
@@ -186,7 +191,7 @@ class VisionContext(Context):
             capability = sized(a.amv_capability_t)
             self._check(self.library.amv_query_capability(handle, c.byref(capability)), "query selection capability")
             if not capability.feature_bits & a.AMV_CAP_ORDERED_SELECTION:
-                raise NotImplementedError("Ordered selection requires matching FrameBraid ABI 1.1 bindings and library")
+                raise NotImplementedError("Ordered selection requires matching FrameBraid bindings and library")
             candidates = tuple(candidates)
             if not 1 <= len(candidates) <= 3:
                 raise ValueError("Provide one to three backend/device candidates")
@@ -219,9 +224,8 @@ class VisionContext(Context):
 
     def get_inference_hardware_report(self):
         with self._lock:
-            version = self.library.amv_get_abi_version()
-            if version >> 16 != 1 or version < 0x10001:
-                raise NotImplementedError("Inference hardware reports require C ABI 1.1")
+            if not _abi_compatible(self.library.amv_get_abi_version()):
+                raise NotImplementedError("Inference hardware reports require this binding's C ABI major version")
             output, count = c.create_string_buffer(65536), c.c_uint64()
             self._check(self.library.amv_get_inference_hardware_report(self._require(), output, len(output), c.byref(count)), "read inference hardware report")
             if not 1 <= count.value <= len(output):
@@ -230,9 +234,8 @@ class VisionContext(Context):
 
     def probe_inference_hardware(self, budget_ms=1500):
         with self._lock:
-            version = self.library.amv_get_abi_version()
-            if version >> 16 != 1 or version < 0x10001:
-                raise NotImplementedError("Inference hardware reports require C ABI 1.1")
+            if not _abi_compatible(self.library.amv_get_abi_version()):
+                raise NotImplementedError("Inference hardware reports require this binding's C ABI major version")
             self._check(self.library.amv_probe_inference_hardware(self._require(), budget_ms), "probe inference hardware")
             return self.get_inference_hardware_report()
 
@@ -713,9 +716,8 @@ class InferencePool(Resource):
 
 def _read_decode_hardware_report(resource):
     with resource._lock:
-        version = resource.library.amc_get_abi_version()
-        if version >> 16 != 1 or version < 0x10001:
-            raise RuntimeError("Decode hardware reports require C ABI 1.1 in major version 1")
+        if not _abi_compatible(resource.library.amc_get_abi_version()):
+            raise RuntimeError("Decode hardware reports require this binding's C ABI major version")
         output, count = c.create_string_buffer(65536), c.c_uint64()
         resource._check(resource.library.amc_get_decode_hardware_report(resource._require(), output, len(output), c.byref(count)), "read decode hardware report")
         if not 1 <= count.value <= len(output):
@@ -725,9 +727,8 @@ def _read_decode_hardware_report(resource):
 
 class CameraContext(Context):
     def _worker_budget_api(self):
-        version = self.library.amc_get_abi_version()
-        if version >> 16 != 1 or version < 0x10001:
-            raise NotImplementedError("Media worker budgets require ABI 1.1")
+        if not _abi_compatible(self.library.amc_get_abi_version()):
+            raise NotImplementedError("Media worker budgets require this binding's C ABI major version")
         capability = sized(a.amc_capability_t)
         self._check(self.library.amc_query_capability(self._require(), c.byref(capability)), "query camera capability")
         if not capability.feature_bits & a.AMC_CAP_WORKER_BUDGET:

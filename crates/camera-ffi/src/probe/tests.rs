@@ -1,13 +1,8 @@
 use super::*;
 
 #[test]
-fn tls_probe_failures_are_distinct_and_other_statuses_are_preserved() {
-    use am_camera_core::media::sdk_io::TlsReason;
-
+fn probe_failures_map_to_distinct_statuses() {
     let cases = [
-        (IoError::Tls(TlsReason::UntrustedIssuer), AM_PROBE_TLS),
-        (IoError::Tls(TlsReason::HostnameMismatch), AM_PROBE_TLS),
-        (IoError::Tls(TlsReason::Handshake), AM_PROBE_TLS),
         (IoError::Network, AM_PROBE_UNREACHABLE),
         (IoError::Timeout, AM_PROBE_TIMEOUT),
         (IoError::Auth, AM_PROBE_AUTH_FAILED),
@@ -18,6 +13,42 @@ fn tls_probe_failures_are_distinct_and_other_statuses_are_preserved() {
     for (error, expected) in cases {
         assert_eq!(Observation::io_failure(error).status, expected);
     }
+}
+
+#[test]
+fn encrypted_candidate_schemes_are_rejected_before_probing() {
+    use std::ffi::CStr;
+
+    let params = amc_init_params_t {
+        abi_version: AM_ABI_VERSION,
+        ..Default::default()
+    };
+    let ctx = crate::open_shared_camera_ctx(&params);
+    let names = [
+        c"rtsps://127.0.0.1:322/live".as_ptr(),
+        c"https://127.0.0.1:1/ISAPI/x".as_ptr(),
+    ];
+    let request = am_probe_request_t {
+        candidate_count: 2,
+        references_utf8: names.as_ptr(),
+        ..Default::default()
+    };
+    let mut output = std::ptr::null_mut();
+    let code = unsafe { amc_probe_streams(ctx as *mut _, &request, &mut output) };
+    assert_eq!(code, AM_ERR_CAMERA_URL_INVALID);
+    assert!(output.is_null());
+    let mut error = am_error_info_t::default();
+    assert_eq!(
+        unsafe { crate::amc_get_last_error(ctx as _, &mut error) },
+        0
+    );
+    let message = unsafe { CStr::from_ptr(error.message_utf8) }.to_string_lossy();
+    assert!(
+        !message.to_lowercase().contains("tls") && !message.contains("加密"),
+        "{message}"
+    );
+    domain().close(ctx, 2000).unwrap();
+    domain().destroy(ctx).unwrap();
 }
 
 #[test]

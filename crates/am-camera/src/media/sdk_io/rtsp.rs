@@ -1,7 +1,6 @@
 use super::{
     nal::{Framing, MAX_PACKET},
-    tls_log::{TlsClassifyGuard, TlsLogClass},
-    validate_url, IoBudget, IoError, TlsReason,
+    validate_url, IoBudget, IoError,
 };
 use crate::{
     credentials::Secret,
@@ -50,19 +49,14 @@ impl Interrupt {
         self.budget.remaining_at(self.deadline.get())
     }
 
-    fn result(&self, rc: i32, tls: TlsLogClass) -> Result<(), IoError> {
+    fn result(&self, rc: i32) -> Result<(), IoError> {
         self.check()?;
-        // 专指的返回码优先于进程全局日志；不回传可能含凭据的原生文本。
+        // 专指返回码优先；不回传可能含凭据的原生文本。
         match rc {
             0.. => Ok(()),
             -825242872 | -858797304 => Err(IoError::Auth),
             -110 | -10060 => Err(IoError::Timeout),
-            _ => Err(match tls {
-                TlsLogClass::Untrusted => IoError::Tls(TlsReason::UntrustedIssuer),
-                TlsLogClass::HostnameMismatch => IoError::Tls(TlsReason::HostnameMismatch),
-                TlsLogClass::Handshake => IoError::Tls(TlsReason::Handshake),
-                TlsLogClass::None => IoError::Network,
-            }),
+            _ => Err(IoError::Network),
         }
     }
 }
@@ -155,8 +149,8 @@ impl Reader {
         let budget = budget.into();
         let (deadline, timeout) = budget.start()?;
         let single_probe = matches!(budget, IoBudget::Until { .. });
-        let (address, rtsps) = if file {
-            (CString::new(url).map_err(|_| IoError::Invalid)?, false)
+        let address = if file {
+            CString::new(url).map_err(|_| IoError::Invalid)?
         } else {
             let mut parsed = reqwest::Url::parse(url).map_err(|_| IoError::Invalid)?;
             parsed
@@ -165,10 +159,7 @@ impl Reader {
             parsed
                 .set_password(Some(&secret.password))
                 .map_err(|_| IoError::Invalid)?;
-            (
-                CString::new(parsed.as_str()).map_err(|_| IoError::Invalid)?,
-                parsed.scheme() == "rtsps",
-            )
+            CString::new(parsed.as_str()).map_err(|_| IoError::Invalid)?
         };
         let quiet = super::quiet::Guard::new(api.clone())?;
         let mut reader = Self {
@@ -219,19 +210,10 @@ impl Reader {
                 }
             }
             let opened: Result<_, IoError> = (|| {
-                let window = if rtsps {
-                    TlsClassifyGuard::install(reader.api.clone(), || reader.interrupt.remaining())?
-                } else {
-                    None
-                };
-                if rtsps || single_probe {
+                if single_probe {
                     // 单次探测给原生 TCP 用排队后的剩余时间。持续流源仍为后续
                     // socket I/O 保留配置的完整操作预算。
-                    let native_timeout = if single_probe {
-                        reader.interrupt.remaining()?
-                    } else {
-                        timeout
-                    };
+                    let native_timeout = reader.interrupt.remaining()?;
                     let micros = native_timeout.as_micros().clamp(1, i32::MAX as u128);
                     let value = format!("{micros}\0");
                     if (reader.api.av_dict_set)(
@@ -251,18 +233,17 @@ impl Reader {
                     std::ptr::null(),
                     (&mut options as *mut *mut AVDictionary).cast(),
                 );
-                let tls = window
-                    .as_ref()
-                    .map_or(TlsLogClass::None, TlsClassifyGuard::class);
-                Ok((rc, tls))
+                Ok(rc)
             })();
             (reader.api.av_dict_free)(&mut options);
-            let (rc, tls) = opened?;
-            reader.interrupt.result(rc, tls)?;
-            reader.interrupt.result(
-                (reader.api.avformat_find_stream_info)(reader.fmt, std::ptr::null_mut()),
-                TlsLogClass::None,
-            )?;
+            let rc = opened?;
+            reader.interrupt.result(rc)?;
+            reader
+                .interrupt
+                .result((reader.api.avformat_find_stream_info)(
+                    reader.fmt,
+                    std::ptr::null_mut(),
+                ))?;
             let index = (reader.api.av_find_best_stream)(
                 reader.fmt,
                 AVMEDIA_TYPE_VIDEO,
@@ -427,7 +408,7 @@ impl Reader {
                 std::thread::sleep(Duration::from_millis(1));
                 continue;
             }
-            if let Err(error) = self.interrupt.result(rc, TlsLogClass::None) {
+            if let Err(error) = self.interrupt.result(rc) {
                 unsafe {
                     (self.api.av_packet_unref)(self.packet);
                 }
@@ -483,40 +464,28 @@ mod tests {
     use super::*;
 
     #[test]
-    fn result_prioritizes_interrupt_and_specific_codes_over_tls_logs() {
+    fn result_prioritizes_interrupt_and_specific_codes() {
         let now = Instant::now();
         let state = Interrupt {
             stop: Arc::new(AtomicBool::new(true)),
             budget: IoBudget::Relative(Duration::from_secs(30)),
             deadline: Cell::new(now),
         };
-        let tls = TlsLogClass::Untrusted;
-        assert_eq!(state.result(0, tls), Err(IoError::Closed));
+        assert_eq!(state.result(0), Err(IoError::Closed));
         state.stop.store(false, Ordering::Release);
-        assert_eq!(state.result(-825242872, tls), Err(IoError::Timeout));
+        assert_eq!(state.result(-825242872), Err(IoError::Timeout));
         state.deadline.set(now + Duration::from_secs(30));
 
-        for (rc, class, expected) in [
-            (0, tls, Ok(())),
-            (1, tls, Ok(())),
-            (-825242872, tls, Err(IoError::Auth)),
-            (-858797304, tls, Err(IoError::Auth)),
-            (-110, tls, Err(IoError::Timeout)),
-            (-10060, tls, Err(IoError::Timeout)),
-            (-1, tls, Err(IoError::Tls(TlsReason::UntrustedIssuer))),
-            (
-                -1,
-                TlsLogClass::HostnameMismatch,
-                Err(IoError::Tls(TlsReason::HostnameMismatch)),
-            ),
-            (
-                -1,
-                TlsLogClass::Handshake,
-                Err(IoError::Tls(TlsReason::Handshake)),
-            ),
-            (-1, TlsLogClass::None, Err(IoError::Network)),
+        for (rc, expected) in [
+            (0, Ok(())),
+            (1, Ok(())),
+            (-825242872, Err(IoError::Auth)),
+            (-858797304, Err(IoError::Auth)),
+            (-110, Err(IoError::Timeout)),
+            (-10060, Err(IoError::Timeout)),
+            (-1, Err(IoError::Network)),
         ] {
-            assert_eq!(state.result(rc, class), expected, "{rc} / {class:?}");
+            assert_eq!(state.result(rc), expected, "{rc}");
         }
     }
 }

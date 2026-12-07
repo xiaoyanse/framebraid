@@ -23,7 +23,7 @@ int main(int argc, char** argv) {
   assert(amc_get_abi_version() == AM_ABI_VERSION);
   assert(amv_get_abi_version() == AM_ABI_VERSION);
   assert(amc_get_version_info(&version) == AM_OK);
-  assert(version.abi_major == 1);
+  assert(version.abi_major == AM_ABI_VERSION >> 16);
   assert(strcmp(amc_status_name(AM_ERR_SDK_INTERNAL_ERROR), "sdk.internalError") == 0);
   cp.struct_size = sizeof(cp);
   cp.abi_version = AM_ABI_VERSION;

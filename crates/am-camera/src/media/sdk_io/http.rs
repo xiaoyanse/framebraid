@@ -1,5 +1,5 @@
 pub(crate) use super::remaining;
-use super::{digest, tls_classify, validate_url, Image, IoBudget, IoError};
+use super::{digest, validate_url, Image, IoBudget, IoError};
 use crate::credentials::Secret;
 use image::ImageDecoder as _;
 use std::{
@@ -49,7 +49,7 @@ pub fn capture(
         .redirect(reqwest::redirect::Policy::none())
         .timeout(timeout)
         .build()
-        .map_err(network)?;
+        .map_err(|e| network(&e))?;
     // Digest challenge 缓存（2026-10-29，DEP-004 R2）：按源 origin 缓存最近一次
     // challenge，命中时单事务直达（原实现每次先匿名探测 401，节拍恒 2 倍）。
     // nonce 失效由服务器 401 拒收表达——快路径失败自动回退匿名探测并刷新缓存，
@@ -94,14 +94,14 @@ pub fn capture(
                 .get(url)
                 .timeout(remaining()?)
                 .send()
-                .map_err(network)?,
+                .map_err(|e| network(&e))?,
         }
     } else {
         client
             .get(url)
             .timeout(remaining()?)
             .send()
-            .map_err(network)?
+            .map_err(|e| network(&e))?
     };
     if response.status() == reqwest::StatusCode::UNAUTHORIZED {
         let header = response
@@ -126,7 +126,7 @@ pub fn capture(
             .header(reqwest::header::AUTHORIZATION, authorization)
             .timeout(remaining()?)
             .send()
-            .map_err(network)?;
+            .map_err(|e| network(&e))?;
     }
     if matches!(response.status().as_u16(), 401 | 403) {
         return Err(IoError::Auth);
@@ -153,7 +153,7 @@ pub fn capture(
                 IoError::Timeout
             } else if let Some(error) = e.get_ref().and_then(|e| e.downcast_ref::<reqwest::Error>())
             {
-                tls_classify::classify(error)
+                network(error)
             } else {
                 IoError::Network
             }
@@ -222,7 +222,7 @@ pub(crate) fn authorized_retry(
         .header(reqwest::header::AUTHORIZATION, authorization)
         .timeout(remaining(deadline)?)
         .send()
-        .map_err(network)
+        .map_err(|e| network(&e))
 }
 
 pub fn decode_image(encoded: Vec<u8>, max_pixels: u64, decode: bool) -> Result<Image, IoError> {
@@ -305,8 +305,12 @@ pub fn decode_image(encoded: Vec<u8>, max_pixels: u64, decode: bool) -> Result<I
     })
 }
 
-pub(crate) fn network(error: reqwest::Error) -> IoError {
-    tls_classify::classify(&error)
+pub(crate) fn network(error: &reqwest::Error) -> IoError {
+    if error.is_timeout() {
+        IoError::Timeout
+    } else {
+        IoError::Network
+    }
 }
 fn image_error(error: image::ImageError) -> IoError {
     if matches!(error, image::ImageError::Limits(_)) {

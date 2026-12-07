@@ -42,20 +42,6 @@
 - **THEN** SDK 与运行库分别归档，运行库包包含对应档的实际二进制、来源及匹配的许可文本。Linux 档包保留库文件权限及对应的 SONAME 链接
 - **AND** 校验覆盖每一归档成员的名字、文件字节及链接目标。缺输入、平台不匹配或摘要不符时构建失败。候选不表示分发批准
 
-### Requirement: 新平台相机源支持经过身份校验的加密读取
-
-新平台 SHALL 能装载带传输层加密的 FFmpeg 运行库，并通过 SDK 的 `rtsps://` 相机源读取视频。加密连接 SHALL 同时核验证书信任链与目标主机名；失败 SHALL NOT 降级为明文。
-
-#### Scenario: 从可信端点读取
-
-- **WHEN** 使用受信任的证书、匹配的主机名和带 TLS 的运行库连接回环 RTSPS 夹具
-- **THEN** SDK 相机源收到并交付视频帧
-
-#### Scenario: 校验失败或连接被取消
-
-- **WHEN** 证书签发者不受信任、主机名不匹配、握手超时或调用方取消连接
-- **THEN** 本次连接不交付帧，不另试明文，报告相应失败或取消，并遵守既有关闭预算
-
 ### Requirement: 不支持的能力如实返回
 
 在缺少平台能力的目标上，依赖该能力的入口 SHALL 返回明确的不支持结果，能力查询 SHALL 报告不支持。
@@ -82,14 +68,3 @@
 
 - **WHEN** 在 Windows x64 上运行既有发版门
 - **THEN** 结果与改动前一致
-
-### Requirement: Android 加密实验运行库可从固定输入重建
-
-Android ARM64 加密实验配方 SHALL 通过 Unix 运行库构建入口显式选择，使用固定 SHA-256 的 FFmpeg、GnuTLS、Nettle、libtasn1、完整 GMP 和 Linux x86_64 NDK r27c 归档，目标为 API 30。正式 Android 加密构建入口 SHALL 继续拒绝，实验制品 SHALL 标记设备运行待验。
-
-#### Scenario: 从干净输出构建并审计
-
-- **WHEN** 使用实验入口和空的专属输出目录按钉源构建
-- **THEN** 暂存的十个共享库均为 ELF64 AArch64，使用与文件名一致的无版本 SONAME，没有 RPATH 或 RUNPATH，且依赖闭包只包含候选库与 Android 系统库
-- **AND** FFmpeg 的 TLS 解码档仍启用 GnuTLS、TLS、HTTPS 和 RTSP，NDK 探针实际导入 avformat 函数并完成交叉链接
-- **AND** 构建记录包含输入与制品摘要、依赖、对齐读数、链接探针及验证边界。APK/设备装载、默认信任根、16 KiB 页和 SDK RTSPS 待验

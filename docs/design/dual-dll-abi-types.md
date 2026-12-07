@@ -287,14 +287,11 @@ typedef enum am_source_state_e { AM_SRC_WAITING_CREDENTIALS = 0, AM_SRC_CONNECTI
    不自动重放（seek/循环属后续扩展）。CLOSED 仍为显式关闭后的终态 */
 
 typedef enum am_fault_class_e { AM_FAULT_NONE = 0, AM_FAULT_NETWORK, AM_FAULT_AUTH,
-  AM_FAULT_RESOURCE, AM_FAULT_KEYFRAME_WAIT, AM_FAULT_DECODE,
-  AM_FAULT_TLS = 6 } am_fault_class_e;
+  AM_FAULT_RESOURCE, AM_FAULT_KEYFRAME_WAIT, AM_FAULT_DECODE } am_fault_class_e;
 /* B13 分型：网络/认证/资源不足/关键帧等待/解码失败分开上报；KEYFRAME_WAIT/DECODE+
    last_frame_at_ms 组合可辨"输入活跃但解码停顿"的假活。
-   AM_FAULT_TLS=6（2026-12-03 兼容新增）：传输安全失败——证书签发者不受信、主机名不匹配、
-   证书过期/未生效、TLS 握手失败；适用于 rtsps:// 流源与 https:// MJPEG 流源，ISAPI HTTPS
-   抓拍经同一客户端在请求级错误快照上报，FILE 源仅本地路径不产生本类别（主文件 §2.4）。
-   既有六值数值与顺序不变；fault_class 字段为 uint32_t，旧绑定把未知枚举值当整数透传 */
+   值 6 已保留（原传输安全类别，已移除）：不分配、不报告、不复用。
+   fault_class 字段为 uint32_t，旧绑定把未知枚举值当整数透传 */
 
 typedef struct am_source_status_s {
   uint32_t struct_size;
@@ -317,7 +314,8 @@ typedef struct am_reconnect_policy_s {
 
 ```c
 typedef enum am_probe_status_e { AM_PROBE_OK = 0, AM_PROBE_TIMEOUT, AM_PROBE_AUTH_FAILED,
-  AM_PROBE_UNREACHABLE, AM_PROBE_UNSUPPORTED, AM_PROBE_PENDING, AM_PROBE_TLS } am_probe_status_e;
+  AM_PROBE_UNREACHABLE, AM_PROBE_UNSUPPORTED, AM_PROBE_PENDING } am_probe_status_e;
+/* 值 6 已保留（原传输安全类别，已移除）：不分配、不报告、不复用。 */
 typedef struct am_probe_candidate_s {   /* 每候选独立返回，子码流失败不伪造为主码流结果 */
   uint32_t struct_size;
   const char* reference_utf8;   /* 候选引用（调用方已解析的具体地址） */

@@ -56,7 +56,7 @@ def generate():
         lines += ["    }", ""]
     lines += ["    public enum am_probe_status_e : int {"]
     lines += ["        AM_PROBE_%s = %d," % (name, getattr(a, "AM_PROBE_" + name))
-              for name in ("OK", "TIMEOUT", "AUTH_FAILED", "UNREACHABLE", "UNSUPPORTED", "PENDING", "TLS")]
+              for name in ("OK", "TIMEOUT", "AUTH_FAILED", "UNREACHABLE", "UNSUPPORTED", "PENDING")]
     lines += ["    }", ""]
     lines += ["    public static class AbiConstants {",
               "        public const uint AbiVersion = %dU;" % a.AM_ABI_VERSION,

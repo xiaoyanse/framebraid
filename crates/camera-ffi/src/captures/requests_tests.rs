@@ -227,22 +227,16 @@ fn request_query_preserves_each_request_fault_class_without_inheritance() {
             .unwrap();
         id
     };
-    // TLS and ordinary network errors share AM_ERR_CAMERA_UNREACHABLE; their
-    // independently classified error details must remain distinguishable.
+    // Each request's own fault class must survive the snapshot verbatim,
+    // without inheriting from the shared AM_ERR_CAMERA_UNREACHABLE code.
     let network = insert(
         AM_REQ_FAILED as u32,
         AM_ERR_CAMERA_UNREACHABLE,
         AM_FAULT_NETWORK as u32,
     );
-    let tls = insert(
-        AM_REQ_FAILED as u32,
-        AM_ERR_CAMERA_UNREACHABLE,
-        AM_FAULT_TLS as u32,
-    );
     let success = insert(AM_REQ_DONE as u32, AM_OK as i32, AM_FAULT_NONE as u32);
     for (id, expected) in [
         (network, AM_FAULT_NETWORK as u32),
-        (tls, AM_FAULT_TLS as u32),
         (success, AM_FAULT_NONE as u32),
     ] {
         let mut snapshot = std::ptr::null_mut();

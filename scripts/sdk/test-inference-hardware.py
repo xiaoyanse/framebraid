@@ -68,7 +68,8 @@ def main(args):
     lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
     params = sized(a.amv_init_params_t)
-    params.abi_version, params.infer_threads, params.feature_flags = 0x10000, 2, host.init_feature_flags(a, shared=True)
+    params.abi_version = a.AM_ABI_VERSION & 0xFFFF0000
+    params.infer_threads, params.feature_flags = 2, host.init_feature_flags(a, shared=True)
     ctx = c.POINTER(a.amv_context_t)()
     check(lib.amv_init(c.byref(params), c.byref(ctx)))
     original = sized(a.am_queue_policy_t)
