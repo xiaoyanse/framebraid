@@ -1,4 +1,4 @@
-"""ABI 1.1实际探测/快照与1.0初始化兼容；仅显式本地合成数据。"""
+"""本主版本下界实际探测/快照；上一主版本与未来ABI拒绝；仅显式本地合成数据。"""
 import argparse
 import ctypes as c
 import json
@@ -62,12 +62,12 @@ def main(args):
     directory = add_dll_directory(str(Path(args.dll_dir).resolve()))
     lib = c.CDLL(str(library_path(Path(args.dll_dir).resolve(), "camera")))
     assert not a.bind(lib, "amc_", require_all=True)
-    # 探测接口自ABI 1.1引入，只设下界不锁死小版本演进。
-    assert lib.amc_get_abi_version() >= 0x10001
+    # 只设本主版本下界，不锁死小版本演进。
+    assert lib.amc_get_abi_version() >= a.AM_ABI_VERSION & 0xFFFF0000
     paths = (c.c_char_p * 1)(str(Path(args.runtime_dir).resolve()).encode())
     params = sized(a.amc_init_params_t)
     params.runtime_dirs_utf8, params.runtime_dir_count = paths, 1
-    params.abi_version = 0x10000
+    params.abi_version = a.AM_ABI_VERSION & 0xFFFF0000
     ctx = c.POINTER(a.amc_context_t)()
     check(lib.amc_init(c.byref(params), c.byref(ctx)))
     assert snapshot(lib, ctx)["state"] == "not_probed"
@@ -137,12 +137,15 @@ def main(args):
     check(lib.amc_shutdown(ctx, 100, c.byref(state)))
     assert state.value == a.AM_LIFECYCLE_CLOSED
     check(lib.amc_object_destroy(ctx))
-    # 新客户端请求未来ABI时不能按现有布局继续运行。
-    params.abi_version = a.AM_ABI_VERSION + 1
+    # 上一主版本与未来ABI都不按现有布局继续运行。
     rejected = c.POINTER(a.amc_context_t)()
+    params.abi_version = (a.AM_ABI_VERSION & 0xFFFF0000) - 1
     assert lib.amc_init(c.byref(params), c.byref(rejected)) == a.AM_ERR_SDK_ABI_UNSUPPORTED
     assert not rejected
-    print(json.dumps({"old_abi_init": True, "future_abi_rejected": True,
+    params.abi_version = a.AM_ABI_VERSION + 1
+    assert lib.amc_init(c.byref(params), c.byref(rejected)) == a.AM_ERR_SDK_ABI_UNSUPPORTED
+    assert not rejected
+    print(json.dumps({"floor_abi_init": True, "previous_major_rejected": True, "future_abi_rejected": True,
                       "probes": probes, "decoder_cases": cases, "canaries": True}))
     directory.close()
 

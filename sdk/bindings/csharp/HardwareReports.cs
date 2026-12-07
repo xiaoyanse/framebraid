@@ -6,8 +6,8 @@ namespace AmrtSdk {
     internal static class HardwareReports {
         internal static void RequireApi(bool vision = false) {
             uint version = vision ? Native.amv_get_abi_version() : Native.amc_get_abi_version();
-            if ((version >> 16) != 1 || version < 0x00010001)
-                throw new NotSupportedException("Hardware reports require FrameBraid C ABI 1.1 or later in major version 1.");
+            if ((version >> 16) != (AbiConstants.AbiVersion >> 16) || version < (AbiConstants.AbiVersion & 0xFFFF0000u))
+                throw new NotSupportedException("Hardware reports require the FrameBraid C ABI major version of these bindings.");
         }
         internal static string Read(IntPtr owner, bool vision = false) {
             RequireApi(vision);
