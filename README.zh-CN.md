@@ -148,7 +148,6 @@ FFmpeg 与 ONNX Runtime 动态加载；初始化时传入兼容的绝对运行�
 - 队列/预算有界：处理拒绝、背压、过期帧与重连代次。不承诺无限 FPS、无限相机或无损交付。
 - 关联视频与结果时保持帧身份/时间戳。展示用的预测不是新推理结果。
 - 关闭 Context/卸载 SDK DLL 前排空子对象、回调与在途工作。底层 FFmpeg/ORT 可能常驻进程。
-- 当前源码中的 `amc_probe_streams` 在 HTTPS/RTSPS 后端明确识别证书或 TLS 握手拒绝时返回 `AM_PROBE_TLS`；普通网络故障仍返回 `AM_PROBE_UNREACHABLE`。该兼容新增尚未进入 v0.8.7 发布 DLL。见[相机传输安全诊断](sdk/INTEGRATION.md#传输安全诊断--transport-security-diagnostics)与[验证范围](docs/RELEASE_STATUS.md#issue-32-探测证书故障类别)。
 
 见[接入说明](sdk/INTEGRATION.md)与[ABI 合同](docs/design/dual-dll-abi.md)。
 

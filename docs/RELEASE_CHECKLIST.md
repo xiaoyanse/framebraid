@@ -88,7 +88,7 @@ v0.3.2 起最低形态：
 - [ ] `build-record.json` 按平台记录目标三元组与工具链（安卓含 NDK 版本），校验按平台取库名。
 - [ ] 新平台不再附裸二进制与顶层 `SHA256SUMS.txt`：`tar.gz` 内的校验和承担同一职责，发布页附件数因此少于 Windows 的六件，登记时写明原因。
 
-本地非加密候选使用 `node scripts/sdk/package-delivery.mjs --platform <目标> --version <版本> --output <仓内绝对目录>`。SDK 包提供 `--dll-dir` 和 `--build-record`，须在对应的干净源码提交运行。FFmpeg 档包提供 `--ffmpeg-record` 和 `--ffmpeg-dir` 或 `--ffmpeg-archive`，ORT CPU 档包提供 `--ort-archive`。可独立生成每个档包。用 `python -B scripts/sdk/package-unix-delivery.py --verify <归档>` 复核归档成员、校验值、库架构与构建记录，证据仍按实际目标登记。候选清单标记为未批准发行。
+本地候选使用 `node scripts/sdk/package-delivery.mjs --platform <目标> --version <版本> --output <仓内绝对目录>`。SDK 包提供 `--dll-dir` 和 `--build-record`，须在对应的干净源码提交运行。FFmpeg 档包提供 `--ffmpeg-record` 和 `--ffmpeg-dir` 或 `--ffmpeg-archive`，ORT CPU 档包提供 `--ort-archive`。可独立生成每个档包。用 `python -B scripts/sdk/package-unix-delivery.py --verify <归档>` 复核归档成员、校验值、库架构与构建记录，证据仍按实际目标登记。候选清单标记为未批准发行。
 
 Linux 交叉编译使用 `build-local-release.py --platform <Linux 目标> --target-libc <该交叉工具链 sysroot 的 libc.so.6> --record <记录路径>`。构建记录读取目标库的 glibc 版本和 SHA-256。
 

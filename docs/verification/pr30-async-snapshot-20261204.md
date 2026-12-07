@@ -2,6 +2,8 @@
 
 Implementation commit: `dd6fca866bc1d81cabbd4170ce4269d363d597f7` on `handoff/issue17-async-snapshot` (local candidate; not pushed). Contract-first parent: `539e6953f3f5f47bcaee0673a6bf047d88858a29`. No C ABI structure or layout changed.
 
+Note added 2026-12-07: TLS-related content in this record describes the transport-security classes that were removed with the camera encrypted-input removal (2026-12-07); the readings below are kept as history and no longer represent the delivery scope.
+
 The camera request record stores the classification from the original capture failure, preserving TLS as `AM_FAULT_TLS` even though TLS and network failures share `AM_ERR_CAMERA_UNREACHABLE`. Resource and decode failures retain their existing classes. Vision request records store the existing classification derived from the request error mapping. Both query paths read the value from the request record. Success stays `AM_FAULT_NONE`; request snapshots remain independent by request ID and do not inherit or overwrite another request's failure. `sdk-source-revisions.json` registers the controlled source changes; the ABI freeze remains unchanged.
 
 ## Local verification
