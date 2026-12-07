@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - **不兼容变更（C ABI 1.9→2.0，`AM_ABI_VERSION` 65545→131072）**：相机接入侧加密功能整体移除——`rtsps://` 流、`https://` MJPEG 流与 ISAPI HTTPS 抓拍三种加密入口在入口被拒并返回 `camera.urlInvalid`；故障类别 `AM_FAULT_TLS` 与探测状态 `AM_PROBE_TLS` 移除，枚举值 6 保留不分配、不报告、不复用；合同 §1.4 破坏兼容规则修订（导出名与两个 DLL 文件名不变，主版本经版本协商区分，头文件、绑定与两个 DLL 须同批更换）。迁移步骤见 [ABI 迁移指南](docs/MIGRATION.md)。OpenSpec change `remove-encrypted-input`（Refs #48）。
+- 随包 Windows FFmpeg 编码档运行库按去除传输加密的配方重出（去 Schannel 与 https/tls 协议，协议 file、tcp、udp、rtp、http、rtmp；六件：五个 FFmpeg DLL＋`libx264-165.dll`，GPL-2.0-or-later）：材料锁五 DLL 哈希换新、`libx264-165.dll` 字节不变，构建记录 `encode-20261207.json` 入库，Windows 编码档构建说明现行化，构建脚本新增 pkg-config 开工自检。验证读数见[验证记录](docs/verification/runtime-encode-rebuild-20261207.md)。OpenSpec change `remove-encrypted-input` 请求二（Refs #48）。
 - 本地文件源经 `media::rtsp::open_input` 打开输入不再套用实时流低延迟选项（修复循环播放丢首包）：nobuffer 使探测读掉的包不可回放，H264 软解会话与编码探测读本地文件因此丢首包；RTSP 源六项打开选项逐项逐序不变。Refs #37。
 - 相机地址生成失败时 `camera.addressInvalid` 消息在既有键后附解析器原因（如 `invalid port number`），不新增错误变体、键前缀不变；纯校验失败的消息保持原文。Refs #40。
 - 识别库新增 Rust 公开函数 `runtime_present(backend)`（兼容新增，不涉 C ABI）：按推理后端文件级探测 onnxruntime 核心运行库是否在场（CUDA 走 GPU 包定位线、其余后端走 CPU 包线，与装载共用同一条定位链）；只查文件，不装载、不改状态。另将既有定位函数 `locate_runtime` / `locate_gpu_runtime` 纳入公开导出。Refs #38。

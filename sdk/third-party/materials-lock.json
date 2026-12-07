@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "scope": "Windows x64 CPU base package + encode (libx264 GPL per owner decision 2026-10-29); OpenVINO/CUDA provider binaries excluded",
+  "scope": "Windows x64 CPU base package + encode (libx264 GPL per owner decision 2026-10-29); FFmpeg encode DLLs rebuilt 2026-12-07 without transport-encryption components (build record sdk/runtime/ffmpeg-build/encode-20261207.json); OpenVINO/CUDA provider binaries excluded",
   "artifacts": [
     {
       "id": "ort-wheel",
@@ -94,31 +94,31 @@
     {
       "group": "ffmpeg",
       "file": "avcodec-63.dll",
-      "sha256": "d88503190ff00e66288b4941bcc0ed7bd31dc445077a8bafbfe0417b2c3521e5",
+      "sha256": "f9ee483f9007e4b148773ea41bdf059e148dade4b116a36bc201cc82ce673fbe",
       "artifact": "ffmpeg-encode-gpl-build"
     },
     {
       "group": "ffmpeg",
       "file": "avformat-63.dll",
-      "sha256": "81a35c8262cba94cf330943aa19754ef39865f7a6e32299c5ccf6a560fce95a6",
+      "sha256": "d64fcd606efa233aba65d8134b8c424dc8a9353b3e38c28d67949317da153d5e",
       "artifact": "ffmpeg-encode-gpl-build"
     },
     {
       "group": "ffmpeg",
       "file": "avutil-61.dll",
-      "sha256": "dbad7b693f514af6490b6c20b69e2df3f7f83dcc8d216d8e087c19276073d47e",
+      "sha256": "5a7eaa924a2fdba85c50239862d794fb65d0917b34f9c9ac6176ecaa3ab60b74",
       "artifact": "ffmpeg-encode-gpl-build"
     },
     {
       "group": "ffmpeg",
       "file": "swscale-10.dll",
-      "sha256": "929012a0a4866aa1b703e6fb809ca033b003929ea512a46832b125098ce4fa2b",
+      "sha256": "293163f4dc757b34f30903de0f59fd8a3fc30c16b59cac3c2b79fa3466455ef8",
       "artifact": "ffmpeg-encode-gpl-build"
     },
     {
       "group": "ffmpeg",
       "file": "swresample-7.dll",
-      "sha256": "2550145ba1389c427430ac9e2c182dd495fd9c31b0ccf3c439bf7456b6af4bb5",
+      "sha256": "6972b45500ffe2a005d4db01cbcb407d6b94e3d048a158b039f09ef20cae0033",
       "artifact": "ffmpeg-encode-gpl-build"
     },
     {

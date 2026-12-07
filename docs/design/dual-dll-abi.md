@@ -1637,7 +1637,7 @@ C ABI 只有一份：函数签名、结构布局、枚举值、错误码、调�
 两条说明：
 
 1. 运行库目录必须是绝对路径：FFmpeg 运行库按登记目录的绝对路径装载，依赖库先从被装载库所在目录解析，再找程序目录与系统目录，不查 PATH（`crates/am-camera/src/media/ffmpeg_lib.rs:2`、`:328`、`:416`；2026-12-03 追记：Windows 的装载调用此前不带搜索标志，自跨平台第五批起补齐）；目录经 init 的 `runtime_dirs` 显式传入（附录 §1；正文 §1.2、§10.2）。
-2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。相机接入侧加密已移除，不提供带 HTTPS / TLS 的运行库档（2026-12-07 产品方向调整）；随包 Windows 运行库二进制在重出前仍含未被调用的 TLS 协议实现。（2026-12-03 追记：三个目标的编码档运行库已建成——linux-x64、linux-arm64、android-arm64，构建读数与留档见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节；构建记录文件尚未入库，按该节登记归「打包」任务。）
+2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。相机接入侧加密已移除，不提供带 HTTPS / TLS 的运行库档（2026-12-07 产品方向调整）；随包 Windows 运行库二进制已按去除传输加密的配方重出并登记（2026-12-07，构建记录 `encode-20261207.json`）。（2026-12-03 追记：三个目标的编码档运行库已建成——linux-x64、linux-arm64、android-arm64，构建读数与留档见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节；构建记录文件尚未入库，按该节登记归「打包」任务。）
 
 ---
 
