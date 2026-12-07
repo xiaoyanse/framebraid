@@ -51,6 +51,7 @@ Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-
 ## Decision record / 决策与登记
 
 - 2026-10-29：编码运行库 GPL 化（x264 入闭包）经决策接受，x264 许可文本随包分发（提交 `1f8b8bf`，材料锁 scope 同步改写）。
+- 2026-12-07：随包 Windows 编码档运行库按去除传输加密的配方重出（配方去 Schannel 与 https/tls 协议），材料锁五 DLL 哈希换新、`libx264-165.dll` 字节不变，构建记录 `sdk/runtime/ffmpeg-build/encode-20261207.json`。
 - LGPL minimal 档案（`minimal-20261026`）保留为"无编码"场景的自备选项；其材料状态与许可版本只对该档案的二进制成立，不套用到 GPL 构建，反之亦然。
 
 相关入口：[第三方材料](../sdk/third-party/README.md) · [接入说明](../sdk/INTEGRATION.md) · [交付状态](RELEASE_STATUS.md)
