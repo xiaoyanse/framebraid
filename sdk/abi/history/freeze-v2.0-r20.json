@@ -1,0 +1,64 @@
+{
+  "id": "am-sdk-cabi-2.0-resident-r20",
+  "previousFreezeSha256": "e262c14730cbc4c3981dbeeb58764348ed47f934d5dfff1fa3a58f5fbee1d594",
+  "abiVersion": 131072,
+  "designFrozen": true,
+  "runtimeAcceptance": "pending",
+  "files": [
+    {
+      "path": "sdk/include/am_camera.h",
+      "sha256": "94d97290ba0b9ae2bddc349c08e918312372460a0deb0288d4f982ce77c2dcc7",
+      "bytes": 11019
+    },
+    {
+      "path": "sdk/include/am_vision.h",
+      "sha256": "cdfbc2c2c80c9620a58bcb6f3ec5d77630890d35d6317159a6146fc891e2d9bc",
+      "bytes": 8614
+    },
+    {
+      "path": "sdk/include/am_sdk_types.h",
+      "sha256": "f3ffca1011130fb69141c973aff4e474fd447991ea3bd4f6b8633ec9ab671b57",
+      "bytes": 91592
+    },
+    {
+      "path": "sdk/abi/constants.json",
+      "sha256": "585245f9b39c8a1b8cafbf320c235e44d99261ede84d32d11319fe7db5d5f4f5",
+      "bytes": 2344
+    },
+    {
+      "path": "sdk/abi/defaults.json",
+      "sha256": "1124dcd735667bae15afc14479311278056db470fceb5d82870b266fa4b57314",
+      "bytes": 1969
+    },
+    {
+      "path": "sdk/abi/layout-win-x64.json",
+      "sha256": "a13546374727afbd12abaf170e241bba78423f916aa7b6de6b20c66dc7dfd94d",
+      "bytes": 27489
+    },
+    {
+      "path": "sdk/abi/decode-hardware-report-v1.schema.json",
+      "sha256": "dfd333ccb6af19e04ea68ad950f3b507172e4fb9c8ea677bf9aaef42249142f0",
+      "bytes": 3849
+    },
+    {
+      "path": "sdk/abi/inference-hardware-report-v1.schema.json",
+      "sha256": "2d6dd24d8400f100f3cdcb6ec8bcd0801b20c92aab8e9023d6f06f81a20e17a9",
+      "bytes": 2171
+    },
+    {
+      "path": "sdk/abi/inference-selection-v1.schema.json",
+      "sha256": "3c56be61e0c28e34a2fd012f1826d378ad5aa4d70ba313d8d5e8af8495cc3465",
+      "bytes": 2887
+    },
+    {
+      "path": "crates/vision/resources/profiles.json",
+      "sha256": "f874dde8997170f522984b576a4bd1b1ba8487e937a01caeb3b1225fa55dca2d",
+      "bytes": 9162
+    },
+    {
+      "path": "docs/design/dual-sdk-abi-freeze-v1.1.md",
+      "sha256": "77b2823b7ea9275d9b347c5d7f82b08f58941db8f0b7a3d19aea89836aa5eaed",
+      "bytes": 3490
+    }
+  ]
+}

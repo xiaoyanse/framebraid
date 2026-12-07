@@ -780,14 +780,14 @@
     {
       "path": "crates/sdk-abi/src/base.rs",
       "previousSha256": "47423241a0db43fe884e1af3b59478494de2ea9b18adf27b867c3bd078dcf08b",
-      "sha256": "cc0e6af7c1fd6accf3606d7919e68691b5a275d39c33589480ff42a4af5bfe8b",
-      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c；2026-12-04（Issue #14 线 A）：generate-rust-abi.mjs 重生成同步合同常量 AM_FAULT_TLS=6（PR #15 设计文档已定，本生成文件此前漏同步）；仅追加一行常量，其余生成文件逐字节不变; Issue #32: regenerate probe status constant AM_PROBE_TLS=6 from the ABI contract; existing values and ABI version remain unchanged; 2026-12-07 remove-encrypted-input: ABI 2.0 major bump (AM_ABI_VERSION 65545->131072, abiMajor 1->2) removes AM_FAULT_TLS and AM_PROBE_TLS constants (value 6 reserved, unassigned); generator resync. Prior approved SHA-256 (Issue #32): bbdab7944f7909b3a2b3b7fdab7d7c610764e40284daff6ed0f1b30b88a0f532"
+      "sha256": "dfabc690dcff8471bd940f3c568496fa98b978ea5f51d91faad7a2326a416c9f",
+      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - amc_stream_get_status export + am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests). Prior approved SHA-256 (P1.2): e20ad07f97fb38158dcb02967f35343601c56d4d2b340c46fdd7afd1e2bcfc0c；2026-12-04（Issue #14 线 A）：generate-rust-abi.mjs 重生成同步合同常量 AM_FAULT_TLS=6（PR #15 设计文档已定，本生成文件此前漏同步）；仅追加一行常量，其余生成文件逐字节不变; Issue #32: regenerate probe status constant AM_PROBE_TLS=6 from the ABI contract; existing values and ABI version remain unchanged; 2026-12-07 remove-encrypted-input: ABI 2.0 major bump (AM_ABI_VERSION 65545->131072, abiMajor 1->2) removes AM_FAULT_TLS and AM_PROBE_TLS constants (value 6 reserved, unassigned); generator resync. Prior approved SHA-256 (Issue #32): bbdab7944f7909b3a2b3b7fdab7d7c610764e40284daff6ed0f1b30b88a0f532；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：生成器重产——am_backend_e 尾追 AM_BACKEND_RKNN=5。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 cc0e6af7c1fd6accf3606d7919e68691b5a275d39c33589480ff42a4af5bfe8b"
     },
     {
       "path": "crates/sdk-abi/src/constants.rs",
       "previousSha256": "167d12d1b72f202fe6f09a5bb41c23b3e150e70f8b70a57ffe4491e66a081103",
-      "sha256": "4734b7054c71a6029034b6710bb9667ab15e51d2eaf97720e324c15d123c205c",
-      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - AM_ABI_VERSION 65542->65543, amc_stream_get_status export, am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests); sdk-intel-direct batch I-A: AM_ABI_VERSION 65543->65544 via generator (abiMinor 1.7->1.8 compatible addition, capability lists unchanged). Prior approved SHA-256 (sdk-rtmp-wip): a601fffa03a173df53226c794a723e91aa666ada72f8db7099a3ffe12491b380; sdk-abi19 batch U3-A generator resync (ABI 1.9 65545, contract main 3.6a resident outputs): AM_ABI_VERSION 65544->65545. Prior approved SHA-256 (sdk-intel-direct I-A): 968ceef78ad18c5b8db91fcd8ab4dc7c9f11db17520cdba0e6795f246a8ecac8; 2026-12-07 remove-encrypted-input: AM_ABI_VERSION 65545->131072 via generator (abiMajor 1->2, abiMinor 9->0, incompatible change removing encrypted camera input, OpenSpec change remove-encrypted-input). Prior approved SHA-256 (sdk-abi19 U3-A): 6e2d506f0f42671a0dd1d8f7742027f0e67c126bd5517ee59375e664b1b1bafd"
+      "sha256": "6de3c2ab119de193a9d8768a9fb1523252a083d94aef480f6992eaf9ccccfa06",
+      "reason": "sdk-rtmp-wip generator resync: stream status observability (contract main 2.10 + types 2.9, ABI 1.7 65543) - AM_ABI_VERSION 65542->65543, amc_stream_get_status export, am_stream_status_t/am_stream_conn_state_e; layout hand-registered via baseline-reuse path (host gcc toolchain unavailable, cross-checked by sdk-abi layout tests); sdk-intel-direct batch I-A: AM_ABI_VERSION 65543->65544 via generator (abiMinor 1.7->1.8 compatible addition, capability lists unchanged). Prior approved SHA-256 (sdk-rtmp-wip): a601fffa03a173df53226c794a723e91aa666ada72f8db7099a3ffe12491b380; sdk-abi19 batch U3-A generator resync (ABI 1.9 65545, contract main 3.6a resident outputs): AM_ABI_VERSION 65544->65545. Prior approved SHA-256 (sdk-intel-direct I-A): 968ceef78ad18c5b8db91fcd8ab4dc7c9f11db17520cdba0e6795f246a8ecac8; 2026-12-07 remove-encrypted-input: AM_ABI_VERSION 65545->131072 via generator (abiMajor 1->2, abiMinor 9->0, incompatible change removing encrypted camera input, OpenSpec change remove-encrypted-input). Prior approved SHA-256 (sdk-abi19 U3-A): 6e2d506f0f42671a0dd1d8f7742027f0e67c126bd5517ee59375e664b1b1bafd；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：生成器重产——AM_ABI_VERSION 131072→131073。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 4734b7054c71a6029034b6710bb9667ab15e51d2eaf97720e324c15d123c205c"
     },
     {
       "path": "crates/sdk-abi/src/defaults.rs",
@@ -1164,8 +1164,8 @@
     {
       "path": "crates/vision-ffi/src/inference/backends.rs",
       "previousSha256": "358f4e20c2af958beea4d0577fd7bb2af60e8ad593f789f98ce1776e7255554d",
-      "sha256": "76c073cc38eced75cc5e9f27370dc86bcd94cc2bdda82eefd86b376d74e93c86",
-      "reason": "sdk-v08 V8.3: query matrix exposes 5 rows (backend=4 OpenVINO native row added per contract)"
+      "sha256": "253fe7adaf22979518bcf04e438631d87a33d8a2033fb88d95c1abbf86f85db9",
+      "reason": "sdk-v08 V8.3: query matrix exposes 5 rows (backend=4 OpenVINO native row added per contract)；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：矩阵第六行落地：Rows/Default 5→6、row_count 6。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 76c073cc38eced75cc5e9f27370dc86bcd94cc2bdda82eefd86b376d74e93c86"
     },
     {
       "path": "crates/vision-ffi/src/inference/batch_e2e_tests.rs",
@@ -1218,8 +1218,8 @@
     {
       "path": "crates/vision-ffi/src/inference/hardware.rs",
       "previousSha256": null,
-      "sha256": "71b95222b166dd6480364632729d397be91594ccf4a2428b1def6f71a1fc2511",
-      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 comment honesty, L2 dimension clamp; blind-spot regression tests x9; workspace 447 green"
+      "sha256": "deefe1ff25b9479b25258c8ed615507b23d9730f657cc05488d7d36f2886cddf",
+      "reason": "audit clearance batch 2026-11-04: P1 multipart header cap on terminated branch + repro test, P3 comment honesty, L2 dimension clamp; blind-spot regression tests x9; workspace 447 green；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：DeviceProbeReport 测试字面量补 npu 字段（npu 组装在 vision 核 devices.rs）。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 71b95222b166dd6480364632729d397be91594ccf4a2428b1def6f71a1fc2511"
     },
     {
       "path": "crates/vision-ffi/src/inference/input.rs",
@@ -1236,8 +1236,8 @@
     {
       "path": "crates/vision-ffi/src/inference/models.rs",
       "previousSha256": "48358c280f984362be412bfbdf0835ab9dee963fe2011f14b5aa55190cb94356",
-      "sha256": "43a558b05c185e7520719029e9852f866e2e2c55bfa11f8951f2091447555883",
-      "reason": "sdk-v08 V8.3: device_utf8 from core device_label - fixes DML rows reporting CPU and adds OpenVINO native label (debt from recon 2.1)；sdk-fixb audit F03: ModelHandle gains lock-free cuda_ordinal mirror (set at load from Model::cuda_ordinal) — the cascade snapshot path must not lock the session (GPU cascade gate submits while holding the session lock for memory accounting; first iteration locked and deadlocked, caught by the real-machine gate and redesigned to the lock-free snapshot; hot-swap installs a fresh handle so the mirror never goes stale); C ABI unchanged (prior SHA-256: 6a1f43b1d2b4d2a72a07a3ca5aaa6db7d407eda16a202b584f61f6c2a661be65) Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
+      "sha256": "406a4b66be5f29293911707b7063a81a8981208e347c30fe99a67fd831338276",
+      "reason": "sdk-v08 V8.3: device_utf8 from core device_label - fixes DML rows reporting CPU and adds OpenVINO native label (debt from recon 2.1)；sdk-fixb audit F03: ModelHandle gains lock-free cuda_ordinal mirror (set at load from Model::cuda_ordinal) — the cascade snapshot path must not lock the session (GPU cascade gate submits while holding the session lock for memory accounting; first iteration locked and deadlocked, caught by the real-machine gate and redesigned to the lock-free snapshot; hot-swap installs a fresh handle so the mirror never goes stale); C ABI unchanged (prior SHA-256: 6a1f43b1d2b4d2a72a07a3ca5aaa6db7d407eda16a202b584f61f6c2a661be65) Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI.；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：policy.requested 值域放宽到 5；RKNN 失败详情清零与 last_error 登记（来源键 vision.backend.rknn）。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 43a558b05c185e7520719029e9852f866e2e2c55bfa11f8951f2091447555883"
     },
     {
       "path": "crates/vision-ffi/src/inference/models/metadata.rs",
@@ -1404,8 +1404,8 @@
     {
       "path": "crates/vision-ffi/src/inference/selection_tests.rs",
       "previousSha256": null,
-      "sha256": "e53f306512afe7c45545c0e94c49b1dd8ee45f6fffac06a46c465e5ac4ad71e9",
-      "reason": "sdk-v08 V8.3: selector parsing domain tests (null/empty/reserved/no-NUL/embedded-NUL/short struct size)"
+      "sha256": "65ba35a012fd9474852d4a6a90dba6cf179991715bdebcdcf9b23e5f9de63c21",
+      "reason": "sdk-v08 V8.3: selector parsing domain tests (null/empty/reserved/no-NUL/embedded-NUL/short struct size)；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：新增 sdk.notSupported→6 与既有后端 1025 映射钉住单测。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 e53f306512afe7c45545c0e94c49b1dd8ee45f6fffac06a46c465e5ac4ad71e9"
     },
     {
       "path": "crates/vision-ffi/src/inference/state.rs",
@@ -1740,8 +1740,8 @@
     {
       "path": "crates/vision/src/sdk/device.rs",
       "previousSha256": null,
-      "sha256": "ae19686ae414e75f5ec135418f1ee2326307f7e4a125836f2d74a9597fd9467e",
-      "reason": "sdk-v08 V8.3 new module: device selector (contract 3.5b) - substring+instance matching, CUDA device-name and DXGI adapter enumeration, per-candidate target resolution with stub-testable pure logic；sdk-ovgpu: backend-4 arm unlocked from sdk.notSupported to DXGI presence validation + vendor guard word (DxgiAdapter gains VendorId, vendor_token maps Intel/NVIDIA/AMD; ResolvedSelection struct replaces tuple return), GPU-domain resolution honestly executed at engine load time；sdk-intel-direct I-B: vendor_token_of Option-shaped wrapper for the remote-accept vendor check (same table, same semantics)"
+      "sha256": "c36d6be51fa993a98b9c9a19b235a4943f1bad914bb9977cd50015fc57ff9f02",
+      "reason": "sdk-v08 V8.3 new module: device selector (contract 3.5b) - substring+instance matching, CUDA device-name and DXGI adapter enumeration, per-candidate target resolution with stub-testable pure logic；sdk-ovgpu: backend-4 arm unlocked from sdk.notSupported to DXGI presence validation + vendor guard word (DxgiAdapter gains VendorId, vendor_token maps Intel/NVIDIA/AMD; ResolvedSelection struct replaces tuple return), GPU-domain resolution honestly executed at engine load time；sdk-intel-direct I-B: vendor_token_of Option-shaped wrapper for the remote-accept vendor check (same table, same semantics)；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：新增 §3.5b rknn 候选不接选择器（sdk.notSupported）行为钉住单测。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 ae19686ae414e75f5ec135418f1ee2326307f7e4a125836f2d74a9597fd9467e"
     },
     {
       "path": "crates/vision/src/sdk/encoded.rs",
@@ -1758,8 +1758,8 @@
     {
       "path": "crates/vision/src/sdk/model.rs",
       "previousSha256": "02ad69628441c476132ca3521e8a232c2bda92fda54d698aac05eac1a4775abd",
-      "sha256": "bb657b9f000f33e3100bb17bddb6892440bd12aaf6e02c90359a7c88068c06f4",
-      "reason": "sdk-intel-direct I-B: is_openvino_gpu/ov_remote_available/ov_gpu_domain_snapshot + capture_ov_remote/run_ov_remote session APIs (accept-time borrow closure, execution-time remote infer with F06 budgets and selection observation); Ov variant wrapped in Arc per engine keepalive chain；interim 580276e848ff0823744ac92bd3f1bb8e042dd5db87eb7040e1b2c1a9844e3be4；sdk-v08 V8.3 device targeting: resolve selector to rewritten candidates at selection consumption point (zero-match/instance-overflow rejected synchronously as sdk.invalidArgument; selector overrides CUDA device_id), pass ov_gpu flag into session creation, register E1 native engine observation bit, expose device_label for am_backend_actual_t.device_utf8；sdk-ovgpu: OV-native candidates join the selector DXGI match domain (need_dxgi covers backend 4), GPU targeting passes selector+vendor guard word into the engine, device_label reflects the actually compiled engine device (OpenVINO:GPU when the OV GPU domain is used); selector-absent backend 4 stays CPU (zero behavior change)；sdk-fixb audit F03: Model gains cuda_ordinal (selection.selected backend 2, same source as device_label CUDA:{n}; 0 otherwise) so GPU direct-transfer resolves its pipeline by the session's actual device; C ABI unchanged (prior SHA-256: 014472dc9abfbc95baae2806b47cfdbef8f23899945ea58e88c5dfff31d64190); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
+      "sha256": "ebe1b8f99237e747471d1eb25a5c5559bd56a56abc1259120ea61ca662e28f90",
+      "reason": "sdk-intel-direct I-B: is_openvino_gpu/ov_remote_available/ov_gpu_domain_snapshot + capture_ov_remote/run_ov_remote session APIs (accept-time borrow closure, execution-time remote infer with F06 budgets and selection observation); Ov variant wrapped in Arc per engine keepalive chain；interim 580276e848ff0823744ac92bd3f1bb8e042dd5db87eb7040e1b2c1a9844e3be4；sdk-v08 V8.3 device targeting: resolve selector to rewritten candidates at selection consumption point (zero-match/instance-overflow rejected synchronously as sdk.invalidArgument; selector overrides CUDA device_id), pass ov_gpu flag into session creation, register E1 native engine observation bit, expose device_label for am_backend_actual_t.device_utf8；sdk-ovgpu: OV-native candidates join the selector DXGI match domain (need_dxgi covers backend 4), GPU targeting passes selector+vendor guard word into the engine, device_label reflects the actually compiled engine device (OpenVINO:GPU when the OV GPU domain is used); selector-absent backend 4 stays CPU (zero behavior change)；sdk-fixb audit F03: Model gains cuda_ordinal (selection.selected backend 2, same source as device_label CUDA:{n}; 0 otherwise) so GPU direct-transfer resolves its pipeline by the session's actual device; C ABI unchanged (prior SHA-256: 014472dc9abfbc95baae2806b47cfdbef8f23899945ea58e88c5dfff31d64190); 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI.；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：分派臂 5＝确定性拒绝（sdk.notSupported，stage engine）＋详情常量经 runtime::note_rknn_failure 接线；新增正负单测；同日修订（有序候选沿用）：仅 RKNN 候选在任何模型解析之前确定性拒绝（sdk.notSupported，非 ONNX 字节同码），RKNN 候选失败（sdk.notSupported/engine）在 allow_fallback=1 的有序候选转下一候选，allow_fallback=0、legacy 入口与仅 RKNN 候选仍确定性返回 6；新增正负单测。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 a15899a75a616f5d54fe04f384d1a52db28909b85efa46dbd9195532926c9390"
     },
     {
       "path": "crates/vision/src/sdk/model/source.rs",
@@ -1806,14 +1806,14 @@
     {
       "path": "crates/vision/src/sdk/runtime.rs",
       "previousSha256": "56c1c4a476dc9627ca2490438dd9fed8e929ee401ba4a742a61038c67a8e5418",
-      "sha256": "52f56db3805c0d6c40b9434558f34b0f0a61802b2cdaf3c08d5ef4f99523da26",
-      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）；装载槽一次性兜底（2026-12-03）：init_from失败后进程内不再重复装载，后续初始化只回vision.runtimeLoadFailed；跨平台（2026-12-03）：已装载运行库冲突判定抽成平台无关纯函数（对象名前缀与路径比对），B14 各平台一致补跨平台单测；按职责拆出 loaded 模块；已装载路径先规范化再比较"
+      "sha256": "6d66c3984328b27550b88d8eeaea4c0d3cff213e581dab9fedb9067ce0acfe1e",
+      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）；装载槽一次性兜底（2026-12-03）：init_from失败后进程内不再重复装载，后续初始化只回vision.runtimeLoadFailed；跨平台（2026-12-03）：已装载运行库冲突判定抽成平台无关纯函数（对象名前缀与路径比对），B14 各平台一致补跨平台单测；按职责拆出 loaded 模块；已装载路径先规范化再比较；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：矩阵 0..6；deps/hw 第 5 显式臂（不落 CUDA 通配语义）；conflict/loaded 位排除 RKNN；note 四臂；rknn_supported 与 rknn 失败详情通道（仿 openvino_load_failure）；第六行与通配臂落点单测。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 52f56db3805c0d6c40b9434558f34b0f0a61802b2cdaf3c08d5ef4f99523da26；同批修订（OV 第五行行数断言随六行矩阵随动 5→6）。Prior approved SHA-256 ef419a9f5ab8b87cfc5275766e7115c48c1b1672761d65dfdc813f3504d199cc"
     },
     {
       "path": "crates/vision/src/sdk/runtime/devices.rs",
       "previousSha256": null,
-      "sha256": "ca0288eeb12658fe73a202b2f3a6dc4264405d7fbf9ffcc39d718546b7fd7983",
-      "reason": "H5 reviewed bounded Rust backend selection, explicit device inventory and native CPU/DLL regression; C ABI unchanged, accelerated and recovery acceptance remain open; no publication"
+      "sha256": "db0a7224e3a50f181471e0d938ab6e4217c7b37942f70faf9f3065d484a2e8df",
+      "reason": "H5 reviewed bounded Rust backend selection, explicit device inventory and native CPU/DLL regression; C ABI unchanged, accelerated and recovery acceptance remain open; no publication；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：NpuDeviceReport 与 DeviceProbeReport 可选成员 npu 组装（不可用缺省）；npu_node_present/NPU_DEVFREQ_NODE 文件级判据。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 ca0288eeb12658fe73a202b2f3a6dc4264405d7fbf9ffcc39d718546b7fd7983"
     },
     {
       "path": "crates/vision/src/sdk/runtime/loaded.rs",
@@ -1830,8 +1830,8 @@
     {
       "path": "crates/vision/src/sdk/selection.rs",
       "previousSha256": null,
-      "sha256": "5e44e9cbf71ad8bdd260b0d8e8caa7412678de227d4291c7ebe8388848dafa9e",
-      "reason": "sdk-v08 V8.3: BackendSelectionPolicy carries optional DeviceSelector (None = default policy unchanged)"
+      "sha256": "46d54045501af9bf1549c8bb75c8e0301243b46302b876a8935d3a9c26167da8",
+      "reason": "sdk-v08 V8.3: BackendSelectionPolicy carries optional DeviceSelector (None = default policy unchanged)；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：validate backend 上限 4→5（值域 0..=5）；rknn 值域单测；同日修订（有序候选沿用）：choose 仅对非 legacy 的 RKNN 引擎未实现失败（sdk.notSupported/engine）放行转下一候选，其他来源 notSupported 与 legacy 不变；新增正负单测。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 ed8c20a43ec610c53be26c5a26942435d3a6cb81fe8166aeb20c7ad5ca033494"
     },
     {
       "path": "crates/vision/src/sdk/selection_tests.rs",

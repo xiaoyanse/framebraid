@@ -1,7 +1,7 @@
 {
-  "id": "am-sdk-cabi-2.0-resident-r20",
-  "previousFreezeSha256": "e262c14730cbc4c3981dbeeb58764348ed47f934d5dfff1fa3a58f5fbee1d594",
-  "abiVersion": 131072,
+  "id": "am-sdk-cabi-2.1-resident-r21",
+  "previousFreezeSha256": "8dad407fd39681af0a1bee48d9269e50e45d08b8fb9235b040423f8694293bb8",
+  "abiVersion": 131073,
   "designFrozen": true,
   "runtimeAcceptance": "pending",
   "files": [
@@ -17,12 +17,12 @@
     },
     {
       "path": "sdk/include/am_sdk_types.h",
-      "sha256": "f3ffca1011130fb69141c973aff4e474fd447991ea3bd4f6b8633ec9ab671b57",
-      "bytes": 91592
+      "sha256": "5cbd0929fc08ca8aeac459a9ede5633bafc383510c49bad3220424ad058c4aa4",
+      "bytes": 92911
     },
     {
       "path": "sdk/abi/constants.json",
-      "sha256": "585245f9b39c8a1b8cafbf320c235e44d99261ede84d32d11319fe7db5d5f4f5",
+      "sha256": "0bb559273be52931b4d39b757ca5a00e3be8362aca4dcdfa94a5b47389df21b6",
       "bytes": 2344
     },
     {
@@ -42,8 +42,8 @@
     },
     {
       "path": "sdk/abi/inference-hardware-report-v1.schema.json",
-      "sha256": "2d6dd24d8400f100f3cdcb6ec8bcd0801b20c92aab8e9023d6f06f81a20e17a9",
-      "bytes": 2171
+      "sha256": "f952674b3c3cb811f1e91875703dd8804bbba98b3a2b9ef4c38956b694baf5e4",
+      "bytes": 2609
     },
     {
       "path": "sdk/abi/inference-selection-v1.schema.json",

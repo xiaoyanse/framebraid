@@ -28,7 +28,17 @@
             "limit_reached": {"type": "boolean"},
             "stopped": {"type": ["string", "object", "null"]},
             "elapsed_ms": {"type": "integer", "minimum": 0},
-            "soft_budget_exceeded": {"type": "boolean"}
+            "soft_budget_exceeded": {"type": "boolean"},
+            "npu": {
+              "type": "object",
+              "required": ["vendor", "runtime_version", "driver_version", "core_count"],
+              "properties": {
+                "vendor": {"type": "string"},
+                "runtime_version": {"type": ["string", "null"]},
+                "driver_version": {"type": ["string", "null"]},
+                "core_count": {"type": ["integer", "null"]}
+              }
+            }
           }
         }
       ]
