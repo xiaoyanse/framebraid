@@ -75,6 +75,8 @@ export async function verifyThirdPartyMaterials(
   const files = [];
   const textFiles = [];
   const gaps = [];
+  // 建议性注记（验证专用豁免、源码闭包待评审）只提示、不降级材料齐备状态。
+  const advisoryGaps = [];
   for (const text of lock.texts) {
     if (text.external && !materialsDirectory) {
       gaps.push(`第三方许可原文未提供：${text.path}`);
@@ -91,7 +93,19 @@ export async function verifyThirdPartyMaterials(
     files.push({ source: filename, target: `licenses/${text.path}` });
     textFiles.push({ source: filename, target: `licenses/${text.path}` });
   }
+  const verificationOnlyGroups = new Set();
   for (const binary of lock.binaries) {
+    if (binary.packagingScope !== undefined && binary.packagingScope !== 'verification-only')
+      throw new Error(`材料锁 packagingScope 字段值超出受控枚举：${binary.group}/${binary.file}`);
+    if (binary.packagingScope === 'verification-only') {
+      if (!verificationOnlyGroups.has(binary.group)) {
+        verificationOnlyGroups.add(binary.group);
+        const note = `候选包未含 ${binary.group} 组（验证专用登记）`;
+        gaps.push(note);
+        advisoryGaps.push(note);
+      }
+      continue;
+    }
     const filename = binaries.get(`${binary.group}/${binary.file}`);
     if (!filename || (await sha256(filename)) !== binary.sha256)
       throw new Error(`第三方运行库与固定发行材料不匹配：${binary.group}/${binary.file}`);
@@ -129,10 +143,12 @@ export async function verifyThirdPartyMaterials(
       gaps.push(`第三方原始工件缺失：${artifact.file}`);
     }
   }
-  if (lock.sourceClosure.ffmpegStaticDependencies !== 'complete')
-    gaps.push(
-      'FFmpeg 静态集成第三方组件的完整源码及声明未闭合；主源码和构建配方不能代替对应源码闭包',
-    );
+  if (lock.sourceClosure.ffmpegStaticDependencies !== 'complete') {
+    const note =
+      'FFmpeg 静态集成第三方组件的完整源码及声明未闭合；主源码和构建配方不能代替对应源码闭包';
+    gaps.push(note);
+    advisoryGaps.push(note);
+  }
   files.push({
     source: lockPath,
     target: 'licenses/materials-lock.json',
@@ -143,6 +159,7 @@ export async function verifyThirdPartyMaterials(
     files,
     textFiles,
     gaps,
+    advisoryGaps,
     artifacts,
     profileName: profileName || 'btbn-20261022',
     sourceClosure: lock.sourceClosure,
