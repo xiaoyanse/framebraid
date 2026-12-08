@@ -268,7 +268,7 @@ AM_API am_status_t amc_credentials_invalidate(amc_source_t* src, uint32_t known_
 ```
 
 - reuse=1的句柄属于共享权限域。轮换影响该域全部消费者并递增源代次；旧权限不误复用新连接。共享provider的user_data只能在on_drop后释放，关闭其中一个Source不代表最后消费者已退出；源事件与各订阅回调仍按其句柄单独排空。
-- 注入后凭据版本+1；provider 回调在认证最终失败或版本失效时取新凭据（fetch 返回新凭据+新版本号；失败返回错误码，SDK 停留在 AUTH_WAITING 不沿旧凭据风暴重试，B13）。
+- 注入后凭据版本+1；provider 回调在认证最终失败或版本失效时取新凭据（fetch 返回新凭据+新版本号；失败返回错误码，SDK 停留在 AUTH_WAITING 不沿旧凭据风暴重试，B13）。认证被拒后，提供方须返回内容不同的凭据才会重试：SDK 以进程内键控摘要锁定被拒凭据内容，取到内容相同（即使版本号更高）的更新视为无效——不写入凭据、不触发重连，停留 AUTH_WAITING，错误详情记 `camera.credentialUnchanged`；`amc_credentials_invalidate` 与重新设置凭据（`amc_credentials_set`/`amc_credentials_set_provider`）清除该锁定，清除后相同内容可恢复一次，再被拒则重新锁定。
 - `amc_credentials_invalidate`：清本源认证/探测缓存，后续认证与探测用新凭据；认证失败与超时可区分（§7）。
 - 探测请求 `am_probe_request_t.creds` 直接带凭据（探测期借用，§2.3）。
 - 诊断、错误消息与统计中禁止出现密码、令牌或含凭据的完整地址（DLL 侧统一脱敏，§7 尾段）。
@@ -1474,7 +1474,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | camera.urlInvalid | 地址/引用非法（协议与类型不符亦然，B04） | M |
 | camera.credentialRequired / camera.credentialInvalid | 未注入（WAITING_CREDENTIALS 前调用需认证接口）/凭据格式非法 | M |
 | camera.authFailed | 认证失败（与超时区分） | M（换凭据后） |
-| camera.authFinalFailed | 最终认证失败：明确凭据拒绝且重试耗尽；进入 AUTH_WAITING 等凭据更新（正常 Digest challenge 不算，B13） | M（新凭据后） |
+| camera.authFinalFailed | 最终认证失败：明确凭据拒绝且重试耗尽；进入 AUTH_WAITING 等凭据更新（正常 Digest challenge 不算，B13）；提供方重取内容与被拒凭据相同时停留等待，详情串 `camera.credentialUnchanged`（§2.2） | M（新凭据后） |
 | camera.timeout / camera.unreachable | 网络超时/不可达（fault_class=NETWORK） | R |
 | camera.probePending / camera.probeExpired | 探测进行中/缓存过期 | R |
 | camera.codecUnsupported | 编码/封装未支持：含厂商私有流、任意切碎字节流、H.265 误标 H.264 等（N01/B01） | M |
