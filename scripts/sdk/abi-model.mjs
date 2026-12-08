@@ -195,6 +195,7 @@ export function parseLayout(output, model) {
       size: Number(values[0]),
       align: Number(values[1]),
       offsets: Object.fromEntries(structure.fields.map((f, i) => [f.name, Number(values[i + 2])])),
+      types: Object.fromEntries(structure.fields.map((f) => [f.name, f.type])),
     };
   }
   if (Object.keys(result).length !== model.structures.length) throw new Error('C布局探针缺少结构');

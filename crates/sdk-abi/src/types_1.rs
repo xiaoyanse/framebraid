@@ -143,6 +143,7 @@ pub struct am_source_desc_t {
     pub provider: *const am_credential_provider_t,
     pub reuse: u32,
     pub reserved: [u32; 4],
+    pub auth_guard: u64,
 }
 impl Default for am_source_desc_t {
     fn default() -> Self {
@@ -155,6 +156,7 @@ impl Default for am_source_desc_t {
             provider: Default::default(),
             reuse: Default::default(),
             reserved: [Default::default(); 4],
+            auth_guard: Default::default(),
         }
     }
 }
@@ -241,6 +243,7 @@ pub struct am_probe_request_t {
     pub creds: *const am_credential_data_t,
     pub force_refresh: u32,
     pub timeout_ms: u32,
+    pub auth_guard: u64,
 }
 impl Default for am_probe_request_t {
     fn default() -> Self {
@@ -251,6 +254,7 @@ impl Default for am_probe_request_t {
             creds: Default::default(),
             force_refresh: Default::default(),
             timeout_ms: Default::default(),
+            auth_guard: Default::default(),
         }
     }
 }

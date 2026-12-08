@@ -130,12 +130,13 @@ typedef struct amv_tracker_s amv_tracker_t;
 typedef struct amc_shared_pool_s amc_shared_pool_t;
 typedef struct amv_shared_pool_s amv_shared_pool_t;
 typedef enum am_source_event_e { AM_EVENT_STATE_CHANGED = 0, AM_EVENT_GENERATION_CHANGED,
-  AM_EVENT_ENCODED_RESYNC, AM_EVENT_SPATIAL_CHANGED, AM_EVENT_AUTH_WAITING } am_source_event_e;
+  AM_EVENT_ENCODED_RESYNC, AM_EVENT_SPATIAL_CHANGED, AM_EVENT_AUTH_WAITING,
+  AM_EVENT_AUTH_REJECTED } am_source_event_e;
 typedef enum am_lifecycle_state_e { AM_LIFECYCLE_RUNNING = 0, AM_LIFECYCLE_CANCEL_REQUESTED,
   AM_LIFECYCLE_CLOSING, AM_LIFECYCLE_CLOSED } am_lifecycle_state_e;
 typedef enum am_request_state_e { AM_REQ_PENDING = 0, AM_REQ_RUNNING, AM_REQ_DONE, AM_REQ_FAILED,
   AM_REQ_CANCELED, AM_REQ_EXPIRED, AM_REQ_REPLACED, AM_REQ_UNKNOWN } am_request_state_e;
-#define AM_ABI_VERSION UINT32_C(131073)
+#define AM_ABI_VERSION UINT32_C(131074)
 #define AM_BACKEND_STRICT_CUDA_FP32 UINT32_C(2)
 #define AM_OK UINT32_C(0)
 #define AM_BSF_ANNEXB UINT32_C(0)
@@ -510,6 +511,12 @@ typedef enum am_seek_mode_e { AM_SEEK_KEYFRAME_BEFORE = 0, AM_SEEK_KEYFRAME_AFTE
                               AM_SEEK_EXACT = 2 } am_seek_mode_e; /* FILE 阶段 2（§2.4）：
                               目标前/后最近关键帧；EXACT=帧侧解码丢弃至目标帧、编码侧从
                               落点关键帧后首个 pts>=target 的包起发 */
+/* 受管认证守卫（ABI 2.2 兼容新增）：STRICT 按结构化返回码做凭据终态判定（防锁号，
+   判定口径与恢复见 abi 设计文档 §2.2）。FORBIDDEN_FINAL 是标志位：只可与 STRICT
+   组合，合法取值 0/1/3；单独 2 属无效参数。默认 OFF 与现状行为完全一致；
+   旧读者按 struct_size 协商忽略尾部字段。 */
+typedef enum am_auth_guard_e { AM_AUTH_GUARD_OFF = 0, AM_AUTH_GUARD_STRICT = 1,
+  AM_AUTH_GUARD_FORBIDDEN_FINAL = 2 } am_auth_guard_e;
 typedef struct am_source_desc_s {
   uint32_t struct_size, kind;      /* am_source_kind_e */
   const char* url_utf8;            /* RTSP/ISAPI 具体地址；DEVICE_REF 时=宿主已解析的具体流地址
@@ -522,6 +529,11 @@ typedef struct am_source_desc_s {
   const am_credential_provider_t* provider;   /* 原子凭据提供器（与 creds 二选一）；FILE 源必须为 NULL */
   uint32_t reuse; uint32_t reserved[4];       /* AM_REUSE_ALLOWED=1：同键复用底层连接；FILE 源
                                      接受该位但无连接复用语义（每次打开独立 demux 句柄，如实文档） */
+  uint64_t auth_guard;                        /* am_auth_guard_e（ABI 2.2）：0=OFF 默认（与现状
+                                     完全一致）；1=STRICT；2=FORBIDDEN_FINAL 标志位只可与
+                                     STRICT 组合（合法 0/1/3，单独 2 无效参数）。位于旧版结构
+                                     （64 字节）之外；旧调用方按 struct_size 协商视为关闭。
+                                     探测请求 am_probe_request_t.auth_guard 同构同义 */ /* zero=default */
 } am_source_desc_t;
 
 typedef enum am_source_state_e { AM_SRC_WAITING_CREDENTIALS = 0, AM_SRC_CONNECTING, AM_SRC_LIVE,
@@ -573,6 +585,8 @@ typedef struct am_probe_request_s {
   const char* const* references_utf8;
   const am_credential_data_t* creds;   /* 可选直接凭据（探测期借用） */
   uint32_t force_refresh, timeout_ms;  /* 1=绕过缓存 / 超时 */
+  uint64_t auth_guard;                 /* am_auth_guard_e（ABI 2.2），同 am_source_desc_t；
+                                     0=OFF 默认；位于旧版结构（32 字节）之外 */ /* zero=default */
 } am_probe_request_t;
 typedef struct am_probe_result_s {     /* 随 amc_probe_result_release 释放 */
   uint32_t struct_size, candidate_count;

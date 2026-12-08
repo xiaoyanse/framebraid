@@ -13,6 +13,8 @@
 **ABI 2.0（移除相机加密接入，2026-12-07 产品方向调整；不兼容变更，主版本另起）**：`AM_ABI_VERSION` 65545→**131072**（`abiMajor` 1→2、`abiMinor` 9→0，两个 DLL 同升）。移除面——camera：三种加密入口（`rtsps://` 流、`https://` MJPEG 流、ISAPI HTTPS 抓拍；加密地址按「不支持的地址方案」返回既有 `camera.urlInvalid`）、故障类别 `AM_FAULT_TLS` 与探测状态 `AM_PROBE_TLS` 及 TLS 分类设施、传输安全失败固定脱敏文案表、RTSPS 平台差异与日志回调窗口契约；加密 FFmpeg 运行库档不再发布。**枚举值 6 已保留（原传输安全类别，已移除）：不分配、不报告、不复用**，其余枚举值不重编号。冻结基线主版本另起（r20），r17–r19 原字节归档 `sdk/abi/history/` 保留。保留范围零变化：明文 `rtsp://`/`http://` 接入、ISAPI 明文 HTTP、FILE 本地文件源。导出名与 DLL 文件名不变；1.x 的初始化请求被拒绝（`sdk.abiUnsupported`），头文件、绑定与两个 DLL 须同批更换（§1.4 修订）。迁移说明见 [迁移指南](../MIGRATION.md)（`docs/MIGRATION.md`，ABI 1.9 → 2.0 一段），`sdk/INTEGRATION.md` 只留指引。
 依据（冲突时以此顺序为准）：camera-sdk (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/camera-sdk/spec.md`)、inference-sdk (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/inference-sdk/spec.md`)、native-sdk-contract (historical host reference, not included: `../../openspec/changes/media-v2-h264-unified-player/specs/native-sdk-contract/spec.md`) 三份 delta spec > [dual-dll-sdk.md](dual-dll-sdk.md) > 本文。本文不勾选任何实施任务。
 
+**ABI 2.2（受管 RTSP 认证防锁号，2026-12-08 决策人放行实施；兼容新增）**：`AM_ABI_VERSION` 131073→**131074**（`abiMinor` 1→2，主版本不变）。新增面——camera：`am_source_desc_s`/`am_probe_request_s` 尾部追加 `auth_guard`（`am_auth_guard_e`：OFF=0 默认、STRICT=1、FORBIDDEN_FINAL=2 为标志位只可与 STRICT 组合，合法取值 0/1/3，单独 2 属无效参数）、`am_source_event_e` 尾部追加 `AM_EVENT_AUTH_REJECTED`、固定原因串 `camera.credentialsRejectedFinal` 与 `camera.authForbidden`（§2.2/§2.4/§2.9/§7.2；`camera.credentialUnchanged` 为既有串，本版仅引用）。既有语义零变更：`auth_guard=0`（默认）与现状行为完全一致；既有字段零位移，旧消费者按 struct_size 协商不受影响；数值错误码不新增，`amc_*`/`amv_*` 导出面零新增，运行库相关合同零改动（无能力位、无新符号）。
+
 **交付主体口径（2026-12-02 用户修正，取代 2026-10-25 的「源码 SDK 为交付主体」）**：交付物是**两个 DLL**（`am_camera.dll`、`am_vision.dll`）、C 头文件、Python/C# 绑定与校验清单，宿主经本 C ABI 消费；Rust 源码公开仅供参考、不建议直接使用，Rust API 不是兼容合同。首版验收仍 Windows x64；其他平台单列为「首版设计、后续平台实施」（不默认宣称编译或运行已通过，与 native spec 口径一致），不扩大首版。
 
 首版平台：Windows x64。性能口径：实测完整调用路径，不承诺零拷贝/纳秒级。
@@ -273,6 +275,7 @@ AM_API am_status_t amc_credentials_invalidate(amc_source_t* src, uint32_t known_
 - 探测请求 `am_probe_request_t.creds` 直接带凭据（探测期借用，§2.3）。
 - 诊断、错误消息与统计中禁止出现密码、令牌或含凭据的完整地址（DLL 侧统一脱敏，§7 尾段）。
 - `am_credential_data_t` / `am_credential_provider_t`（fetch+on_drop+超时）完整定义见附录 §2.2；on_drop 在注销屏障后回调一次，此后可释放 user_data。
+- **受管认证守卫（ABI 2.2 兼容新增；STRICT 终态判定，防锁号）**：`am_source_desc_t.auth_guard`（探测请求 `am_probe_request_t.auth_guard` 同构同义）选择守卫模式——`0=AM_AUTH_GUARD_OFF`（默认，行为与现状完全一致：401 语义与既有事件序列不变）、`1=AM_AUTH_GUARD_STRICT`、标志位 `2=AM_AUTH_GUARD_FORBIDDEN_FINAL`（只可与 STRICT 组合，合法取值 0/1/3，单独 2 属无效参数，`amc_source_open` 返回 `sdk.invalidArgument`）。STRICT 下源在打开（源订阅与流探测两入口）失败时按**结构化返回码**终态判定（不解析日志文本）：HTTP 401 返回码＋本次确已注入非空凭据（空凭据按凭据未提供既有语义处理，不锁存）＋同步重试预算已耗尽 → 锁存该凭据代终态、对该代不再发起任何连接，进入 AUTH_WAITING 并随状态事件发出 `AM_EVENT_AUTH_REJECTED`（fault=AUTH，reason=`camera.credentialsRejectedFinal`；机器判别用事件枚举值，不解析文本）。中断/停止与超时/网络类错误优先于返回码判定，不进入终态；403 默认不锁存，按独立子类经固定原因 `camera.authForbidden` 可观测上报＋既有有限退避（FORBIDDEN_FINAL 位下 403 也计入终态）。窄缺口如实声明：未支持认证方案（如仅 NTLM 挑战）的 401 与连续 stale 耗尽重试预算的 401 可能误锁——恢复即同凭据重提交（构成新凭据代，获得恰一次重试，再 401 再锁），误判方向（停流等新凭据代）与漏判方向（锁号）相比安全。provider 取到内容相同（即使版本号更高）的更新视为无效、不再重连，为既有摘要锁定语义（`camera.credentialUnchanged`，上文既有事实）。STRICT 无任何运行库能力要求，对任何过装载版本门的运行库可用（含接入方自备预编译件），无需能力探测。宿主职责：收到 `AM_EVENT_AUTH_REJECTED` 后停用该凭据代，确认修正后经 `amc_credentials_set`/`amc_credentials_set_provider` 提交新代（同凭据重提交亦可，构成一次重试机会）；`amc_credentials_invalidate` 同样清锁。生命周期/线程/队列：纯 SDK 行为，无新回调注册、无运行库交互；事件经既有事件通道（源工作线程）按既有事件预算与排空语义发出；锁存随源关闭消亡，不跨源共享。
 
 ### 2.3 流探测（时效+失败分类）
 
@@ -292,6 +295,8 @@ AM_API am_status_t amc_probe_result_release(am_probe_result_t* result);
 
 - **原子流程（推荐）**：`desc.creds != NULL`（或 provider）→ open 返回后源直接进入 CONNECTING 并完成认证。
 - **分步流程**：`desc.creds == NULL` → 源停在 `AM_SRC_WAITING_CREDENTIALS`（**不发起任何网络连接**），调用方随后 `amc_credentials_set/set_provider` → 自动进入 CONNECTING。凭据注入前不产生认证失败。
+
+**受管认证守卫字段（ABI 2.2）**：`am_source_desc_t.auth_guard` 尾部追加（`uint64_t`，位于旧版结构 64 字节之外——尾追字段必须落在旧结构大小之外才能按 `struct_size` 协商），默认 `0=OFF`（与现状完全一致）；`1=STRICT` 终态判定与恢复口径见 §2.2。**协商规则**：按旧版结构大小（struct_size=64）声明的调用方一律按关闭态处理，新库不得因调用方未提供该字段而拒绝。**适用范围**：`auth_guard` 非 0 只对 RTSP 流源有效（`AM_SRC_RTSP_URL`，以及 `AM_SRC_DEVICE_REF` 中 `url_utf8` 为 `rtsp://` 地址者；首版 RTSP over TCP 响应 STRICT）；ISAPI／MJPEG／FILE 与解析后非 RTSP 地址的 DEVICE_REF 传非 0 一律返回 `sdk.invalidArgument`——与 FILE 源凭据必须 NULL 同款处理，让宿主明确知道保护没有生效，而不是静默忽略。STRICT 无任何运行库能力要求，对任何过装载版本门的运行库可用，包括接入方自备预编译件。探测请求 `am_probe_request_t.auth_guard` 同构同义（`uint64_t`，位于旧版结构 32 字节之外；探测打开失败同样按守卫模式判定）。读流期 401 不浮出（终态只出现在打开失败后）。
 
 **地址类型与 DEVICE_REF 解析口径（B04）**：`am_source_kind_e` 三值——`AM_SRC_RTSP_URL`（RTSP 地址直连）、`AM_SRC_ISAPI_URL`（ISAPI 抓图地址，与 RTSP 分开声明，不含内嵌凭据）、`AM_SRC_DEVICE_REF`。**DEVICE_REF 本版只接受"已解析描述"**：`url_utf8` 必须是宿主解析设备引用后得到的具体流地址（RTSP 或 ISAPI URL），SDK 不内建设备引用解析器；`stream_kind_utf8`（"main"/"sub"/"isapi"）仅为宿主提示的类型标注，SDK 按地址协议与流内容实际行为执行。设备三流地址生成、DPAPI 持久化等政策留宿主（camera spec「凭据注入」Requirement）。ISAPI 地址误用于 RTSP 订阅（或反之）按协议探测结果返回 `camera.codecUnsupported`/`camera.urlInvalid`，不猜测。地址方案只接受明文：流源 `rtsp://`、MJPEG 流源与 ISAPI `http://`、FILE 源为本地路径；`rtsps://`、`https://` 等加密方案一律返回 `camera.urlInvalid`，SDK 不提供跳过或放宽校验的入口（2026-12-07 移除相机传输加密，ABI 2.0）。
 
@@ -326,7 +331,7 @@ AM_API am_status_t amc_source_set_rate(amc_source_t* src, double rate);
 AM_API am_status_t amc_source_set_loop(amc_source_t* src, uint32_t enabled);
 ```
 
-**状态机（B13）**：`WAITING_CREDENTIALS → CONNECTING → LIVE →（断流）RECONNECT_WAIT → … → CLOSING → CLOSED`；LIVE/RECONNECT_WAIT 期间**最终认证失败**（凭据被明确拒绝且重试耗尽；正常 Digest challenge 握手**不算**最终失败）→ `AUTH_WAITING`（停止重试，等 `credentials_set`/provider 更新后自动重连）。`am_source_status_t` 完整定义见附录 §2.4，要点：
+**状态机（B13）**：`WAITING_CREDENTIALS → CONNECTING → LIVE →（断流）RECONNECT_WAIT → … → CLOSING → CLOSED`；LIVE/RECONNECT_WAIT 期间**最终认证失败**（凭据被明确拒绝且重试耗尽；正常 Digest challenge 握手**不算**最终失败；STRICT 守卫下另经结构化返回码终态判定锁存，§2.2）→ `AUTH_WAITING`（停止重试，等 `credentials_set`/provider 更新后自动重连；STRICT 终态后该凭据代零新增连接，同凭据重提交构成新代获得一次重试，§2.2）。`am_source_status_t` 完整定义见附录 §2.4，要点：
 
 - `source_id`（uint64，ctx 内唯一，B12：帧/包/结果关联的源身份）、`generation`（源代次）、`config_generation`（码流/分辨率配置代次）。
 - `fault_class`（`am_fault_class_e`，B13 分型）：NONE / NETWORK / AUTH / RESOURCE / KEYFRAME_WAIT / DECODE——网络故障、资源不足、等待关键帧、解码失败分开上报，不笼统"断流"；假活（输入活跃但解码停顿）经 fault_class=KEYFRAME_WAIT/DECODE 与 last_frame_at_ms 组合可辨。
@@ -529,12 +534,14 @@ AM_API am_status_t amc_decoder_get_info(amc_decoder_t* dec, am_decoder_info_t* o
    回调线程/重入约束见 §5.3 */
 AM_API am_status_t amc_source_set_event_callback(amc_source_t* src, am_source_event_fn cb, void* user_data);
 typedef enum am_source_event_e { AM_EVENT_STATE_CHANGED = 0, AM_EVENT_GENERATION_CHANGED,
-  AM_EVENT_ENCODED_RESYNC, AM_EVENT_SPATIAL_CHANGED, AM_EVENT_AUTH_WAITING } am_source_event_e;
+  AM_EVENT_ENCODED_RESYNC, AM_EVENT_SPATIAL_CHANGED, AM_EVENT_AUTH_WAITING,
+  AM_EVENT_AUTH_REJECTED } am_source_event_e;
 typedef void (*am_source_event_fn)(amc_source_t* src, am_source_event_e kind,
                                    const am_event_detail_t* detail, void* user_data);
 ```
 
 - STATE_CHANGED=连接/重连状态（含 AUTH_WAITING 进入：最终认证失败，等凭据更新，B13）；GENERATION_CHANGED=代次递增（旧检测/叠层应失效）；ENCODED_RESYNC=慢订阅者重同步；SPATIAL_CHANGED=视场/裁切/方向变化（ROI 不承诺沿用）。
+- **AUTH_REJECTED=终态凭据拒绝（ABI 2.2，STRICT 守卫）**：随 AUTH_WAITING 状态事件发出，`fault_class`=AUTH，reason 固定 `camera.credentialsRejectedFinal`；机器判别用枚举值，不解析文本；判定口径与恢复见 §2.2（宿主收到后停用该凭据代）。
 - **事件注明影响范围（B12）**：`am_event_detail_t`（附录 §2.8）含 `scope`（SINGLE_SUB/SOURCE/ALL_CONSUMERS）与 `affected_handle`（受影响订阅句柄；scope=SINGLE_SUB 时有效）——某个慢订阅重同步不误伤其他消费者，调用方可精确失效对应叠层；含 `fault_class`（B13 分型）与脱敏 reason。
 
 ### 2.10 异步请求查询与取消（相机侧；B03 快照）
@@ -1475,6 +1482,8 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | camera.credentialRequired / camera.credentialInvalid | 未注入（WAITING_CREDENTIALS 前调用需认证接口）/凭据格式非法 | M |
 | camera.authFailed | 认证失败（与超时区分） | M（换凭据后） |
 | camera.authFinalFailed | 最终认证失败：明确凭据拒绝且重试耗尽；进入 AUTH_WAITING 等凭据更新（正常 Digest challenge 不算，B13）；提供方重取内容与被拒凭据相同时停留等待，详情串 `camera.credentialUnchanged`（§2.2） | M（新凭据后） |
+| camera.credentialsRejectedFinal（固定原因串，无独立数值码） | STRICT 守卫终态凭据拒绝事件 `AM_EVENT_AUTH_REJECTED` 的 reason（ABI 2.2）：随 AUTH_WAITING 状态事件发出，fault=AUTH；机器判别用事件枚举值，不解析文本（§2.2/§2.9） | M（新凭据代后） |
+| camera.authForbidden（固定原因串，无独立数值码） | 403 独立子类可观测上报（ABI 2.2）：默认不驱动终态，经既有有限退避重连；FORBIDDEN_FINAL 标志位下 403 也计入终态（§2.2） | M（检查权限） |
 | camera.timeout / camera.unreachable | 网络超时/不可达（fault_class=NETWORK） | R |
 | camera.probePending / camera.probeExpired | 探测进行中/缓存过期 | R |
 | camera.codecUnsupported | 编码/封装未支持：含厂商私有流、任意切碎字节流、H.265 误标 H.264 等（N01/B01） | M |

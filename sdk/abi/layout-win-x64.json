@@ -11,6 +11,14 @@
         "package_version_utf8": 16,
         "build_target_utf8": 24,
         "runtime_notes_utf8": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "abi_major": "u32",
+        "abi_minor": "u32",
+        "package_version_utf8": "*const c_char",
+        "build_target_utf8": "*const c_char",
+        "runtime_notes_utf8": "*const c_char"
       }
     },
     "amc_init_params_t": {
@@ -23,6 +31,14 @@
         "runtime_dir_count": 16,
         "reserved": 20,
         "feature_flags": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "abi_version": "u32",
+        "runtime_dirs_utf8": "*const *const c_char",
+        "runtime_dir_count": "u32",
+        "reserved": "[u32; 4]",
+        "feature_flags": "u64"
       }
     },
     "amv_init_params_t": {
@@ -38,6 +54,17 @@
         "total_thread_budget": 32,
         "reserved": 36,
         "feature_flags": 48
+      },
+      "types": {
+        "struct_size": "u32",
+        "abi_version": "u32",
+        "runtime_dirs_utf8": "*const *const c_char",
+        "runtime_dir_count": "u32",
+        "infer_threads": "u32",
+        "domain_infer_slots": "u64",
+        "total_thread_budget": "u32",
+        "reserved": "[u32; 3]",
+        "feature_flags": "u64"
       }
     },
     "am_error_info_t": {
@@ -51,6 +78,15 @@
         "retryable": 24,
         "fault_class": 28,
         "reserved": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "code": "am_status_t",
+        "message_utf8": "*const c_char",
+        "source_utf8": "*const c_char",
+        "retryable": "u32",
+        "fault_class": "u32",
+        "reserved": "[u32; 4]"
       }
     },
     "am_init_error_t": {
@@ -63,6 +99,14 @@
         "source_utf8": 264,
         "failed_at_ms": 272,
         "attempt_seq": 280
+      },
+      "types": {
+        "struct_size": "u32",
+        "code": "am_status_t",
+        "message": "[c_char; 256]",
+        "source_utf8": "*const c_char",
+        "failed_at_ms": "i64",
+        "attempt_seq": "u64"
       }
     },
     "am_request_snapshot_t": {
@@ -76,6 +120,15 @@
         "created_at_ms": 24,
         "finished_at_ms": 32,
         "reserved": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "state": "u32",
+        "terminal": "u32",
+        "error": "*const am_error_info_t",
+        "created_at_ms": "i64",
+        "finished_at_ms": "i64",
+        "reserved": "[u32; 4]"
       }
     },
     "am_queue_policy_t": {
@@ -89,6 +142,15 @@
         "wait_deadline_ms": 20,
         "ttl_ms": 24,
         "reserved": 28
+      },
+      "types": {
+        "struct_size": "u32",
+        "max_items": "u32",
+        "max_bytes": "u64",
+        "max_waiters": "u32",
+        "wait_deadline_ms": "u32",
+        "ttl_ms": "u32",
+        "reserved": "[u32; 4]"
       }
     },
     "am_credential_data_t": {
@@ -98,6 +160,11 @@
         "struct_size": 0,
         "username_utf8": 8,
         "password_utf8": 16
+      },
+      "types": {
+        "struct_size": "u32",
+        "username_utf8": "*const c_char",
+        "password_utf8": "*const c_char"
       }
     },
     "am_credential_provider_t": {
@@ -109,6 +176,13 @@
         "on_drop": 16,
         "user_data": 24,
         "fetch_timeout_ms": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "fetch": "am_credential_fetch_fn",
+        "on_drop": "am_credential_drop_fn",
+        "user_data": "*mut c_void",
+        "fetch_timeout_ms": "u32"
       }
     },
     "am_shared_frame_desc_t": {
@@ -140,6 +214,33 @@
         "received_at_ms": 152,
         "clock_quality": 160,
         "reserved": 164
+      },
+      "types": {
+        "protocol_version": "u32",
+        "pixel_format": "u32",
+        "width": "u32",
+        "height": "u32",
+        "plane_count": "u32",
+        "stride_bytes": "[u32; 4]",
+        "offset_bytes": "[u32; 4]",
+        "plane_valid_bytes": "[u32; 4]",
+        "color_matrix": "u32",
+        "color_range": "u32",
+        "publication_id": "u64",
+        "frame_id": "u64",
+        "source_id": "u64",
+        "source_generation": "u32",
+        "config_generation": "u32",
+        "assoc_valid": "u32",
+        "pool_generation": "u32",
+        "time_flags": "u32",
+        "pts": "i64",
+        "time_base_num": "u32",
+        "time_base_den": "u32",
+        "captured_at_ms": "i64",
+        "received_at_ms": "i64",
+        "clock_quality": "u32",
+        "reserved": "[u32; 4]"
       }
     },
     "am_shared_pool_config_t": {
@@ -155,6 +256,17 @@
         "drop_policy": 32,
         "publish_wait_ms": 36,
         "reserved": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "slot_count": "u32",
+        "max_frame_bytes": "u32",
+        "total_bytes": "u64",
+        "max_consumers": "u32",
+        "max_outstanding_borrows": "u32",
+        "drop_policy": "u32",
+        "publish_wait_ms": "u32",
+        "reserved": "[u32; 4]"
       }
     },
     "am_shared_pool_attach_desc_t": {
@@ -168,6 +280,15 @@
         "owner_started_at_100ns": 24,
         "pool_generation": 32,
         "identity_tag": 36
+      },
+      "types": {
+        "struct_size": "u32",
+        "protocol_version": "u32",
+        "pool_id": "u64",
+        "owner_pid": "u64",
+        "owner_started_at_100ns": "u64",
+        "pool_generation": "u32",
+        "identity_tag": "[u8; 32]"
       }
     },
     "am_shared_frame_view_t": {
@@ -178,6 +299,12 @@
         "desc": 8,
         "plane_data": 192,
         "borrow_id": 224
+      },
+      "types": {
+        "struct_size": "u32",
+        "desc": "am_shared_frame_desc_t",
+        "plane_data": "[*const c_void; 4]",
+        "borrow_id": "u64"
       }
     },
     "am_shared_pool_stats_t": {
@@ -196,6 +323,20 @@
         "bytes_in_use": 56,
         "metadata_bytes": 64,
         "reserved": 72
+      },
+      "types": {
+        "struct_size": "u32",
+        "published": "u64",
+        "dropped_stale": "u64",
+        "dropped_full": "u64",
+        "wait_timeouts": "u64",
+        "slots_in_use": "u32",
+        "slots_borrowed": "u32",
+        "outstanding_borrows": "u32",
+        "consumers_attached": "u32",
+        "bytes_in_use": "u64",
+        "metadata_bytes": "u64",
+        "reserved": "[u32; 4]"
       }
     },
     "amc_capability_t": {
@@ -211,10 +352,21 @@
         "max_subscribers_per_source": 24,
         "frame_budget_bytes": 32,
         "shared_pool_state": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "abi_minor": "u32",
+        "feature_bits": "u32",
+        "pixel_formats": "u32",
+        "max_sources": "u32",
+        "max_decoders": "u32",
+        "max_subscribers_per_source": "u32",
+        "frame_budget_bytes": "u64",
+        "shared_pool_state": "u32"
       }
     },
     "am_source_desc_t": {
-      "size": 64,
+      "size": 72,
       "align": 8,
       "offsets": {
         "struct_size": 0,
@@ -224,7 +376,19 @@
         "creds": 24,
         "provider": 32,
         "reuse": 40,
-        "reserved": 44
+        "reserved": 44,
+        "auth_guard": 64
+      },
+      "types": {
+        "struct_size": "u32",
+        "kind": "u32",
+        "url_utf8": "*const c_char",
+        "stream_kind_utf8": "*const c_char",
+        "creds": "*const am_credential_data_t",
+        "provider": "*const am_credential_provider_t",
+        "reuse": "u32",
+        "reserved": "[u32; 4]",
+        "auth_guard": "u64"
       }
     },
     "am_source_status_t": {
@@ -239,6 +403,16 @@
         "fault_class": 24,
         "reconnect_attempts": 28,
         "last_frame_at_ms": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "state": "am_source_state_e",
+        "source_id": "u64",
+        "generation": "u32",
+        "config_generation": "u32",
+        "fault_class": "u32",
+        "reconnect_attempts": "u32",
+        "last_frame_at_ms": "i64"
       }
     },
     "am_reconnect_policy_t": {
@@ -250,6 +424,13 @@
         "max_backoff_ms": 8,
         "jitter_ms": 12,
         "max_attempts": 16
+      },
+      "types": {
+        "struct_size": "u32",
+        "initial_backoff_ms": "u32",
+        "max_backoff_ms": "u32",
+        "jitter_ms": "u32",
+        "max_attempts": "u32"
       }
     },
     "am_probe_candidate_t": {
@@ -265,10 +446,21 @@
         "fps": 40,
         "observed_at_ms": 48,
         "valid_until_ms": 56
+      },
+      "types": {
+        "struct_size": "u32",
+        "reference_utf8": "*const c_char",
+        "status": "am_probe_status_e",
+        "codec_utf8": "*const c_char",
+        "width": "u32",
+        "height": "u32",
+        "fps": "f64",
+        "observed_at_ms": "i64",
+        "valid_until_ms": "i64"
       }
     },
     "am_probe_request_t": {
-      "size": 32,
+      "size": 40,
       "align": 8,
       "offsets": {
         "struct_size": 0,
@@ -276,7 +468,17 @@
         "references_utf8": 8,
         "creds": 16,
         "force_refresh": 24,
-        "timeout_ms": 28
+        "timeout_ms": 28,
+        "auth_guard": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "candidate_count": "u32",
+        "references_utf8": "*const *const c_char",
+        "creds": "*const am_credential_data_t",
+        "force_refresh": "u32",
+        "timeout_ms": "u32",
+        "auth_guard": "u64"
       }
     },
     "am_probe_result_t": {
@@ -286,6 +488,11 @@
         "struct_size": 0,
         "candidate_count": 4,
         "candidates": 8
+      },
+      "types": {
+        "struct_size": "u32",
+        "candidate_count": "u32",
+        "candidates": "*const am_probe_candidate_t"
       }
     },
     "am_encoded_packet_t": {
@@ -306,6 +513,22 @@
         "time_base_den": 60,
         "data": 64,
         "size": 72
+      },
+      "types": {
+        "struct_size": "u32",
+        "codec": "u32",
+        "bitstream_format": "u32",
+        "flags": "u32",
+        "config_generation": "u32",
+        "source_generation": "u32",
+        "source_id": "u64",
+        "seq": "u64",
+        "pts": "i64",
+        "dts": "i64",
+        "time_base_num": "u32",
+        "time_base_den": "u32",
+        "data": "*const u8",
+        "size": "u64"
       }
     },
     "am_encoded_sub_desc_t": {
@@ -317,6 +540,13 @@
         "mode": 8,
         "queue_max_items": 12,
         "queue_max_bytes": 16
+      },
+      "types": {
+        "struct_size": "u32",
+        "codec_mask": "u32",
+        "mode": "u32",
+        "queue_max_items": "u32",
+        "queue_max_bytes": "u64"
       }
     },
     "am_frame_view_t": {
@@ -333,6 +563,18 @@
         "plane_size_bytes": 72,
         "color_matrix": 104,
         "color_range": 108
+      },
+      "types": {
+        "struct_size": "u32",
+        "width": "u32",
+        "height": "u32",
+        "format": "u32",
+        "plane_count": "u32",
+        "planes": "[*const u8; 4]",
+        "strides": "[u32; 4]",
+        "plane_size_bytes": "[u64; 4]",
+        "color_matrix": "u32",
+        "color_range": "u32"
       }
     },
     "am_spatial_transform_t": {
@@ -345,6 +587,14 @@
         "offset_y": 12,
         "rotation": 16,
         "valid": 20
+      },
+      "types": {
+        "scale_x": "f32",
+        "scale_y": "f32",
+        "offset_x": "i32",
+        "offset_y": "i32",
+        "rotation": "u32",
+        "valid": "u32"
       }
     },
     "am_frame_meta_t": {
@@ -365,6 +615,22 @@
         "clock_mask": 72,
         "clock_quality": 76,
         "transform": 80
+      },
+      "types": {
+        "struct_size": "u32",
+        "source_id": "u64",
+        "frame_id": "u64",
+        "seq": "u64",
+        "source_generation": "u32",
+        "config_generation": "u32",
+        "pts": "i64",
+        "time_base_num": "u32",
+        "time_base_den": "u32",
+        "received_at_ms": "i64",
+        "captured_at_ms": "i64",
+        "clock_mask": "u32",
+        "clock_quality": "u32",
+        "transform": "am_spatial_transform_t"
       }
     },
     "am_frame_encode_opts_t": {
@@ -375,6 +641,12 @@
         "format": 4,
         "quality": 8,
         "reserved": 12
+      },
+      "types": {
+        "struct_size": "u32",
+        "format": "u32",
+        "quality": "u32",
+        "reserved": "[u32; 5]"
       }
     },
     "am_scale_preset_t": {
@@ -383,6 +655,10 @@
       "offsets": {
         "width": 0,
         "height": 4
+      },
+      "types": {
+        "width": "u32",
+        "height": "u32"
       }
     },
     "am_frame_sub_desc_t": {
@@ -398,6 +674,17 @@
         "queue_max_items": 28,
         "queue_max_bytes": 32,
         "frame_kind": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "pixel_format": "u32",
+        "sampling_max_fps": "u32",
+        "preset_count": "u32",
+        "presets": "*const am_scale_preset_t",
+        "mode": "u32",
+        "queue_max_items": "u32",
+        "queue_max_bytes": "u64",
+        "frame_kind": "u32"
       }
     },
     "am_decoder_config_t": {
@@ -417,6 +704,21 @@
         "queue_max_bytes": 56,
         "device": 64,
         "reserved": 72
+      },
+      "types": {
+        "struct_size": "u32",
+        "codec": "u32",
+        "bitstream_format": "u32",
+        "output_pixel_format": "u32",
+        "hw_policy": "u32",
+        "extradata": "*const u8",
+        "extradata_size": "u64",
+        "time_base_num": "u32",
+        "time_base_den": "u32",
+        "queue_max_items": "u32",
+        "queue_max_bytes": "u64",
+        "device": "*const am_device_selector_t",
+        "reserved": "[u32; 3]"
       }
     },
     "am_decoder_input_t": {
@@ -429,6 +731,14 @@
         "data": 16,
         "pts": 24,
         "dts": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "flags": "u32",
+        "size": "u64",
+        "data": "*const u8",
+        "pts": "i64",
+        "dts": "i64"
       }
     },
     "am_decoder_status_t": {
@@ -441,6 +751,14 @@
         "config_generation": 12,
         "queue_items": 16,
         "queue_bytes": 24
+      },
+      "types": {
+        "struct_size": "u32",
+        "state": "am_decoder_state_e",
+        "decoder_generation": "u32",
+        "config_generation": "u32",
+        "queue_items": "u32",
+        "queue_bytes": "u64"
       }
     },
     "am_decoder_info_t": {
@@ -455,6 +773,16 @@
         "hw_accelerated": 20,
         "backend_name_utf8": 24,
         "config_generation": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "codec": "u32",
+        "bitstream_format": "u32",
+        "output_pixel_format": "u32",
+        "hw_policy": "u32",
+        "hw_accelerated": "u32",
+        "backend_name_utf8": "*const c_char",
+        "config_generation": "u32"
       }
     },
     "am_capture_request_t": {
@@ -465,6 +793,12 @@
         "output_kind": 4,
         "deadline_ms": 8,
         "reserved": 12
+      },
+      "types": {
+        "struct_size": "u32",
+        "output_kind": "u32",
+        "deadline_ms": "u32",
+        "reserved": "[u32; 4]"
       }
     },
     "am_captured_image_t": {
@@ -478,6 +812,15 @@
         "encoded_size": 32,
         "view": 40,
         "meta": 48
+      },
+      "types": {
+        "struct_size": "u32",
+        "request_id": "u64",
+        "output_kind": "u32",
+        "encoded": "*const u8",
+        "encoded_size": "u64",
+        "view": "*const am_frame_view_t",
+        "meta": "*const am_frame_meta_t"
       }
     },
     "am_capture_continuous_desc_t": {
@@ -493,6 +836,17 @@
         "queue_max_items": 24,
         "queue_max_bytes": 32,
         "reserved": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "target_interval_ms": "u32",
+        "max_inflight": "u32",
+        "request_timeout_ms": "u32",
+        "output_kind": "u32",
+        "mode": "u32",
+        "queue_max_items": "u32",
+        "queue_max_bytes": "u64",
+        "reserved": "[u32; 4]"
       }
     },
     "am_capture_stats_t": {
@@ -506,6 +860,15 @@
         "newest_age_ms": 32,
         "skipped_beats": 40,
         "shared_consumers": 48
+      },
+      "types": {
+        "struct_size": "u32",
+        "actual_fps": "f64",
+        "last_received_at_ms": "i64",
+        "consecutive_failures": "u32",
+        "newest_age_ms": "i64",
+        "skipped_beats": "u64",
+        "shared_consumers": "u64"
       }
     },
     "am_event_detail_t": {
@@ -518,6 +881,14 @@
         "affected_handle": 16,
         "fault_class": 24,
         "reason_utf8": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "generation": "u32",
+        "scope": "am_event_scope_e",
+        "affected_handle": "*mut c_void",
+        "fault_class": "u32",
+        "reason_utf8": "*const c_char"
       }
     },
     "am_stream_status_t": {
@@ -530,6 +901,14 @@
         "bytes_written": 16,
         "backoff_ms": 24,
         "last_error_status": 28
+      },
+      "types": {
+        "struct_size": "u32",
+        "connection_state": "am_stream_conn_state_e",
+        "reconnect_attempts": "u32",
+        "bytes_written": "u64",
+        "backoff_ms": "u32",
+        "last_error_status": "i32"
       }
     },
     "amv_capability_t": {
@@ -545,6 +924,17 @@
         "infer_parallelism": 24,
         "result_retention_default_ms": 32,
         "shared_pool_state": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "abi_minor": "u32",
+        "feature_bits": "u32",
+        "dtype_bits": "u32",
+        "max_batch_items": "u32",
+        "max_models": "u32",
+        "infer_parallelism": "u32",
+        "result_retention_default_ms": "u64",
+        "shared_pool_state": "u32"
       }
     },
     "am_backend_row_t": {
@@ -557,6 +947,14 @@
         "provider_loadable": 12,
         "verified": 16,
         "note_utf8": 24
+      },
+      "types": {
+        "backend": "u32",
+        "hw_detected": "u32",
+        "deps_present": "u32",
+        "provider_loadable": "u32",
+        "verified": "u32",
+        "note_utf8": "*const c_char"
       }
     },
     "am_backend_matrix_t": {
@@ -566,6 +964,11 @@
         "struct_size": 0,
         "row_count": 4,
         "rows": 8
+      },
+      "types": {
+        "struct_size": "u32",
+        "row_count": "u32",
+        "rows": "*const am_backend_row_t"
       }
     },
     "am_backend_candidate_t": {
@@ -574,6 +977,10 @@
       "offsets": {
         "backend": 0,
         "device_id": 4
+      },
+      "types": {
+        "backend": "u32",
+        "device_id": "u32"
       }
     },
     "am_device_selector_t": {
@@ -585,6 +992,13 @@
         "match_bytes": 16,
         "instance": 20,
         "reserved": 24
+      },
+      "types": {
+        "struct_size": "u32",
+        "match_utf8": "*const c_char",
+        "match_bytes": "u32",
+        "instance": "u32",
+        "reserved": "u32"
       }
     },
     "am_backend_selection_t": {
@@ -597,6 +1011,14 @@
         "allow_fallback": 16,
         "budget_ms": 20,
         "device": 24
+      },
+      "types": {
+        "struct_size": "u32",
+        "candidate_count": "u32",
+        "candidates": "*const am_backend_candidate_t",
+        "allow_fallback": "u32",
+        "budget_ms": "u32",
+        "device": "*const am_device_selector_t"
       }
     },
     "am_backend_policy_t": {
@@ -606,6 +1028,11 @@
         "struct_size": 0,
         "requested": 4,
         "strict": 8
+      },
+      "types": {
+        "struct_size": "u32",
+        "requested": "u32",
+        "strict": "u32"
       }
     },
     "am_raw_preprocess_t": {
@@ -622,6 +1049,18 @@
         "mean": 28,
         "std": 40,
         "layout": 52
+      },
+      "types": {
+        "struct_size": "u32",
+        "resize": "u32",
+        "target_w": "u32",
+        "target_h": "u32",
+        "fill_value": "f32",
+        "color_order": "u32",
+        "normalize": "u32",
+        "mean": "[f32; 3]",
+        "std": "[f32; 3]",
+        "layout": "u32"
       }
     },
     "am_model_desc_t": {
@@ -634,6 +1073,14 @@
         "profile_id": 24,
         "backend": 32,
         "intra_threads": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "path_utf8": "*const c_char",
+        "load_mode": "u32",
+        "profile_id": "*const c_char",
+        "backend": "*const am_backend_policy_t",
+        "intra_threads": "u32"
       }
     },
     "am_model_memory_desc_t": {
@@ -646,6 +1093,14 @@
         "load_mode": 24,
         "profile_id": 32,
         "backend": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "bytes": "*const u8",
+        "size": "u64",
+        "load_mode": "u32",
+        "profile_id": "*const c_char",
+        "backend": "*const am_backend_policy_t"
       }
     },
     "am_encoder_config_t": {
@@ -661,6 +1116,17 @@
         "fps_den": 24,
         "queue_max_items": 28,
         "queue_max_bytes": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "width": "u32",
+        "height": "u32",
+        "bitrate_kbps": "u32",
+        "gop_size": "u32",
+        "fps_num": "u32",
+        "fps_den": "u32",
+        "queue_max_items": "u32",
+        "queue_max_bytes": "u32"
       }
     },
     "am_model_swap_desc_t": {
@@ -671,6 +1137,12 @@
         "slot_key": 8,
         "flags": 16,
         "reserved": 20
+      },
+      "types": {
+        "struct_size": "u32",
+        "slot_key": "u64",
+        "flags": "u32",
+        "reserved": "u32"
       }
     },
     "am_io_spec_t": {
@@ -684,6 +1156,15 @@
         "shape_len": 32,
         "dyn_min": 40,
         "dyn_max": 48
+      },
+      "types": {
+        "struct_size": "u32",
+        "name": "*const c_char",
+        "dtype": "u32",
+        "shape": "*const i64",
+        "shape_len": "u32",
+        "dyn_min": "*const i64",
+        "dyn_max": "*const i64"
       }
     },
     "am_backend_actual_t": {
@@ -694,6 +1175,12 @@
         "device_utf8": 8,
         "subgraph_cpu_nodes": 16,
         "fallback_reason_utf8": 24
+      },
+      "types": {
+        "actual": "u32",
+        "device_utf8": "*const c_char",
+        "subgraph_cpu_nodes": "i32",
+        "fallback_reason_utf8": "*const c_char"
       }
     },
     "am_model_identity_t": {
@@ -703,6 +1190,11 @@
         "model_uid": 0,
         "model_version": 8,
         "profile_id": 16
+      },
+      "types": {
+        "model_uid": "u64",
+        "model_version": "u32",
+        "profile_id": "*const c_char"
       }
     },
     "am_model_info_t": {
@@ -718,6 +1210,17 @@
         "outputs": 56,
         "native_batch": 64,
         "execution": 72
+      },
+      "types": {
+        "struct_size": "u32",
+        "identity": "am_model_identity_t",
+        "load_mode": "u32",
+        "input_count": "u32",
+        "output_count": "u32",
+        "inputs": "*const am_io_spec_t",
+        "outputs": "*const am_io_spec_t",
+        "native_batch": "u32",
+        "execution": "am_backend_actual_t"
       }
     },
     "am_frame_assoc_t": {
@@ -737,6 +1240,21 @@
         "clock_mask": 64,
         "clock_quality": 68,
         "valid": 72
+      },
+      "types": {
+        "struct_size": "u32",
+        "source_id": "u64",
+        "frame_id": "u64",
+        "source_generation": "u32",
+        "config_generation": "u32",
+        "pts": "i64",
+        "time_base_num": "u32",
+        "time_base_den": "u32",
+        "captured_at_ms": "i64",
+        "received_at_ms": "i64",
+        "clock_mask": "u32",
+        "clock_quality": "u32",
+        "valid": "u32"
       }
     },
     "am_gpu_frame_desc_t": {
@@ -751,6 +1269,16 @@
         "shared_nt_handle": 24,
         "flags": 32,
         "assoc": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "width": "u32",
+        "height": "u32",
+        "d3d_format": "u32",
+        "subresource": "u32",
+        "shared_nt_handle": "u64",
+        "flags": "u32",
+        "assoc": "am_frame_assoc_t"
       }
     },
     "am_gpu_frame_stats_t": {
@@ -761,6 +1289,12 @@
         "gpu_frames_delivered": 8,
         "cpu_fallbacks": 16,
         "bytes_transferred_est": 24
+      },
+      "types": {
+        "struct_size": "u32",
+        "gpu_frames_delivered": "u64",
+        "cpu_fallbacks": "u64",
+        "bytes_transferred_est": "u64"
       }
     },
     "am_gpu_frame_ref_t": {
@@ -777,6 +1311,18 @@
         "flags": 40,
         "reserved": 44,
         "assoc": 48
+      },
+      "types": {
+        "struct_size": "u32",
+        "width": "u32",
+        "height": "u32",
+        "d3d_format": "u32",
+        "subresource": "u32",
+        "shared_nt_handle": "u64",
+        "texture": "*mut c_void",
+        "flags": "u32",
+        "reserved": "u32",
+        "assoc": "*const am_frame_assoc_t"
       }
     },
     "am_image_input_t": {
@@ -791,6 +1337,16 @@
         "assoc": 32,
         "flags": 40,
         "gpu": 48
+      },
+      "types": {
+        "struct_size": "u32",
+        "kind": "u32",
+        "encoded": "*const u8",
+        "encoded_size": "u64",
+        "view": "*const am_pixel_view_t",
+        "assoc": "*const am_frame_assoc_t",
+        "flags": "u32",
+        "gpu": "*const am_gpu_frame_ref_t"
       }
     },
     "am_cascade_rule_t": {
@@ -801,6 +1357,12 @@
         "source_class_id": 4,
         "expand": 8,
         "min_roi_size": 12
+      },
+      "types": {
+        "struct_size": "u32",
+        "source_class_id": "i32",
+        "expand": "f32",
+        "min_roi_size": "f32"
       }
     },
     "am_cascade_request_t": {
@@ -813,6 +1375,14 @@
         "rules": 24,
         "rule_count": 32,
         "secondary_confidence": 36
+      },
+      "types": {
+        "struct_size": "u32",
+        "static_rois": "*const f32",
+        "static_roi_count": "u32",
+        "rules": "*const am_cascade_rule_t",
+        "rule_count": "u32",
+        "secondary_confidence": "f32"
       }
     },
     "am_cascade_hit_t": {
@@ -821,6 +1391,10 @@
       "offsets": {
         "primary_index": 0,
         "roi": 4
+      },
+      "types": {
+        "primary_index": "i32",
+        "roi": "[f32; 4]"
       }
     },
     "am_cascade_result_t": {
@@ -832,6 +1406,13 @@
         "secondary": 8,
         "hits": 16,
         "skipped_count": 24
+      },
+      "types": {
+        "struct_size": "u32",
+        "secondary_count": "u32",
+        "secondary": "*const am_detect_box_t",
+        "hits": "*const am_cascade_hit_t",
+        "skipped_count": "u32"
       }
     },
     "am_device_filter_t": {
@@ -841,6 +1422,11 @@
         "enabled": 0,
         "class_id": 4,
         "min_confidence": 8
+      },
+      "types": {
+        "enabled": "u32",
+        "class_id": "i32",
+        "min_confidence": "f32"
       }
     },
     "am_infer_params_t": {
@@ -857,6 +1443,18 @@
         "reserved": 40,
         "device_resident_outputs": 48,
         "device_filter": 52
+      },
+      "types": {
+        "struct_size": "u32",
+        "confidence_threshold": "f32",
+        "nms_iou_threshold": "f32",
+        "max_det": "u32",
+        "sync_deadline_ms": "u32",
+        "slot_key": "u64",
+        "raw_preprocess": "*const am_raw_preprocess_t",
+        "reserved": "[u32; 2]",
+        "device_resident_outputs": "u32",
+        "device_filter": "am_device_filter_t"
       }
     },
     "am_tensor_in_t": {
@@ -871,6 +1469,16 @@
         "data_size": 40,
         "flags": 48,
         "assoc": 56
+      },
+      "types": {
+        "name": "*const c_char",
+        "dtype": "u32",
+        "shape": "*const i64",
+        "shape_len": "u32",
+        "data": "*const c_void",
+        "data_size": "u64",
+        "flags": "u32",
+        "assoc": "*const am_frame_assoc_t"
       }
     },
     "am_batch_item_t": {
@@ -883,6 +1491,14 @@
         "tensors": 24,
         "slot_key": 32,
         "raw_preprocess": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "image": "*const am_image_input_t",
+        "tensor_count": "u32",
+        "tensors": "*const am_tensor_in_t",
+        "slot_key": "u64",
+        "raw_preprocess": "*const am_raw_preprocess_t"
       }
     },
     "am_batch_options_t": {
@@ -892,6 +1508,11 @@
         "struct_size": 0,
         "batch_mode": 4,
         "wait_deadline_ms": 8
+      },
+      "types": {
+        "struct_size": "u32",
+        "batch_mode": "u32",
+        "wait_deadline_ms": "u32"
       }
     },
     "am_batch_receipt_t": {
@@ -902,6 +1523,12 @@
         "accepted_count": 4,
         "request_ids": 8,
         "rejects": 16
+      },
+      "types": {
+        "struct_size": "u32",
+        "accepted_count": "u32",
+        "request_ids": "*mut u64",
+        "rejects": "*const am_status_t"
       }
     },
     "am_batching_options_t": {
@@ -913,6 +1540,13 @@
         "max_batch_items": 8,
         "max_wait_ms": 12,
         "flags": 16
+      },
+      "types": {
+        "struct_size": "u32",
+        "abi_minor": "u32",
+        "max_batch_items": "u32",
+        "max_wait_ms": "u32",
+        "flags": "u32"
       }
     },
     "am_batching_stats_t": {
@@ -925,6 +1559,14 @@
         "batched_items": 16,
         "timeout_batches": 24,
         "rejected_items": 32
+      },
+      "types": {
+        "struct_size": "u32",
+        "abi_minor": "u32",
+        "formed_batches": "u64",
+        "batched_items": "u64",
+        "timeout_batches": "u64",
+        "rejected_items": "u64"
       }
     },
     "am_pool_desc_t": {
@@ -938,6 +1580,15 @@
         "lanes": 28,
         "batching": 32,
         "reserved": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "model": "*const am_model_desc_t",
+        "model_memory": "*const am_model_memory_desc_t",
+        "shards": "u32",
+        "lanes": "u32",
+        "batching": "*const am_batching_options_t",
+        "reserved": "u32"
       }
     },
     "am_preprocess_meta_t": {
@@ -956,6 +1607,20 @@
         "pad_left": 36,
         "pad_top": 40,
         "valid": 44
+      },
+      "types": {
+        "struct_size": "u32",
+        "src_w": "u32",
+        "src_h": "u32",
+        "dst_w": "u32",
+        "dst_h": "u32",
+        "scale_x": "f32",
+        "scale_y": "f32",
+        "crop_x": "i32",
+        "crop_y": "i32",
+        "pad_left": "u32",
+        "pad_top": "u32",
+        "valid": "u32"
       }
     },
     "am_tensor_out_t": {
@@ -969,6 +1634,15 @@
         "data": 32,
         "data_size": 40,
         "is_contiguous": 48
+      },
+      "types": {
+        "name": "*const c_char",
+        "dtype": "u32",
+        "shape": "*const i64",
+        "shape_len": "u32",
+        "data": "*const c_void",
+        "data_size": "u64",
+        "is_contiguous": "u32"
       }
     },
     "am_keypoint_t": {
@@ -978,6 +1652,11 @@
         "x": 0,
         "y": 4,
         "confidence": 8
+      },
+      "types": {
+        "x": "f32",
+        "y": "f32",
+        "confidence": "f32"
       }
     },
     "am_pose_detection_t": {
@@ -988,6 +1667,12 @@
         "confidence": 16,
         "kpt_count": 20,
         "keypoints": 24
+      },
+      "types": {
+        "bounds": "[f32; 4]",
+        "confidence": "f32",
+        "kpt_count": "u32",
+        "keypoints": "*const am_keypoint_t"
       }
     },
     "am_pose_result_t": {
@@ -996,6 +1681,10 @@
       "offsets": {
         "count": 0,
         "detections": 8
+      },
+      "types": {
+        "count": "u32",
+        "detections": "*const am_pose_detection_t"
       }
     },
     "am_detect_box_t": {
@@ -1006,6 +1695,12 @@
         "confidence": 16,
         "class_id": 20,
         "class_name_utf8": 24
+      },
+      "types": {
+        "bounds": "[f32; 4]",
+        "confidence": "f32",
+        "class_id": "i32",
+        "class_name_utf8": "*const c_char"
       }
     },
     "am_track_params_t": {
@@ -1017,6 +1712,13 @@
         "ttl_frames": 8,
         "confirm_hits": 12,
         "max_tracks": 16
+      },
+      "types": {
+        "struct_size": "u32",
+        "iou_threshold": "f32",
+        "ttl_frames": "u32",
+        "confirm_hits": "u32",
+        "max_tracks": "u32"
       }
     },
     "am_tracked_box_t": {
@@ -1029,6 +1731,14 @@
         "track_id": 24,
         "age_frames": 32,
         "hits": 36
+      },
+      "types": {
+        "bounds": "[f32; 4]",
+        "confidence": "f32",
+        "class_id": "u32",
+        "track_id": "u64",
+        "age_frames": "u32",
+        "hits": "u32"
       }
     },
     "am_detect_result_t": {
@@ -1037,6 +1747,10 @@
       "offsets": {
         "count": 0,
         "boxes": 8
+      },
+      "types": {
+        "count": "u32",
+        "boxes": "*const am_detect_box_t"
       }
     },
     "am_vocab_entry_t": {
@@ -1048,6 +1762,13 @@
         "token_ids": 16,
         "token_rows": 24,
         "token_cols": 28
+      },
+      "types": {
+        "struct_size": "u32",
+        "label_utf8": "*const c_char",
+        "token_ids": "*const i64",
+        "token_rows": "u32",
+        "token_cols": "u32"
       }
     },
     "am_vocab_hit_t": {
@@ -1056,6 +1777,10 @@
       "offsets": {
         "entry_index": 0,
         "prompt_index": 4
+      },
+      "types": {
+        "entry_index": "i32",
+        "prompt_index": "i32"
       }
     },
     "am_vocab_hit_map_t": {
@@ -1065,6 +1790,11 @@
         "struct_size": 0,
         "count": 4,
         "hits": 8
+      },
+      "types": {
+        "struct_size": "u32",
+        "count": "u32",
+        "hits": "*const am_vocab_hit_t"
       }
     },
     "am_classify_entry_t": {
@@ -1076,6 +1806,13 @@
         "logit": 16,
         "probability": 20,
         "has_probability": 24
+      },
+      "types": {
+        "class_id": "i32",
+        "class_name_utf8": "*const c_char",
+        "logit": "f32",
+        "probability": "f32",
+        "has_probability": "u32"
       }
     },
     "am_classify_result_t": {
@@ -1084,6 +1821,10 @@
       "offsets": {
         "count": 0,
         "entries": 8
+      },
+      "types": {
+        "count": "u32",
+        "entries": "*const am_classify_entry_t"
       }
     },
     "am_roi_map_t": {
@@ -1095,6 +1836,13 @@
         "offset_x": 8,
         "offset_y": 12,
         "valid": 16
+      },
+      "types": {
+        "scale_x": "f32",
+        "scale_y": "f32",
+        "offset_x": "f32",
+        "offset_y": "f32",
+        "valid": "u32"
       }
     },
     "am_segment_instance_t": {
@@ -1109,6 +1857,16 @@
         "mask_stride_bytes": 32,
         "mask_bits": 40,
         "roi_map": 48
+      },
+      "types": {
+        "bounds": "[f32; 4]",
+        "confidence": "f32",
+        "class_id": "i32",
+        "mask_width": "u32",
+        "mask_height": "u32",
+        "mask_stride_bytes": "u32",
+        "mask_bits": "*const u8",
+        "roi_map": "am_roi_map_t"
       }
     },
     "am_segment_result_t": {
@@ -1117,6 +1875,10 @@
       "offsets": {
         "count": 0,
         "instances": 8
+      },
+      "types": {
+        "count": "u32",
+        "instances": "*const am_segment_instance_t"
       }
     },
     "am_obb_instance_t": {
@@ -1132,6 +1894,17 @@
         "confidence": 52,
         "class_id": 56,
         "angle_normalized": 60
+      },
+      "types": {
+        "vertices_xy": "[f32; 8]",
+        "center_x": "f32",
+        "center_y": "f32",
+        "width": "f32",
+        "height": "f32",
+        "angle": "f32",
+        "confidence": "f32",
+        "class_id": "i32",
+        "angle_normalized": "u32"
       }
     },
     "am_obb_result_t": {
@@ -1140,6 +1913,10 @@
       "offsets": {
         "count": 0,
         "instances": 8
+      },
+      "types": {
+        "count": "u32",
+        "instances": "*const am_obb_instance_t"
       }
     },
     "amv_result_t": {
@@ -1166,6 +1943,28 @@
         "cascade": 216,
         "device_resident": 224,
         "device_outputs_token": 232
+      },
+      "types": {
+        "struct_size": "u32",
+        "request_id": "u64",
+        "task": "am_task_e",
+        "frame": "*const am_frame_assoc_t",
+        "model": "am_model_identity_t",
+        "execution": "am_backend_actual_t",
+        "transform": "*const am_preprocess_meta_t",
+        "pose": "am_pose_result_t",
+        "detect": "am_detect_result_t",
+        "classify": "am_classify_result_t",
+        "segment": "am_segment_result_t",
+        "obb": "am_obb_result_t",
+        "raw_output_count": "u32",
+        "raw_outputs": "*const am_tensor_out_t",
+        "infer_start_ms": "i64",
+        "infer_end_ms": "i64",
+        "vocab_hits": "*const am_vocab_hit_map_t",
+        "cascade": "*const am_cascade_result_t",
+        "device_resident": "u32",
+        "device_outputs_token": "u64"
       }
     },
     "am_realtime_policy_t": {
@@ -1177,6 +1976,13 @@
         "replace_oldest": 8,
         "slot_count": 12,
         "fair_round_robin": 16
+      },
+      "types": {
+        "struct_size": "u32",
+        "max_inflight": "u32",
+        "replace_oldest": "u32",
+        "slot_count": "u32",
+        "fair_round_robin": "u32"
       }
     },
     "am_limits_t": {
@@ -1207,6 +2013,32 @@
         "shared_pool_metadata_bytes": 120,
         "reserved": 128,
         "device_resident_budget_bytes": 160
+      },
+      "types": {
+        "struct_size": "u32",
+        "max_sources": "u32",
+        "max_subscribers_per_source": "u32",
+        "max_decoders": "u32",
+        "max_capture_continuous": "u32",
+        "frame_budget_bytes": "u64",
+        "external_hold_max_frames": "u32",
+        "external_hold_max_bytes": "u64",
+        "max_models": "u32",
+        "infer_parallelism": "u32",
+        "realtime_max_inflight": "u32",
+        "result_budget_bytes": "u64",
+        "result_max_items": "u32",
+        "control_max_items": "u32",
+        "preprocess_budget_bytes": "u64",
+        "shared_pool_max_slots": "u32",
+        "shared_pool_max_frame_bytes": "u32",
+        "shared_pool_max_total_bytes": "u64",
+        "shared_pool_max_consumers": "u32",
+        "shared_pool_max_outstanding_borrows": "u32",
+        "shared_pool_max_pools": "u32",
+        "shared_pool_metadata_bytes": "u64",
+        "reserved": "[u32; 8]",
+        "device_resident_budget_bytes": "u64"
       }
     },
     "am_stats_t": {
@@ -1246,6 +2078,41 @@
         "gpu_copies_per_frame": 240,
         "device_resident_bytes": 248,
         "device_resident_peak_bytes": 256
+      },
+      "types": {
+        "struct_size": "u32",
+        "scope_utf8": "*const c_char",
+        "queue_items": "u64",
+        "queue_bytes": "u64",
+        "external_held_items": "u64",
+        "external_held_bytes": "u64",
+        "accepted": "u64",
+        "rejected_backpressure": "u64",
+        "replaced": "u64",
+        "expired": "u64",
+        "dropped": "u64",
+        "frames_decoded": "u64",
+        "frames_dropped": "u64",
+        "newest_frame_age_ms": "i64",
+        "reconnect_count": "u64",
+        "resync_count": "u64",
+        "infer_executed": "u64",
+        "infer_failed": "u64",
+        "infer_queue_wait_avg_ms": "i64",
+        "infer_exec_avg_ms": "i64",
+        "actual_capture_fps": "f64",
+        "native_rss_estimate_bytes": "u64",
+        "threads_active": "u32",
+        "threads_peak": "u32",
+        "shared_mapped_bytes": "u64",
+        "shared_metadata_bytes": "u64",
+        "shared_pool_count": "u32",
+        "shared_outstanding_borrows": "u32",
+        "reserved": "[u32; 6]",
+        "gpu_inputs": "u64",
+        "gpu_copies_per_frame": "u64",
+        "device_resident_bytes": "u64",
+        "device_resident_peak_bytes": "u64"
       }
     },
     "am_pixel_view_t": {
@@ -1259,6 +2126,15 @@
         "release_owner": 24,
         "view": 32,
         "assoc": 40
+      },
+      "types": {
+        "struct_size": "u32",
+        "magic": "u32",
+        "owner_handle": "*mut c_void",
+        "retain_owner": "Option<unsafe extern \"C\" fn(*mut c_void)>",
+        "release_owner": "Option<unsafe extern \"C\" fn(*mut c_void)>",
+        "view": "*const am_frame_view_t",
+        "assoc": "*const am_frame_assoc_t"
       }
     }
   }

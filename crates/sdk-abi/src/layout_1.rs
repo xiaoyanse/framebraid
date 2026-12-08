@@ -232,7 +232,7 @@ fn amc_capability_t_matches_c() {
 }
 #[test]
 fn am_source_desc_t_matches_c() {
-    assert_eq!(core::mem::size_of::<am_source_desc_t>(), 64);
+    assert_eq!(core::mem::size_of::<am_source_desc_t>(), 72);
     assert_eq!(core::mem::align_of::<am_source_desc_t>(), 8);
     assert_eq!(
         core::mem::offset_of!(am_source_desc_t, struct_size),
@@ -273,6 +273,11 @@ fn am_source_desc_t_matches_c() {
         core::mem::offset_of!(am_source_desc_t, reserved),
         44,
         "am_source_desc_t.reserved"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_source_desc_t, auth_guard),
+        64,
+        "am_source_desc_t.auth_guard"
     );
 }
 #[test]
@@ -402,7 +407,7 @@ fn am_probe_candidate_t_matches_c() {
 }
 #[test]
 fn am_probe_request_t_matches_c() {
-    assert_eq!(core::mem::size_of::<am_probe_request_t>(), 32);
+    assert_eq!(core::mem::size_of::<am_probe_request_t>(), 40);
     assert_eq!(core::mem::align_of::<am_probe_request_t>(), 8);
     assert_eq!(
         core::mem::offset_of!(am_probe_request_t, struct_size),
@@ -433,5 +438,10 @@ fn am_probe_request_t_matches_c() {
         core::mem::offset_of!(am_probe_request_t, timeout_ms),
         28,
         "am_probe_request_t.timeout_ms"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_probe_request_t, auth_guard),
+        32,
+        "am_probe_request_t.auth_guard"
     );
 }
