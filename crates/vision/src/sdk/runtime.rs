@@ -479,7 +479,11 @@ mod backend_tests {
                 !rows[5].dependencies,
                 "RKNN 不得落入 CUDA deps 通配臂（先于 hw 臂触发）"
             );
-            assert!(rows[2].dependencies, "CUDA 行 deps 判定不受影响");
+            assert_eq!(
+                rows[2].dependencies,
+                cfg!(windows) || crate::backend::cuda_deps_present_linux(&dir),
+                "CUDA 行 deps 判定按平台口径、不受 RKNN 分支影响"
+            );
             std::fs::remove_file(dir.join(library_name())).unwrap();
             std::fs::remove_file(dir.join(provider)).unwrap();
             std::fs::remove_dir(&dir).unwrap();
