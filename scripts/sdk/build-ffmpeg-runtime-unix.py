@@ -38,6 +38,28 @@ def target_configure_args(target, profile, prefix, tools=None, disable_x86asm=Fa
     return options
 
 
+def install_layout(root, install_prefix=None):
+    if install_prefix is None:
+        return str(root / "install"), None, root / "install"
+    if not install_prefix.startswith("/"):
+        raise ValueError("--install-prefix 必须是以 / 开头的绝对路径：" + install_prefix)
+    stage_dir = root / "stage"
+    return install_prefix, stage_dir, stage_dir / install_prefix.lstrip("/")
+
+
+def install_command(stage_dir=None):
+    if stage_dir is None:
+        return ["make", "install"]
+    return ["make", "install", "DESTDIR=" + str(stage_dir)]
+
+
+def install_prefix_record(install_prefix):
+    if install_prefix is None:
+        return {}
+    return {"installPrefix": install_prefix,
+            "installPrefixNote": "二进制内嵌的 configure 命令行使用该前缀"}
+
+
 def write_android_wrappers(tools_dir, clang, clangxx, sysroot, api):
     tools_dir.mkdir(parents=True, exist_ok=True)
     template = '#!/bin/sh\nexec "%s" --target=aarch64-linux-android%d --sysroot "%s" "$@"\n'
@@ -188,6 +210,7 @@ def build(args):
     if root == archive.parent or root == repo_root:
         raise ValueError("输出必须使用专属构建目录")
     root.mkdir(parents=True, exist_ok=True)
+    configure_prefix, stage_dir, install_dir = install_layout(root, args.install_prefix)
     revision = None
     compiler_command = ["gcc", "--version"]
     readelf_command = ["readelf"]
@@ -205,7 +228,6 @@ def build(args):
                                 "FFmpeg-" + reference.SOURCE_COMMIT)
     build_dir = root / "build"
     build_dir.mkdir(exist_ok=True)
-    prefix = str(root / "install")
     android_pkg_config = None
     if args.profile == "encode" and target == "android-arm64":
         android_pkg_config = shutil.which("pkg-config")
@@ -215,7 +237,7 @@ def build(args):
         x264_prefix, x264_source_dir = build_x264(args, root, tools)
         extra_options = profiles.x264_link_options(x264_prefix, android=target == "android-arm64")
         configure_env = dict(os.environ, **profiles.x264_pkg_config_env(x264_prefix))
-    options = target_configure_args(target, args.profile, prefix, tools=tools,
+    options = target_configure_args(target, args.profile, configure_prefix, tools=tools,
                                     disable_x86asm=args.disable_x86asm,
                                     android_pkg_config=android_pkg_config) + list(extra_options or ())
     options_file = root / "configure.args.json"
@@ -227,7 +249,7 @@ def build(args):
         steps.run_step("configure", [source_dir / "configure"] + options,
                        root / "configure.log", build_dir, env=configure_env)
     steps.run_step("编译", ["make", "-j", str(args.jobs)], root / "build.log", build_dir, env=configure_env)
-    steps.run_step("安装", ["make", "install"], root / "install.log", build_dir, env=configure_env)
+    steps.run_step("安装", install_command(stage_dir), root / "install.log", build_dir, env=configure_env)
     config_text = (build_dir / "config.h").read_text(encoding="utf-8")
     tokens = profiles.profile_config_tokens(args.profile)
     if missing_tokens := profiles.missing_config_tokens(config_text, tokens):
@@ -244,7 +266,7 @@ def build(args):
     if license_line != expected_license:
         raise ValueError(f"许可不符：期望 {expected_license}，实际 {license_line}")
     configuration_string = profiles.config_macro_string(config_text, "FFMPEG_CONFIGURATION")
-    install_lib = root / "install/lib"
+    install_lib = install_dir / "lib"
     runtime_dir = root / "runtime"
     stage_runtime(target, install_lib, runtime_dir)
     smoke_runtime(target, runtime_dir, args.profile)
@@ -265,7 +287,7 @@ def build(args):
                          "bytes": path.stat().st_size, "directImports": imports})
     versions, licenses, library_configurations = {}, {}, {}
     if target == "android-arm64":
-        include_root = root / "install/include"
+        include_root = install_dir / "include"
         headers = "".join(path.read_text(encoding="utf-8")
                           for library in profiles.LIBRARIES
                           for path in sorted((include_root / ("lib" + library)).glob("*.h")))
@@ -298,6 +320,7 @@ def build(args):
               "buildHost": {"machine": machine, "system": platform.system(),
                             "pythonVersion": platform.python_version()},
               **(profiles.encode_record_fields() if args.profile == "encode" else {})}
+    record.update(install_prefix_record(args.install_prefix))
     if target == "linux-x64":
         record["x86Assembly"] = not args.disable_x86asm
     record_path = root / "build-record.json"
@@ -317,6 +340,9 @@ def make_parser():
     parser.add_argument("--jobs", type=int, default=4)
     parser.add_argument("--disable-x86asm", action="store_true")
     parser.add_argument("--x264-archive", type=Path)
+    parser.add_argument("--install-prefix",
+                        help="中性安装前缀（以 / 开头的绝对路径）：configure 的 --prefix 用该值，"
+                             "安装经 DESTDIR 落到输出根 stage 目录，随版分发的二进制不内嵌构建主机路径")
     parser.add_argument("--resume", action="store_true", help="仅复用相同 configure 参数且源码未改的本次构建目录")
     return parser
 
