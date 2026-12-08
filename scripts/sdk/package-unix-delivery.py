@@ -1,4 +1,4 @@
-"""Create and recheck local candidates and explicitly scoped Linux preview archives."""
+"""Create and recheck local candidates, scoped Linux preview archives, and formal Linux release-candidate archives."""
 import argparse
 from dataclasses import dataclass
 import hashlib
@@ -14,19 +14,15 @@ import tempfile
 import zipfile
 
 from build_record_platforms import ROOT, TARGET_TRIPLES, sdk_library_names
+from delivery_checkout import require_sdk_checkout
+from delivery_scopes import PLATFORMS, formal_scope, preview_scope
 from ffmpeg_unix_profiles import LIBRARIES, X264_COMMIT, X264_SHA256, expected_license
 from local_paths import is_junction, local_path
 
-PLATFORMS = tuple(platform for platform in TARGET_TRIPLES if platform != "windows")
 MATERIALS = ROOT / "sdk/third-party"
 MANIFEST = "candidate-manifest.json"
 SUMS = "SHA256SUMS.txt"
 SDK_THIRD_PARTY_NOTICE = "sdk/third-party/NOTICE.md"
-
-
-def preview_scope(platform, version, kind):
-    return (platform == "linux-x64" and re.fullmatch(r"\d+\.\d+\.\d+-preview\.\d+", version)
-            and kind in {"sdk", "ffmpeg-decode", "onnxruntime-cpu"})
 
 
 def material_profiles():
@@ -91,7 +87,10 @@ def archive_members(archive, *, allow_directories=False):
                     raise ValueError(f"duplicate TAR member: {name}")
                 names.add(name)
                 if item.isfile():
-                    members[name] = Entry(bundle.extractfile(item).read(), stat.S_IMODE(item.mode))
+                    extracted = bundle.extractfile(item)
+                    if extracted is None:
+                        raise ValueError(f"unreadable TAR member: {name}")
+                    members[name] = Entry(extracted.read(), stat.S_IMODE(item.mode))
                 elif item.issym():
                     safe_name(item.linkname)
                     if "/" in item.linkname:
@@ -119,7 +118,11 @@ def verify_archive(archive):
                         and manifest.get("releaseEligible") is True
                         and preview_scope(manifest["platform"], manifest["version"], manifest["kind"]))
     local_candidate = (manifest.get("distribution") is None and manifest.get("releaseEligible") is False)
-    if (manifest.get("schemaVersion") != 1 or not (approved_preview or local_candidate)
+    approved_formal = (manifest.get("distribution") == "release-candidate"
+                       and manifest.get("releaseEligible") is False
+                       and formal_scope(manifest["platform"], manifest["version"], manifest["kind"]))
+    if (manifest.get("schemaVersion") != 1
+            or not (approved_preview or local_candidate or approved_formal)
             or manifest.get("members") != [describe(name, entry)
                                            for name, entry in sorted(members.items())]):
         raise ValueError("archive member inventory differs from manifest")
@@ -140,7 +143,8 @@ def verify_archive(archive):
         if (not required <= members.keys() or set(libraries) != expected_libs
                 or any(name.startswith("runtime/") for name in members)
                 or build_record["platform"] != platform
-                or approved_preview and build_record.get("sdkVersion") != manifest["version"]):
+                or approved_preview and build_record.get("sdkVersion") != manifest["version"]
+                or approved_formal and build_record.get("sdkVersion") not in (None, manifest["version"])):
             raise ValueError("invalid SDK archive layout")
     elif kind in ("ffmpeg-decode", "ffmpeg-encode", "onnxruntime-cpu"):
         materials = material_profiles()
@@ -229,13 +233,12 @@ def add_record_binary(members, name, data, record, platform, mode=0o755):
 def sdk_package(args):
     record_data = read_file(args.build_record)
     record = json.loads(record_data)
-    if args.public_preview:
-        checkout = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
-        if record.get("sourceCommit") != checkout:
-            raise ValueError("public preview build record does not match checkout")
+    if args.public_preview or args.formal_release:
+        require_sdk_checkout(ROOT, record.get("sourceCommit"), formal=args.formal_release)
     sdk_names = set(sdk_library_names(args.platform))
     if (record.get("platform") != args.platform or record.get("targetTriple") != TARGET_TRIPLES[args.platform]
             or args.public_preview and record.get("sdkVersion") != args.version
+            or args.formal_release and record.get("sdkVersion") not in (None, args.version)
             or record.get("configuration") != "release" or record.get("exitCode") != 0
             or {row["file"] for row in record["binaries"]} != sdk_names
             or len(record["binaries"]) != len(sdk_names)
@@ -373,14 +376,22 @@ def ort_package(args, materials):
     return artifacts
 
 
-def write_archive(archive, members, platform, kind, version, *, public_preview=False):
+def write_archive(archive, members, platform, kind, version, *, public_preview=False,
+                  formal_release=False):
+    if public_preview and formal_release:
+        raise ValueError("public preview and formal release are mutually exclusive")
     if public_preview and not preview_scope(platform, version, kind):
         raise ValueError("public preview covers only Linux x86_64 SDK, LGPL decode, and ORT CPU")
+    if formal_release and not formal_scope(platform, version, kind):
+        raise ValueError("formal release covers only Linux x86_64/ARM64 SDK, decode, encode, "
+                         "and ORT CPU archives with a plain x.y.z version")
     manifest = {"schemaVersion": 1, "platform": platform, "kind": kind, "version": version,
                 "releaseEligible": public_preview, "members": [describe(name, entry)
                                                       for name, entry in sorted(members.items())]}
     if public_preview:
         manifest["distribution"] = "developer-preview"
+    elif formal_release:
+        manifest["distribution"] = "release-candidate"
     members[MANIFEST] = json_entry(manifest)
     members["sdk/" + SUMS if kind == "sdk" else SUMS] = checksum_entry(members)
     if archive.suffix == ".zip":
@@ -408,6 +419,8 @@ def write_archive(archive, members, platform, kind, version, *, public_preview=F
 
 
 def package(args):
+    if args.public_preview and args.formal_release:
+        raise ValueError("public preview and formal release are mutually exclusive")
     if not args.platform or not re.fullmatch(r"\d+\.\d+\.\d+(?:-[0-9A-Za-z][0-9A-Za-z.-]*)?", args.version or ""):
         raise ValueError("a target platform and version such as 0.8.7 are required")
     output = Path(args.output)
@@ -449,7 +462,7 @@ def package(args):
             label = "SDK" if kind == "sdk" else "Runtime-" + kind
             archive = Path(temporary) / f"FrameBraid-{label}-{args.platform}-{args.version}{extension}"
             write_archive(archive, members, args.platform, kind, args.version,
-                          public_preview=args.public_preview)
+                          public_preview=args.public_preview, formal_release=args.formal_release)
             results.append(verify_archive(archive))
         for result in results:
             (Path(temporary) / result["file"]).rename(output / result["file"])
@@ -463,6 +476,7 @@ def main():
     parser.add_argument("--platform", choices=PLATFORMS)
     parser.add_argument("--version")
     parser.add_argument("--public-preview", action="store_true")
+    parser.add_argument("--formal-release", action="store_true")
     for name in ("dll-dir", "build-record", "ffmpeg-dir", "ffmpeg-record", "ffmpeg-archive", "ort-archive"):
         parser.add_argument("--" + name, type=Path)
     args = parser.parse_args()

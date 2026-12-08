@@ -80,7 +80,7 @@ v0.3.2 起最低形态：
 
 附件形态不得低于上一正式版；缺项须当版登记原因，不得静默缩水。zip 打包前必须过排除检查（下节），上传前必须核对附件字节大小与本地一致。
 
-新平台附件清单（2026-12-03 定，随之后获准的正式版本启用；v0.8.7 不适用）：
+新平台附件清单（2026-12-03 定，随之后获准的正式版本启用；v0.8.7 不适用。2026-12-08 决策：自 v0.9.0 起对 Linux x86_64 与 Linux ARM64 正式启用；安卓件 v0.9.0 不适用——本版安卓不随版发布，发布说明如实写）：
 
 - [ ] Linux x86_64 与 Linux ARM64 各一件 `FrameBraid-SDK-<linux-x64|linux-arm64>-<ver>.tar.gz`：`tar.gz` 保留可执行位与符号链接；`sdk/` 目录内容与 Windows 包同构——`libam_camera.so`、`libam_vision.so`、`include/`、`bindings/`、`INTEGRATION.md`、`RELEASE-NOTES.md`、`SHA256SUMS.txt`、`build-record.json`、`LICENSE`。
 - [ ] 安卓 ARM64 一件 `FrameBraid-SDK-android-arm64-<ver>.zip`：`jniLibs/arm64-v8a/` 下两个 `.so`（安卓原生库的标准消费路径），其余与 Linux 包同构。
@@ -89,6 +89,8 @@ v0.3.2 起最低形态：
 - [ ] 新平台不再附裸二进制与顶层 `SHA256SUMS.txt`：`tar.gz` 内的校验和承担同一职责，发布页附件数因此少于 Windows 的六件，登记时写明原因。
 
 本地候选使用 `node scripts/sdk/package-delivery.mjs --platform <目标> --version <版本> --output <仓内绝对目录>`。SDK 包提供 `--dll-dir` 和 `--build-record`，须在对应的干净源码提交运行。FFmpeg 档包提供 `--ffmpeg-record` 和 `--ffmpeg-dir` 或 `--ffmpeg-archive`，ORT CPU 档包提供 `--ort-archive`。可独立生成每个档包。用 `python -B scripts/sdk/package-unix-delivery.py --verify <归档>` 复核归档成员、校验值、库架构与构建记录，证据仍按实际目标登记。候选清单标记为未批准发行。
+
+Linux 两平台的正式候选归档有显式出口：`python -B scripts/sdk/package-unix-delivery.py --formal-release --platform <linux-x64|linux-arm64> --version <x.y.z> --output <仓内绝对目录>` 加对应档包输入——只接受 `x.y.z` 形态版本、拒绝 preview 版本，覆盖 SDK、解码档、编码档与 ORT CPU 四类；归档内 manifest 标记 `release-candidate` 且 `releaseEligible=false`（候选、未获发布批准语义）——出口存在不等于发布授权，最终随版本发布的归档在候选批从定版提交生成。
 
 Linux 交叉编译使用 `build-local-release.py --platform <Linux 目标> --target-libc <该交叉工具链 sysroot 的 libc.so.6> --record <记录路径>`。构建记录读取目标库的 glibc 版本和 SHA-256。
 
