@@ -1,5 +1,7 @@
 use super::*;
 use std::collections::VecDeque;
+// 探测终态锁存容量：满后按先进先出让位，防止长期驻留进程无界增长。
+const LATCH_ITEMS: usize = 64;
 struct Cached {
     url: String,
     credential: [u64; 2],
@@ -33,9 +35,12 @@ impl Entries {
         Ok(())
     }
 }
-pub(super) struct Cache {
+pub(crate) struct Cache {
     seeds: [RandomState; 2],
     entries: Mutex<Entries>,
+    // 终态锁存按（地址，凭据身份）钉住，无时长：内容不变的凭据代不再发起连接；
+    // 换凭据内容即新身份键，自然脱锁。不随 entries 缓存失效/换代清空。
+    latches: Mutex<Vec<(String, [u64; 2])>>,
     pub(super) generation: AtomicU64,
 }
 impl Cache {
@@ -43,15 +48,43 @@ impl Cache {
         Self {
             seeds: [RandomState::new(), RandomState::new()],
             entries: Mutex::default(),
+            latches: Mutex::default(),
             generation: AtomicU64::new(0),
         }
     }
-    pub(super) fn identity(&self, secret: &Secret) -> [u64; 2] {
+    pub(crate) fn identity(&self, secret: &Secret) -> [u64; 2] {
         self.seeds.each_ref().map(|seed| {
             let mut h = seed.build_hasher();
             secret.username.hash(&mut h);
             secret.password.hash(&mut h);
             h.finish()
+        })
+    }
+    pub(crate) fn latch(&self, url: &str, credential: [u64; 2]) {
+        let Ok(mut latches) = self.latches.lock() else {
+            return;
+        };
+        if latches
+            .iter()
+            .any(|(owned, cached)| owned == url && *cached == credential)
+        {
+            return;
+        }
+        if latches.len() >= LATCH_ITEMS {
+            latches.remove(0);
+        }
+        let mut owned = String::new();
+        if owned.try_reserve_exact(url.len()).is_err() || owned.capacity() != url.len() {
+            return;
+        }
+        owned.push_str(url);
+        latches.push((owned, credential));
+    }
+    pub(crate) fn latched(&self, url: &str, credential: [u64; 2]) -> bool {
+        self.latches.lock().is_ok_and(|latches| {
+            latches
+                .iter()
+                .any(|(owned, cached)| owned == url && *cached == credential)
         })
     }
     pub(super) fn clear(&self, discard_storage: bool) -> Result<()> {

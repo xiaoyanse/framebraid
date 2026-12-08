@@ -422,6 +422,14 @@ impl Credentials {
         }
         false
     }
+    /// 探测拦截比对：传入凭据是否正是被终态拒绝的那组内容（#54 同一摘要函数）。
+    pub(super) fn rejected_digest_matches(&self, secret: &Secret) -> bool {
+        self.state.lock().is_ok_and(|state| {
+            state
+                .rejected
+                .is_some_and(|rejected| rejected == self.digest(secret))
+        })
+    }
     pub fn refresh(&self) {
         if let Ok(mut state) = self.state.lock() {
             if !state.stopping && !state.changing && state.provider.is_some() {

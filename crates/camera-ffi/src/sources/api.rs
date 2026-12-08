@@ -12,7 +12,8 @@ pub unsafe extern "C" fn amc_source_open(
         unsafe { out.write(std::ptr::null_mut()) };
         let active = domain().active(ctx as usize)?;
         active.data::<am_sdk_support::context::Context>()?;
-        let desc = unsafe { args::read(desc, size_of::<am_source_desc_t>()) }?;
+        // 旧前缀协商：auth_guard 落在旧版 64 字节结构之外，旧大小调用方按关闭态。
+        let desc = unsafe { args::read_versioned(desc, 64) }?;
         let file = desc.kind == AM_SRC_FILE as u32;
         if desc.kind > AM_SRC_FILE as u32
             || desc.reuse > 1
@@ -20,6 +21,7 @@ pub unsafe extern "C" fn amc_source_open(
             || !desc.creds.is_null() && !desc.provider.is_null()
             // FILE 源禁用凭据（P1-8）：任一非 NULL 即拒绝。
             || file && !(desc.creds.is_null() && desc.provider.is_null())
+            || desc.auth_guard != 0 && desc.auth_guard != 1 && desc.auth_guard != 3
         {
             return Err(AM_ERR_SDK_INVALID_ARGUMENT);
         }
@@ -57,6 +59,14 @@ pub unsafe extern "C" fn amc_source_open(
                 .map_err(|_| AM_ERR_CAMERA_URL_INVALID)?;
             url
         };
+        // 守卫非 0 只对 RTSP 流源有效；静默忽略会让宿主误以为保护已生效。
+        if desc.auth_guard != 0
+            && !(desc.kind == AM_SRC_RTSP_URL as u32
+                || desc.kind == AM_SRC_DEVICE_REF as u32 && url.starts_with("rtsp://"))
+        {
+            return Err(AM_ERR_SDK_INVALID_ARGUMENT);
+        }
+        let guard = auth_guard::Mode::from_raw(desc.auth_guard);
         let secret = if desc.creds.is_null() {
             None
         } else {
@@ -92,6 +102,7 @@ pub unsafe extern "C" fn amc_source_open(
                     && s.isapi == isapi
                     && s.mjpeg == mjpeg
                     && s.file == file
+                    && s.guard.mode() == guard
                     && s.credentials
                         .claim(secret.as_ref(), provider.as_ref(), &s.owners, &s.stop)
             })
@@ -101,7 +112,7 @@ pub unsafe extern "C" fn amc_source_open(
         let fresh = reused.is_none();
         let shared = match reused {
             Some(shared) => shared,
-            None => make_shared(state, url, isapi, mjpeg, file)?,
+            None => make_shared(state, url, isapi, mjpeg, file, guard)?,
         };
         if fresh && desc.reuse == 1 {
             // 尚未构造Source时无Drop回滚；fresh共享所有权随Arc一起销毁。

@@ -20,6 +20,9 @@ use std::{
     },
 };
 pub(crate) mod api;
+pub(crate) mod auth_guard;
+#[cfg(test)]
+mod auth_guard_tests;
 mod credentials;
 #[cfg(test)]
 mod credentials_tests;
@@ -55,6 +58,7 @@ pub struct SharedSource {
     pub reconnect_attempts: AtomicU32,
     pub last_frame: AtomicI64,
     pub(crate) decode: Mutex<hardware::DecodeState>,
+    pub guard: auth_guard::Guard,
     owners: AtomicUsize,
     credentials: Arc<Credentials>,
     sources: Mutex<crate::captures::tables::Table<usize, Weak<Source>>>,
@@ -387,6 +391,7 @@ fn make_shared(
     isapi: bool,
     mjpeg: bool,
     file: bool,
+    guard: auth_guard::Mode,
 ) -> Result<Arc<SharedSource>> {
     let source_id = SOURCE_ID
         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
@@ -414,6 +419,7 @@ fn make_shared(
         reconnect_attempts: AtomicU32::new(0),
         last_frame: AtomicI64::new(0),
         decode: Mutex::default(),
+        guard: auth_guard::Guard::new(guard),
         owners: AtomicUsize::new(1),
         credentials: Arc::new(Credentials::new(state.metrics.threads.clone())),
         sources: Mutex::default(),
@@ -422,5 +428,13 @@ fn make_shared(
 }
 #[cfg(test)]
 pub(crate) fn isolated_test_source(state: Arc<CameraState>) -> Arc<SharedSource> {
-    make_shared(state, String::new(), false, false, false).unwrap()
+    make_shared(
+        state,
+        String::new(),
+        false,
+        false,
+        false,
+        auth_guard::Mode::Off,
+    )
+    .unwrap()
 }

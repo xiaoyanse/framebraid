@@ -46,12 +46,15 @@ pub(super) struct Plan<'a> {
 }
 impl<'a> Plan<'a> {
     pub(super) unsafe fn read(pointer: *const am_probe_request_t) -> Result<Self> {
-        let request: am_probe_request_t =
-            unsafe { args::read(pointer, size_of::<am_probe_request_t>()) }?;
+        // 旧前缀协商：auth_guard 在旧版 32 字节请求之外，旧大小调用方按关闭态。
+        let request: am_probe_request_t = unsafe { args::read_versioned(pointer, 32) }?;
         if request.candidate_count == 0 || request.candidate_count as usize > MAX_CANDIDATES {
             return Err(AM_ERR_SDK_LIMIT_OUT_OF_RANGE);
         }
-        if request.force_refresh > 1 || request.timeout_ms > 60_000 {
+        if request.force_refresh > 1
+            || request.timeout_ms > 60_000
+            || request.auth_guard != 0 && request.auth_guard != 1 && request.auth_guard != 3
+        {
             return Err(AM_ERR_SDK_INVALID_ARGUMENT);
         }
         args::pointer(request.references_utf8)?;
@@ -71,6 +74,14 @@ impl<'a> Plan<'a> {
             .take(request.candidate_count as usize)
         {
             *url = unsafe { borrowed(request.references_utf8.add(i).read()) }?;
+        }
+        // 守卫非 0 只对 RTSP 候选有效；任一非 RTSP 地址整次拒绝。
+        if request.auth_guard != 0
+            && urls[..request.candidate_count as usize]
+                .iter()
+                .any(|url| !url.starts_with("rtsp://"))
+        {
+            return Err(AM_ERR_SDK_INVALID_ARGUMENT);
         }
         Ok(Self {
             request,

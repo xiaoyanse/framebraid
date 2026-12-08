@@ -2,7 +2,7 @@ use super::*;
 use crate::{
     decoder::config::{self, Config, Gate},
     reader::BudgetedReader,
-    sources::SharedSource,
+    sources::{auth_guard, SharedSource},
 };
 use am_camera_core::media::{
     codec::{CpuDecoder, VideoCodec},
@@ -22,43 +22,7 @@ mod sampling;
 #[cfg(test)]
 pub(super) mod tests;
 
-fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoError) {
-    use am_sdk_support::diagnostics::Detail;
-
-    let (code, fault) = match error {
-        IoError::Auth | IoError::AuthRejected | IoError::AuthForbidden => {
-            (AM_ERR_CAMERA_AUTH_FAILED, AM_FAULT_AUTH)
-        }
-        IoError::Resource => (AM_ERR_SDK_RESOURCE_EXHAUSTED, AM_FAULT_RESOURCE),
-        IoError::Unsupported => (AM_ERR_CAMERA_CODEC_UNSUPPORTED, AM_FAULT_DECODE),
-        IoError::Invalid => (AM_ERR_CAMERA_URL_INVALID, AM_FAULT_DECODE),
-        IoError::Timeout => (AM_ERR_CAMERA_TIMEOUT, AM_FAULT_NETWORK),
-        IoError::Network => (AM_ERR_CAMERA_UNREACHABLE, AM_FAULT_NETWORK),
-        IoError::Closed => (AM_ERR_SDK_HANDLE_CLOSED, AM_FAULT_NETWORK),
-    };
-    let message = status_name(code).unwrap_or(c"sdk.unknownStatus");
-    source.record_failure(
-        code,
-        Detail {
-            message,
-            source: c"camera.rtsp",
-            fault_class: fault as u32,
-        },
-    );
-    let (state, reason) = if error.is_auth() {
-        (AM_SRC_AUTH_WAITING, c"camera.authenticationRejected")
-    } else {
-        (AM_SRC_RECONNECT_WAIT, c"camera.streamInterrupted")
-    };
-    source.report(state as u32, fault as u32, reason);
-}
-
-#[derive(Clone, Copy)]
-struct SessionStamp {
-    revision: u64,
-    generation: u32,
-    credentials: u32,
-}
+type SessionStamp = auth_guard::Stamp;
 
 #[derive(Clone, Copy)]
 pub(super) struct SeekCommand {
@@ -335,6 +299,10 @@ impl Hub {
                 generation: source.generation.load(Ordering::Acquire),
                 credentials: source.credential_version(),
             };
+            if source.guard.latched(stamp.credentials) {
+                self.pause(&source, revision, Duration::from_millis(100));
+                continue;
+            }
             let secret = match source.secret() {
                 Ok(secret) => secret,
                 Err(_) => {
@@ -438,8 +406,7 @@ impl Hub {
                 continue;
             }
             let error = result.err().unwrap_or(IoError::Network);
-            report_rtsp_reconnect_failure(&source, error);
-            if error.is_auth() {
+            if auth_guard::report_outcome(&source, stamp, &secret, error) {
                 while !source.stop.load(Ordering::Acquire)
                     && revision == self.revision.load(Ordering::Acquire)
                 {
