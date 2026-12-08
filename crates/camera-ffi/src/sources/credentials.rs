@@ -1,5 +1,11 @@
 use super::*;
-use std::{ffi::c_void, thread::JoinHandle, time::Instant};
+use std::{
+    collections::hash_map::RandomState,
+    ffi::c_void,
+    hash::{BuildHasher, Hash, Hasher},
+    thread::JoinHandle,
+    time::Instant,
+};
 
 #[derive(Clone, Copy)]
 pub(super) struct Provider {
@@ -58,6 +64,7 @@ struct State {
     started: bool,
     fetch_started: Option<Instant>,
     require_new_version: bool,
+    rejected: Option<u64>,
     last_error: i32,
 }
 impl Default for State {
@@ -74,6 +81,7 @@ impl Default for State {
             started: false,
             fetch_started: None,
             require_new_version: false,
+            rejected: None,
             last_error: AM_ERR_CAMERA_CREDENTIAL_REQUIRED,
         }
     }
@@ -84,6 +92,7 @@ pub(super) struct Credentials {
     changed: Condvar,
     alive: AtomicBool,
     worker: Mutex<Option<JoinHandle<()>>>,
+    keys: RandomState,
 }
 impl Default for Credentials {
     fn default() -> Self {
@@ -98,7 +107,14 @@ impl Credentials {
             changed: Condvar::new(),
             alive: AtomicBool::new(false),
             worker: Mutex::default(),
+            keys: RandomState::new(),
         }
+    }
+    fn digest(&self, secret: &Secret) -> u64 {
+        let mut hasher = self.keys.build_hasher();
+        secret.username.hash(&mut hasher);
+        secret.password.hash(&mut hasher);
+        hasher.finish()
     }
     pub fn version(&self) -> u32 {
         self.state.lock().map(|s| s.version).unwrap_or(0)
@@ -181,6 +197,7 @@ impl Credentials {
                 state.secret.take();
                 state.epoch = state.epoch.wrapping_add(1);
                 state.pending = false;
+                state.rejected = None;
                 state.require_new_version = false;
                 state.last_error = AM_ERR_CAMERA_CREDENTIAL_REQUIRED;
                 return Ok(());
@@ -218,6 +235,7 @@ impl Credentials {
         state.secret = secret;
         state.provider = provider;
         state.pending = false;
+        state.rejected = None;
         state.require_new_version = false;
         state.last_error = AM_ERR_CAMERA_CREDENTIAL_REQUIRED;
         state.changing = false;
@@ -302,18 +320,25 @@ impl Credentials {
                     unsafe { copy_secret(&raw) }.map(|secret| (secret, version))
                 }
             };
-            let applied = {
+            let (applied, unchanged) = {
                 let Ok(mut state) = self.state.lock() else {
                     break;
                 };
                 state.fetch_started = None;
                 let applied = !state.stopping && state.epoch == epoch;
+                let mut unchanged = false;
                 if applied {
                     if let Ok((secret, version)) = &result {
-                        state.secret = Some(secret.clone());
-                        state.version = *version;
-                        state.require_new_version = false;
-                        state.last_error = AM_ERR_CAMERA_CREDENTIAL_REQUIRED;
+                        // 与被拒锁存同内容的更新无效：不写入、不触发重连，等显式失效或内容变化。
+                        if state.rejected == Some(self.digest(secret)) {
+                            unchanged = true;
+                        } else {
+                            state.rejected = None;
+                            state.secret = Some(secret.clone());
+                            state.version = *version;
+                            state.require_new_version = false;
+                            state.last_error = AM_ERR_CAMERA_CREDENTIAL_REQUIRED;
+                        }
                     } else {
                         state.last_error = if matches!(result, Err(AM_ERR_CAMERA_TIMEOUT)) {
                             AM_ERR_CAMERA_TIMEOUT
@@ -324,15 +349,33 @@ impl Credentials {
                 }
                 state.busy = false;
                 self.changed.notify_all();
-                applied
+                (applied, unchanged)
             };
             if applied {
                 if let Some(owner) = owner.upgrade() {
                     if result.is_ok() {
-                        if owner.state_code.load(Ordering::Acquire) == AM_SRC_AUTH_WAITING as u32 {
-                            let _ = owner.changed();
+                        if unchanged {
+                            owner.record_failure(
+                                AM_ERR_CAMERA_AUTH_FAILED,
+                                am_sdk_support::diagnostics::Detail {
+                                    message: c"camera.credentialUnchanged",
+                                    source: c"camera.credentials",
+                                    fault_class: AM_FAULT_AUTH as u32,
+                                },
+                            );
+                            owner.report(
+                                AM_SRC_AUTH_WAITING as u32,
+                                AM_FAULT_AUTH as u32,
+                                c"camera.credentialUnchanged",
+                            );
+                        } else {
+                            if owner.state_code.load(Ordering::Acquire)
+                                == AM_SRC_AUTH_WAITING as u32
+                            {
+                                let _ = owner.changed();
+                            }
+                            owner.credentials_ready();
                         }
-                        owner.credentials_ready();
                     } else {
                         owner.report(
                             AM_SRC_AUTH_WAITING as u32,
@@ -358,6 +401,7 @@ impl Credentials {
         state.secret.take();
         state.epoch = state.epoch.wrapping_add(1);
         state.pending = false;
+        state.rejected = None;
         state.require_new_version = true;
         state.last_error = AM_ERR_CAMERA_CREDENTIAL_REQUIRED;
         self.changed.notify_all();
@@ -366,6 +410,7 @@ impl Credentials {
     pub fn auth_failed(&self) -> bool {
         if let Ok(mut state) = self.state.lock() {
             if state.secret.is_some() && !state.stopping {
+                state.rejected = state.secret.as_ref().map(|secret| self.digest(secret));
                 state.secret.take();
                 state.epoch = state.epoch.wrapping_add(1);
                 state.pending = state.provider.is_some();

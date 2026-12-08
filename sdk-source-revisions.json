@@ -570,8 +570,14 @@
     {
       "path": "crates/camera-ffi/src/sources/credentials.rs",
       "previousSha256": "ea9e85be771b9ff1fece47e3e0921b6d8354bdce182a2f8fd665f9c2886f9106",
-      "sha256": "0e2265a4ab7e3489aefe93478214d120cdd1d7f55aba76ba457ebb4393e88862",
-      "reason": "Reviewed ABI1.1 r10 Media Context shared worker admission for eight C ABI paths, live/peak observations, scoped pixel pre-admission and bounded probe groups; native quota/isolation/Closing/RTSP and language checks; no existing layout change"
+      "sha256": "d32a6e549066c26f43f3e5def171ccf49a4be8f434a34e6c614ddc543ca60e3d",
+      "reason": "Reviewed ABI1.1 r10 Media Context shared worker admission for eight C ABI paths, live/peak observations, scoped pixel pre-admission and bounded probe groups; native quota/isolation/Closing/RTSP and language checks; no existing layout change；2026-12-08 认证重试放大止血（issue #52）：auth_failed 记录被拒凭据内容的进程内键控摘要（RandomState 键控 SipHash，不保留明文）；fetch 成功且与锁存同内容（版本号更高也算）视为无效更新——不写 secret/版本、不触发 changed()/credentials_ready()，停留 AUTH_WAITING 并经 record_failure/report 记 camera.credentialUnchanged；摘要不同则清锁存照常应用；replace（set/set_provider）与 invalidate 清除锁存；提供方失败/超时、刷新与静态凭据路径行为不变，Prior approved SHA-256 0e2265a4ab7e3489aefe93478214d120cdd1d7f55aba76ba457ebb4393e88862"
+    },
+    {
+      "path": "crates/camera-ffi/src/sources/credentials_tests.rs",
+      "previousSha256": null,
+      "sha256": "6e336c2b1089ff8ab457e2858c70d8b27644d7d3a4f05bfb467568623a8b8537",
+      "reason": "2026-12-08 认证重试放大止血（issue #52）新增测试模块：凭据提供方被拒锁存三用例——同内容更高版本号驻留（不再取数/不触发重连/详情 camera.credentialUnchanged）、不同内容恢复连接（既有恢复语义不变）、显式失效后相同内容恰好恢复一次再重新锁存；先红后绿（红轮 exit 101，绿轮 exit 0）"
     },
     {
       "path": "crates/camera-ffi/src/sources/events.rs",
@@ -600,8 +606,8 @@
     {
       "path": "crates/camera-ffi/src/sources/mod.rs",
       "previousSha256": "770025024c5b26a2567c15d565812a3b82cc4cd7122754146601b6084534ddfa",
-      "sha256": "cd8577fe0cff8f8d23006b84af9385220ec6d27cda296f2c1f7d50ace06f930d",
-      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()；2026-12-04（Issue #14 线 A）：新增 record_failure——把当前失败写入全部句柄键的对象级错误快照（合同 §2.4 last_error 写入方扩展；同步入口作用域内走线程局部随本次失败落盘，后台工作线程直接落盘）；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged"
+      "sha256": "60e837e7239f2f2c01d79a3c79d1632acfbc80d284d6455b27b3098fb157264b",
+      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()；2026-12-04（Issue #14 线 A）：新增 record_failure——把当前失败写入全部句柄键的对象级错误快照（合同 §2.4 last_error 写入方扩展；同步入口作用域内走线程局部随本次失败落盘，后台工作线程直接落盘）；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-08 认证重试放大止血（issue #52）：新增 #[cfg(test)] mod credentials_tests 测试模块声明，Prior approved SHA-256 cd8577fe0cff8f8d23006b84af9385220ec6d27cda296f2c1f7d50ace06f930d"
     },
     {
       "path": "crates/camera-ffi/src/sources/snapshot.rs",
@@ -618,8 +624,8 @@
     {
       "path": "crates/camera-ffi/src/sources/tests.rs",
       "previousSha256": "fe71c967664d88c30de9c724b58906010eddeeb09eeb089a0d50f314e727f706",
-      "sha256": "3304a94bddcf4e77b825bafb714c1ae7b8311c4fc076773b925a9c2e83e2da24",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-07 remove-encrypted-input：测试随动（新增 rtsps 流源与 https MJPEG/ISAPI 地址返回 URL_INVALID 且详情无 TLS 字样的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 53c4092956bf7ffd70308b5766d03ea14206e5ff06fde037198d782796f32f6e"
+      "sha256": "5623f762dfa0838fbb2bbba5d9e976a7832a1909c759641b523aad291ef96c25",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-07 remove-encrypted-input：测试随动（新增 rtsps 流源与 https MJPEG/ISAPI 地址返回 URL_INVALID 且详情无 TLS 字样的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 53c4092956bf7ffd70308b5766d03ea14206e5ff06fde037198d782796f32f6e；2026-12-08 认证重试放大止血（issue #52）：Fixture::new/open 与 status_of/wait 放开 pub(super) 供 credentials_tests 复用既有夹具（仅可见性，无逻辑变化），Prior approved SHA-256 3304a94bddcf4e77b825bafb714c1ae7b8311c4fc076773b925a9c2e83e2da24"
     },
     {
       "path": "crates/camera-ffi/src/stream.rs",
