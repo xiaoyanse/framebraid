@@ -317,6 +317,8 @@ Linux 与安卓使用同一份 SDK 代码，库文件名为 `libam_camera.so` / 
 
 编码、存档写、推流三个入口（`amc_encoder_create` / `amc_archive_open` / `amc_stream_open`）2026-12-03 起已放开到 Linux 与安卓，Windows x64 返回码与行为不变。给解码档运行库时三个入口返回 `sdk.notSupported`，并经 `amc_get_last_error` 说明缺什么：缺编码器时详情为「FFmpeg encoder is not available in the loaded runtime: libx264. Deploy the encode runtime through runtime_dirs_utf8.」，缺封装器时为「FFmpeg muxer is not available in the loaded runtime: flv」或「… mp4. …」。`amc_frame_encode_gpu` 在非 Windows x64 平台先返回 `sdk.notSupported`，不访问纹理指针。读回录像只要解码档：SDK 写出的 MP4 经文件源加编码流订阅读回，解码档运行库就够了（2026-12-03 实测：Windows x64、Linux ARM64 真机、Linux x86_64 容器三处读回读数与编码档逐项一致；安卓未单独测）——只做离线录像分析的机器部署解码档即可，录像可以是在带编码档的机器上写的。各平台验证状态以[交付状态](../docs/RELEASE_STATUS.md)为准。
 
+**随版交付形态（自 v0.9.0 起）。** Linux x86_64 与 Linux ARM64 随版发布 SDK 归档（`FrameBraid-SDK-<平台>-<版本>.tar.gz`，包内 `sdk/` 目录与 Windows 包同构）与分开部署的运行库档包：FFmpeg 解码档、FFmpeg 编码档、ONNX Runtime CPU 档各平台各一件，档内带该档许可文本与构建记录；运行库目录传法不变，仍是初始化参数显式传入目标上的绝对目录。本版 Linux 能力边界：软解、CPU 推理、Jetson CUDA 推理（首批设备验证范围，2026-12-08）；GPU 帧输入、GPU NV12 级联入口与硬件解码按平台门恒否返回 `sdk.notSupported`。安卓 arm64 v0.9.0 不随版发布；本段写平台能力与交付边界，各平台验证状态以[交付状态](../docs/RELEASE_STATUS.md)为准。
+
 ### Linux aarch64 CUDA 推理（开发完成；设备验证第一批已执行）
 
 Linux aarch64（Jetson，JetPack 6.2 家族）的 CUDA 推理后端已实现，开发完成；设备验证第一批已于 2026-12-08 在 Jetson Orin Nano（L4T R36.4.7 / JetPack 6）执行——探测、严格 CUDA 定向、CPU 包遮蔽、平台门与入口返回码已验，cuDNN 错配臂未复现、MET-2 对照未测，已验范围与未验项见[交付状态](../docs/RELEASE_STATUS.md)。接入要点：

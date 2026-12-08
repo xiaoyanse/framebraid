@@ -54,8 +54,8 @@ node scripts/sdk/package-delivery.mjs `
 
 本地构建材料 ZIP 的受控来源为已核验的保存工件，下载器不会伪造远程 URL；重新构建产生不同字节时必须重新核验和登记档案。输出必须为仓库外新目录或空目录，拒绝链接和覆盖。只接受源码受控档案，不接受调用方自述任意 JSON。
 
-打包前逐材料/原始工件/运行库核 SHA 和大小，读取实际版本、许可、配置和 PE 导入；缺口存在时在创建输出目录前拒绝。原 BtbN 档案的缺口不会因新档案完成而被清零。`runtime-manifest.json` 记录来源提交、脏状态及逐文件清单；源码闭包另由 `export-source.mjs` 导出，不用运行包内的说明冒充源码。
+打包前逐材料/原始工件/运行库核 SHA 和大小，读取实际版本、许可、配置和 PE 导入；缺口存在时在创建输出目录前拒绝。原 BtbN 档案的缺口不会因新档案完成而被清零。`runtime-manifest.json` 记录来源提交、脏状态及逐文件清单；完整源码以 Git 仓库交付（来源提交见 `runtime-manifest.json` 的 `source.commit`），不用运行包内的说明冒充源码。
 
-`materials-present-review-required` 和空缺口表示本次匹配材料已在场，`distributionApproved=false` 保持不变：工具不代替负责人批准发布。打包本身只核完整性，不自动执行 SDK-G0～G3。运行与材料验收见交付包 `docs/verification/verification-dual-sdk-closeout-20261026.md`；未上传、推送、打标签或正式外发。
+`materials-present-review-required` 和空缺口表示本次匹配材料已在场，`distributionApproved=false` 保持不变：工具不代替负责人批准发布。打包本身只核完整性，不自动执行 SDK-G0～G3。运行与材料验收的原始记录 `verification-dual-sdk-closeout-20261026.md` 已原字节归档至本机 `.local/archive/am-rt-sdk-delivery/dual-sdk-win-x64-20261026-closeout/docs/verification/`（仓内不再保留）；现行运行库重出与完整候选打包验证见 `docs/verification/runtime-encode-rebuild-20261207.md` 与 `docs/verification/complete-candidate-20261208.md`。未上传、推送、打标签或正式外发。
 
 准备 Release 包时另传 `--build-record <本轮成功构建的JSON>`；打包器核两份 DLL 的大小/SHA，配置不从目录名猜测。该记录与编译输入对应关系、实际运行测试另见收据；成功打包仍不批准发布。开发者部署以接入说明中的解压路径为准，示例打包目录不是运行依赖。

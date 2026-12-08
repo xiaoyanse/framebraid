@@ -381,20 +381,8 @@ export async function packageDelivery(options) {
     'dual-sdk-shared-frames.md',
   ])
     await copy(path.join(root, 'docs/design', name), `docs/design/${name}`, 'design-contract');
-  for (const name of buildRecord
-    ? []
-    : [
-        'verification-dual-sdk-implementation-20261025.md',
-        'verification-dual-sdk-remote-20261026.md',
-        'verification-dual-sdk-closeout-20261026.md',
-      ])
-    await copy(
-      path.join(root, 'docs/verification', name),
-      `docs/verification/${name}`,
-      'verification-record',
-    );
   const sourceGuide =
-    '# 独立源码交付\n\n完整源码另由 export-source.mjs 导出，按 sdk-source-manifest.json 的 sourceCommit 与本包核对。此目录不是可编译源码闭包；本包的使用说明位于 ../sdk/README.md，模型档案在 ../sdk/profiles.json。C/C++ 的 Windows x64 导入库在 ../lib/win-x64，运行DLL在 ../bin/win-x64。构建与运行验证分别见 ../docs/verification/。\n';
+    '# 独立源码交付\n\n完整源码以 Git 仓库交付：本包来源提交见 ../runtime-manifest.json 的 source.commit，受控提取指纹按 sdk-source-manifest.json 对账。此目录不是可编译源码闭包；本包的使用说明位于 ../sdk/README.md，模型档案在 ../sdk/profiles.json。C/C++ 的 Windows x64 导入库在 ../lib/win-x64，运行DLL在 ../bin/win-x64。构建与运行验证分别见 ../docs/verification/。\n';
   await fs.mkdir(path.join(output, 'source'), { recursive: true });
   await fs.writeFile(path.join(output, 'source/README.md'), sourceGuide, {
     flag: 'wx',
@@ -487,7 +475,11 @@ export async function packageDelivery(options) {
       acceleratedProviders: 'separate-package-not-included',
     },
     licensing: {
-      status: gaps.length ? 'incomplete' : 'materials-present-review-required',
+      // 只有材料缺口记 incomplete；建议性注记（验证专用豁免、源码闭包待评审）不算。
+      status:
+        gaps.length - thirdParty.advisoryGaps.length > 0
+          ? 'incomplete'
+          : 'materials-present-review-required',
       distributionApproved: false,
       gaps,
       verifiedArtifacts: thirdParty.artifacts,
@@ -499,8 +491,6 @@ export async function packageDelivery(options) {
     sourceSdk: {
       included: false,
       guidance: 'source/README.md',
-      exportCommand:
-        'node scripts/sdk/export-source.mjs --output <new-absolute-directory-outside-repository>',
     },
     fileInventoryScope:
       'Copied files and generated README; the manifest itself is excluded to avoid a recursive fingerprint. Its SHA-256 is returned by the command.',
