@@ -45,7 +45,7 @@ CameraState登记8槽与Hub登记64槽属于固定基础结构，不强塞64KiB�
 
 已检查变更与调用上下文：登记锁后仍按原顺序锁订阅Data；快照离锁；Option槽只在填入Some后递增有效len，迭代器只读；不引入unsafe/Deref或手工析构。生产登记在同锁容量预检后push_reserved，不在域句柄登记之后新增可失败返回。Context登记容量依据域最多8个仍注册Context；外持CameraState保留Entry使destroy失败回插，不能先释放域Context名额却遗留活State。
 
-测试辅助fixture仅扩大cfg(test)可见性，未扩大生产公开面。未改AM-RT、sources目录、SDK公共支撑层、原始来源清单或.gitignore；最终核心修订清单与OpenSpec由主代理集成同步。没有`.Codex/memory/patterns`目录，无额外项目Pattern可加载。
+测试辅助fixture仅扩大cfg(test)可见性，未扩大生产公开面。未改AM-RT、sources目录、SDK公共支撑层、原始来源清单或.gitignore；最终核心修订清单与OpenSpec由主代理集成同步。没有本机代理模式库目录，无额外项目Pattern可加载。
 
 后续待验：ABI门禁、主线合并后测试、最终DLL、实际同候选压力及4h/24h；固定小容器改造不能替代这些验收。
 

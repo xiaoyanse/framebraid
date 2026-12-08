@@ -83,6 +83,8 @@ v0.3.2 起最低形态：
 
 新平台附件清单（2026-12-03 定，随之后获准的正式版本启用；v0.8.7 不适用。2026-12-08 决策：自 v0.9.0 起对 Linux x86_64 与 Linux ARM64 正式启用；安卓件 v0.9.0 不适用——本版安卓不随版发布，发布说明如实写）：
 
+已落地事实：自 v0.9.0（2026-12-08 发布）起 Linux 两平台各四件随版（SDK 归档、FFmpeg 解码档、FFmpeg 编码档、ONNX Runtime CPU 档各一件），安卓不随版。
+
 - [ ] Linux x86_64 与 Linux ARM64 各一件 `FrameBraid-SDK-<linux-x64|linux-arm64>-<ver>.tar.gz`：`tar.gz` 保留可执行位与符号链接；`sdk/` 目录内容与 Windows 包同构——`libam_camera.so`、`libam_vision.so`、`include/`、`bindings/`、`INTEGRATION.md`、`RELEASE-NOTES.md`、`SHA256SUMS.txt`、`build-record.json`、`LICENSE`。
 - [ ] 安卓 ARM64 一件 `FrameBraid-SDK-android-arm64-<ver>.zip`：`jniLibs/arm64-v8a/` 下两个 `.so`（安卓原生库的标准消费路径），其余与 Linux 包同构。
 - [ ] 运行库另发档包、不进 SDK 包（与 Windows 口径一致）：每平台每档一件，档包内必须带该档的许可文本与运行库构建记录。
@@ -105,7 +107,7 @@ Linux 交叉编译使用 `build-local-release.py --platform <Linux 目标> --tar
 
 ## Version consistency & compatibility matrix / 版本一致性与兼容矩阵（定版提交前核对，2026-11-15 统一发布架构纪律层新增）
 
-- [ ] **vl 锚点核对（兼容矩阵联合验证）**：发版前核对 vl-SDK 固定引用方当前 pin（tag 双哈希锚点或 rev）与本版组合验证声明是否仍成立——当前基线 **framebraid v0.7.2 × vl v0.6.3 无已知冲突**（AM-RT 链消费中）。pin 发生变化、或本版改动半径触及 vl 消费面（ABI/绑定/包形态）时，先按联合验证跑对方消费冒烟再定版；组合验证声明随下游通知附件发布并回填本项。
+- [ ] **vl 锚点核对（兼容矩阵联合验证）**：发版前核对 vl-SDK 固定引用方当前 pin（tag 双哈希锚点或 rev）与本版组合验证声明是否仍成立——当前基线 **framebraid v0.7.2 × vl v0.6.3 无已知冲突**（AM-RT 链消费中）。pin 发生变化、或本版改动半径触及 vl 消费面（ABI/绑定/包形态）时，先按联合验证跑对方消费冒烟再定版；组合验证声明随下游通知附件发布并回填本项。固定引用方只读核对事实（2026-12-09 登记）：判断 SDK 仓 contract-lock.json 记 framebraid_revision `9ecd93307fc46947cf1aa70be165077e1cd1f072`（vendor 目录副本）；AM-RT 仓自 2026-12-02 起用仓内副本、基准 v0.8.5。上列基线「framebraid v0.7.2 × vl v0.6.3」与下游仓实际 pin 不一致，待与下游核对后更正。
 - [ ] **版本四点一致校验**：**crate 版本（workspace Cargo.toml）= 发布版本（CHANGELOG 定版段）= tag 版本 = build-record 版本**，定版提交前单点核对；任一点不一致即中止定版并先对齐，不得带差异发版（统一发版管线单 rev 驱动的前提检查）。**DLL 文件属性回读**：两个 DLL 的文件版本/产品版本与包版本同源（包版本补足四段），文件描述、产品名称、版权、原始文件名齐全——`python -X utf8 scripts/sdk/test-version-info.py --dll-dir <release 输出目录> --work-dir <仓内 .local/tests 下的新子目录>` 全绿（含文件属性一项）。`--dll-dir` 用构建输出目录（`…/release`，2026-12-02 立）：版本门核对 DLL 所在目录名与内嵌的构建 profile 一致，指到发布目录 `.local/release/<版本>` 会因目录名不符失败。
 
 ## Publication authorization and scope / 发布授权与范围
