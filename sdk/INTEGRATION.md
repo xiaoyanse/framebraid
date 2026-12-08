@@ -466,7 +466,7 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 
 完整顺序：`amv_init → amv_model_load → infer → result_fetch（异步）→ result_ack → result_release → model_close → object_destroy → shutdown → object_destroy`。所有带 `struct_size` 的入参先清零并填写 `sizeof`，`abi_version=AM_ABI_VERSION`；可演进结构按指针传递，字符串为 UTF-8，不能用当前 ANSI 代码页代替。
 
-如果程序用静态导入库，DLL 装载失败可能发生在 `main` 之前；要由自己的 UI 接管此类提示，应使用系统动态装载及函数查找，检查 `LoadLibraryEx/GetProcAddress` 与 `GetLastError`。SDK 未加载时不能调用 SDK 自己的错误接口。
+如果程序用静态导入库，DLL 装载失败可能发生在 `main` 之前；要由自己的 UI 接管此类提示，应使用系统动态装载及函数查找，检查 `LoadLibraryEx/GetProcAddress` 与 `GetLastError`。Windows 126 且机器无 Visual Studio 安装时，优先核对 Microsoft Visual C++ 2015–2022 Redistributable x64 是否已装（[官方安装入口](https://aka.ms/vs/17/release/vc_redist.x64.exe)），不要复制其他电脑的 System32 DLL。SDK 未加载时不能调用 SDK 自己的错误接口。
 
 ## 7. 生命周期、错误及恢复
 
@@ -479,8 +479,8 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 
 | 出错位置 | 获取方式 | 处理重点 |
 | --- | --- | --- |
-| SDK 还未加载 | Python `SdkLoadError.__cause__ / system_code`；C# `SdkLoadException.InnerException`；C/C++ 系统装载错误 | 先查 DLL 路径、文件、x64 位数及传递依赖；Windows 126 不能单凭代码确定缺哪一库 |
-| 初始化失败 | `am?_get_init_error`；Python/C# 已封装详情 | 缺 ORT、格式或版本不兼容、显式运行库目录不正确分别处理 |
+| SDK 还未加载 | Python `SdkLoadError.__cause__ / system_code`；C# `SdkLoadException.InnerException`；C/C++ 系统装载错误 | 先查 DLL 路径、文件、x64 位数及传递依赖；Windows 126 不能单凭代码确定缺哪一库；126 且机器无 Visual Studio 安装时优先核 VC++ 2015–2022 x64 Redistributable |
+| 初始化失败 | `am?_get_init_error`；Python/C# 已封装详情 | 缺 ORT、格式或版本不兼容、显式运行库目录不正确分别处理；返回 `vision.runtimeLoadFailed`（1028）时按序核目录与文件在场、x64 位数、依赖完整性（Windows 126/127 且机器无 Visual Studio 时优先核 VC++ x64 Redistributable）、ORT 版本线。首次真实装载尝试失败的详情经 `amv_get_init_error` 携带：message 为「状态名: 详情」，Windows 详情含系统错误码、尝试路径，缺 VC 组件时点名缺件并附官方安装入口；消息超 255 字节时以「…」截尾（路径最先被裁）；重试路径的详情读法相同，装载槽已消耗的后续初始化只回状态名 |
 | 对象操作失败 | `am?_get_last_error`；语言异常的 SDK 码、详情和来源 | 不仅显示数字状态；相机异步连接还需查询源状态/事件 |
 | 相机源故障分型 | `amc_source_get_status` 的 `state`、`fault_class` 与 `amc_get_last_error` 文案 | 网络类失败报 `AM_FAULT_NETWORK`，沿用既有状态码族（自 ABI 2.0 起不存在传输安全类别）。每次重连失败都更新源句柄最近一次失败详情，后续失败覆盖前次；恢复 `LIVE` 后仍保留最近失败，直到新错误写入。`reuse=1` 的真实源级故障广播至仍打开的别名；关闭别名不接收后续广播 |
 | 同步与异步请求失败分类 | 相机 `amc_get_last_error` 与 `amc_request_query`；推理 `amv_get_last_error` 与 `amv_request_query` | 两种入口使用同一错误分类映射；单次请求失败只更新发起句柄，不污染共享源别名。异步成功为 `AM_FAULT_NONE`，终态按 `request_id` 不可变并保留至 TTL；对象级失败快照每次失败更新，后续成功不清除。先复制请求错误详情再 release 快照。PR #30 证据见[验证记录](../docs/verification/pr30-async-snapshot-20261204.md) |
