@@ -33,10 +33,11 @@ static INIT_ERROR: Mutex<InitFailure> = Mutex::new(InitFailure {
 });
 static INIT_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 // init 失败详情在调用线程暂存，随 init_error 一起入槽；init 入口先清空防串扰。
+// 纪律：仅在 init 失败分支返回错误码前立即设置（同线程），不设则消息为裸状态名。
 thread_local! {
     static INIT_NOTE: Cell<Option<String>> = const { Cell::new(None) };
 }
-pub(crate) fn init_note(note: String) {
+pub fn init_note(note: String) {
     INIT_NOTE.with(|slot| slot.set(Some(note)));
 }
 pub(crate) fn clear_init_note() {
@@ -100,10 +101,27 @@ pub unsafe fn get_init_error(out: *mut am_init_error_t) -> Result<()> {
         }
         None => text,
     };
+    let text = fit_message(&text, 255);
     for (to, from) in value.message.iter_mut().take(255).zip(text) {
         *to = from as c_char;
     }
     unsafe { args::write(out, value) }
+}
+// 255 字节上限内的确定性截断（合同错误上下文编码约定）：优先级由详情自身顺序表达
+// （状态名最先，随后缺件点名/系统码/路径，路径最先被裁），「…」收尾且保持 UTF-8 边界
+// 完整；缓冲 NUL 位由调用方 256 字节缓冲自带。
+fn fit_message(text: &[u8], cap: usize) -> Vec<u8> {
+    if text.len() <= cap {
+        return text.to_vec();
+    }
+    let ellipsis = "…".as_bytes();
+    let mut take = cap.saturating_sub(ellipsis.len());
+    while take > 0 && !std::str::from_utf8(&text[..take]).is_ok() {
+        take -= 1;
+    }
+    let mut fitted = text[..take].to_vec();
+    fitted.extend_from_slice(ellipsis);
+    fitted
 }
 /// # Safety
 /// key为本库句柄，out结构可写。
@@ -353,4 +371,27 @@ macro_rules! common_exports {
             })
         }
     };
+}
+
+#[cfg(test)]
+mod common_tests {
+    use super::*;
+
+    #[test]
+    fn fit_message_keeps_short_text_and_truncates_with_utf8_safe_ellipsis() {
+        assert_eq!(
+            fit_message(b"vision.runtimeLoadFailed", 255),
+            b"vision.runtimeLoadFailed"
+        );
+        let mut text = b"vision.runtimeLoadFailed: os_error=126|path=".to_vec();
+        text.extend_from_slice("中文路径组件".repeat(40).as_bytes());
+        let fitted = fit_message(&text, 255);
+        assert!(fitted.len() <= 255, "len={}", fitted.len());
+        assert!(fitted.ends_with("…".as_bytes()));
+        assert!(
+            std::str::from_utf8(&fitted).is_ok(),
+            "截断结果必须保持完整 UTF-8 边界"
+        );
+        assert!(fitted.starts_with(b"vision.runtimeLoadFailed: os_error=126|path="));
+    }
 }

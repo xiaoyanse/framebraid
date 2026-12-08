@@ -1038,8 +1038,8 @@
     {
       "path": "crates/sdk-support/src/common.rs",
       "previousSha256": "f7b20e9c0ec6b67a5622de4dacd32a2c3002d214834a7aabc2c2dd09da2175bc",
-      "sha256": "4dac87772ffdd37365ca28515376a29a8aeb9b1670606754e883446081aac055",
-      "reason": "Reviewed local ABI 1.1 probe/report extension; legacy 1.0 initialization, unchanged layouts, bounded cached metadata and native/language verification; no publication；feedback batch A; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "b6d76ebca9fb46c1a62c0288c3e139302a6579741968c8fd3706561c1783def4",
+      "reason": "Reviewed local ABI 1.1 probe/report extension; legacy 1.0 initialization, unchanged layouts, bounded cached metadata and native/language verification; no publication；feedback batch A; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；2026-12-08（Refs #56 同批，兼容新增）：init_note 公开为作用域受限的 init 详情写入接口（仅 init 失败分支返回错误码前同线程设置，两导出库宏出口经 init_error 取槽），get_init_error 组装后按 255 字节确定性截断（「…」收尾、UTF-8 边界完整），相机侧短 ASCII 详情行为不变"
     },
     {
       "path": "crates/sdk-support/src/context.rs",
@@ -1170,8 +1170,8 @@
     {
       "path": "crates/vision-ffi/src/inference/backends.rs",
       "previousSha256": "358f4e20c2af958beea4d0577fd7bb2af60e8ad593f789f98ce1776e7255554d",
-      "sha256": "253fe7adaf22979518bcf04e438631d87a33d8a2033fb88d95c1abbf86f85db9",
-      "reason": "sdk-v08 V8.3: query matrix exposes 5 rows (backend=4 OpenVINO native row added per contract)；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：矩阵第六行落地：Rows/Default 5→6、row_count 6。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 76c073cc38eced75cc5e9f27370dc86bcd94cc2bdda82eefd86b376d74e93c86"
+      "sha256": "9b4dcbe6e5c6b687254a8d668015d8f479ec30dfc96bed6096fcbe3ec09d6a20",
+      "reason": "sdk-v08 V8.3: query matrix exposes 5 rows (backend=4 OpenVINO native row added per contract)；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：矩阵第六行落地：Rows/Default 5→6、row_count 6。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 76c073cc38eced75cc5e9f27370dc86bcd94cc2bdda82eefd86b376d74e93c86；2026-12-08（Refs #56 同批，兼容新增）：运行库装载失败分支把核心错误串键后详情段按「缺件点名→系统错误码→尝试路径」优先序重排写入 init 详情槽（runtime_load_detail 纯函数＋单测），经 amv_get_init_error 下发；其余状态码不带详情行为不变，端到端红绿（bare→带详情/截断）在案"
     },
     {
       "path": "crates/vision-ffi/src/inference/batch_e2e_tests.rs",
@@ -1830,8 +1830,8 @@
     {
       "path": "crates/vision/src/sdk/runtime/windows.rs",
       "previousSha256": "ba36722147e2c0fc2fc3fde42ca49ecfbff0341fbda370b3106e0101683b5a4d",
-      "sha256": "44557f4365a156f57b15e64e9a4b8bdf450c09b0fcba8327f0c55de5bab0839f",
-      "reason": "Rust后端查询移除隐式驱动探测，显式报告需驱动初始化及有效设备数；非Windows实现运行库装载预检（2026-12-03）：损坏/缺符号/旧API与Windows同检同错误码，句柄持至ort装载完成；跨平台（2026-12-03）：非 Windows 用 dl_iterate_phdr 枚举进程内已装载运行库对象（dlpi_name 绝对路径优先，否则按首个 PT_LOAD 装载地址经 dladdr 反查真实路径，无法解析记冲突）；按职责拆出 loaded 模块；已装载路径先规范化再比较"
+      "sha256": "2e65b30d502d6ef21b8166ee3154e13a7adc87e0b2e53f92c2c2e157be7e26fe",
+      "reason": "Rust后端查询移除隐式驱动探测，显式报告需驱动初始化及有效设备数；非Windows实现运行库装载预检（2026-12-03）：损坏/缺符号/旧API与Windows同检同错误码，句柄持至ort装载完成；跨平台（2026-12-03）：非 Windows 用 dl_iterate_phdr 枚举进程内已装载运行库对象（dlpi_name 绝对路径优先，否则按首个 PT_LOAD 装载地址经 dladdr 反查真实路径，无法解析记冲突）；按职责拆出 loaded 模块；已装载路径先规范化再比较；2026-12-08 运行库装载预检失败详情（Refs #56，兼容新增）：Windows 预检各失败臂带系统错误码（GetLastError）与尝试装载路径（调用方传入路径原样回显，不 canonicalize，键 vision.runtimeLoadFailed 与 1028 不变，非 Windows 臂零改动）；系统码 126/127 时对运行库目录、调用方可执行文件目录与系统目录的 VC 四件（vcruntime140/140_1、msvcp140/140_1）文件级存在性探测（只查不装载），缺件点名并附 VC++ 2015-2022 x64 Redistributable 官方入口提示，四件在场不推断缺件；三类失败用例真实系统码先红后绿（126 夹具/126 缺文件/193 损坏/127 缺入口，DLL 装载路径实测不产生 2）；详情经 vision-ffi 重排后穿 amv_get_init_error 边界（同批）。无专项 OpenSpec change（发版决策 2026-12-08，调研 windows-packaging-gap §12 方案C），Prior approved SHA-256 44557f4365a156f57b15e64e9a4b8bdf450c09b0fcba8327f0c55de5bab0839f"
     },
     {
       "path": "crates/vision/src/sdk/selection.rs",
