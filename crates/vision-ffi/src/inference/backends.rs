@@ -25,6 +25,29 @@ impl Default for Rows {
 // note仅指向静态字符串；同ctx下一次查询是公布的有效期终点。
 unsafe impl Send for Rows {}
 
+// 「键|os_error=…|path=…|缺件点名…」→ 按「缺件点名→系统错误码→尝试路径」优先序重排为
+// init 详情文本；255 字节截断由 get_init_error 统一执行（路径段排尾，最先被裁）。
+fn runtime_load_detail(message: &str) -> Option<String> {
+    let rest = message.strip_prefix("vision.runtimeLoadFailed|")?;
+    let mut hint = None;
+    let mut os_error = None;
+    let mut path = None;
+    for segment in rest.split('|') {
+        if segment.starts_with("VC runtime files not found:") {
+            hint = Some(segment);
+        } else if segment.starts_with("os_error=") {
+            os_error = Some(segment);
+        } else if segment.starts_with("path=") {
+            path = Some(segment);
+        }
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    parts.extend(hint);
+    parts.extend(os_error);
+    parts.extend(path);
+    (!parts.is_empty()).then(|| parts.join("|"))
+}
+
 unsafe fn initialize_inner(
     domain: &Domain,
     params: *const amv_init_params_t,
@@ -53,7 +76,14 @@ unsafe fn initialize_inner(
             .map(|d| Path::new(d).join(runtime::library_name()))
             .find(|p| p.is_file())
             .ok_or(AM_ERR_VISION_RUNTIME_MISSING)?;
-        runtime::initialize(&path).map_err(error)?;
+        if let Err(failure) = runtime::initialize(&path) {
+            // 1028 详情穿 init 边界（Refs #56）：核心错误串键后段重排进 init 详情槽，
+            // 经 amv_get_init_error 下发；其余状态码不带详情，行为不变。
+            if let Some(detail) = runtime_load_detail(&failure.0) {
+                common::init_note(detail);
+            }
+            return Err(error(failure));
+        }
         *failed = None;
         Ok(())
     })();

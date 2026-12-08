@@ -24,7 +24,7 @@ Linux x86_64、Linux ARM64 与 Android arm64 使用同一份代码，库文件�
 
 - SDK 本身未加载：由调用方装载层报告。Python `SdkLoadError`、C# `SdkLoadException` 保留原始异常、路径和可用系统码，区分文件不存在、位数/PE 格式不匹配、传递依赖与导出不匹配；不把 Windows 126 一律认定为缺 VC++。C/C++ 调用方同样须检查系统装载结果，不能调用尚未加载的 SDK。
 - SDK 已加载：通过既有初始化错误或 `get_last_error` 读取码、详情、来源、系统码。相机 FFmpeg 失败保持冻结 ABI 的错误码，详情区分缺失组件、损坏/错误位数、符号/版本、访问权限和其他装载失败；解码器与后台 RTSP 源均留存脱敏详情，不泄漏凭据或设备路径。
-- ORT 缺失为 `vision.runtimeMissing`，装载/API/版本/依赖不兼容为 `vision.runtimeLoadFailed`；同进程路径冲突明确拒绝，恢复仍按显式 retry 和无登记 ctx 的屏障。显式仅共享帧且未提供运行库目录时不要求安装 ORT；不能据此执行模型。
+- ORT 缺失为 `vision.runtimeMissing`，装载/API/版本/依赖不兼容为 `vision.runtimeLoadFailed`；同进程路径冲突明确拒绝，恢复仍按显式 retry 和无登记 ctx 的屏障。显式仅共享帧且未提供运行库目录时不要求安装 ORT；不能据此执行模型。Windows 装载失败详情带系统错误码与尝试路径，并经初始化错误（`amv_get_init_error`）下发；系统码 126/127 且 VC 四件（`vcruntime140.dll`、`vcruntime140_1.dll`、`msvcp140.dll`、`msvcp140_1.dll`）在运行库目录、调用方可执行文件目录与系统目录均缺席时，详情点名缺件并提示安装 VC++ Redistributable（文件级存在性探测，只查不装载）；四件都在时不推断缺件。
 
 Windows 需要兼容的 Microsoft Visual C++ 2015–2022 Redistributable x64。使用 [Microsoft 官方安装入口](https://aka.ms/vs/17/release/vc_redist.x64.exe)，安装时核实签名；不复制 System32 DLL，不强制已有兼容运行库的机器重装。SDK-G3 不要求卸载 VC++ 或禁用显卡，重点是依赖齐全可独立运行、缺失或不兼容时明确报错、不崩溃和假成功。
 

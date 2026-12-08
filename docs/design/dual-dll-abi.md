@@ -678,7 +678,7 @@ AM_API am_status_t amv_backend_retry(const amv_init_params_t* params);
 **ORT 运行库共存合同（B14）**：
 
 - **每进程单一兼容 ORT 运行库**：显式提供runtime_dirs的amv_init首次校验并加载onnxruntime，成功后锁定路径/版本；用户确认的例外是显式AM_INIT_SHARED_FRAMES且runtime_dirs为空，仅共享帧功能可用、模型入口报runtimeMissing，不要求ORT；本 ctx 及后续模型共用同一运行库实例，以**多个 Execution Provider 会话**覆盖 CPU/加速组合（每模型一个会话，EP 按后端策略分配）。
-- **初始化失败恢复（P9）**：首次加载失败 → 进程标记 backendUnavailable，后续 amv_init 返回 `vision.runtimeMissing`/`runtimeLoadFailed`（详情经 `amv_get_init_error`，§1.2）；显式 `amv_backend_retry`（可带新 runtime_dirs）在**进程内无登记ctx（包括CLOSED未destroy项）**时重试初始化，成功清除标记——不要求重启进程，也不在仍有 ctx 存活时静默换运行库。装载预检（损坏/缺符号/旧API 即拒，`vision.runtimeLoadFailed`）各平台一致；预检通过后底层装载仍失败的进程不重复装载，后续初始化（含 `amv_backend_retry`）只回 `vision.runtimeLoadFailed`。
+- **初始化失败恢复（P9）**：首次加载失败 → 进程标记 backendUnavailable，后续 amv_init 返回 `vision.runtimeMissing`/`runtimeLoadFailed`（详情经 `amv_get_init_error`，§1.2）；显式 `amv_backend_retry`（可带新 runtime_dirs）在**进程内无登记ctx（包括CLOSED未destroy项）**时重试初始化，成功清除标记——不要求重启进程，也不在仍有 ctx 存活时静默换运行库。装载预检（损坏/缺符号/旧API 即拒，`vision.runtimeLoadFailed`）各平台一致；预检通过后底层装载仍失败的进程不重复装载，后续初始化（含 `amv_backend_retry`）只回 `vision.runtimeLoadFailed`。Windows 预检失败详情（系统码/尝试路径/126/127 缺件点名）见「错误上下文编码约定」装载预检条——键不变；首次真实装载尝试失败的详情经 `amv_get_init_error` 下发（状态名＋详情，255 字节截断策略见该条），装载槽消耗后的后续初始化只回状态名。
 - 检测到进程内已存在不兼容 ORT（宿主自行加载了不同版本/位数）→ `vision.backendConflict`（错误详情注明冲突版本与来源），明确拒绝，不悄悄替换已在用的运行库；各平台一致：按进程内已装载的运行库对象判断；"每进程多套 ORT 并存"不在首版承诺内。
 - 冻结候选组合：CPU-only / CPU+OpenVINO / CPU+CUDA（**CPU+单加速后端**；跨加速组合 backendConflict，§9-O9）；初始化顺序矩阵（先探测→加载 EP→建会话；严格/允许回退两列；正反顺序逐行验证）归 SDK-G3 实测留证，未测行标未验。
 
@@ -1512,6 +1512,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 - 参数类失败必须提供字段名、传入值和合法区间；参考 camera-ffi decoder 的 `limitOutOfRange` 静态表。
 - 版本类失败必须提供检测到的版本和期望版本线；参考 OpenVINO runtime 版本检测及 FFmpeg 主版本不匹配详情。
 - 文件类失败必须提供路径和 Windows 错误码。
+- 装载预检失败详情（2026-12-08 兼容新增，Refs #56）：视觉库 Windows 预检各失败臂携带系统错误码与尝试装载路径，详情文本追加在稳定键 `vision.runtimeLoadFailed`（状态码 1028）之后，键纪律不变；系统码 126/127 时对运行库目录、调用方可执行文件目录与系统目录的 `vcruntime140.dll`、`vcruntime140_1.dll`、`msvcp140.dll`、`msvcp140_1.dll` 做文件级存在性探测（只查存在、不装载），缺件时详情点名缺哪几件并提示「安装 Microsoft Visual C++ 2015–2022 Redistributable x64（官方入口 https://aka.ms/vs/17/release/vc_redist.x64.exe）」；四件都在时只给系统码与尝试路径，不推断缺件。详情同批穿 C 接口边界：首次真实装载尝试失败（含显式 `amv_backend_retry` 重试）时，`amv_get_init_error` 的 message 为「状态名: 详情」，详情按「缺件点名与官方入口→系统错误码→尝试路径」优先序拼接（路径最先被裁）；`am_init_error_t.message` 为 255 字节上限，截断时以「…」收尾并保持 UTF-8 边界完整与 NUL 结尾；装载槽已消耗后的后续初始化按 P9 只回状态名（核心不再重复装载）。其余状态码的 init 消息行为不变。无枚举、布局或状态码变化，`dual-dll-abi-types.md` 与各语言绑定生成器无需重跑。
 - 键纪律：稳定 key 与动态详情并存，key 保持诊断兼容、不随版本漂移；动态上下文放入 detail/message。v0.3.2 起 sdk-support 的 `diagnostics::intern` 和 `Detail::dynamic` 已提供机制。
 - 新增高频路径裸 `Err(AM_ERR_*)`（无 detail）须在代码评审中说明理由。
 
