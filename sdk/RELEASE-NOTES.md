@@ -1,4 +1,4 @@
-# FrameBraid Windows candidate / Windows 候选说明
+# FrameBraid release notes / FrameBraid 发布说明
 
 ## v0.9.0 (2026-12-08) — release candidate: encrypted input removed (C ABI 1.9 → 2.0), RKNN backend contract (2.1), Jetson CUDA first device batch, Linux x86_64 & ARM64 join the release assets
 
