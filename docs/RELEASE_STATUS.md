@@ -21,6 +21,10 @@
 
 官方对表读数（同一对发布库：`am_camera.dll` SHA-256 `20b7e230b4cc6c2da2bb0547289d14d79c004c2917ba2f2584bdb976229f6186`、`am_vision.dll` SHA-256 `ffaea7f502fffaa945e62517807bfe9436e82cb8fc74e0eba35c3b27f369b3d1`，受验提交 `ec8556e`；FF 与 ENC 同指新运行库）：34 道门与请求一验证批对照轮（旧 s5 编码档）**逐门退出码相同**——33 道为 0，`67-archive` 两侧同为 1（编码档口径下门脚本固有：`--read-runtime-dir` 按定义只收解码档，读回子进程先断言写入入口不支持，失败前读数两侧一致）；本机该时段有外部负载，计时类读数仅作参考。逐门读数见本机留档 `.local/tests/tb11-20261207-092819/gates-final/`，本批登记与打包验证证据见 `.local/tests/tb12-20261207-121219/`。完整 Windows 候选打包未通过（真实退出码 1）：受阻于与本批改动无关的两个既有登记缺口（材料锁 DML 组不在 Windows 打包入口清单；ORT CPU 对账件不在本机常规目录）；FFmpeg 六件对材料锁的哈希对账、许可与构建配置检查全部通过，仅作旁证，详见[验证记录](verification/runtime-encode-rebuild-20261207.md)。未测：Linux ARM64 与安卓（本批未安排；Linux ARM64 设备可用，补测随设备批安排，安卓仍缺基线）。
 
+## RKNN 后端合同与查询层（2026-12-07，合同先行批）
+
+RKNN 后端的合同与查询层已随 C ABI 2.1（131073，兼容新增）落地（见议题 [#41](https://github.com/xiaoyanse/framebraid/issues/41) 与 OpenSpec `add-rk3588-npu-backend`）：`AM_BACKEND_RKNN=5` 尾追、后端矩阵第六行查询语义（Windows 上 hw=0、deps=0、note 报平台不支持；仅 Linux aarch64 与 Android arm64 为目标平台域）、推理硬件报告 device_probe 可选成员 `npu`、有序选择候选值域放宽到 5。**引擎实现进行中、未实测**：当前构建 backend=5 按候选失败处理（`sdk.notSupported`，错误详情说明引擎批次未落地）——有序候选 `allow_fallback=1` 时该失败记入选择报告并转下一候选；旧式单后端入口、仅 RKNN 候选与 `allow_fallback=0` 确定性返回 6（2026-12-07 修订，单测先红后绿）；设备实测随引擎批次，运行库分发闸未解除前不进任何发布候选包（标「待授权，未随包」）。Jetson 两处合同文档语义补充（Linux aarch64 显式探测说明与 CUDA 行平台注记）随本批落地，Jetson 代码批次进行中、未实测（`enable-jetson-cuda-inference`，议题 #42）。`sdk/INTEGRATION.md` 与 `docs/SUPPORT.md` 的 RKNN 行留到引擎批次再写。冻结基线 r20 → r21（r20 原字节归档 `sdk/abi/history/freeze-v2.0-r20.json`）。
+
 ## PR #30 异步请求故障快照与本地集成候选
 
 合同先行提交 `539e6953f3f5f47bcaee0673a6bf047d88858a29`；实现候选 `dd6fca866bc1d81cabbd4170ce4269d363d597f7`（分支 `handoff/issue17-async-snapshot`，PR #30，未推送）。相机与视觉请求快照从各自请求记录读取 `fault_class`：成功为 `AM_FAULT_NONE`，失败使用现有分类；请求 ID 之间不覆盖或继承，C ABI 布局保持不变。相机保留 TLS 原始分类，即使 TLS 与网络错误共享 `AM_ERR_CAMERA_UNREACHABLE` 状态码。

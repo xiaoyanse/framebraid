@@ -18,7 +18,7 @@
 
 ## 3. 文档与记录
 
-- [ ] 硬件报告语义补 Linux 说明（schema 不变）；`docs/SUPPORT.md` 支持矩阵新增 Linux aarch64 CUDA 推理行（实测后填状态）；CHANGELOG Unreleased；`docs/RELEASE_STATUS.md` 验证登记。
+- [ ] 硬件报告语义补 Linux 说明（schema 不变）；`docs/SUPPORT.md` 支持矩阵新增 Linux aarch64 CUDA 推理行（实测后填状态）；CHANGELOG Unreleased；`docs/RELEASE_STATUS.md` 验证登记。（2026-12-07 注：合同文档层语义补充——`dual-dll-abi.md` 硬件报告段 Linux aarch64 说明与 §3.1 CUDA 行平台注记——已随 RKNN 合同批统一落地；本项其余内容随 Jetson 代码批次执行，保持开放）
 
 ## 4. 验证（设备实测，前置条件满足后执行）
 

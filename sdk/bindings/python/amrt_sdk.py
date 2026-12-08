@@ -448,6 +448,7 @@ AM_BACKEND_OPENVINO = 1
 AM_BACKEND_CUDA = 2
 AM_BACKEND_DIRECTML = 3
 AM_BACKEND_OPENVINO_NATIVE = 4
+AM_BACKEND_RKNN = 5
 
 am_frame_kind_e = c_int32
 AM_FRAME_KIND_PIXELS = 0
@@ -1470,7 +1471,7 @@ am_model_info_t._fields_ = [
     ("execution", am_backend_actual_t),
 ]
 
-AM_ABI_VERSION = 131072
+AM_ABI_VERSION = 131073
 AM_BACKEND_STRICT_CUDA_FP32 = 2
 AM_OK = 0
 AM_CODEC_H264 = 1

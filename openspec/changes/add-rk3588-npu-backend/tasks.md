@@ -4,9 +4,9 @@
 
 ## 1. 合同先行
 
-- [ ] `am_backend_e` 尾追 `AM_BACKEND_RKNN = 5`（`base.rs` 为生成物——改合同文档后走生成器；`am_sdk_types.h`、`dual-dll-abi-types.md` 枚举段、`dual-dll-abi.md` §3.1 矩阵第六行语义与 H5 r9 候选清单）；旧绑定 invalidArgument 先例口径写明。
-- [ ] 硬件报告 schema 追加可选成员 `npu`（厂商/运行库版本/驱动版本/核数），schema 同步。
-- [ ] 四个生成器真跑与冻结检查（兼容新增、次版本加一，主基线不动；与 ABI 2.0 同版发布则并入同一次定版）；`check-boundary` 全量盘点登记。
+- [x] `am_backend_e` 尾追 `AM_BACKEND_RKNN = 5`（`base.rs` 为生成物——改合同文档后走生成器；`am_sdk_types.h`、`dual-dll-abi-types.md` 枚举段、`dual-dll-abi.md` §3.1 矩阵第六行语义与 H5 r9 候选清单）；旧绑定 invalidArgument 先例口径写明。（2026-12-07 合同批完成：次版本 2.1＝131073，冻结 r21）
+- [x] 硬件报告 schema 追加可选成员 `npu`（厂商/运行库版本/驱动版本/核数），schema 同步。（2026-12-07 合同批完成：types 合同段＋`inference-hardware-report-v1.schema.json`）
+- [x] 四个生成器真跑与冻结检查（兼容新增、次版本加一，主基线不动；与 ABI 2.0 同版发布则并入同一次定版）；`check-boundary` 全量盘点登记。（2026-12-07 合同批完成：按次版本 2.1 出 r21，r20 原字节归档；受控源 322 文件指纹全量盘点登记，`sdk-source-manifest.json` 原件未动）
 
 ## 2. 引擎与装载实现
 
@@ -18,10 +18,10 @@
 
 ## 3. 进程级接线
 
-- [ ] 矩阵第六行：按 design「进程级接线」全量特判点清单（九处）逐一扩——含 Rows 数组与 row_count、`0..5`、deps 匹配 `_` 通配臂（先于 hw 臂触发）、hw `_` 通配臂、conflict/loaded 位（`backend != 4`／`backend == 4 || ready`）、note 臂、loaded 登记与分派臂；Windows 第六行语义 hw=0、deps=0、note 平台不支持；单测含通配臂落点断言（防 RKNN 落进 CUDA 语义）。
-- [ ] 加速域语义同 backend=4（不占）；`hw_detected` 按 NPU 设备存在性；失败详情通道仿 openvino_load_failure。
-- [ ] 硬件报告 `npu` 可选成员组装。
-- [ ] 选择校验放宽到 5 与单测更新。
+- [x] 矩阵第六行：按 design「进程级接线」全量特判点清单（九处）逐一扩——含 Rows 数组与 row_count、`0..5`、deps 匹配 `_` 通配臂（先于 hw 臂触发）、hw `_` 通配臂、conflict/loaded 位（`backend != 4`／`backend == 4 || ready`）、note 臂、loaded 登记与分派臂；Windows 第六行语义 hw=0、deps=0、note 平台不支持；单测含通配臂落点断言（防 RKNN 落进 CUDA 语义）。（2026-12-07 合同批完成：九处落地；loaded 登记点不扩——引擎未实现，loaded_mask 第 5 位恒 0 为如实观察）
+- [x] 加速域语义同 backend=4（不占）；`hw_detected` 按 NPU 设备存在性（devfreq 节点文件级判据）；失败详情通道仿 openvino_load_failure（`runtime::rknn_failure`，来源键 `vision.backend.rknn`）。（2026-12-07 合同批完成，确定性拒绝形态；同日修订：仅 RKNN 候选在任何模型解析前确定性拒绝（模型字节非 ONNX 亦得 6），有序候选 allow_fallback=1 时按候选失败（sdk.notSupported/engine）转下一候选，allow_fallback=0 与旧式单后端入口仍确定性返回 6——单测先红后绿）
+- [x] 硬件报告 `npu` 可选成员组装。（2026-12-07 合同批完成：`devices::detect_npu`，不可用平台成员缺省）
+- [x] 选择校验放宽到 5 与单测更新。（2026-12-07 合同批完成：core `validate` 与 FFI `policy.requested` 两处放宽＋rknn 值域单测）
 
 ## 分发前置（外部依赖，未授权前不阻塞其余任务）
 
@@ -40,5 +40,5 @@
 
 ## 5. 文档与记录
 
-- [ ] `sdk/INTEGRATION.md` RKNN 后端接入说明（运行库随包口径：授权或法务确认前候选包不含、标「待授权，未随包」；版本要求、模型转换指引指向 rknn-toolkit2 官方文档）；双语 README、`docs/SUPPORT.md` 矩阵行。
-- [ ] CHANGELOG Unreleased（兼容新增，次版本 2.1）；`docs/RELEASE_STATUS.md` 验证登记；关联议题 #41 评论回填读数。
+- [ ] `sdk/INTEGRATION.md` RKNN 后端接入说明（运行库随包口径：授权或法务确认前候选包不含、标「待授权，未随包」；版本要求、模型转换指引指向 rknn-toolkit2 官方文档）；双语 README、`docs/SUPPORT.md` 矩阵行。（2026-12-07 注：按任务书本批不写，留引擎批次）
+- [ ] CHANGELOG Unreleased（兼容新增，次版本 2.1）；`docs/RELEASE_STATUS.md` 验证登记；关联议题 #41 评论回填读数。（2026-12-07 注：前两项合同批已完成并登记，议题 #41 评论回填未做，整项保持开放）

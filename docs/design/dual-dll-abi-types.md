@@ -589,9 +589,19 @@ typedef struct amv_capability_s {
 } amv_capability_t;
 
 typedef enum am_backend_e { AM_BACKEND_CPU = 0, AM_BACKEND_OPENVINO = 1, AM_BACKEND_CUDA = 2,
-  AM_BACKEND_DIRECTML = 3, AM_BACKEND_OPENVINO_NATIVE = 4 } am_backend_e;
+  AM_BACKEND_DIRECTML = 3, AM_BACKEND_OPENVINO_NATIVE = 4,
+  AM_BACKEND_RKNN = 5 } am_backend_e;
 /* DIRECTML（未发布本地扩展，E2）：Windows DirectML 执行后端。值追加不重排；device_id 忽略
    （DirectML EP 自行选择适配器）；矩阵行与探测/回退语义同其他后端。 */
+/* RKNN（ABI 2.1 兼容新增）：Rockchip RKNPU2/librknnrt 推理后端，仅 Linux aarch64 与
+   Android arm64（RK3588）。运行库 librknnrt.so 随包附带并设分发闸——取得厂商书面授权或
+   法务确认前不进任何发布候选包，交付状态页标「待授权，未随包」；内核驱动不随包（随设备固件）。
+   值追加不重排；候选 device_id 必须 0（不接设备选择器，见 abi 设计文档 §3.5b）；引擎实现随
+   后续批次交付，选择该值而引擎未落地时按候选失败返回 sdk.notSupported（有序候选列表
+   allow_fallback=1 时该失败记入选择报告并转下一候选；allow_fallback=0、仅 RKNN 候选
+   与旧式单后端入口确定性返回 sdk.notSupported，见 abi 设计文档 §3.1 过渡口径）。
+   不支持该值的旧绑定收到
+   sdk.invalidArgument（先例：DIRECTML/OPENVINO_NATIVE 同式）。 */
 /* 首版后端枚举=CPU/OpenVINO/CUDA，无 TensorRT（P9：描述与枚举对齐——TRT 列后续候选，经能力位+
    小版本演进；不描述未列枚举的降级链） */
 typedef struct am_backend_row_s {
@@ -670,6 +680,10 @@ typedef struct am_model_desc_s {
                               profileRequired（RAW 模式忽略本字段） */
   const am_backend_policy_t* backend; uint32_t intra_threads;  /* P2 指针化；threads 0=默认 2 */ /* zero=default */
 } am_model_desc_t;
+/* 模型描述结构无变化确认（ABI 2.1，RKNN 值域扩展随枚举段）：`am_model_desc_t.backend`
+   （经 am_backend_policy_t.requested，数值字段）与 `am_model_memory_desc_t.backend` 不做
+   结构扩展——值域扩展已由 am_backend_e 枚举段覆盖；RKNN 档案/配置来源的非 ONNX 通道为
+   SDK 内部实现，不进 C 合同。 */
 typedef struct am_model_memory_desc_s {
   uint32_t struct_size;
   const uint8_t* bytes;    /* 借用到返回；接受即复制，调用方缓冲随后可复用/释放 */
