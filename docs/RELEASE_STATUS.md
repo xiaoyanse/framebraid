@@ -126,6 +126,20 @@ Android ARM64 加密运行库已有[实验配方](../sdk/runtime/ffmpeg-build/RE
 
 跨平台候选已具备[归档和逐件回验入口](RELEASE_CHECKLIST.md#package-hygiene--打包排除检查发布前必跑)。本地 Linux x86_64 Release 构建及归档、Android ARM64 NDK 交叉构建已经验证。Linux ARM64 与 Android 的设备运行，以及 Android 的 APK 装载和 C# 设备实调，仍按设备验收登记。
 
+## Jetson CUDA 推理一期（开发完成、未实测，2026-12-07）
+
+OpenSpec change `enable-jetson-cuda-inference` tasks §1–§3 的开发部分随本批完成；**状态：开发完成、未实测**，§4 设备实测（探测、判据、失败模式、MET-2 CPU/CUDA 对照）待设备批次执行。无 ABI 变更（`AM_ABI_VERSION` 131072 不变、无新导出、无枚举与布局变化、能力位值域不变但置位逻辑加平台门）。
+
+**已实现（分支 `pm/jetson-cuda-dev`，基线 `5b78fb6`）**：
+
+- 硬件探测遍历补 Linux aarch64（装载 `libcuda.so.1` 枚举设备，schema `framebraid.inference-devices/1` 不变，探测不可用如实报告）。
+- `cuda_available` Linux 三判据（libcuda.so.1 文件级在场＋GPU 包提供器在场＋libcudnn.so.9 可发现——装载器解析域为准、GPU 包同目录为补充）；后端矩阵 CUDA 行 `deps_present` 同步按系统库判据（Windows 单条件不变）。
+- GPU 能力位平台门：`GpuPipeline::available()` 非 Windows 恒否，能力位组装、级联入口、GPU 帧输入三处消费点一致生效；Windows x64 改动前后对照读数逐项一致（能力位 `0x13ff`、五行后端矩阵、设备探测报告；仅探测 `elapsed_ms` 随机器负载抖动）。
+- 装载自检（CUDA EP 在提供器列表内断言＋取错件映射）由既有 `session.rs` 编译提供器断言承载，本批以 Linux x86_64 容器实测 CPU 包遮蔽映射（严格报 `vision.backendStrictUnavailable`、回退标注不冒充 CUDA、执行观察位不污染）。
+- 材料登记：ORT GPU aarch64 wheel（jetson-ai-lab jp6/cu126 索引 1.24.0）来源与哈希（索引页锚公布值、未下载未重算）、不随包口径与许可、获取渠道风险（旧 `.dev` 主机 2026-12-07 实测 410 Gone、已迁 `.io`）——见 `sdk/third-party/README.md`。
+
+**未实测（设备批次）**：JetPack 6.2 真机的探测枚举、三判据正读数、CPU 包遮蔽与 cuDNN 错配失败读数、MET-2 时延与正确性对照、Windows x64 与 Linux x86_64 零变化复验。待设备用例清单见本批证据目录（`.local/tests/jetson-cuda-20261207-121848/`）。
+
 ## v0.8.7 验证状态快照（主干线 Windows 修复版——卸载泄漏、运行库依赖解析、FILE 源首包，C ABI 1.9 不变，2026-12-03 定版）
 
 随 v0.8.7 发布（主干线 Windows 修复版，只发布 Windows x64 二进制；定版提交 `0b74cfa6403c696217bc06c80871aac3231913eb`，标签对象 `3cf40b0564e990a276ea527e2e643dc9156d2598`）。内容 = v0.8.6 + 其后主干改动（主干快进，v0.8.6 的全部内容都在本版里）：Windows 卸载泄漏修复（`a53bd5b`——两个库的卸载钩子登记在不被调用的节里、从未执行，修复前同一进程 400 轮「装载→初始化→使用→关闭→卸载」净增 190,905,920 字节，修复后同一序列私有字节在 30.6～32.2MB 带内往复、400 轮净增 1,060,864 字节；装载一次常驻的用法不受影响）、Windows 上装载 FFmpeg 运行库组件时依赖改从运行库目录解析（`dac971a`，需要 Windows 8 / Server 2012 及以上）、FILE 源读回不再丢首包（`5a72f31`，各平台同一份代码；修复前读回 45 帧存档只得 44 包、首包 pts 3000，修复后 45 包、首包 pts 0）；其余为跨平台适配（Linux x86_64、Linux ARM64、安卓 arm64）的代码、合同文字、测试脚本与文档，以及 Python 与 C# 绑定源码更新，提交清单见 CHANGELOG 的 `[0.8.7]` 段（30 条，69 笔实现提交）。三处缺陷均自首个公开快照起就在，v0.8.6 及更早的版本都带修复前的行为。C ABI 1.9（`AM_ABI_VERSION` 65545）不变，三个 C 头文件自 v0.8.6 以来零改动，导出与布局不变（相机库 104、视觉库 67）；包版本 0.8.6 → 0.8.7。

@@ -317,6 +317,16 @@ Linux 与安卓使用同一份 SDK 代码，库文件名为 `libam_camera.so` / 
 
 编码、存档写、推流三个入口（`amc_encoder_create` / `amc_archive_open` / `amc_stream_open`）2026-12-03 起已放开到 Linux 与安卓，Windows x64 返回码与行为不变。给解码档运行库时三个入口返回 `sdk.notSupported`，并经 `amc_get_last_error` 说明缺什么：缺编码器时详情为「FFmpeg encoder is not available in the loaded runtime: libx264. Deploy the encode runtime through runtime_dirs_utf8.」，缺封装器时为「FFmpeg muxer is not available in the loaded runtime: flv」或「… mp4. …」。`amc_frame_encode_gpu` 在非 Windows x64 平台先返回 `sdk.notSupported`，不访问纹理指针。读回录像只要解码档：SDK 写出的 MP4 经文件源加编码流订阅读回，解码档运行库就够了（2026-12-03 实测：Windows x64、Linux ARM64 真机、Linux x86_64 容器三处读回读数与编码档逐项一致；安卓未单独测）——只做离线录像分析的机器部署解码档即可，录像可以是在带编码档的机器上写的。各平台验证状态以[交付状态](../docs/RELEASE_STATUS.md)为准。
 
+### Linux aarch64 CUDA 推理（开发完成、未实测）
+
+Linux aarch64（Jetson，JetPack 6.2 家族）的 CUDA 推理后端已实现，状态**开发完成、未实测**（2026-12-07），设备实测另行批次。接入要点：
+
+- **运行库自备**：ORT GPU 运行库由接入方自备，来源与哈希见[第三方材料登记](third-party/README.md)；**不随包再分发**。运行库目录经 `runtime_dirs_utf8` 显式传入（与 CPU 线同一路径合同；每进程单 ORT——GPU 包与 CPU 包同进程混装不受支持）。
+- **系统库要求**：CUDA 12.6 家族（驱动库 `libcuda.so.1` 在装载域可见）＋ cuDNN 9（`libcudnn.so.9` 以系统装载器解析域为准，GPU 包同目录为补充）。判据前置：`ldconfig -p | grep -E 'libcuda\.so\.1|libcudnn\.so\.9'`。
+- **平台门**：GPU 帧直传与 GPU 级联的帧合同是 D3D11 纹理，现只支持 Windows——Linux 构建上两个 GPU 能力位恒不置位，GPU 帧输入与级联入口返回 `notSupported`；Jetson 上走像素路径即可（预处理语义与 Windows 像素路径同档案同规则）。
+- **失败时的人话错误**：取错件（误装 CPU 包，提供器列表无 CUDA EP）严格定向返回 `vision.backendStrictUnavailable`（阶段 `compiled_provider`），允许回退时回退 CPU 并在 `fallback_reason` 如实标注、不冒充 CUDA；运行库缺失 `vision.gpuRuntimeMissing`/`vision.runtimeMissing`;cuDNN 缺失或大版本错配在会话提交阶段报 `vision.backendStrictUnavailable`（阶段 `model_session`）——该臂的实测读数属设备验证批次（若 ORT 静默回落 CPU 而提交不报错，接入方应在设备验证时按上一条 CPU 包遮蔽臂核对）。
+- **设备定向与探测**：CUDA 设备名匹配在 Linux 可用（选择器匹配域为 CUDA/DXGI 设备名，CUDA 名平台通用）；显式硬件探测 `amv_probe_inference_hardware` 在 Linux aarch64 可用（装载 `libcuda.so.1` 枚举设备，字段与 Windows 同义、schema 不变），探测不可用时如实报告（`stopped` 携带失败原因，不冒充空结果）。
+
 ### 2.1 运行时版本与构建身份
 
 在初始化运行库之前即可调用 `amc_get_version_info` / `amv_get_version_info`。
