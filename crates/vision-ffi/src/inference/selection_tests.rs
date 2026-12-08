@@ -85,6 +85,22 @@ fn newest_start_wins_and_model_cache_is_independent_and_bounded() {
 }
 
 #[test]
+fn sdk_not_supported_key_maps_to_status_six() {
+    // ABI 2.1 过渡口径：选 backend=5（RKNN）得 AM_ERR_SDK_NOT_SUPPORTED=6；
+    // 既有后端候选失败保持 1025（vision.backendStrictUnavailable），不误返 6。
+    assert_eq!(
+        super::error(am_vision_core::Error("sdk.notSupported".into())),
+        AM_ERR_SDK_NOT_SUPPORTED
+    );
+    assert_eq!(
+        super::error(am_vision_core::Error(
+            "vision.backendStrictUnavailable".into()
+        )),
+        AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE
+    );
+}
+
+#[test]
 fn candidate_validation_rejects_ambiguous_or_unbounded_policies() {
     let candidates = [am_backend_candidate_t {
         backend: 0,

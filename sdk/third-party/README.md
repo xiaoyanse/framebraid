@@ -114,6 +114,10 @@ The package sets resolved for all four targets are covered by [rust/inventory.js
 
 四个目标解析出的包集合全部被 [rust/inventory.json](rust/inventory.json) 覆盖（缺失 0）：三个新目标各 112 包（含构建依赖），Windows 目标 114 包，多出 `windows-link 0.2.1` 与 `windows-sys 0.61.2`（2026-12-07 复核更新；加密依赖移除后许可清单 123 包）。复核命令：`cargo tree --workspace --locked --offline --target <目标> -e normal,build --prefix none`，输出去掉带本地路径的 workspace 成员行后取「名+版本」集合与清单比对。四个平台的 SDK 两个库直接依赖全是系统库；随包的非系统件只有 FFmpeg 五件与 ONNX Runtime 一件。
 
+### Windows encode rebuild / Windows 编码档重出（2026-12-07）
+
+随包 Windows FFmpeg 编码档五 DLL 已按去除传输加密的配方重出（配方去 Schannel 与 https/tls 协议，协议为 file、tcp、udp、rtp、http、rtmp；构建记录 [encode-20261207.json](../runtime/ffmpeg-build/encode-20261207.json) 为凭据），材料锁五件哈希换新：avcodec-63 `d8850319…`→`f9ee483f…`、avformat-63 `81a35c82…`→`d64fcd60…`、avutil-61 `dbad7b69…`→`5a7eaa92…`、swscale-10 `929012a0…`→`293163f4…`、swresample-7 `2550145b…`→`6972b455…`。换因为重出去传输加密组件，不是为过检查重算哈希；`libx264-165.dll`（`3cda80e1…`）为 MSYS2 同版软件包成员，字节不变、登记不变。旧哈希对应的上一批编码档构建（含未被调用的 TLS 实现）随本次换新退役，不再分发。
+
 ### Windows x264 provenance / Windows x264 来源
 
 The Windows encode build's `libx264-165.dll` matches `mingw64/bin/libx264-165.dll` in the MSYS2 `mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst` package. The archive SHA-256 is `1d47bc2ebe6211c745db7304ed2e8f5959c857392b7974dea0404764d31f9574`; the member matches the existing lock's SHA-256 `3cda80e1c872fe1aae0bc8cd62cec6bb729a0bac6365697488783ab48e7651d7`. Package metadata labels its license `custom`. This establishes byte provenance for the existing DLL. [MSYS2 archive](https://repo.msys2.org/mingw/mingw64/mingw-w64-x86_64-libx264-0.165.r3222.b35605a-2-any.pkg.tar.zst)

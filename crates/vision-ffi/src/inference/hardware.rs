@@ -318,6 +318,7 @@ mod tests {
             stopped: None,
             elapsed_ms: 0,
             soft_budget_exceeded: false,
+            npu: None,
         };
         assert_eq!(cuda_from_report(None), runtime::CudaSnapshot::Unprobed);
         assert_eq!(

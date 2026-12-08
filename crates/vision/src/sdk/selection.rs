@@ -27,7 +27,7 @@ impl BackendSelectionPolicy {
             return Err(Error("sdk.invalidArgument".into()));
         }
         for (i, target) in self.priority.iter().enumerate() {
-            if target.backend > 4
+            if target.backend > 5
                 || target.device_id > i32::MAX as u32
                 || target.backend != 2 && target.device_id != 0
                 || self.priority[..i].contains(target)
@@ -135,10 +135,15 @@ pub(super) fn choose<T>(
                 let resource = !legacy
                     && failure.stage == "resource_admission"
                     && failure.error.0 == "sdk.resourceExhausted";
+                // ABI 2.1 过渡：仅「RKNN 引擎未实现」这一种失败可转下一候选；
+                // 旧式单后端入口不适用（requested=5 维持确定性 sdk.notSupported）。
+                let engine_unimplemented =
+                    !legacy && failure.stage == "engine" && failure.error.0 == "sdk.notSupported";
                 let stop = !policy.allow_fallback
                     || failure.error.0 != "vision.backendStrictUnavailable"
                         && !(failure.error.0 == "vision.backendConflict" && !legacy)
-                        && !resource;
+                        && !resource
+                        && !engine_unimplemented;
                 report.attempts.push(BackendAttempt {
                     target: *target,
                     stage: failure.stage,
@@ -200,6 +205,26 @@ mod tests {
         };
         assert!(p.validate().is_err());
     }
+    #[test]
+    fn rknn_backend_value_accepted_with_zero_device() {
+        // ABI 2.1：backend=5（RKNN）进入合法值域；device_id 仍仅 CUDA 可非零（§3.5b）。
+        let mut p = policy();
+        p.priority[0] = BackendTarget {
+            backend: 5,
+            device_id: 0,
+        };
+        assert!(p.validate().is_ok());
+        p.priority[0] = BackendTarget {
+            backend: 5,
+            device_id: 1,
+        };
+        assert!(p.validate().is_err());
+        p.priority[0] = BackendTarget {
+            backend: 6,
+            device_id: 0,
+        };
+        assert!(p.validate().is_err());
+    }
 
     #[test]
     fn allowlist_strict_errors_and_legacy_conflicts_are_distinct() {
@@ -250,6 +275,51 @@ mod tests {
         .is_err());
         assert!(r.attempts.iter().all(|a| a.target.backend != 0));
     }
+    #[test]
+    fn rknn_engine_gap_falls_through_but_other_not_supported_sources_stop() {
+        // ABI 2.1 过渡：非 legacy 下仅「RKNN 引擎未实现」（engine 段 sdk.notSupported）
+        // 可转下一候选；其他 stage 的 notSupported 与 legacy 入口一律即停。
+        let mut p = policy();
+        p.priority[0] = BackendTarget {
+            backend: 5,
+            device_id: 0,
+        };
+        let mut r = report(&p, false);
+        let value = choose(&p, false, &mut r, |target| {
+            if target.backend == 5 {
+                Err(AttemptError::key("sdk.notSupported", "engine"))
+            } else {
+                Ok(42)
+            }
+        })
+        .unwrap();
+        assert_eq!(value, 42);
+        assert_eq!(
+            r.selected,
+            Some(BackendTarget {
+                backend: 0,
+                device_id: 0,
+            })
+        );
+        assert_eq!(r.attempts.len(), 2);
+        assert_eq!(r.attempts[0].stage, "engine");
+        assert_eq!(r.attempts[0].error.as_deref(), Some("sdk.notSupported"));
+        let mut r = report(&p, false);
+        let error = choose::<()>(&p, false, &mut r, |_| {
+            Err(AttemptError::key("sdk.notSupported", "provider"))
+        })
+        .unwrap_err();
+        assert_eq!(error.0, "sdk.notSupported");
+        assert_eq!(r.attempts.len(), 1);
+        let mut r = report(&p, true);
+        let error = choose::<()>(&p, true, &mut r, |_| {
+            Err(AttemptError::key("sdk.notSupported", "engine"))
+        })
+        .unwrap_err();
+        assert_eq!(error.0, "sdk.notSupported");
+        assert_eq!(r.attempts.len(), 1);
+    }
+
     #[test]
     fn openvino_candidate_failure_falls_through_to_next_priority() {
         // E1：backend=4 原生构造失败（缺运行库/模型不支持）按候选语义落下一优先级。

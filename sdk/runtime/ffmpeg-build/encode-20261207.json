@@ -1,0 +1,252 @@
+{
+  "schema": 1,
+  "profile": "ffmpeg-sdk-encode-win-x64",
+  "sourceCommit": "303510f9d1",
+  "sourceSha256": "5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a",
+  "sourceArchive": "E:\\dev\\01-active\\014-framebraid\\.local\\archive\\am-rt-sdk-delivery\\third-party-20261026\\ffmpeg-303510f9d1.tar.gz",
+  "configure": [
+    "--prefix=/e/dev/01-active/014-framebraid/.local/build/rt-rebuild-20261207-092819/install",
+    "--target-os=mingw32",
+    "--arch=x86_64",
+    "--enable-shared",
+    "--disable-static",
+    "--disable-autodetect",
+    "--enable-gpl",
+    "--disable-nonfree",
+    "--disable-version3",
+    "--disable-programs",
+    "--disable-doc",
+    "--disable-avdevice",
+    "--disable-avfilter",
+    "--disable-debug",
+    "--enable-w32threads",
+    "--disable-pthreads",
+    "--extra-ldflags=-static-libgcc",
+    "--disable-everything",
+    "--enable-avcodec",
+    "--enable-avformat",
+    "--enable-avutil",
+    "--enable-swscale",
+    "--enable-swresample",
+    "--enable-network",
+    "--enable-libx264",
+    "--enable-decoder=h264,hevc,mjpeg",
+    "--enable-parser=h264,hevc,mjpeg",
+    "--enable-encoder=libx264,aac",
+    "--enable-muxer=mp4,mov,flv,rtmp",
+    "--enable-demuxer=h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts",
+    "--enable-protocol=file,tcp,udp,rtp,http,rtmp",
+    "--enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units",
+    "--enable-d3d11va",
+    "--enable-dxva2",
+    "--enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2"
+  ],
+  "sourceModified": false,
+  "license": "GPL-2.0-or-later",
+  "externalMediaLibraries": [],
+  "threadBackend": "w32threads",
+  "x86Assembly": true,
+  "makeVariables": {
+    "EXTRALIBS": "-Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"
+  },
+  "compiler": "gcc.exe (Rev9, Built by MSYS2 project) 15.2.0",
+  "compilerPackages": [
+    "mingw-w64-x86_64-gcc-15.2.0-9",
+    "mingw-w64-x86_64-gcc-libs-15.2.0-9"
+  ],
+  "mingwRuntimePackages": [
+    "mingw-w64-x86_64-crt-13.0.0.r411.gea5ddeff2-1"
+  ],
+  "compilerSource": "https://packages.msys2.org/packages/mingw-w64-x86_64-gcc",
+  "toolchainLicenseFiles": [
+    {
+      "path": "toolchain-licenses/gcc-libs/COPYING.LIB",
+      "sha256": "a9bdde5616ecdd1e980b44f360600ee8783b1f99b8cc83a2beb163a0a390e861"
+    },
+    {
+      "path": "toolchain-licenses/gcc-libs/COPYING.RUNTIME",
+      "sha256": "9d6b43ce4d8de0c878bf16b54d8e7a10d9bd42b75178153e3af6a815bdc90f74"
+    },
+    {
+      "path": "toolchain-licenses/gcc-libs/COPYING3",
+      "sha256": "8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903"
+    },
+    {
+      "path": "toolchain-licenses/gcc-libs/README",
+      "sha256": "33400d067fa3e2bd670a0868dcdb60c9486e8f559b675cf9ff1ff55d4e0d06ab"
+    },
+    {
+      "path": "toolchain-licenses/crt/COPYING",
+      "sha256": "99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f"
+    },
+    {
+      "path": "toolchain-licenses/crt/COPYING.MinGW-w64-runtime.txt",
+      "sha256": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f"
+    },
+    {
+      "path": "toolchain-licenses/crt/COPYING.MinGW-w64.txt",
+      "sha256": "f38e6194bd3bfa1b654f118e5acefe0aead437bbe669eee43957ccc65a7127f1"
+    },
+    {
+      "path": "toolchain-licenses/headers/COPYING",
+      "sha256": "99a69660981156c21336fdb5661f89341b013c94e4bf9e1c7467b4745718397f"
+    },
+    {
+      "path": "toolchain-licenses/headers/COPYING.MinGW-w64-runtime.txt",
+      "sha256": "1db8da07b436c68833c0673ffee3d9fcb2526047f3820b81661865dfedc79a1f"
+    },
+    {
+      "path": "toolchain-licenses/headers/COPYING.MinGW-w64.txt",
+      "sha256": "f38e6194bd3bfa1b654f118e5acefe0aead437bbe669eee43957ccc65a7127f1"
+    },
+    {
+      "path": "toolchain-licenses/headers/ddk-readme.txt",
+      "sha256": "fdb6018009cec99085041e4fd1f13db7b82852e9aa73012d0cc7da6449b94f13"
+    },
+    {
+      "path": "toolchain-licenses/libwinpthread/COPYING",
+      "sha256": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177"
+    },
+    {
+      "path": "toolchain-licenses/winpthreads/COPYING",
+      "sha256": "63263614cdd29f2f93cba85e992f041b31f9fc7b4033692f31269489a8a1b177"
+    }
+  ],
+  "tools": [
+    {
+      "file": "nasm.zip",
+      "url": "https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip",
+      "sha256": "3ee4782247bcb874378d02f7eab4e294a84d3d15f3f6ee2de2f47a46aa7226e6"
+    },
+    {
+      "file": "make-4.4.1-3-x86_64.pkg.tar.zst",
+      "url": "https://repo.msys2.org/msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst",
+      "sha256": "af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d"
+    },
+    {
+      "file": "diffutils-3.12-1-x86_64.pkg.tar.zst",
+      "url": "https://repo.msys2.org/msys/x86_64/diffutils-3.12-1-x86_64.pkg.tar.zst",
+      "sha256": "7902c8ce3d4dd69a0f5e98dc9d5c83c17b23314ba486169db57ef6e2835ce3b6"
+    }
+  ],
+  "versions": {
+    "avutil": 4001892,
+    "swresample": 459621,
+    "swscale": 655972,
+    "avcodec": 4129380,
+    "avformat": 4131685
+  },
+  "actualConfigurations": {
+    "avutil": "--prefix=/e/dev/01-active/014-framebraid/.local/build/rt-rebuild-20261207-092819/install --target-os=mingw32 --arch=x86_64 --enable-shared --disable-static --disable-autodetect --enable-gpl --disable-nonfree --disable-version3 --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-debug --enable-w32threads --disable-pthreads --extra-ldflags=-static-libgcc --disable-everything --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample --enable-network --enable-libx264 --enable-decoder='h264,hevc,mjpeg' --enable-parser='h264,hevc,mjpeg' --enable-encoder='libx264,aac' --enable-muxer='mp4,mov,flv,rtmp' --enable-demuxer='h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts' --enable-protocol='file,tcp,udp,rtp,http,rtmp' --enable-bsf='h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units' --enable-d3d11va --enable-dxva2 --enable-hwaccel='h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2'",
+    "swresample": "--prefix=/e/dev/01-active/014-framebraid/.local/build/rt-rebuild-20261207-092819/install --target-os=mingw32 --arch=x86_64 --enable-shared --disable-static --disable-autodetect --enable-gpl --disable-nonfree --disable-version3 --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-debug --enable-w32threads --disable-pthreads --extra-ldflags=-static-libgcc --disable-everything --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample --enable-network --enable-libx264 --enable-decoder='h264,hevc,mjpeg' --enable-parser='h264,hevc,mjpeg' --enable-encoder='libx264,aac' --enable-muxer='mp4,mov,flv,rtmp' --enable-demuxer='h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts' --enable-protocol='file,tcp,udp,rtp,http,rtmp' --enable-bsf='h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units' --enable-d3d11va --enable-dxva2 --enable-hwaccel='h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2'",
+    "swscale": "--prefix=/e/dev/01-active/014-framebraid/.local/build/rt-rebuild-20261207-092819/install --target-os=mingw32 --arch=x86_64 --enable-shared --disable-static --disable-autodetect --enable-gpl --disable-nonfree --disable-version3 --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-debug --enable-w32threads --disable-pthreads --extra-ldflags=-static-libgcc --disable-everything --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample --enable-network --enable-libx264 --enable-decoder='h264,hevc,mjpeg' --enable-parser='h264,hevc,mjpeg' --enable-encoder='libx264,aac' --enable-muxer='mp4,mov,flv,rtmp' --enable-demuxer='h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts' --enable-protocol='file,tcp,udp,rtp,http,rtmp' --enable-bsf='h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units' --enable-d3d11va --enable-dxva2 --enable-hwaccel='h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2'",
+    "avcodec": "--prefix=/e/dev/01-active/014-framebraid/.local/build/rt-rebuild-20261207-092819/install --target-os=mingw32 --arch=x86_64 --enable-shared --disable-static --disable-autodetect --enable-gpl --disable-nonfree --disable-version3 --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-debug --enable-w32threads --disable-pthreads --extra-ldflags=-static-libgcc --disable-everything --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample --enable-network --enable-libx264 --enable-decoder='h264,hevc,mjpeg' --enable-parser='h264,hevc,mjpeg' --enable-encoder='libx264,aac' --enable-muxer='mp4,mov,flv,rtmp' --enable-demuxer='h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts' --enable-protocol='file,tcp,udp,rtp,http,rtmp' --enable-bsf='h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units' --enable-d3d11va --enable-dxva2 --enable-hwaccel='h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2'",
+    "avformat": "--prefix=/e/dev/01-active/014-framebraid/.local/build/rt-rebuild-20261207-092819/install --target-os=mingw32 --arch=x86_64 --enable-shared --disable-static --disable-autodetect --enable-gpl --disable-nonfree --disable-version3 --disable-programs --disable-doc --disable-avdevice --disable-avfilter --disable-debug --enable-w32threads --disable-pthreads --extra-ldflags=-static-libgcc --disable-everything --enable-avcodec --enable-avformat --enable-avutil --enable-swscale --enable-swresample --enable-network --enable-libx264 --enable-decoder='h264,hevc,mjpeg' --enable-parser='h264,hevc,mjpeg' --enable-encoder='libx264,aac' --enable-muxer='mp4,mov,flv,rtmp' --enable-demuxer='h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts' --enable-protocol='file,tcp,udp,rtp,http,rtmp' --enable-bsf='h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units' --enable-d3d11va --enable-dxva2 --enable-hwaccel='h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2'"
+  },
+  "binaries": [
+    {
+      "group": "ffmpeg",
+      "file": "avutil-61.dll",
+      "sha256": "5a7eaa924a2fdba85c50239862d794fb65d0917b34f9c9ac6176ecaa3ab60b74",
+      "bytes": 1131520,
+      "directPeImports": [
+        "bcrypt.dll",
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "USER32.dll"
+      ]
+    },
+    {
+      "group": "ffmpeg",
+      "file": "swresample-7.dll",
+      "sha256": "6972b45500ffe2a005d4db01cbcb407d6b94e3d048a158b039f09ef20cae0033",
+      "bytes": 184320,
+      "directPeImports": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "avutil-61.dll"
+      ]
+    },
+    {
+      "group": "ffmpeg",
+      "file": "swscale-10.dll",
+      "sha256": "293163f4dc757b34f30903de0f59fd8a3fc30c16b59cac3c2b79fa3466455ef8",
+      "bytes": 2339840,
+      "directPeImports": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "avutil-61.dll"
+      ]
+    },
+    {
+      "group": "ffmpeg",
+      "file": "avcodec-63.dll",
+      "sha256": "f9ee483f9007e4b148773ea41bdf059e148dade4b116a36bc201cc82ce673fbe",
+      "bytes": 4318208,
+      "directPeImports": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "ole32.dll",
+        "libx264-165.dll",
+        "avutil-61.dll"
+      ]
+    },
+    {
+      "group": "ffmpeg",
+      "file": "avformat-63.dll",
+      "sha256": "d64fcd606efa233aba65d8134b8c424dc8a9353b3e38c28d67949317da153d5e",
+      "bytes": 1274880,
+      "directPeImports": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "WS2_32.dll",
+        "avcodec-63.dll",
+        "avutil-61.dll"
+      ]
+    },
+    {
+      "group": "x264",
+      "file": "libx264-165.dll",
+      "sha256": "3cda80e1c872fe1aae0bc8cd62cec6bb729a0bac6365697488783ab48e7651d7",
+      "bytes": 2026726,
+      "directPeImports": []
+    }
+  ],
+  "decoderHardwareConfigs": {
+    "h264": [
+      {
+        "pixelFormat": 51,
+        "methods": 11,
+        "deviceType": 4
+      },
+      {
+        "pixelFormat": 116,
+        "methods": 8,
+        "deviceType": 0
+      },
+      {
+        "pixelFormat": 171,
+        "methods": 3,
+        "deviceType": 7
+      }
+    ],
+    "hevc": [
+      {
+        "pixelFormat": 51,
+        "methods": 11,
+        "deviceType": 4
+      },
+      {
+        "pixelFormat": 116,
+        "methods": 8,
+        "deviceType": 0
+      },
+      {
+        "pixelFormat": 171,
+        "methods": 3,
+        "deviceType": 7
+      }
+    ]
+  },
+  "scope": "H264/HEVC/MJPEG SDK transport/decode, native Windows hardware backends; no programs"
+}

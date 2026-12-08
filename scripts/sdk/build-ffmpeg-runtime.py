@@ -84,6 +84,13 @@ def main():
     args = parser.parse_args()
     if os.name != "nt" or not 1 <= args.jobs <= 32:
         raise ValueError("要求 Windows 主机，jobs 范围 1～32")
+    pkg_config = args.msys_root.resolve() / "mingw64/bin/pkg-config.exe"
+    if not pkg_config.is_file():
+        raise ValueError(
+            "MSYS2 MinGW64 缺少 pkg-config（未找到 " + str(pkg_config) + "）；"
+            "configure 需要它探测 libx264，缺失会导致构建白跑。"
+            "请先在 MSYS2 MinGW64 shell 执行 pacman -S mingw-w64-x86_64-pkgconf 补装后再运行本脚本"
+        )
     archive = args.source_archive.resolve(strict=True)
     if digest(archive) != SOURCE_SHA256:
         raise ValueError("FFmpeg 源码归档 SHA-256 不匹配；禁止混配版本")

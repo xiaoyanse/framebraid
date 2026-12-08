@@ -142,7 +142,7 @@ AM_API am_status_t amv_get_inference_hardware_report(amv_context_t* ctx, char* b
 
 probe只接受活动context，回调内拒绝；预算1..5000ms，最多16个CUDA ordinal，进程单轮原生驱动准入，重叠返回tryAgain。不创建ORT模型、GPU计算上下文或更换运行库，无ORT纯共享帧context也可用。原生调用不能强杀，超软预算据实标记。缺驱动/驱动失败/预算中止作为完整报告内stopped状态保存，成功返回表示已记录结果，不表示设备或provider可用。参数、准入、资源和句柄错误仍返回错误码。显式新probe先清旧报告，失败不冒充旧成功；无后台探测。
 
-get只复制缓存设备报告及进程累计后端观察，schema=framebraid.inference-hardware/1，最大64KiB含NUL；NULL+0查长度，小缓冲写required、首字节清0并返回limitOutOfRange，缓冲与required不重叠；并发状态变化时按新required重试或直接分配64KiB。回调中允许只读查询。state为not_probed/probe_complete/closing/closed；completed_at_ms为单调完成时间，未探测为null。device_probe含CPU可用逻辑并行度、CUDA驱动/初始化/版本、可见数/最多16设备、stopped、elapsed_ms和soft_budget_exceeded；CPU并行度不是物理核心数，CUDA ordinal/UUID不得当DXGI标识。缺驱动不是已确认无GPU。observations字段accelerator_domain/loaded_mask/executed_mask只表示当前SDK域的历史观察，不是当前模型健康、全节点GPU放置或运行库依赖清单。runtime_initialized区分是否初始化ORT，不据显卡存在设provider成功。
+get只复制缓存设备报告及进程累计后端观察，schema=framebraid.inference-hardware/1，最大64KiB含NUL；NULL+0查长度，小缓冲写required、首字节清0并返回limitOutOfRange，缓冲与required不重叠；并发状态变化时按新required重试或直接分配64KiB。回调中允许只读查询。state为not_probed/probe_complete/closing/closed；completed_at_ms为单调完成时间，未探测为null。device_probe含CPU可用逻辑并行度、CUDA驱动/初始化/版本、可见数/最多16设备、stopped、elapsed_ms和soft_budget_exceeded；CPU并行度不是物理核心数，CUDA ordinal/UUID不得当DXGI标识。缺驱动不是已确认无GPU。ABI 2.1 兼容新增：device_probe 尾部追加可选成员 `npu`={vendor, runtime_version, driver_version, core_count}——版本与核数可读则报、不可读如实标未知；无 NPU 或未检出时成员缺省（不冒充 null 已检出），老消费者按既有惯例忽略未知成员。Linux aarch64 平台补充（Jetson 合同先行，探测实现随 Jetson 批次交付）：显式探测在 Linux aarch64 可用（装载 `libcuda.so.1` 枚举 CUDA 设备，device_probe 字段与 Windows 同义；探测实现交付前或探测不可用时如实报告 not_probed/stopped，不以未知冒充已失败）。observations字段accelerator_domain/loaded_mask/executed_mask只表示当前SDK域的历史观察，不是当前模型健康、全节点GPU放置或运行库依赖清单。runtime_initialized区分是否初始化ORT，不据显卡存在设provider成功。
 
 随 v0.2.0 发布的 H5 迁移：C 旧矩阵 `amv_query_backends` 不再自行加载 CUDA 驱动；仅读取同 context 最近的显式 probe 快照。尚未探测、探测失败而设备数未知时 CUDA 的 hw_detected 为0且 note 明确 unknown；已验证设备数为0时 note 明确 no-device，非零时为1。旧调用方若依赖一次查询立即探测，应先调用显式 probe 后查询或读取详细报告；旧 C 结构布局及字段值域不变。探测刷新期间旧快照撤销，不将上次成功误认为当前。Rust 独立 runtime::query 现亦迁移为未知快照，详见 inference-selection.md；旧依赖隐式探测的 Rust 调用方需改用显式 probe。
 
@@ -268,7 +268,7 @@ AM_API am_status_t amc_credentials_invalidate(amc_source_t* src, uint32_t known_
 ```
 
 - reuse=1的句柄属于共享权限域。轮换影响该域全部消费者并递增源代次；旧权限不误复用新连接。共享provider的user_data只能在on_drop后释放，关闭其中一个Source不代表最后消费者已退出；源事件与各订阅回调仍按其句柄单独排空。
-- 注入后凭据版本+1；provider 回调在认证最终失败或版本失效时取新凭据（fetch 返回新凭据+新版本号；失败返回错误码，SDK 停留在 AUTH_WAITING 不沿旧凭据风暴重试，B13）。
+- 注入后凭据版本+1；provider 回调在认证最终失败或版本失效时取新凭据（fetch 返回新凭据+新版本号；失败返回错误码，SDK 停留在 AUTH_WAITING 不沿旧凭据风暴重试，B13）。认证被拒后，提供方须返回内容不同的凭据才会重试：SDK 以进程内键控摘要锁定被拒凭据内容，取到内容相同（即使版本号更高）的更新视为无效——不写入凭据、不触发重连，停留 AUTH_WAITING，错误详情记 `camera.credentialUnchanged`；`amc_credentials_invalidate` 与重新设置凭据（`amc_credentials_set`/`amc_credentials_set_provider`）清除该锁定，清除后相同内容可恢复一次，再被拒则重新锁定。
 - `amc_credentials_invalidate`：清本源认证/探测缓存，后续认证与探测用新凭据；认证失败与超时可区分（§7）。
 - 探测请求 `am_probe_request_t.creds` 直接带凭据（探测期借用，§2.3）。
 - 诊断、错误消息与统计中禁止出现密码、令牌或含凭据的完整地址（DLL 侧统一脱敏，§7 尾段）。
@@ -686,6 +686,8 @@ AM_API am_status_t amv_backend_retry(const amv_init_params_t* params);
 
 `amv_capability_t`（附录 §3.1）feature_bits：`AMV_CAP_IMAGE_INPUT | AMV_CAP_TENSOR_INPUT | AMV_CAP_RAW_MODEL | AMV_CAP_MEMORY_MODEL(P1) | AMV_CAP_IMAGE_PREPROCESS_RAW | AMV_CAP_BATCH | AMV_CAP_RESULT_RAW_TENSOR | AMV_CAP_PUSH_NOTIFY | AMV_CAP_SHARED_FRAME_POOL`；dtype_bits=AM_DTYPE_* 位集（§9-O5）；max_batch_items / max_models / infer_parallelism / result_retention_default_ms；`shared_pool_state` 与相机侧同构三态四值（可用/未启用/未编入/平台不支持，SDK-DEC-07，附录 §1.6）。`am_backend_matrix_t`行含hw_detected/deps_present/provider_loadable/verified：provider_loadable只在本进程真实会话成功后为1，verified只在该后端真实推理成功后为1；未观察时0且note注明未知，不把未知报成已失败，也不在查询时偷偷加载并选定某加速后端。包级已验证矩阵仍另行留证。OpenVINO首版固定CPU并显式配置线程，CPU子图回退不可观测时仍为-1。
 
+**CUDA 行平台注记（Linux aarch64，Jetson 合同先行，探测实现随 Jetson 批次交付）**：Linux aarch64 上 CUDA 行（backend=2）的 `hw_detected` 依赖显式探测（装载 `libcuda.so.1` 枚举设备，字段与 Windows x64 同义；探测实现交付前该行 hw 如实报 0）；`deps_present` 按 GPU 包提供器与系统库判据（`libcuda.so.1`＋`libcudnn.so.9` 可发现）；`provider_loadable`/`verified` 本进程真实观察语义不变。探测不可用时 hw 如实报 0，不以未知冒充已失败。
+
 ### 3.2 模型加载（B05 档案/raw 双模式；路径+内存字节）与信息
 
 ```c
@@ -723,7 +725,7 @@ AM_API am_status_t amv_model_close(amv_model_t* model, uint32_t timeout_ms, am_l
 AM_API am_status_t amv_model_get_info(const amv_model_t* model, am_model_info_t* out_info);
 ```
 
-**H5 r9有序选择**：新能力位`AMV_CAP_ORDERED_SELECTION`，ABI1.1 随 v0.2.0 发布的演进，旧结构/导出不变。候选CPU=0/OpenVINO=1/CUDA=2；非CUDA device_id必须0，CUDA≤INT32_MAX，最多3项。allow_fallback=0只试首项；1也只访问允许列表，预算到期不再试下一项，不强杀已经进入ORT的调用。文件/档案/模型约定错误不靠更换设备重试。OpenVINO仍CPU；单ORT与单加速域约束保持。
+**H5 r9有序选择**：新能力位`AMV_CAP_ORDERED_SELECTION`，ABI1.1 随 v0.2.0 发布的演进，旧结构/导出不变。候选为 `am_backend_e` 合法值（现 0..=5：CPU=0/OpenVINO EP=1/CUDA=2/DirectML=3/OpenVINO 原生=4/RKNN=5，backend 值域校验上限随枚举演进，越界与未知值=sdk.invalidArgument——旧绑定对值 5 按同码拒绝，先例 DIRECTML/OPENVINO_NATIVE）；非CUDA device_id必须0，CUDA≤INT32_MAX，最多3项。allow_fallback=0只试首项；1也只访问允许列表，预算到期不再试下一项，不强杀已经进入ORT的调用。文件/档案/模型约定错误不靠更换设备重试。OpenVINO仍CPU；单ORT与单加速域约束保持。
 
 **2026-11-01审查修复合同增补（issue #2-#8 收口）**：①**尾部追加输入结构前缀协商**：`am_image_input_t`（gpu，前缀48）与`am_frame_sub_desc_t`（frame_kind，前缀40）的读取最低尺寸降为旧版前缀长度；旧版调用方按旧头编译的 struct_size 照常可用，追加字段不在 size 内时取默认（gpu=null、frame_kind=0），`args::read` 只拷贝调用方声明的大小。②**能力位 `AMV_CAP_GPU_FRAME_INPUT`（bit10）**：GPU 帧直传（`AM_IMG_GPU_FRAME`）按实际可载置位——运行库探测失败（无 CUDA）不置位，查询与实际支持一致。③**GPU 帧订阅**：`frame_kind=1` 显式返回 notSupported（与"SOFTWARE_ONLY 不静默降级"合同一致）；GPU 帧句柄族导出（`amc_gpu_frame_desc/texture/borrow/return/release/stats`）在生产链路接线前统一 notSupported，不再对任意指针裸解引用/释放。④**推流可取消**：RTMP 连接/重连受单段 IO 中断（5s，interrupt 回调）与总预算（15s）约束，退避等待可被停止信号唤醒；预算耗尽或取消返回`camera.timeout`。⑤**编码输出时间线**：`am_encoded_packet_t` 的 pts/dts 贯通编码器时基（1/fps）下的原始时间戳并填充 time_base_num/den；当前公开入口无输入时间参数（固定帧率合同），保留输入 PTS 属后续合同演进。⑥**编码尺寸校验**：encode/archive/stream 三个写入入口要求视图宽高与创建配置一致，不一致返回`sdk.invalidArgument`（底层按配置行数读取，不做隐式缩放）。
 
@@ -932,6 +934,8 @@ AM_API am_status_t amv_receipt_release(am_batch_receipt_t* receipt);
 
 - **DirectML 后端（随 v0.2.1 发布，E2）**：`AM_BACKEND_DIRECTML=3` 作为第四推理路径（Windows 任意 GPU：Intel/AMD/NVIDIA）。矩阵第四行字段语义同其他后端（hw=运行库目录或系统含 DirectML.dll 且枚举到适配器；deps=d3d11+DirectML 运行库；loadable=ORT 会话以 DmlExecutionProvider 创建成功；verified=真实推理成功一次）。候选元组 device_id 忽略（EP 内部选卡，合同固定）；策略回退语义与其他后端一致。显式探测报告新增 directml 段（available；不承诺具体适配器型号）。不支持该值的旧绑定将收到 invalidArgument 而非未知崩溃。
 
+- **RKNN 后端（合同先行批次，ABI 2.1 兼容新增；引擎实现进行中）**：`AM_BACKEND_RKNN=5` 作为第六推理路径（Rockchip RKNPU2/librknnrt 动态装载直连，绕开 ORT——RK3588 NPU）。矩阵第六行语义：`hw_detected`＝NPU 设备存在性（devfreq 节点存在性判据，驱动版本可读则报）；`deps_present`＝`librknnrt.so` 文件存在（runtime_dirs 提供）；`provider_loadable`/`verified`＝本进程真实观察（口径与既有行一致——引擎实现交付前该两位置位条件不存在，RKNN 行 loaded/verified 恒 0）。RKNN 行不占 ORT 加速域、不依赖 ORT 初始化（同 backend=4 语义）。运行库与驱动版本检测、可读而版本不匹配时明确报错（驱动 ≥0.9.8 推荐；示例固件 0.8.8 低版——版本检测与人话报错是引擎批次的硬要求）。**运行库随包（带分发闸）**：`librknnrt.so` 取自厂商官方发布包二进制（Linux aarch64 与 Android arm64-v8a 两件，来源与 SHA-256 进材料锁、许可文本随包）；**取得厂商书面授权或法务确认前不进任何发布候选包，交付状态页标「待授权，未随包」**；内核驱动不随包（GPL-2.0，随设备固件）。**平台**：仅 Linux aarch64 与 Android arm64（RK3588）；其他平台第六行 hw=0、deps=0、note 报平台不支持。**组合口径**：同 OpenVINO 原生引擎——不占加速域、不进冻结组合表（「CPU＋单加速后端」不含 NPU）、与其他加速后端共存行为未验。**线程记账**：仿 OpenVINO 原生引擎——不另设线程配额，执行占用既有推理槽；厂商运行库内部线程不归 SDK 线程预算。**引擎未落地的过渡口径（2026-12-07 修订：有序候选沿用）**：backend=5 合法、引擎未实现按候选失败处理（错误 `sdk.notSupported`、阶段 engine，失败详情经 `amv_get_last_error` 说明引擎批次未落地，来源键 `vision.backend.rknn`），回退裁决沿用有序候选列表既有语义：`allow_fallback=1` 且还有后继候选时转入下一候选（失败与最终选择随选择报告对调用方可见，不静默）；`allow_fallback=0`、仅 RKNN 单候选（候选全为 5）与旧式单后端入口 `am_backend_policy_t.requested=5` 确定性返回 `sdk.notSupported`（6）。仅 RKNN 候选的拒绝发生在任何模型解析之前——模型字节不是 ONNX（如伪造 .rknn 头）也返回 6 而非 modelLoadFailed；其他来源的 `sdk.notSupported` 与其他候选错误的回退行为不变；不按未知值拒绝，不支持该值的旧绑定收到 invalidArgument（先例：DIRECTML/E2、OPENVINO_NATIVE/E1 同式）。
+
 ### 3.5a 推理池（多 Model 编排容器；P1，ABI 1.4 兼容新增）
 
 一次调用创建 k 个分片 Model（内部 load k 份独立实例 + 逐片 configure_batching + 预建 lane→shard 连续分组映射），把 B1 已实测的多 Model 手工编排形态（GPU 帧直传双 Model 批 4=8 路@25fps 97.4%）固化为 SDK 内建 API；desc 完整定义见附录 §3.4a。**提交路径零新增（B 案裁决）**：池只做编排容器——`amv_pool_lane_model` 返回的句柄即普通 `amv_model_t`，现有 infer 家族（图像 sync/async/批量/GPU 帧直传/张量/级联）、`amv_model_get_info`/`amv_model_get_batching`/`amv_set_realtime_policy` 原样使用；池内 Model 与手工 load 的 Model 行为语义全同（B1 错峰执行槽、GPU 直传零执行份额旁路等预算语义内建继承，零改动），不做 pool 级 submit 族与聚合 stats（YAGNI：逐片 get_batching 已覆盖）。
@@ -984,6 +988,7 @@ AM_API am_status_t amv_pool_close(amv_pool_t* pool, uint32_t timeout_ms,
 - **CUDA device_id 并存**：CUDA 候选既有 `device_id`（CUDA 枚举索引）继续有效；selection.device 同给时 **selector 优先**（描述子串跨重启稳定，device_id 跟随 CUDA 枚举序），二者冲突（子串命中的设备与 device_id 不同）以 selector 命中为准。渐进统一：新代码建议 selector。
 - **OV 原生（backend=4）GPU 定向粒度（2026-11-15 sdk-ovgpu 交付）**：DXGI 匹配仍为定向入口（存在性校验，零命中/越界同码同步拒绝）；GPU 会话创建在引擎装载期按 OpenVINO 自身设备域如实执行——先枚举 `ov_core_get_available_devices`，运行库无 GPU 设备（如仅 CPU 插件闭包）按候选失败回退（stage=`gpu_device`，**不静默编译 CPU**）；有 GPU 设备时以 FULL_DEVICE_NAME 子串（同 needle/instance 语义）在 OV 域内消歧，多设备域无命中即拒绝（不猜枚举序），单 GPU 域允许回退该唯一设备；最终经 DXGI 命中适配器的厂商核对词把关（Intel/NVIDIA/AMD；OV C API 无 DXGI↔OV 设备级映射——无 LUID/PnP 关联属性，且 OV 设备全名与 DXGI Description 文本不同源，如本机核显 DXGI "Intel(R) Arc(TM) 140T GPU" vs OV "Intel(R) Arc(TM) Graphics (iGPU)"），跨厂商不可达=候选失败（不静默换卡）。边界如实登记：同厂商多实例在 OV 域内的次序不与 DXGI 序合同挂钩；OV GPU 插件可达性以运行库自身发现机制为准（本机核显在无注册 OpenCL ICD 情形下经驱动店发现实测可达）。不传 selector 的 backend=4 保持 CPU 编译（E1 现状零变化）；选择报告 device 标签按实际编译设备回填（`OpenVINO:GPU`/`OpenVINO:CPU`）。
 - **DML 部署约束（运行库层，非本节合同强制）**：DML ORT 包与 CPU/CUDA 线 ORT 同进程互斥（B14 单一兼容 ORT 约束）——DML 形态按专用进程部署（INTEGRATION 指导），`vision.backendConflict` 报告机制不变。
+- **RKNN 候选不接设备选择器（ABI 2.1）**：RKNN 候选（backend=5）的匹配域首版不定义——selector 在场时 RKNN 候选同步返回 `sdk.notSupported`（无适配器枚举域可匹配，不静默按其他后端的匹配域解释）；候选 device_id 须 0（沿「仅 CUDA 可带非零 device_id」的既有校验句式）。
 - **线程**：selector 仅在 selection 消费点读取（init/decoder create），之后 SDK 内部持有解析结果；调用方可在 init 返回后释放 selector 内存。只读结构无并发约束。
 
 ### 3.6 结果获取（B02 五类结构 / B03 快照闭环 / B08 所有权）
@@ -1469,7 +1474,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | camera.urlInvalid | 地址/引用非法（协议与类型不符亦然，B04） | M |
 | camera.credentialRequired / camera.credentialInvalid | 未注入（WAITING_CREDENTIALS 前调用需认证接口）/凭据格式非法 | M |
 | camera.authFailed | 认证失败（与超时区分） | M（换凭据后） |
-| camera.authFinalFailed | 最终认证失败：明确凭据拒绝且重试耗尽；进入 AUTH_WAITING 等凭据更新（正常 Digest challenge 不算，B13） | M（新凭据后） |
+| camera.authFinalFailed | 最终认证失败：明确凭据拒绝且重试耗尽；进入 AUTH_WAITING 等凭据更新（正常 Digest challenge 不算，B13）；提供方重取内容与被拒凭据相同时停留等待，详情串 `camera.credentialUnchanged`（§2.2） | M（新凭据后） |
 | camera.timeout / camera.unreachable | 网络超时/不可达（fault_class=NETWORK） | R |
 | camera.probePending / camera.probeExpired | 探测进行中/缓存过期 | R |
 | camera.codecUnsupported | 编码/封装未支持：含厂商私有流、任意切碎字节流、H.265 误标 H.264 等（N01/B01） | M |
@@ -1633,11 +1638,12 @@ C ABI 只有一份：函数签名、结构布局、枚举值、错误码、调�
 | GPU 帧相关入口（GPU 帧订阅、GPU 帧编码导出） | GPU 帧订阅入口与 GPU 帧池创建、句柄借用/归还/查询导出统一返回 `sdk.notSupported`（GPU 帧交付未接线；`crates/camera-ffi/src/subscriptions/mod.rs:134-136`、`crates/camera-ffi/src/decoder/gpu_pool.rs:305-307`、`:313-318`）；GPU 帧编码导出 `amc_frame_encode_gpu` 可用（§2.12） | 订阅与池类入口与 Windows 同一守卫、返回 `sdk.notSupported`（代码位置同左）；平台只软解、不产生 GPU 帧（§2.1 按平台的能力位）；`amc_frame_encode_gpu` 返回 `sdk.notSupported`（§2.12 平台补充；此前没有入口守卫，实现随后登记） | 同 Linux |
 | 能力位（`AMC_CAP_ENCODED_H264` / `AMC_CAP_ENCODED_H265` 为编码流订阅位（§2.5），不代表 SDK 编码器（§2.12）） | 全量位集与像素格式位，同既有行为（§2.1 按平台的能力位） | 报抓拍管线与独立解码器位集，像素格式位与 Windows 相同；不报编码订阅位、长度前缀封装与共享帧池（§2.1 按平台的能力位） | 同 Linux（§2.1 按平台的能力位） |
 | 装载失败与缺组件的返回 | 与其他平台同一套装载诊断：缺库、缺组件、坏文件、缺导出符号、主版本不符等附可定位详情返回，版本类失败带检测值与期望线（§7 尾段；诊断键与文案单源 `crates/camera-ffi/src/decoder/diagnostics.rs:10-70`） | 同一套装载诊断（ORT 装载预检各平台一致，§3.1）；运行库是解码档时，编码、存档写、推流三入口返回 `sdk.notSupported`，错误详情说明缺的是编码器还是封装器并附部署指引（§2.12 平台补充） | 同 Linux |
+| 推理后端 RKNN（backend=5，ABI 2.1，§3.1 第六行） | 不可用：矩阵第六行 hw=0、deps=0、note 报平台不支持；选择 backend=5 返回 `sdk.notSupported`（旧式单后端入口/仅 RKNN 候选/allow_fallback=0；有序候选 allow_fallback=1 时按候选失败转下一候选，§3.1 过渡口径） | Linux ARM64（RK3588）：合同与查询层已落地、引擎实现进行中——矩阵行按探测与依赖如实报告，引擎落地前 backend=5 按候选失败处理（`sdk.notSupported`；有序候选 allow_fallback=1 转下一候选，其余形态返回 6，§3.1 过渡口径）；运行库 `librknnrt.so` 随包带分发闸（取得厂商书面授权或法务确认前不进候选包）、内核驱动不随包（随设备固件）、驱动 ≥0.9.8 推荐、可读而版本不匹配时明确报错（引擎批次硬要求） | 安卓 ARM64（RK3588）：同 Linux ARM64 口径（同 API、同一 `.rknn` 模型；运行库进程内只装载一次、不卸载，§1.1 安卓平台补充） |
 
 两条说明：
 
 1. 运行库目录必须是绝对路径：FFmpeg 运行库按登记目录的绝对路径装载，依赖库先从被装载库所在目录解析，再找程序目录与系统目录，不查 PATH（`crates/am-camera/src/media/ffmpeg_lib.rs:2`、`:328`、`:416`；2026-12-03 追记：Windows 的装载调用此前不带搜索标志，自跨平台第五批起补齐）；目录经 init 的 `runtime_dirs` 显式传入（附录 §1；正文 §1.2、§10.2）。
-2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。相机接入侧加密已移除，不提供带 HTTPS / TLS 的运行库档（2026-12-07 产品方向调整）；随包 Windows 运行库二进制在重出前仍含未被调用的 TLS 协议实现。（2026-12-03 追记：三个目标的编码档运行库已建成——linux-x64、linux-arm64、android-arm64，构建读数与留档见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节；构建记录文件尚未入库，按该节登记归「打包」任务。）
+2. Linux 与安卓的 FFmpeg 运行库有两档：解码档（不含编码组件）与编码档（含 libx264、mp4 / flv 封装器与 rtmp 协议，构建记录随后登记）；两档的直接依赖白名单里都没有 TLS 库（`scripts/sdk/build-ffmpeg-runtime-unix.py`）。相机接入侧加密已移除，不提供带 HTTPS / TLS 的运行库档（2026-12-07 产品方向调整）；随包 Windows 运行库二进制已按去除传输加密的配方重出并登记（2026-12-07，构建记录 `encode-20261207.json`）。（2026-12-03 追记：三个目标的编码档运行库已建成——linux-x64、linux-arm64、android-arm64，构建读数与留档见[跨平台探路与验证记录](../verification/sdk-cross-platform-20261202.md)「第五批」一节；构建记录文件尚未入库，按该节登记归「打包」任务。）
 
 ---
 

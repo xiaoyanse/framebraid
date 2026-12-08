@@ -278,7 +278,7 @@ unsafe fn load_inner(
         unsafe { args::read(backend, std::mem::size_of::<am_backend_policy_t>()) }?
     };
     let cuda_fp32 = policy.strict == AM_BACKEND_STRICT_CUDA_FP32;
-    if policy.requested > 4
+    if policy.requested > 5
         || policy.strict > AM_BACKEND_STRICT_CUDA_FP32
         || (cuda_fp32 && policy.requested != AM_BACKEND_CUDA as u32)
     {
@@ -294,6 +294,8 @@ unsafe fn load_inner(
     // E1：每次模型加载重扫 runtime_dirs（首次登记优先），并清零上次 OV 失败详情。
     am_vision_core::sdk::runtime::note_openvino_dirs(&context.runtime_dirs);
     am_vision_core::sdk::runtime::clear_openvino_load_failure();
+    // RKNN 候选失败详情同口径清零，保证 last_error 详情只反映本次加载。
+    am_vision_core::sdk::runtime::clear_rknn_failure();
     let state = State::get(ctx)?;
     let limits = *lock(&context.limits)?;
     let budget = context.thread_budget.ok_or(AM_ERR_SDK_INTERNAL_ERROR)?;
@@ -389,6 +391,21 @@ unsafe fn load_inner(
                         am_sdk_support::diagnostics::Detail {
                             message: super::intern_detail(&detail),
                             source: c"vision.backend.openvino-native",
+                            fault_class: AM_FAULT_NONE as u32,
+                        },
+                    );
+                }
+            } else if e == AM_ERR_SDK_NOT_SUPPORTED {
+                // RKNN（ABI 2.1）：引擎批次未落地，选 backend=5 得 6 且详情说明原因；
+                // 详情仅在本次加载真实走过 RKNN 候选臂时存在。
+                if let Some(detail) = am_vision_core::sdk::runtime::rknn_failure() {
+                    am_sdk_support::diagnostics::record(
+                        crate::domain(),
+                        ctx,
+                        e,
+                        am_sdk_support::diagnostics::Detail {
+                            message: super::intern_detail(&detail),
+                            source: c"vision.backend.rknn",
                             fault_class: AM_FAULT_NONE as u32,
                         },
                     );

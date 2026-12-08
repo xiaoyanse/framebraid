@@ -10,6 +10,9 @@ use std::path::Path;
 
 mod source;
 
+/// RKNN 候选确定性拒绝的固定详情文本（进程内经 intern 驻留，进 last_error 详情）。
+const RKNN_UNAVAILABLE_DETAIL: &str = "rknn backend (AM_BACKEND_RKNN=5) is declared by the ABI but the rknn engine is not implemented in this build; candidate rejected before any native load";
+
 #[derive(Clone, Debug)]
 pub struct TensorInfo {
     pub name: String,
@@ -397,6 +400,20 @@ impl Model {
                 priority: resolved.targets,
                 ..policy.clone()
             };
+            // 仅 RKNN 候选：引擎批次未落地，在任何模型解析之前确定性拒绝
+            // （sdk.notSupported）——不读模型字节、不做 ONNX 校验、不进候选准入，
+            // 尝试记录随报告下发；混合候选列表的回退裁决归 selection::choose。
+            if effective.priority.iter().all(|target| target.backend == 5) {
+                super::runtime::note_rknn_failure(RKNN_UNAVAILABLE_DETAIL);
+                selection.attempts.push(selection::BackendAttempt {
+                    target: effective.priority[0],
+                    stage: "engine",
+                    error: Some("sdk.notSupported".into()),
+                    native_code: None,
+                    elapsed_us: 0,
+                });
+                return Err(Error("sdk.notSupported".into()));
+            }
             let p = profile.map(profiles::find).transpose()?;
             let bytes = source::read(source)?;
             let configuration = if let Some(base) = p {
@@ -473,6 +490,13 @@ impl Model {
                             }
                         }
                         ModelEngine::Ov(std::sync::Arc::new(engine))
+                    }
+                    5 => {
+                        // RKNN（ABI 2.1）：引擎批次未落地，按候选失败处理
+                        // （sdk.notSupported/engine）；是否回退由 choose 裁决，详情进
+                        // runtime 失败详情通道随 last_error 下发（仿 OV 原生引擎路径）。
+                        super::runtime::note_rknn_failure(RKNN_UNAVAILABLE_DETAIL);
+                        return Err(selection::AttemptError::key("sdk.notSupported", "engine"));
                     }
                     _ => ModelEngine::Ort(super::session::create(
                         source, &bytes, target, threads, cuda_fp32, ov_gpu,
@@ -1017,6 +1041,121 @@ mod tensor_tests {
         assert_eq!(byte_count(2, &[]).unwrap(), 8);
         assert!(byte_count(0, &[i64::MAX, i64::MAX]).is_err());
         assert!(byte_count(0, &[0]).is_err());
+    }
+}
+
+#[cfg(test)]
+mod rknn_gate_tests {
+    use super::*;
+    use crate::sdk::selection::{BackendSelectionPolicy, BackendTarget};
+    fn policy(backend: u32) -> BackendSelectionPolicy {
+        policy_of(&[backend], false)
+    }
+    fn policy_of(backends: &[u32], allow_fallback: bool) -> BackendSelectionPolicy {
+        BackendSelectionPolicy {
+            priority: backends
+                .iter()
+                .map(|backend| BackendTarget {
+                    backend: *backend,
+                    device_id: 0,
+                })
+                .collect(),
+            allow_fallback,
+            budget_ms: 1500,
+            device: None,
+        }
+    }
+    #[test]
+    fn rknn_candidate_is_deterministically_rejected_with_not_supported() {
+        // ABI 2.1 过渡口径：引擎批次未落地，选 backend=5 确定性拒绝，错误键
+        // sdk.notSupported（FFI error() 映射为 AM_ERR_SDK_NOT_SUPPORTED=6），
+        // 不落入 ORT 通配臂、不产生任何原生装载。
+        let failure = Model::load_selected(ModelSource::Memory(&[]), None, &policy(5), 2)
+            .map(|_| ())
+            .unwrap_err();
+        assert_eq!(failure.error.0, "sdk.notSupported");
+        let attempts = &failure.report.attempts;
+        assert_eq!(attempts.len(), 1);
+        assert_eq!(attempts[0].stage, "engine");
+        assert!(attempts[0].error.as_deref() == Some("sdk.notSupported"));
+    }
+    #[test]
+    fn existing_backend_failure_does_not_report_not_supported() {
+        // 负向：既有后端（OV 原生缺运行库）保持 backendStrictUnavailable，不误返 6。
+        let failure = Model::load_selected(ModelSource::Memory(&[]), None, &policy(4), 2)
+            .map(|_| ())
+            .unwrap_err();
+        assert_eq!(failure.error.0, "vision.backendStrictUnavailable");
+        assert_ne!(failure.error.0, "sdk.notSupported");
+    }
+    #[test]
+    fn rknn_only_candidates_reject_before_model_parsing() {
+        // 仅 RKNN 候选在任何模型解析之前确定性拒绝：本质不是 ONNX 的字节（伪造
+        // .rknn 头）也必须得 sdk.notSupported，而不是模型解析的 modelLoadFailed。
+        let bytes: &[u8] = b"RKNN\x00\x01not-onnx-at-all";
+        for allow_fallback in [false, true] {
+            let failure = Model::load_selected(
+                ModelSource::Memory(bytes),
+                None,
+                &policy_of(&[5], allow_fallback),
+                2,
+            )
+            .map(|_| ())
+            .unwrap_err();
+            assert_eq!(failure.error.0, "sdk.notSupported");
+            assert_eq!(failure.report.attempts.len(), 1);
+            assert_eq!(failure.report.attempts[0].target.backend, 5);
+            assert_eq!(failure.report.attempts[0].stage, "engine");
+            assert_eq!(
+                failure.report.attempts[0].error.as_deref(),
+                Some("sdk.notSupported")
+            );
+            assert!(failure.report.selected.is_none());
+            assert!(!failure.report.model_accepted);
+        }
+    }
+    #[test]
+    fn rknn_candidate_falls_through_to_next_candidate_when_fallback_allowed() {
+        // [rknn, cpu]、allow_fallback=1：RKNN 失败（sdk.notSupported/engine）记入
+        // attempts 后转下一候选；无 ORT 环境下 CPU 臂在 runtime 段如实失败，
+        // 候选推进本身即断言面（选中 CPU 的语义由 selection 单测与真机门覆盖）。
+        let failure =
+            Model::load_selected(ModelSource::Memory(&[]), None, &policy_of(&[5, 0], true), 2)
+                .map(|_| ())
+                .unwrap_err();
+        let attempts = &failure.report.attempts;
+        assert_eq!(attempts.len(), 2);
+        assert_eq!(attempts[0].target.backend, 5);
+        assert_eq!(attempts[0].stage, "engine");
+        assert_eq!(attempts[0].error.as_deref(), Some("sdk.notSupported"));
+        assert_eq!(attempts[1].target.backend, 0);
+        assert_ne!(failure.error.0, "sdk.notSupported");
+        assert!(failure.report.selected.is_none());
+    }
+    #[test]
+    fn rknn_with_fallback_denied_stops_at_first_candidate() {
+        // allow_fallback=0：RKNN 失败即停，仍得 sdk.notSupported（FFI 映射 6）。
+        let failure = Model::load_selected(
+            ModelSource::Memory(&[]),
+            None,
+            &policy_of(&[5, 0], false),
+            2,
+        )
+        .map(|_| ())
+        .unwrap_err();
+        assert_eq!(failure.error.0, "sdk.notSupported");
+        assert_eq!(failure.report.attempts.len(), 1);
+        assert_eq!(failure.report.attempts[0].stage, "engine");
+    }
+    #[test]
+    fn legacy_single_backend_rknn_returns_not_supported() {
+        // 旧式单后端入口 requested=5 不适用有序列表回退：严格与非严格同得 6。
+        for strict in [false, true] {
+            let error = Model::load(ModelSource::Memory(&[]), None, 5, strict, 2)
+                .map(|_| ())
+                .unwrap_err();
+            assert_eq!(error.0, "sdk.notSupported");
+        }
     }
 }
 

@@ -47,6 +47,29 @@ pub fn library_name() -> &'static str {
         "libonnxruntime.so"
     }
 }
+/// RKNN 平台域：仅 Linux aarch64 与 Android arm64（RK3588）；其余平台矩阵第六行
+/// 如实报平台不支持（合同 §3.1 第六行，ABI 2.1）。
+pub fn rknn_supported() -> bool {
+    cfg!(target_arch = "aarch64") && cfg!(any(target_os = "linux", target_os = "android"))
+}
+/// RKNN 候选失败详情（引擎批次落地前的确定性拒绝）：模型加载前由 FFI 层清零，
+/// 选择臂命中 backend=5 时置位；读取进 amv_get_last_error 详情（仿 OV 原生
+/// 引擎 openvino_load_failure 路径）。
+static RKNN_FAILURE: Mutex<Option<&'static str>> = Mutex::new(None);
+pub fn note_rknn_failure(detail: &'static str) {
+    if let Ok(mut slot) = RKNN_FAILURE.lock() {
+        *slot = Some(detail);
+    }
+}
+pub fn rknn_failure() -> Option<String> {
+    let guard = RKNN_FAILURE.lock().ok()?;
+    guard.as_deref().map(str::to_owned)
+}
+pub fn clear_rknn_failure() {
+    if let Ok(mut slot) = RKNN_FAILURE.lock() {
+        slot.take();
+    }
+}
 pub fn initialized() -> bool {
     INITIALIZED.load(Ordering::Acquire)
 }
@@ -188,7 +211,8 @@ fn system_directml_available() -> bool {
 pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<BackendStatus>> {
     let state = observations()?;
     let ready = initialized();
-    Ok((0..5)
+    let rknn = rknn_supported();
+    Ok((0..6)
         .map(|backend| {
             let mut dependencies = dirs.iter().any(|d| {
                 let d = Path::new(d);
@@ -214,6 +238,11 @@ pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<Backend
                             && ["openvino.dll", "libopenvino.so", "libopenvino.so.2510"]
                                 .iter()
                                 .any(|n| d.join(n).is_file())
+                    }
+                    5 => {
+                        // RKNN（ABI 2.1）：deps=librknnrt.so 文件存在（runtime_dirs 提供），
+                        // 仅 RKNN 平台域；其余平台第六行 deps 恒 0（§3.1 第六行口径）。
+                        rknn && d.join("librknnrt.so").is_file()
                     }
                     _ => {
                         let provider = d
@@ -245,14 +274,17 @@ pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<Backend
                         .join(crate::engine::ov_sys::library_name())
                         .is_file()
                 }),
+                5 => devices::npu_node_present(),
                 _ => cuda == CudaSnapshot::Present,
             };
-            // E1 走 OpenVINO C API 直连（无 ORT 参与），不占加速域也不要求 ORT 就绪。
+            // E1 走 OpenVINO C API 直连（无 ORT 参与），不占加速域也不要求 ORT 就绪；
+            // RKNN 同式（不依赖 ORT 初始化，不占 ORT 加速域，§3.1 第六行）。
             let conflict = backend != 0
                 && backend != 4
+                && backend != 5
                 && state.accelerator_domain.is_some_and(|b| b != backend);
             let loaded = !conflict
-                && (backend == 4 || ready)
+                && (backend == 4 || backend == 5 || ready)
                 && dependencies
                 && state.loaded_mask & (1 << backend) != 0;
             BackendStatus {
@@ -275,6 +307,14 @@ pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<Backend
                     c"cuda-no-device; explicit-probe-observed-zero"
                 } else if backend == 4 && !hardware {
                     c"openvino-native-runtime-not-in-dirs; optional-candidate; cpu-device-always-available"
+                } else if backend == 5 && !rknn {
+                    c"rknn-platform-unsupported; supported: linux-aarch64-android-arm64"
+                } else if backend == 5 && !dependencies {
+                    c"vision.runtimeMissing"
+                } else if backend == 5 && !hardware {
+                    c"rknn-npu-device-not-detected; check-devfreq-node-and-driver"
+                } else if backend == 5 {
+                    c"rknn-engine-implementation-in-progress; candidate-selection-returns-sdk-not-supported"
                 } else if conflict {
                     c"vision.backendConflict"
                 } else if !dependencies {
@@ -341,6 +381,7 @@ mod backend_tests {
             stopped: None,
             elapsed_ms: 0,
             soft_budget_exceeded: false,
+            npu: None,
         };
         assert_eq!(CudaSnapshot::from_probe(&report), CudaSnapshot::Failed);
         report.cuda_visible_count = Some(2);
@@ -371,7 +412,7 @@ mod backend_tests {
         // E1（合同 §3.1 引擎段）：deps=CPU 设备始终可用；hw=openvino_c 运行库在
         // runtime_dirs 可加载；loaded/executed=本进程真实编译/推理观察位。
         let rows = query_snapshot(&[], CudaSnapshot::Unprobed).unwrap();
-        assert_eq!(rows.len(), 5, "矩阵须含 backend=0..4 五行");
+        assert_eq!(rows.len(), 6, "矩阵须含 backend=0..5 六行");
         let e1 = &rows[4];
         assert_eq!(e1.backend, 4);
         assert!(e1.dependencies);
@@ -398,6 +439,53 @@ mod backend_tests {
         assert!(!rows[4].loaded, "观察位须由真实模型编译登记，不由查询置位");
         std::fs::remove_file(dir.join(name)).unwrap();
         std::fs::remove_dir(&dir).unwrap();
+    }
+    #[test]
+    fn rknn_row_follows_the_sixth_row_contract() {
+        // ABI 2.1（合同 §3.1 第六行）：矩阵六行；非 RKNN 平台 hw=0、deps=0、note 报
+        // 平台不支持；deps 的 `_` 通配臂不得让 RKNN 落进 CUDA 语义。
+        let rows = query_snapshot(&[], CudaSnapshot::Unprobed).unwrap();
+        assert_eq!(rows.len(), 6, "矩阵须含 backend=0..5 六行");
+        let rknn = &rows[5];
+        assert_eq!(rknn.backend, 5);
+        if !(cfg!(target_arch = "aarch64") && cfg!(any(target_os = "linux", target_os = "android")))
+        {
+            assert!(
+                !rknn.hardware && !rknn.dependencies,
+                "非 RKNN 平台：hw=0、deps=0"
+            );
+            assert!(!rknn.loaded && !rknn.executed);
+            assert!(rknn
+                .note
+                .to_str()
+                .unwrap()
+                .contains("rknn-platform-unsupported"));
+            let dir =
+                std::env::temp_dir().join(format!("amv-rknn-wildcard-{}", std::process::id()));
+            let provider = if cfg!(windows) {
+                "onnxruntime_providers_cuda.dll"
+            } else {
+                "libonnxruntime_providers_cuda.so"
+            };
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join(library_name()), b"").unwrap();
+            std::fs::write(dir.join(provider), b"").unwrap();
+            let rows = query_snapshot(
+                &[dir.to_string_lossy().into_owned()],
+                CudaSnapshot::Unprobed,
+            )
+            .unwrap();
+            assert!(
+                !rows[5].dependencies,
+                "RKNN 不得落入 CUDA deps 通配臂（先于 hw 臂触发）"
+            );
+            assert!(rows[2].dependencies, "CUDA 行 deps 判定不受影响");
+            std::fs::remove_file(dir.join(library_name())).unwrap();
+            std::fs::remove_file(dir.join(provider)).unwrap();
+            std::fs::remove_dir(&dir).unwrap();
+        } else {
+            assert!(rknn.note.to_str().unwrap().contains("rknn"));
+        }
     }
     #[test]
     fn dml_dependency_accepts_system_directml_fallback() {
