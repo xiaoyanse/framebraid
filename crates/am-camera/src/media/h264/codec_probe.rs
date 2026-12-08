@@ -5,6 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 use super::session::AV_CODEC_ID_H264;
+use crate::media::rtsp::{OpenCategory, OpenError};
 
 /// 探测结果（detail 为脱敏诊断文本，不含 URL 与凭据）。
 #[derive(Debug, Clone, PartialEq)]
@@ -38,6 +39,8 @@ pub fn codec_display(codec_id: i32) -> String {
 }
 
 /// 打开失败文本分类（纯函数，测试锚点）：认证→超时→不可达→其他，先命中先归类。
+/// 过渡期兜底：生产主路径已按 open_input 的 OpenError 结构化类别分类，本函数仅为
+/// 未接结构化错误的旧调用方与既有锚点测试保留，后续批次评估移除。
 pub fn classify_open_failure(message: &str) -> ProbeOutcome {
     let detail = message.to_string();
     const AUTH_MARKERS: [&str; 4] = ["401", "Unauthorized", "403", "Forbidden"];
@@ -77,11 +80,28 @@ struct ProbedStream {
     fps: Option<f64>,
 }
 
+/// 结构化类别映射探测分类：认证（401/403 分立类别同归认证）→ AuthFailed，
+/// 超时/中止 → Timeout，网络不可达 → Unreachable，其余 → Other。
+/// 与旧文本分类的差异：网络类返回码不再依赖文案命中标记即归不可达
+/// （如 ECONNREFUSED 的 errstr 不含 "refused" 也归 Unreachable）；
+/// stop 中止（Cancelled）归 Timeout，与旧文本按 "Immediate exit" 命中超时标记的结果一致。
+fn open_outcome(error: &OpenError) -> ProbeOutcome {
+    let detail = error.to_string();
+    match error.category() {
+        OpenCategory::Timeout | OpenCategory::Cancelled => ProbeOutcome::Timeout { detail },
+        OpenCategory::AuthRejected | OpenCategory::AuthForbidden | OpenCategory::Auth => {
+            ProbeOutcome::AuthFailed { detail }
+        }
+        OpenCategory::Network => ProbeOutcome::Unreachable { detail },
+        _ => ProbeOutcome::Other { detail },
+    }
+}
+
 /// 探测一次：打开（头直读，SDP 源不触发全流分析；失败回退 find_stream_info）。
 pub fn probe_once(url: &str) -> ProbeOutcome {
     let input = match crate::media::rtsp::open_input(url, std::ptr::null()) {
         Ok(input) => input,
-        Err(error) => return classify_open_failure(&error),
+        Err(error) => return open_outcome(&error),
     };
     let probed = input
         .probe_streams_header()

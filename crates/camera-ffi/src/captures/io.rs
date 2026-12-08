@@ -139,7 +139,7 @@ pub fn error(error: IoError) -> i32 {
     match error {
         IoError::Invalid => AM_ERR_CAMERA_URL_INVALID,
         IoError::Timeout => AM_ERR_CAMERA_TIMEOUT,
-        IoError::Auth => AM_ERR_CAMERA_AUTH_FAILED,
+        IoError::Auth | IoError::AuthRejected | IoError::AuthForbidden => AM_ERR_CAMERA_AUTH_FAILED,
         IoError::Network => AM_ERR_CAMERA_UNREACHABLE,
         IoError::Unsupported => AM_ERR_CAMERA_CODEC_UNSUPPORTED,
         IoError::Resource => AM_ERR_SDK_RESOURCE_EXHAUSTED,
@@ -149,7 +149,7 @@ pub fn error(error: IoError) -> i32 {
 pub fn fault_class(error: IoError) -> u32 {
     match error {
         IoError::Resource => AM_FAULT_RESOURCE as u32,
-        IoError::Auth => AM_FAULT_AUTH as u32,
+        IoError::Auth | IoError::AuthRejected | IoError::AuthForbidden => AM_FAULT_AUTH as u32,
         // capture() 把无效/不支持的 HTTP 图像响应归到既有 badImageData 网络故障。
         IoError::Invalid | IoError::Timeout | IoError::Network | IoError::Unsupported => {
             AM_FAULT_NETWORK as u32
@@ -300,7 +300,7 @@ fn capture(source: &Arc<SharedSource>, timeout: Duration) -> CaptureResult<Arc<R
             );
         }
         let message = match e {
-            IoError::Auth => "camera.authFailed",
+            IoError::Auth | IoError::AuthRejected | IoError::AuthForbidden => "camera.authFailed",
             IoError::Timeout | IoError::Network => "camera.captureFailed",
             IoError::Invalid | IoError::Unsupported => "camera.badImageData",
             IoError::Resource => "sdk.resourceExhausted",

@@ -54,7 +54,8 @@ impl Interrupt {
         // 专指返回码优先；不回传可能含凭据的原生文本。
         match rc {
             0.. => Ok(()),
-            -825242872 | -858797304 => Err(IoError::Auth),
+            -825242872 => Err(IoError::AuthRejected),
+            -858797304 => Err(IoError::AuthForbidden),
             -110 | -10060 => Err(IoError::Timeout),
             _ => Err(IoError::Network),
         }
@@ -479,8 +480,8 @@ mod tests {
         for (rc, expected) in [
             (0, Ok(())),
             (1, Ok(())),
-            (-825242872, Err(IoError::Auth)),
-            (-858797304, Err(IoError::Auth)),
+            (-825242872, Err(IoError::AuthRejected)),
+            (-858797304, Err(IoError::AuthForbidden)),
             (-110, Err(IoError::Timeout)),
             (-10060, Err(IoError::Timeout)),
             (-1, Err(IoError::Network)),

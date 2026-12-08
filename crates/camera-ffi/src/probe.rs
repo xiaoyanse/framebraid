@@ -37,7 +37,7 @@ impl Observation {
     fn io_failure(error: IoError) -> Self {
         Self::failed(match error {
             IoError::Timeout => AM_PROBE_TIMEOUT,
-            IoError::Auth => AM_PROBE_AUTH_FAILED,
+            IoError::Auth | IoError::AuthRejected | IoError::AuthForbidden => AM_PROBE_AUTH_FAILED,
             IoError::Unsupported | IoError::Invalid => AM_PROBE_UNSUPPORTED,
             IoError::Resource | IoError::Closed => AM_PROBE_PENDING,
             IoError::Network => AM_PROBE_UNREACHABLE,
