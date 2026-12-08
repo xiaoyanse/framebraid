@@ -14,7 +14,12 @@ pub enum DeviceProbeFailure {
     BudgetExhausted,
     SystemLibrary(u32),
     MissingSymbol(&'static str),
-    Driver { operation: &'static str, code: i32 },
+    Driver {
+        operation: &'static str,
+        code: i32,
+    },
+    /// 驱动库按 soname 装载失败（dlopen libcuda.so.1 不命中），如实报告不冒充空结果。
+    LibraryOpen,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct CudaDevice {
@@ -61,13 +66,111 @@ pub fn probe(budget: Duration) -> std::result::Result<DeviceProbeReport, DeviceP
     report.soft_budget_exceeded = start.elapsed() > budget;
     Ok(report)
 }
-#[cfg(not(all(windows, target_pointer_width = "64")))]
+#[cfg(not(any(
+    all(windows, target_pointer_width = "64"),
+    all(target_os = "linux", target_arch = "aarch64"),
+)))]
 fn walk(
     _: &mut DeviceProbeReport,
     _: Instant,
     _: Duration,
 ) -> std::result::Result<(), DeviceProbeFailure> {
     Err(DeviceProbeFailure::UnsupportedPlatform)
+}
+
+#[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+fn walk(
+    report: &mut DeviceProbeReport,
+    start: Instant,
+    budget: Duration,
+) -> std::result::Result<(), DeviceProbeFailure> {
+    use std::ffi::{c_char, c_void};
+    // libcuda.so.1 经系统装载器解析域装载（JetPack 由 ldconfig 暴露候选，
+    // 与 backend.rs 的固定路径文件级快速判据互补）；候选名同 driver_sys 既有约定。
+    let check = || {
+        if start.elapsed() >= budget {
+            Err(DeviceProbeFailure::BudgetExhausted)
+        } else {
+            Ok(())
+        }
+    };
+    check()?;
+    // 句柄进程存活期内保活：cuInit 已触达驱动，随函数返回 dlclose 会使符号失效
+    // （与 gpu/driver_sys、gpu/cuda_sys 的 forget 保活同策略）。
+    let library: &'static libloading::Library = Box::leak(Box::new(
+        unsafe { libloading::Library::new("libcuda.so.1") }
+            .map_err(|_| DeviceProbeFailure::LibraryOpen)?,
+    ));
+    report.cuda_driver_present = true;
+    let symbol = |name: &[u8],
+                  label: &'static str|
+     -> std::result::Result<*mut c_void, DeviceProbeFailure> {
+        unsafe { library.get(name) }
+            .map(|sym| *sym)
+            .map_err(|_| DeviceProbeFailure::MissingSymbol(label))
+    };
+    let init: unsafe extern "C" fn(u32) -> i32 =
+        unsafe { std::mem::transmute(symbol(b"cuInit", "cuInit")?) };
+    let count: unsafe extern "C" fn(*mut i32) -> i32 =
+        unsafe { std::mem::transmute(symbol(b"cuDeviceGetCount", "cuDeviceGetCount")?) };
+    let get: unsafe extern "C" fn(*mut i32, i32) -> i32 =
+        unsafe { std::mem::transmute(symbol(b"cuDeviceGet", "cuDeviceGet")?) };
+    let name: unsafe extern "C" fn(*mut c_char, i32, i32) -> i32 =
+        unsafe { std::mem::transmute(symbol(b"cuDeviceGetName", "cuDeviceGetName")?) };
+    let version: unsafe extern "C" fn(*mut i32) -> i32 =
+        unsafe { std::mem::transmute(symbol(b"cuDriverGetVersion", "cuDriverGetVersion")?) };
+    let uuid = unsafe { library.get::<*mut c_void>(b"cuDeviceGetUuid_v2") }
+        .ok()
+        .map(|sym| *sym);
+    let status = |operation, code| {
+        if code == 0 {
+            Ok(())
+        } else {
+            Err(DeviceProbeFailure::Driver { operation, code })
+        }
+    };
+    check()?;
+    status("cuInit", unsafe { init(0) })?;
+    report.cuda_initialized = true;
+    let mut value = 0;
+    check()?;
+    status("cuDriverGetVersion", unsafe { version(&mut value) })?;
+    report.cuda_driver_version = Some(value);
+    check()?;
+    status("cuDeviceGetCount", unsafe { count(&mut value) })?;
+    let total = u32::try_from(value).map_err(|_| DeviceProbeFailure::Driver {
+        operation: "cuDeviceGetCount.invalidCount",
+        code: value,
+    })?;
+    report.cuda_visible_count = Some(total);
+    report.limit_reached = total > 16;
+    for ordinal in 0..total.min(16) {
+        let mut device = 0;
+        let mut label = [0u8; 256];
+        check()?;
+        status("cuDeviceGet", unsafe { get(&mut device, ordinal as i32) })?;
+        check()?;
+        status("cuDeviceGetName", unsafe {
+            name(label.as_mut_ptr().cast(), label.len() as i32, device)
+        })?;
+        let end = label.iter().position(|b| *b == 0).unwrap_or(label.len());
+        let mut row = CudaDevice {
+            ordinal,
+            name: String::from_utf8_lossy(&label[..end]).into_owned(),
+            uuid: None,
+        };
+        if let Some(get_uuid) = uuid {
+            let get_uuid: unsafe extern "C" fn(*mut u8, i32) -> i32 =
+                unsafe { std::mem::transmute(get_uuid) };
+            let mut bytes = [0u8; 16];
+            check()?;
+            if unsafe { get_uuid(bytes.as_mut_ptr(), device) } == 0 {
+                row.uuid = Some(bytes.iter().map(|b| format!("{b:02x}")).collect());
+            }
+        }
+        report.cuda_devices.push(row);
+    }
+    Ok(())
 }
 
 #[cfg(all(windows, target_pointer_width = "64"))]
@@ -214,5 +317,42 @@ mod tests {
             "inference-device-probe {}",
             serde_json::to_string(&report).unwrap()
         );
+    }
+
+    // 待设备：Jetson 真机正向用例（需要 libcuda.so.1 与真 GPU；先红后绿的
+    // 探测臂在设备上呈现——改造前 Linux aarch64 返回 UnsupportedPlatform）。
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    #[test]
+    #[ignore = "待设备：Jetson 真机 CUDA 驱动枚举，不在容器/宿主冒充实测"]
+    fn aarch64_probe_enumerates_jetson_cuda_devices() {
+        let report = probe(Duration::from_secs(2)).unwrap();
+        assert!(
+            report.cuda_driver_present,
+            "libcuda.so.1 装载失败：{report:?}"
+        );
+        assert!(report.cuda_initialized);
+        assert!(report.cuda_driver_version.unwrap_or(0) >= 12000);
+        assert!(
+            report.cuda_visible_count.unwrap_or(0) >= 1,
+            "设备上应有可见 CUDA 设备"
+        );
+        assert!(report.stopped.is_none());
+        assert!(report.cuda_devices.len() <= 16);
+        println!(
+            "jetson-device-probe {}",
+            serde_json::to_string(&report).unwrap()
+        );
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    #[test]
+    fn aarch64_probe_reports_missing_driver_honestly() {
+        // 无 libcuda 的 aarch64 Linux：报告停在 LibraryOpen，不冒充零设备。
+        let report = probe(Duration::from_secs(1)).unwrap();
+        if report.cuda_driver_present {
+            return;
+        }
+        assert_eq!(report.stopped, Some(DeviceProbeFailure::LibraryOpen));
+        assert_eq!(report.cuda_visible_count, None);
     }
 }

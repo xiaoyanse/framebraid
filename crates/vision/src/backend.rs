@@ -181,17 +181,61 @@ fn cuda_package_files(dir: &Path) -> (bool, bool) {
     (has_cuda_provider, has_cudnn)
 }
 
-/// CUDA 可选 = NVIDIA GPU 检测到 + GPU 包核心/提供器/cuDNN 文件齐全。
-/// 同 OpenVINO：探测只决定 UI 放行，运行时注册失败自动回退并标注。
+/// CUDA 可选 = NVIDIA GPU 检测到 + GPU 包提供器在场 + cuDNN 可发现。
+/// Linux 判据（enable-jetson-cuda-inference）：三条件同时满足——libcuda.so.1
+/// 文件级在场（probe_gpu 检测的前置，多架构与 JetPack 候选路径）、GPU 包提供器
+/// 随核心库同目录在场（仿 openvino_available 样板）、libcudnn.so.9 可发现（系统
+/// 装载器解析域 dlopen 按 soname 命中为准，GPU 包同目录为补充）。同 OpenVINO：
+/// 探测只决定 UI 放行，运行时注册失败自动回退并标注。
 pub fn cuda_available() -> bool {
-    if !probe_gpu().detected {
-        return false;
-    }
-    let Some(dir) = locate_gpu_runtime().and_then(|p| p.parent().map(Path::to_path_buf)) else {
+    probe_gpu().detected
+        && cuda_package_conditions_met(
+            locate_gpu_runtime()
+                .and_then(|p| p.parent().map(Path::to_path_buf))
+                .as_deref(),
+            cudnn_loader_domain_hit(),
+        )
+}
+
+/// GPU 包两条件纯判定（注入 loader 命中值）：提供器在场为硬条件，cuDNN 同目录
+/// 文件或装载域命中任一满足。cuda_available 与后端矩阵 deps 对齐复用。
+pub(crate) fn cuda_package_conditions_met(dir: Option<&Path>, cudnn_via_loader: bool) -> bool {
+    let Some(dir) = dir else {
         return false;
     };
-    let (provider, cudnn) = cuda_package_files(&dir);
-    provider && cudnn
+    let (provider, cudnn) = cuda_package_files(dir);
+    provider && (cudnn || cudnn_via_loader)
+}
+
+/// cuDNN 装载域判定：Linux dlopen 按 soname（libcudnn.so.9，JetPack 6 提供 9.x
+/// 系统库），进程内只判一次（结果缓存，命中后句柄不卸载）；非 Linux 恒否——
+/// Windows 判定保持只用 GPU 包同目录文件（读数零变化）。
+#[cfg(target_os = "linux")]
+fn cudnn_loader_domain_hit() -> bool {
+    static CACHED: OnceLock<bool> = OnceLock::new();
+    *CACHED.get_or_init(|| {
+        // dlopen 只判命中与否，不调用任何符号；失败（无 cuDNN/依赖缺）返回 false。
+        match unsafe { libloading::Library::new("libcudnn.so.9") } {
+            Ok(handle) => {
+                std::mem::forget(handle);
+                true
+            }
+            Err(_) => false,
+        }
+    })
+}
+
+#[cfg(not(target_os = "linux"))]
+fn cudnn_loader_domain_hit() -> bool {
+    false
+}
+
+/// Linux 后端矩阵 deps_present 的系统库判据（合同 CUDA 行补充）：libcuda.so.1
+/// 文件级在场 + 提供器 + cuDNN 可发现，与 cuda_available 同一套条件（不含硬件
+/// 检测——deps 列只看库在场，不触发探测缓存）。
+pub(crate) fn cuda_deps_present_linux(package_dir: &Path) -> bool {
+    driver_library_present()
+        && cuda_package_conditions_met(Some(package_dir), cudnn_loader_domain_hit())
 }
 
 /// OpenVINO remote 直传可用（GPU 帧直传 ABI 1.8 能力位）：openvino_c 可载 + remote
@@ -248,7 +292,8 @@ fn detect_gpu() -> GpuStatus {
 }
 
 /// 驱动存在性：Windows 看 System32\nvcuda.dll，Linux 看 libcuda.so.1
-/// （多架构目录按目标架构取：x86_64 → x86_64-linux-gnu，aarch64 → aarch64-linux-gnu）。
+/// （多架构目录按目标架构取：x86_64 → x86_64-linux-gnu，aarch64 → aarch64-linux-gnu；
+/// aarch64 另收 JetPack 的 tegra/nvidia 驱动包子目录——仍只做文件级存在性检查）。
 fn driver_library_present() -> bool {
     if cfg!(windows) {
         std::env::var_os("SystemRoot")
@@ -260,14 +305,21 @@ fn driver_library_present() -> bool {
         } else {
             "x86_64-linux-gnu"
         };
-        Path::new("/usr/lib")
-            .join(multiarch)
-            .join("libcuda.so.1")
-            .is_file()
-            || Path::new("/lib")
-                .join(multiarch)
-                .join("libcuda.so.1")
-                .is_file()
+        let mut candidates: Vec<PathBuf> = ["/usr/lib", "/lib"]
+            .iter()
+            .map(|root| Path::new(root).join(multiarch).join("libcuda.so.1"))
+            .collect();
+        if cfg!(target_arch = "aarch64") {
+            candidates.extend(
+                [
+                    "/usr/lib/aarch64-linux-gnu/tegra",
+                    "/usr/lib/aarch64-linux-gnu/nvidia/current",
+                ]
+                .iter()
+                .map(|base| PathBuf::from(base).join("libcuda.so.1")),
+            );
+        }
+        candidates.iter().any(|path| path.is_file())
     } else {
         false
     }
@@ -343,6 +395,66 @@ mod tests {
         let _ = probe_gpu();
         let _ = cuda_available();
         let _ = trt_available();
+    }
+
+    /// Linux CUDA 三判据的包条件纯判定：提供器在场为硬条件，cuDNN 可装载载域命中
+    /// 或 GPU 包同目录文件任一满足；两态覆盖（注入 loader 命中值，不依赖真 cuDNN）。
+    #[test]
+    fn cuda_package_conditions_require_provider_and_cudnn() {
+        let provider = if cfg!(windows) {
+            "onnxruntime_providers_cuda.dll"
+        } else {
+            "libonnxruntime_providers_cuda.so"
+        };
+        let cudnn = if cfg!(windows) {
+            "cudnn64_9.dll"
+        } else {
+            "libcudnn.so.9"
+        };
+        let dir = temp_dir("cuda-cond");
+        assert!(
+            !cuda_package_conditions_met(Some(&dir), false),
+            "空目录不命中"
+        );
+        assert!(
+            !cuda_package_conditions_met(None, true),
+            "无 GPU 包目录不命中"
+        );
+        touch(&dir, cudnn);
+        assert!(
+            !cuda_package_conditions_met(Some(&dir), false),
+            "只有 cuDNN、缺提供器不命中"
+        );
+        touch(&dir, provider);
+        assert!(
+            cuda_package_conditions_met(Some(&dir), false),
+            "提供器+同目录 cuDNN 命中"
+        );
+        let dir2 = temp_dir("cuda-cond-loader");
+        touch(&dir2, provider);
+        assert!(
+            cuda_package_conditions_met(Some(&dir2), true),
+            "提供器+装载域 cuDNN 命中（同目录缺件）"
+        );
+        let _ = std::fs::remove_dir_all(dir);
+        let _ = std::fs::remove_dir_all(dir2);
+    }
+
+    /// cuDNN 装载域探测只做按 soname 的 dlopen 判定，无库机器返回 false 不 panic。
+    #[test]
+    fn cudnn_loader_probe_never_panics() {
+        let hit = cudnn_loader_domain_hit();
+        let _ = hit;
+    }
+
+    /// Linux 构建上无驱动文件时 cuda_available 恒否（三判据第一条不满足）。
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn cuda_available_is_false_without_driver_file() {
+        if probe_gpu().detected {
+            return;
+        }
+        assert!(!cuda_available());
     }
 
     #[test]

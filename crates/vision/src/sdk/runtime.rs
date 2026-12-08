@@ -215,13 +215,21 @@ pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<Backend
                                 .iter()
                                 .any(|n| d.join(n).is_file())
                     }
-                    _ => d
-                        .join(if cfg!(windows) {
-                            "onnxruntime_providers_cuda.dll"
-                        } else {
-                            "libonnxruntime_providers_cuda.so"
-                        })
-                        .is_file(),
+                    _ => {
+                        let provider = d
+                            .join(if cfg!(windows) {
+                                "onnxruntime_providers_cuda.dll"
+                            } else {
+                                "libonnxruntime_providers_cuda.so"
+                            })
+                            .is_file();
+                        // Linux 判据对齐（enable-jetson-cuda-inference）：提供器之外
+                        // 还要求 libcuda.so.1 文件级在场与 cuDNN 可发现；Windows 维持
+                        // 既有提供器单条件（读数零变化）。
+                        provider
+                            && (cfg!(windows)
+                                || crate::backend::cuda_deps_present_linux(d))
+                    }
                 }
             });
             if backend == 4 {
