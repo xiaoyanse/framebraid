@@ -420,12 +420,12 @@ fn source_decode_policy_is_shared_frozen_on_push_subscription_and_closed_report_
     );
 }
 
-struct Fixture {
+pub(super) struct Fixture {
     ctx: usize,
     sources: Vec<usize>,
 }
 impl Fixture {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let params = amc_init_params_t {
             abi_version: AM_ABI_VERSION,
             ..Default::default()
@@ -436,7 +436,7 @@ impl Fixture {
             sources: Vec::new(),
         }
     }
-    fn open(
+    pub(super) fn open(
         &mut self,
         creds: *const am_credential_data_t,
         provider: *const am_credential_provider_t,
@@ -469,7 +469,7 @@ impl Drop for Fixture {
         domain().destroy(self.ctx).unwrap();
     }
 }
-fn status_of(source: usize) -> am_source_status_t {
+pub(super) fn status_of(source: usize) -> am_source_status_t {
     let mut out = am_source_status_t::default();
     assert_eq!(
         unsafe { amc_source_get_status(source as *mut _, &mut out) },
@@ -477,7 +477,7 @@ fn status_of(source: usize) -> am_source_status_t {
     );
     out
 }
-fn wait(mut check: impl FnMut() -> bool) {
+pub(super) fn wait(mut check: impl FnMut() -> bool) {
     let until = Instant::now() + Duration::from_secs(2);
     while !check() {
         assert!(Instant::now() < until);

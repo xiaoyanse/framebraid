@@ -21,6 +21,8 @@ use std::{
 };
 pub(crate) mod api;
 mod credentials;
+#[cfg(test)]
+mod credentials_tests;
 mod events;
 pub(crate) mod hardware;
 mod snapshot;

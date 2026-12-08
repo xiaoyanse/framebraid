@@ -465,6 +465,7 @@ Linux 与安卓的编译、链接与运行方式见 `examples/README.md` 的「L
 - **共享帧：** 发布、借用、归还使用 publication ID，并携带真实或明确合成的源/帧/代次身份；未知时间不能伪装成真实设备时间。活读者不被超时强回收。异步默认复制与显式保留借用是不同内存策略。
 - **依赖常驻：** ORT/FFmpeg 底层库允许常驻进程，不承诺逐次彻底卸载它们；SDK 自有句柄/线程/回调仍须排空。同进程不可任意切换不兼容 ORT 路径，必要时重启宿主。
 - **无认证的相机源也要带凭据：** `amc_source_open` 的 `desc.creds == NULL` 表示"稍后分步注入凭据"——源停在 `AM_SRC_WAITING_CREDENTIALS`，不发起任何网络连接，也不报错；对没有用户名密码的 RTSP 地址，须传一个用户名与密码均为空字符串的凭据结构，源才会开始连接。Python 高层 `open_source(url, rtsp=True)` 默认不带凭据，须显式写 `username=""`（2026-12-03 实测：不传时源一直不出帧，`amc_source_get_status` 显示等待凭据）。
+- **凭据提供方重试锁定：** 认证被拒后，provider 回调返回内容与被拒凭据相同（即使版本号更高）的凭据不会触发重试——源停留 `AM_SRC_AUTH_WAITING`，源句柄最近失败详情为 `camera.credentialUnchanged`。轮换密码时确保 fetch 返回的内容确实变化；或显式调用 `amc_credentials_invalidate` / `amc_credentials_set(_provider)` 表达重试意图（清除锁定后相同内容可恢复一次，再被拒则重新锁定）。
 
 | 出错位置 | 获取方式 | 处理重点 |
 | --- | --- | --- |
