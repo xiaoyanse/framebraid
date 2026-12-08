@@ -22,7 +22,7 @@ FrameBraid 以两个 DLL 交付，通过 C ABI 供 C、C++、C#、Python 接入�
 
 交付物与受支持的使用方式是 DLL 包，源码公开仅供参考（2026-12-02 定位）：
 
-- **Release 资产——交付形态。** 已发布 tag 的 GitHub Release 携带裸 DLL、Windows x64 SDK zip、源码包、`SHA256SUMS.txt` 与 `build-record.json`——见[发布页](https://github.com/xiaoyanse/framebraid/releases)与[预编译包指南](docs/USE_PREBUILT.md)。DLL、头文件与绑定取同一发布版。
+- **Release 资产——交付形态。** 已发布 tag 的 GitHub Release 携带裸 DLL、Windows x64 SDK zip、源码包、`SHA256SUMS.txt` 与 `build-record.json`——见[发布页](https://github.com/xiaoyanse/framebraid/releases)与[预编译包指南](docs/USE_PREBUILT.md)。DLL、头文件与绑定取同一发布版。自 v0.9.0 起，发布页同时携带 Linux x86_64 与 Linux ARM64 的 SDK 归档（`tar.gz`，包内 `sdk/` 目录与 Windows 包同构）及分档运行库档包——FFmpeg 解码档、FFmpeg 编码档与 ONNX Runtime CPU 档；能力边界见[支持边界](docs/SUPPORT.md)。
 - **源码——仅供参考。** 仓库与各发布版的源码包 `FrameBraid-SDK-source-<ver>.zip`（对应 tag 提交的 git archive）公开供参考、供自行维护的副本取用。不建议把 crate 直接当 Cargo 依赖使用——这种用法没有兼容承诺，也不在支持范围内；需要源码的团队把所用发布版复制进自己仓库、自行维护该副本。构建方法见[源码构建](#源码构建)。
 - **registry——规划中未启用。** B 案 token 保护静态托管已预授、挂触发条件（第二消费方/跨机 CI），见[路线图](docs/ROADMAP.md) 2026-11-15 条目。
 
@@ -156,6 +156,8 @@ FFmpeg 与 ONNX Runtime 动态加载；初始化时传入兼容的绝对运行�
 v0.6.3 Windows x64 发布通过 **508 项 workspace Rust 测试**（代码与 v0.6.2 一致——纯文档版）、生成器链零漂移与来源指纹边界检查（**285 文件**）。干净包验证覆盖 C/C++17/C#/Python 四语言示例；级联与开放词汇 e2e 门在真实 ORT 上以合成双模型全断言过（坐标回映手算值）；FILE seek 集成在真机 FFmpeg 上全绿。硬解矩阵（H.264/H.265，360p～4K 含 Main10）D3D11VA 实测通过并含软件对照；RTSP 故障矩阵（断流恢复、在途关闭）通过。0.6.1～0.6.2 新增：攒批/图像攒批、真实权重开放词汇与 GPU 管线真机门（FFI 批 e2e、设备侧组装对拍、真实文本塔词汇管线、词汇 GPU/CPU 对拍、m2b-repro 稳定性）。v0.6.3 新增攒批吞吐优先配置指导（`max_wait_ms` 取凑满时间尺度、非整除路数陷阱、`max_wait_ms=0` 逐项语义），并在 621.14 驱动+ORT 1.31/CUDA 13 下复测（8 路 100% 凑满 57.9 items/s；6 路陷阱交替形态复现、吞吐为定形 60%）。v0.6.4 新增多 Model ctx 预算分配（执行错峰槽+份额精估）：CPU 像素通道双 Model 批 3/4 解锁零拒绝（吞吐 56.5/20.1，CPU 通道最优仍批 2=97.7）；**GPU 帧直传双 Model 批 4=194.8 items/s 零拒绝（8 路 200 需求的 97.4% 实质满额，开发机 GPU/ORT 1.31/CUDA 13/驱动 621.14 实测）**，多 Model 分通道编排指导见 INTEGRATION。现场流与长时验收如实登记未验。见[交付状态](docs/RELEASE_STATUS.md)与 [v0.6.4 发布页](https://github.com/xiaoyanse/framebraid/releases/tag/v0.6.4)。
 
 源码检出不含运行库、权重、凭据、业务库与宿主 UI。Windows 包附带匹配的 CPU 运行库及其源码/许可材料。提取清单为历史来源记录，不是持续更新的发布清单；核心文件保持指纹核查。
+
+自 v0.9.0 起，Linux x86_64 与 Linux ARM64 随版发布二进制，覆盖软解、CPU 推理与 Jetson CUDA 推理（首批设备验证范围，2026-12-08）；Linux 的 GPU 帧输入、GPU NV12 级联入口与硬件解码返回 `sdk.notSupported`（平台门恒否）；安卓二进制不随 v0.9.0 发布。
 
 见[支持边界](docs/SUPPORT.md)、[当前验证状态](docs/RELEASE_STATUS.md)与[发布清单](docs/RELEASE_CHECKLIST.md)。历史计划不替代实际证据。
 
