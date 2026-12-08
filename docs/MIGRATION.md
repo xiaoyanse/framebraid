@@ -169,7 +169,7 @@ How to migrate: replace the two DLLs; no parameter, structure or enum changes. O
 
 If you don't migrate: staying on v0.8.6 keeps the pre-fix behavior of all three — repeated load/unload keeps leaking, an own-directory encode runtime fails to load, and FILE read-back misses the first packet.
 
-## ABI 1.9 → 2.0（未发布，版本号定版时补；`AM_ABI_VERSION` 65545→131072；不兼容变更）
+## ABI 1.9 → 2.0（v0.9.0 发布候选，发布待决策人验收；`AM_ABI_VERSION` 65545→131072；不兼容变更）
 
 **变了什么 / What changed**：C ABI 主版本 1→2——相机接入侧的加密功能整体移除。`rtsps://` 流、`https://` MJPEG 流与 ISAPI HTTPS 抓拍三种加密入口不再被接受，打开或抓拍返回既有 `camera.urlInvalid`；探测调用遇到加密候选整次返回 `AM_ERR_CAMERA_URL_INVALID`。故障类别 `AM_FAULT_TLS` 与探测状态 `AM_PROBE_TLS` 移除，数值 6 在两个枚举中保留不分配、不报告、不复用；配套的传输安全分类、固定脱敏文案与日志回调窗口合同一并移除。不再发布带加密的 FFmpeg 运行库档。导出名与两个 DLL 文件名不变。
 
@@ -187,6 +187,14 @@ Replace the headers, bindings and the two DLLs together, and verify `am?_get_abi
 
 Staying on 1.x libraries keeps working — no forced upgrade. Mixed pairings (new library with old headers or bindings, or the reverse) fail initialization with `sdk.abiUnsupported` and never execute against a wrong layout; handing an encrypted address to a 2.0 library is rejected at the entry as described under "What changed" above.
 
-**未验项 / Unverified items**：本段所述为未发布的源码树状态，发布状态以 [RELEASE_STATUS](RELEASE_STATUS.md) 为准；Windows x64 本机与 Linux x86_64 容器已实测（2026-12-07，受验提交 `ec8556e`，功能门清单 Windows 基线口径 37 门与容器 37 门全绿、读数见 [RELEASE_STATUS](RELEASE_STATUS.md) 验证登记）；Linux ARM64 与安卓尚未实测（设备占用、基线缺失）；随包 Windows 运行库已按去除传输加密的配方重出并登记（2026-12-07，构建记录 `encode-20261207.json`）。
+**未验项 / Unverified items**：本段随 v0.9.0 发布候选交付（发布待决策人验收），发布状态以 [RELEASE_STATUS](RELEASE_STATUS.md) 为准；Windows x64 本机、Linux x86_64 容器与 Linux ARM64 真机已实测——功能门清单 Windows 基线口径 37 门、容器 37 门（2026-12-07，受验提交 `ec8556e`）与真机 37 门（Jetson Orin Nano，主干快照 `5b78fb6`，2026-12-08 设备批）全绿，读数见 [RELEASE_STATUS](RELEASE_STATUS.md) v0.9.0 候选验证登记；安卓尚未实测（本版不随版发布，如实登记）；随包 Windows 运行库已按去除传输加密的配方重出并登记（2026-12-07，构建记录 `encode-20261207.json`）。
 
-This section describes an unreleased source tree; release status follows [RELEASE_STATUS](RELEASE_STATUS.md). Windows x64 (host) and Linux x86_64 (container) have been measured (2026-12-07, verified commit `ec8556e`; the Windows baseline-profile 37-gate list and the container 37-gate list are all green — readings in the [RELEASE_STATUS](RELEASE_STATUS.md) verification entry); Linux ARM64 and Android are not yet measured (devices occupied, baselines missing); the Windows bundled runtime has been rebuilt with the transport-encryption-free recipe and registered (2026-12-07, build record `encode-20261207.json`).
+This section ships with the v0.9.0 release candidate (publication pending acceptance); release status follows [RELEASE_STATUS](RELEASE_STATUS.md). Windows x64 (host), Linux x86_64 (container) and the Linux ARM64 device have been measured — the Windows baseline-profile 37-gate list and the container 37-gate list (2026-12-07, verified commit `ec8556e`) and the device 37-gate list (Jetson Orin Nano, mainline snapshot `5b78fb6`, 2026-12-08 device batch) are all green, readings in the v0.9.0 candidate section of [RELEASE_STATUS](RELEASE_STATUS.md); Android is not yet measured (it does not ship in this version, recorded honestly); the Windows bundled runtime has been rebuilt with the transport-encryption-free recipe and registered (2026-12-07, build record `encode-20261207.json`).
+
+## ABI 2.0 → 2.1（v0.9.0 发布候选，发布待决策人验收；`AM_ABI_VERSION` 131072→131073；兼容新增）
+
+兼容范围：`am_backend_e` 尾追 `AM_BACKEND_RKNN=5`（目标平台域为 Linux aarch64 与 Android arm64 的 RK3588）、后端矩阵增第六行（Windows 上 hw=0、deps=0、note 报平台不支持）、推理硬件报告 device_probe 追加可选成员 `npu`——不使用新值的调用方行为与 2.0 完全一致，结构布局与导出面零变化。引擎实现进行中：当前构建对 backend=5 按候选失败处理——有序候选 `allow_fallback=1` 时转下一候选，`allow_fallback=0`、仅 RKNN 候选与旧式单后端入口确定性返回 `sdk.notSupported`；设备实测随引擎批次；运行库 `librknnrt.so` 分发闸未解除前不进任何发布候选包。发布状态以 [RELEASE_STATUS](RELEASE_STATUS.md) 为准。
+
+## ABI 2.0 → 2.1 (v0.9.0 release candidate, publication pending acceptance; `AM_ABI_VERSION` 131072→131073; compatible addition)
+
+Compatibility scope: `AM_BACKEND_RKNN=5` appended to `am_backend_e` (target platform domain Linux aarch64 and Android arm64 / RK3588), a sixth backend-matrix row (on Windows hw=0, deps=0, the note reports the platform as unsupported), and an optional `npu` member in the device probe of the inference hardware report — callers not using the new values behave exactly as on 2.0; structure layouts and the export surface are unchanged. The engine implementation is in progress: current builds treat backend=5 as a candidate failure — ordered candidates with `allow_fallback=1` move to the next candidate, while `allow_fallback=0`, RKNN-only selections and the legacy single-backend entries deterministically return `sdk.notSupported`; device measurement follows the engine batch; the bundled `librknnrt.so` distribution gate stays closed — it enters no release candidate until cleared. Release status follows [RELEASE_STATUS](RELEASE_STATUS.md).
