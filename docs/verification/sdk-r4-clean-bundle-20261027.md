@@ -20,4 +20,4 @@
 
 ## 结论与边界
 
-R4 1.4 以"干净解压包 + Python/C#/C/C++17 全部示例真实编译运行 + camera RTSP 如实登记未过"收口：头文件/绑定/运行库/许可/来源指纹在包内一致（check-boundary 与打包校验通过），中英文接入说明（INTEGRATION.md/README）随包分发。首轮"C/C++ 环境故障"后查明为**会话 shell 的 PATH 解析顺序问题**：Claude Code 的 Git Bash 中 `C:\Program Files\Git\mingw64\bin` 先于 MSYS2，cc1 按搜索序加载到 Git 附带的旧运行库（新符号缺失表现为 `0xC0000139` 静默退出）；MSYS2 工具链本身完好，前置 `/c/msys64/mingw64/bin` 后立即恢复，MSYS2 终端用户不受影响。camera.py RTSP 链路问题单独排查，不与包验证混同。本候选未授权发布，发布须另按 RELEASE_CHECKLIST 全量核对。
+R4 1.4 以"干净解压包 + Python/C#/C/C++17 全部示例真实编译运行 + camera RTSP 如实登记未过"收口：头文件/绑定/运行库/许可/来源指纹在包内一致（check-boundary 与打包校验通过），中英文接入说明（INTEGRATION.md/README）随包分发。首轮"C/C++ 环境故障"后查明为**会话 shell 的 PATH 解析顺序问题**：开发会话的 Git Bash 中 `C:\Program Files\Git\mingw64\bin` 先于 MSYS2，cc1 按搜索序加载到 Git 附带的旧运行库（新符号缺失表现为 `0xC0000139` 静默退出）；MSYS2 工具链本身完好，前置 `/c/msys64/mingw64/bin` 后立即恢复，MSYS2 终端用户不受影响。camera.py RTSP 链路问题单独排查，不与包验证混同。本候选未授权发布，发布须另按 RELEASE_CHECKLIST 全量核对。

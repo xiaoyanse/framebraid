@@ -52,7 +52,7 @@ python -B scripts/sdk/test-probe-budget.py --dll-dir .local/build/current/releas
 
 ## 审查、文档与剩余
 
-按核心预算、C适配/所有权、测试/文档三组自审；未发现本包未解决的致命问题。关注过的析构顺序、错误后配置保留、配置容量增长、原生AVPacket unref、控制条目拒绝不改变推理终态均核调用上下文。项目无`.Codex/memory/patterns`，不虚构Pattern检查记录。
+按核心预算、C适配/所有权、测试/文档三组自审；未发现本包未解决的致命问题。关注过的析构顺序、错误后配置保留、配置容量增长、原生AVPacket unref、控制条目拒绝不改变推理终态均核调用上下文。项目无本机代理模式库目录，不虚构Pattern检查记录。
 
 同步ABI行为说明、Rust入口中英文README/接入、来源覆盖、CHANGELOG、R3设计/spec/tasks、路线与验证状态。C签名/布局/能力位不变，生成物和冻结历史不改；支持平台、第三方依赖、Python/C#调用签名及既有示例无需变化，理由为未新增C入口或支持承诺。
 
