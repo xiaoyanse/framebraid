@@ -488,7 +488,12 @@ mod backend_tests {
             std::fs::remove_file(dir.join(provider)).unwrap();
             std::fs::remove_dir(&dir).unwrap();
         } else {
-            assert!(rknn.note.to_str().unwrap().contains("rknn"));
+            // 目标架构上运行库缺失时为通用缺运行库文案（不含 rknn），
+            // 两种均为合同内如实报告。
+            assert!(
+                rknn.note.to_str().unwrap().contains("rknn")
+                    || rknn.note.to_str().unwrap().contains("runtimeMissing")
+            );
         }
     }
     #[test]
