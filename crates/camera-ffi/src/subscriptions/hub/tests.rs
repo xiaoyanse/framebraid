@@ -40,7 +40,7 @@ fn rtsp_reconnect_failure_replaces_details_and_recovery_preserves_last_failure()
             c"camera.unreachable",
         ),
     ] {
-        report_rtsp_reconnect_failure(source, error);
+        crate::sources::auth_guard::report_rtsp_reconnect_failure(source, error);
         let (code, detail) = snapshot(domain(), key).unwrap();
         let detail = detail.unwrap();
         assert_eq!(source.fault.load(Ordering::Acquire), expected_fault as u32);
