@@ -1236,8 +1236,8 @@
     {
       "path": "crates/vision-ffi/src/inference/mod.rs",
       "previousSha256": "22fd81aaaaee437f5839aa03437fa4fdddf9ab56d277836e78c5cd63e7b508de",
-      "sha256": "9852ed97e5e877b66ba8fa9164adfb02885a3ba1a9b32f3ea62f752a91515190",
-      "reason": "sdk-v08 V8.5: register device_selector_e2e_tests module (DML device-selector e2e gate, test-only; C ABI unchanged; interim states 8469a96f GPU cascade / e9cc953c cascade hardening；interim 3d2c477b4bbc46a5e63c6f65c338151b5e9a961ca7c031ee81ed05c2474406e9)；sdk-intel-direct I-B: ov_remote_e2e_tests module declaration (test-only); 2026-12-02 registration: changed on main by 2fd836e, 4b8fcc3 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "e4ab9973180a48104082a2f7fdf086e07194bedfcced11b35a0d85e947744c93",
+      "reason": "sdk-v08 V8.5: register device_selector_e2e_tests module (DML device-selector e2e gate, test-only; C ABI unchanged; interim states 8469a96f GPU cascade / e9cc953c cascade hardening；interim 3d2c477b4bbc46a5e63c6f65c338151b5e9a961ca7c031ee81ed05c2474406e9)；sdk-intel-direct I-B: ov_remote_e2e_tests module declaration (test-only); 2026-12-02 registration: changed on main by 2fd836e, 4b8fcc3 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): 登记 GPU 能力位平台门测试模块声明（gpu_platform_gate_tests，仅测试代码）（prior 9852ed97e5e877b66ba8fa9164adfb02885a3ba1a9b32f3ea62f752a91515190）"
     },
     {
       "path": "crates/vision-ffi/src/inference/models.rs",
@@ -1524,8 +1524,8 @@
     {
       "path": "crates/vision/src/backend.rs",
       "previousSha256": "2a547cf15326cd01e70a96633cd80e0705070de034a58128c5380c571708d348",
-      "sha256": "2e85257efe1c1404ff545048e372f2fa460483fc710dcbf79d59eda8e0aebb4b",
-      "reason": "E2 DirectML后端枚举扩展（第四推理路径）；sdk-intel-direct batch I-A: openvino_remote_available() pub probe wrapper delegating to engine::openvino::remote_available (symmetric with the openvino_available/cuda_available probe family; process-cached, no context creation, no inference compile)（prior 21862eca = E2 DirectML 枚举）；跨平台（2026-12-02）：driver_library_present 的 Linux 多架构目录按目标架构取（x86_64 查 x86_64-linux-gnu 不变，aarch64 查 aarch64-linux-gnu），Windows 分支不变；跨平台第二批补充（2026-12-02）：ONNX Runtime vendor 叶子目录按平台取（vendor_subdir_for 四参纯函数：win-x64/macos/android-arm64/linux-arm64/linux-x64，macos 仅保留既有字符串），Windows 行为不变，与相机核心 FFmpeg vendor 叶子目录约定一致; issue #38: added runtime_present backend probe sharing the loader line via locate_for; locate_runtime/locate_gpu_runtime exported publicly"
+      "sha256": "0c271e4756d4c1f813c584f05204672d9b16a8c518073a00b75e40bf2a1f4533",
+      "reason": "E2 DirectML后端枚举扩展（第四推理路径）；sdk-intel-direct batch I-A: openvino_remote_available() pub probe wrapper delegating to engine::openvino::remote_available (symmetric with the openvino_available/cuda_available probe family; process-cached, no context creation, no inference compile)（prior 21862eca = E2 DirectML 枚举）；跨平台（2026-12-02）：driver_library_present 的 Linux 多架构目录按目标架构取（x86_64 查 x86_64-linux-gnu 不变，aarch64 查 aarch64-linux-gnu），Windows 分支不变；跨平台第二批补充（2026-12-02）：ONNX Runtime vendor 叶子目录按平台取（vendor_subdir_for 四参纯函数：win-x64/macos/android-arm64/linux-arm64/linux-x64，macos 仅保留既有字符串），Windows 行为不变，与相机核心 FFmpeg vendor 叶子目录约定一致; issue #38: added runtime_present backend probe sharing the loader line via locate_for; locate_runtime/locate_gpu_runtime exported publicly; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): cuda_available Linux 三判据（libcuda.so.1 文件级在场＋GPU 包提供器在场＋libcudnn.so.9 可发现——装载器解析域 dlopen 按 soname 为准、GPU 包同目录为补充），driver_library_present aarch64 补 JetPack tegra/nvidia 驱动包子目录候选（仍纯文件级），新增包条件纯判定与 deps_present 对齐助手；Windows 判定路径零变化（prior 2e85257efe1c1404ff545048e372f2fa460483fc710dcbf79d59eda8e0aebb4b）; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference) 修正: cudnn_loader_domain_hit 进程内只判一次（OnceLock 缓存结果，命中后库句柄不卸载，避免 cuda_available 与后端矩阵 deps 判定反复 dlopen/dlclose），判据不变（按 soname 能否装载）、非 Linux 恒否（prior 96f11e3f37c01f15821bbcef2c47e595f260ecb76062ad43e4141ad99fa3cd1f）"
     },
     {
       "path": "crates/vision/src/cuda_preload_tests.rs",
@@ -1626,8 +1626,8 @@
     {
       "path": "crates/vision/src/gpu/pipeline.rs",
       "previousSha256": null,
-      "sha256": "830cb3b9a37fca8e6fa46555767925935b2f9bfd2473df654a64f4d52f717c5d",
-      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission"
+      "sha256": "7689dfa99f4ba2f441787620d54c12ce8f3b6059c458fce71ec0a29d14378547",
+      "reason": "sdk-abi19 P1：CUDA 直传 NV12 UV 寻址修复——VP BT.601 BGRA 中转（扁平 slice 仅 luma，弃 k/k+1 双映射），注册面避开视频队列（探针 PRODSEQ 定界）; 2026-12-02 registration: changed on main by 2fd836e, 2669c8e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): available() 加平台门——非 Windows 恒不可用（互操作帧合同为 D3D11 纹理，Jetson cudart 可载时旧判定会误置位），能力位组装/级联入口/GPU 帧输入三处消费点经该函数一致生效，Windows 判定零变化（prior 830cb3b9a37fca8e6fa46555767925935b2f9bfd2473df654a64f4d52f717c5d）"
     },
     {
       "path": "crates/vision/src/gpu/pipeline/roi_prototype.rs",
@@ -1812,14 +1812,14 @@
     {
       "path": "crates/vision/src/sdk/runtime.rs",
       "previousSha256": "56c1c4a476dc9627ca2490438dd9fed8e929ee401ba4a742a61038c67a8e5418",
-      "sha256": "6d66c3984328b27550b88d8eeaea4c0d3cff213e581dab9fedb9067ce0acfe1e",
-      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）；装载槽一次性兜底（2026-12-03）：init_from失败后进程内不再重复装载，后续初始化只回vision.runtimeLoadFailed；跨平台（2026-12-03）：已装载运行库冲突判定抽成平台无关纯函数（对象名前缀与路径比对），B14 各平台一致补跨平台单测；按职责拆出 loaded 模块；已装载路径先规范化再比较；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：矩阵 0..6；deps/hw 第 5 显式臂（不落 CUDA 通配语义）；conflict/loaded 位排除 RKNN；note 四臂；rknn_supported 与 rknn 失败详情通道（仿 openvino_load_failure）；第六行与通配臂落点单测。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 52f56db3805c0d6c40b9434558f34b0f0a61802b2cdaf3c08d5ef4f99523da26；同批修订（OV 第五行行数断言随六行矩阵随动 5→6）。Prior approved SHA-256 ef419a9f5ab8b87cfc5275766e7115c48c1b1672761d65dfdc813f3504d199cc"
+      "sha256": "aa34f55971eef4b77a48d304a27ca51d19a21c5668b10ba0d16e57ac85139903",
+      "reason": "sdk-v08 V8.3: backend matrix fifth row (backend=4 OpenVINO native per contract: deps=CPU always, hw=openvino_c in runtime_dirs, no ORT readiness gate, no accelerator-domain conflict); DirectML deps accepts system DirectML.dll fallback per E2 contract; tests for both；sdk-cuda-preload follow-up: initialize() calls crate::preload_cuda_dependencies() before ort::init_from — the FFI amv_* model-load path is covered by the same family-presence self-limiting preload (no-PATH gpu_cascade gate now passes end-to-end; pre-fix same gate and environment failed with the exact cu13 layer-1 signature)；跨平台（2026-12-02）：测试里的运行库文件名按平台取值，临时目录名带进程号（上一轮异常退出留下的旧文件不再让收尾失败）；装载槽一次性兜底（2026-12-03）：init_from失败后进程内不再重复装载，后续初始化只回vision.runtimeLoadFailed；跨平台（2026-12-03）：已装载运行库冲突判定抽成平台无关纯函数（对象名前缀与路径比对），B14 各平台一致补跨平台单测；按职责拆出 loaded 模块；已装载路径先规范化再比较；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：矩阵 0..6；deps/hw 第 5 显式臂（不落 CUDA 通配语义）；conflict/loaded 位排除 RKNN；note 四臂；rknn_supported 与 rknn 失败详情通道（仿 openvino_load_failure）；第六行与通配臂落点单测。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 52f56db3805c0d6c40b9434558f34b0f0a61802b2cdaf3c08d5ef4f99523da26；同批修订（OV 第五行行数断言随六行矩阵随动 5→6）。Prior approved SHA-256 ef419a9f5ab8b87cfc5275766e7115c48c1b1672761d65dfdc813f3504d199cc; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): 后端矩阵 CUDA 行 deps_present 在 Linux 对齐系统库判据（提供器之外要求 libcuda.so.1 文件级在场与 cuDNN 可发现，复用 backend.rs 助手），Windows 维持既有提供器单条件、读数零变化（prior 52f56db3805c0d6c40b9434558f34b0f0a61802b2cdaf3c08d5ef4f99523da26）；2026-12-08 集成批：RKNN 第六行合同用例的 CUDA deps 断言按平台口径修正（仅测试模块，产品代码不变），重算登记（prior 82eb123fc0b09fa030ed27c56519335b71c56da6bff5e08a753594d93c61d10c）；2026-12-08 设备补跑修正（tb-15）：同用例非 Windows 文案断言按平台口径放宽（目标架构上运行库缺失时为通用缺运行库文案，仅测试模块），重算登记（prior ab4c60d7607530dff8397374c8bb419b5f623d6cb50e416f912d526efe876857）"
     },
     {
       "path": "crates/vision/src/sdk/runtime/devices.rs",
       "previousSha256": null,
-      "sha256": "db0a7224e3a50f181471e0d938ab6e4217c7b37942f70faf9f3065d484a2e8df",
-      "reason": "H5 reviewed bounded Rust backend selection, explicit device inventory and native CPU/DLL regression; C ABI unchanged, accelerated and recovery acceptance remain open; no publication；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：NpuDeviceReport 与 DeviceProbeReport 可选成员 npu 组装（不可用缺省）；npu_node_present/NPU_DEVFREQ_NODE 文件级判据。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 ca0288eeb12658fe73a202b2f3a6dc4264405d7fbf9ffcc39d718546b7fd7983"
+      "sha256": "ea8ad8e07e6afef9eaf5ca8a5af26728cb2b0c50ab5614b81e73d15397f37492",
+      "reason": "H5 reviewed bounded Rust backend selection, explicit device inventory and native CPU/DLL regression; C ABI unchanged, accelerated and recovery acceptance remain open; no publication；2026-12-07 add-rk3588-npu-backend 合同批（C ABI 2.1＝131073，冻结 r21）：NpuDeviceReport 与 DeviceProbeReport 可选成员 npu 组装（不可用缺省）；npu_node_present/NPU_DEVFREQ_NODE 文件级判据。OpenSpec change add-rk3588-npu-backend，Prior approved SHA-256 ca0288eeb12658fe73a202b2f3a6dc4264405d7fbf9ffcc39d718546b7fd7983; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): 探测遍历补 Linux aarch64（装载 libcuda.so.1 用 cuInit/cuDeviceGetCount 等既有符号枚举设备，schema 不变；新增 DeviceProbeFailure::LibraryOpen 如实报告驱动库装载失败；Windows x64 遍历零变化）（prior ca0288eeb12658fe73a202b2f3a6dc4264405d7fbf9ffcc39d718546b7fd7983）; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference) 修正: Linux aarch64 臂 libcuda.so.1 句柄进程存活期内保活（Box::leak，cuInit 后句柄不随函数返回 dlclose，与 gpu/driver_sys、gpu/cuda_sys 的 forget 保活策略一致），Windows x64 臂零变化（prior beb58332b444bf3b0671dfc6cd9bb80769ed4ec838814cf764437136242820e9）"
     },
     {
       "path": "crates/vision/src/sdk/runtime/loaded.rs",
@@ -1842,8 +1842,8 @@
     {
       "path": "crates/vision/src/sdk/selection_tests.rs",
       "previousSha256": null,
-      "sha256": "91c214d2fcc6ec033724c992e108859df985113d061b8006423f9bc40187e54d",
-      "reason": "sdk-fixa audit F01: negative-control ignored gate (DML-line runtime + out-of-range DXGI ordinal + CPU-buildable model) proving registration failure surfaces as vision.backendStrictUnavailable instead of a silent CPU session recorded as DML — RED→GREEN; C ABI unchanged（prior 4683d900 = sdk-v08 V8.3 device:None policy construction）"
+      "sha256": "247021f0d7f24fb3d8b94309b803051ee74e278b88f6f0e678edb028558e6c48",
+      "reason": "sdk-fixa audit F01: negative-control ignored gate (DML-line runtime + out-of-range DXGI ordinal + CPU-buildable model) proving registration failure surfaces as vision.backendStrictUnavailable instead of a silent CPU session recorded as DML — RED→GREEN; C ABI unchanged（prior 4683d900 = sdk-v08 V8.3 device:None policy construction）; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): 新增待设备用例——Jetson GPU 包（CUDA EP 在提供器列表内）严格 CUDA 定向成功且 actual_backend=2，装载自检正向读数；仅测试代码（prior 91c214d2fcc6ec033724c992e108859df985113d061b8006423f9bc40187e54d）"
     },
     {
       "path": "crates/vision/src/sdk/session.rs",
@@ -1940,6 +1940,12 @@
       "previousSha256": null,
       "sha256": "f7b4a7a2bca5040c6ac6cca19a82feca475cd37e740e0791bcba5f4097c06dd0",
       "reason": "Issue #9: validate and freeze ONNX profile configuration while retaining fixed profiles, RAW and the existing C ABI."
+    },
+    {
+      "path": "crates/vision-ffi/src/inference/gpu_platform_gate_tests.rs",
+      "previousSha256": null,
+      "sha256": "d4a6ac1bcfb9e4645dc8dac73378e8a097483f7a5477df20f54a0782d85e7c9b",
+      "reason": "新增（2026-12-07，OpenSpec change enable-jetson-cuda-inference）：GPU 能力位平台门测试——非 Windows 构建两个 GPU 能力位不置位、Windows 读数零变化不由位值断言（发布库前后对照承载）；附 Jetson 真机待设备用例（能力位与 GPU 帧输入/级联入口读数）；仅测试代码。2026-12-07 修正（tb-14 复核）：待设备项标明尚未写成用例（随设备批补），空占位用例改为 aarch64_build_target_self_check（仅编译目标自检），入口级真机检查保留在待设备清单不冒充已覆盖（prior 6603fd34bbb2cfc49524dc6a676c40dd877054845a1c4812879453e9986ccc8b）。2026-12-08 设备批（tb-15，Jetson 真机）：aarch64 真机用例落地后补 cfg 门控，重算登记（prior a5227489efcdbb45cae684885496dfe57ccd016fd5493c1f08469a37568764e0）。2026-12-08 集成批：rustfmt 格式化（仅排版，不改内容），重算登记（prior bda2e36b5bcfa6d1f90f30a96565312c1c476e04f317b7c7f152525f2c07ea9c）。"
     }
   ]
 }

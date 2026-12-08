@@ -15,6 +15,8 @@ mod exports;
 mod exports_tests;
 #[cfg(test)]
 mod gpu_cascade_e2e_tests;
+#[cfg(test)]
+mod gpu_platform_gate_tests;
 mod hardware;
 mod input;
 mod models;

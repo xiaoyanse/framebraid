@@ -69,6 +69,20 @@ Each taken library is byte-for-byte identical to the library actually deployed f
 
 三个取用库与各平台验证时实际部署的库逐字节一致（Linux ARM64 那份与设备上在用库的哈希一致）。wheel 里另有 `libonnxruntime_providers_shared.so`、AAR 里另有 Java 用的 `libonnxruntime4j_jni.so`，都没有部署、不在登记的取用范围。安卓包里没有 `libc++_shared.so`，取用库也不需要它。
 
+### ONNX Runtime GPU（Jetson / Linux aarch64，不随包再分发）
+
+登记 Jetson（JetPack 6.2 家族、CUDA 12.6）的 GPU 推理运行库获取来源（2026-12-07 开发期登记，**开发完成、未实测**；登记不构成已验收）。本条目是获取来源与口径登记，**不随包再分发**：该 wheel 及任何 NVIDIA 依赖（cuDNN/cuBLAS/TensorRT）都不进 SDK 包，依赖设备系统库（JetPack 系统级提供 cuDNN/cuBLAS，CUDA 驱动库 `libcuda.so.1` 由驱动包提供）——不捆绑故 NVIDIA 再分发条款不触发，此为「不随包、依赖设备系统库」口径的判断依据。`onnxruntime_gpu` wheel 不下载进仓，下表哈希**取自公开索引页锚、未经本地重算**（未下载 wheel；设备验证批次须下载后本地重算比对）。
+
+| 项目 / Item | 内容 / Content |
+| --- | --- |
+| 归属产品线 | AM-Percept（vision SDK）Jetson CUDA 推理一期（openspec change `enable-jetson-cuda-inference`） |
+| wheel | `onnxruntime_gpu-1.24.0-cp310-cp310-linux_aarch64.whl` |
+| 来源索引 | jetson-ai-lab `jp6/cu126` 简单索引：`https://pypi.jetson-ai-lab.io/jp6/cu126/+simple/onnxruntime-gpu/`（2026-12-07 实测 200） |
+| SHA-256 | `d980b934b9a29c1a9d6f39751edd7662b69fadd75556a10ff363773a58ce0950`（索引页锚公布值，2026-12-07 只读索引页取，未下载、未本地重算） |
+| 版本一致性 | GPU 线 1.24.0 与 CPU 线 1.24.1（`unix-runtime-materials.json`）同在 ORT 1.24 API 线，补丁号差异（1.24.1 对 1.24.0）对每进程单 ORT 合同与 API 兼容面的影响列设备验证核对项，方案层不预设结论 |
+| 许可条款 | ONNX Runtime 运行库 MIT（同 [onnxruntime/LICENSE](onnxruntime/LICENSE) 线）；wheel 内声明文本随包核对；NVIDIA 依赖不捆绑、用设备系统库，再分发条款不触发（见上） |
+| 获取渠道风险 | 渠道唯一性：该索引是当前唯一公开获取渠道（官方 PyPI GPU wheel 为 CUDA ≥12.8 基线，不满足 CUDA 12.6 设备）；索引稳定性：jetson-ai-lab 主机 2026-12-07 实测从 `pypi.jetson-ai-lab.dev` 迁移到 `pypi.jetson-ai-lab.io`，旧主机整仓 410 Gone（永久移除）——升级/换源前先复核索引可达性，哈希以设备验证批次本地重算为准 |
+
 ### License texts / 许可与声明文本
 
 Both CPU wheels (Linux x86_64 and Linux ARM64) carry the same MIT `onnxruntime/LICENSE` (1,073 bytes, SHA-256 `2f07c72751aed99790b8a4869cf2311df85a860b22ded05fa22803587a48922c`) and the same `onnxruntime/ThirdPartyNotices.txt` (325,054 bytes, SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`). The LICENSE text is word-for-word identical to [onnxruntime/LICENSE](onnxruntime/LICENSE) in this directory; only line endings differ (the repository copy is CRLF, 1,094 bytes). The notices fingerprint registered here differs from the Windows-wheel notices fingerprint recorded in the historical materials lock (`fb0af774…`) — each wheel ships with its own copy and they are not interchangeable. The Android AAR carries no license text at all (the Maven coordinate publishes only the aar, sources.jar, javadoc.jar and pom, with a one-line MIT declaration in the pom), so distribution of the Android runtime must attach the MIT license and the third-party notices instead. As of 2026-12-03 this directory carries both texts for the Android runtime: [onnxruntime/LICENSE](onnxruntime/LICENSE) (CRLF, 1,094 bytes) and [onnxruntime/ThirdPartyNotices.txt](onnxruntime/ThirdPartyNotices.txt) (LF, 325,054 bytes, SHA-256 `0e07b95f3a8d6230037707c5c4a2b554d12c4cb67369669ac255635528ffcee2`), both taken from the members of the PyPI `onnxruntime` 1.24.1 CPU wheels, whose x64 and ARM64 builds carry byte-for-byte identical copies of each text (verified by direct downloads of both wheels on 2026-12-03). Evidence limit: the upstream GitHub repository (`microsoft/onnxruntime`) was unreachable on 2026-12-03 — web, API, raw and codeload endpoints all returned 404 — so the `v1.24.1` tag bytes could not be fetched directly and the identity of the wheel copies with the tag bytes is not independently proven. The repository LICENSE copy is CRLF while the wheel members are LF; after normalizing line endings the license texts are byte-for-byte identical.

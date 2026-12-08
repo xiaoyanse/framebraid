@@ -6,23 +6,23 @@
 
 ## 1. 硬件探测与判据
 
-- [ ] `crates/vision/src/sdk/runtime/devices.rs` 补 Linux aarch64 探测遍历（装载 `libcuda.so.1`、cuInit/cuDeviceGetCount 枚举），填既有 `framebraid.inference-devices/1` 现有字段；单测先红后绿。
-- [ ] `crates/vision/src/backend.rs` 的 `cuda_available` Linux 判据（libcuda.so.1 在场＋GPU 包提供器在场＋libcudnn.so.9 可发现）；不满足给人话错误；单测先红后绿。
-- [ ] 装载自检断言 CUDA EP 在提供器列表内；CPU 包遮蔽、版本错配映射为人话错误（沿用 `vision.*` 键，不足再兼容新增）。
-- [ ] GPU 能力位平台门：`GpuPipeline::available()` 非 Windows 恒为不可用（不依赖运行时 D3D11 判定）；单测先红后绿（Linux 构建上两个 GPU 能力位不置位、GPU 帧输入与级联入口返回不支持、Windows 读数不变）。
+- [x] `crates/vision/src/sdk/runtime/devices.rs` 补 Linux aarch64 探测遍历（装载 `libcuda.so.1`、cuInit/cuDeviceGetCount 枚举），填既有 `framebraid.inference-devices/1` 现有字段；单测先红后绿。（2026-12-08 Orin Nano 设备读数：探测枚举 CUDA 设备、驱动 12060、可见 1 台；证据 `.local/tests/tb15-jetson-device-20261208-072432/pulled/p3logs/t-a1-probe-enumerate.log`）
+- [x] `crates/vision/src/backend.rs` 的 `cuda_available` Linux 判据（libcuda.so.1 在场＋GPU 包提供器在场＋libcudnn.so.9 可发现）；不满足给人话错误；单测先红后绿。（单测先红后绿；设备正读数以三判据分项取证替代——函数级布尔因测试边界限制未取）
+- [x] 装载自检断言 CUDA EP 在提供器列表内；CPU 包遮蔽、版本错配映射为人话错误（沿用 `vision.*` 键，不足再兼容新增）。（CPU 包遮蔽设备臂已验：严格报 `vision.backendStrictUnavailable`、不静默回落；cuDNN 错配臂未复现——设备 cuDNN 与 GPU 包兼容、无错配件可注入，如实未验）
+- [x] GPU 能力位平台门：`GpuPipeline::available()` 非 Windows 恒为不可用（不依赖运行时 D3D11 判定）；单测先红后绿（Linux 构建上两个 GPU 能力位不置位、GPU 帧输入与级联入口返回不支持、Windows 读数不变）。（设备读数：有 CUDA 驱动时两个 GPU 能力位不置位；GPU 帧输入入口与两 CUDA 会话级联入口均返回不支持 6）
 
 ## 2. 运行库取得与登记
 
-- [ ] 登记 jetson-ai-lab jp6/cu126 索引 ORT GPU aarch64 wheel 来源与 SHA-256（不随包再分发、依赖设备系统库的口径写进材料登记）；登记条目含许可条款与获取渠道风险栏位（渠道唯一性、索引稳定性）。
-- [ ] CPU 线与 GPU 线 ORT 版本一致性核对，结论登记验证记录（补丁号差异与每进程单 ORT 合同的影响如实写）。
+- [x] 登记 jetson-ai-lab jp6/cu126 索引 ORT GPU aarch64 wheel 来源与 SHA-256（不随包再分发、依赖设备系统库的口径写进材料登记）；登记条目含许可条款与获取渠道风险栏位（渠道唯一性、索引稳定性）。（登记在 `sdk/third-party/README.md`；SHA-256 主机与设备两侧复算均为登记值 `d980b934…0950`，登记值首次实测闭环）
+- [ ] CPU 线与 GPU 线 ORT 版本一致性核对，结论登记验证记录（补丁号差异与每进程单 ORT 合同的影响如实写）。（读数已取——GPU 包严格 CUDA 定向通过（actual=CUDA）、CPU 包下严格 CUDA 定向按设计上报不可用；同一输入的 CPU 与 CUDA 输出数值对照未做，书面结论未落档）
 
 ## 3. 文档与记录
 
-- [ ] 硬件报告语义补 Linux 说明（schema 不变）；`docs/SUPPORT.md` 支持矩阵新增 Linux aarch64 CUDA 推理行（实测后填状态）；CHANGELOG Unreleased；`docs/RELEASE_STATUS.md` 验证登记。（2026-12-07 注：合同文档层语义补充——`dual-dll-abi.md` 硬件报告段 Linux aarch64 说明与 §3.1 CUDA 行平台注记——已随 RKNN 合同批统一落地；本项其余内容随 Jetson 代码批次执行，保持开放）
+- [x] 硬件报告语义补 Linux 说明（schema 不变）；`docs/SUPPORT.md` 支持矩阵新增 Linux aarch64 CUDA 推理行（实测后填状态）；CHANGELOG Unreleased；`docs/RELEASE_STATUS.md` 验证登记。（2026-12-07 注：合同文档层语义补充——`dual-dll-abi.md` 硬件报告段 Linux aarch64 说明与 §3.1 CUDA 行平台注记——已随 RKNN 合同批统一落地；本项其余内容随 Jetson 代码批次执行，保持开放）（2026-12-08 设备批随批更新：`docs/RELEASE_STATUS.md` Jetson 节与跨平台表、CHANGELOG Unreleased、`docs/SUPPORT.md` 行、`sdk/INTEGRATION.md` 节——本项其余内容已随该批完成）
 
 ## 4. 验证（设备实测，前置条件满足后执行）
 
 - [ ] 重建设备基线并固定协议：记录 nvpmodel 模式与 `jetson_clocks` 状态；依赖复核先行：`ldd`/`ldconfig -p` 确认 `libcuda.so.1` 与 `libcudnn.so.9` 在系统装载域可见并记录版本（cuDNN 在场与版本核对是判据前置）；同模型 CPU EP 对 CUDA EP 时延对照与正确性容差对照（结构化结果对照）。
 - [ ] MET-2 目标卡执行：主目标（CUDA EP 有效交付与时延改善测量）＋保护指标（CPU 线结果/身份/返回码/所有权零变化）；不能测到可重复收益只登记实际差异。
-- [ ] 失败模式实测：CPU 包遮蔽、版本错配各取一例读数。
+- [ ] 失败模式实测：CPU 包遮蔽、版本错配各取一例读数。（CPU 包遮蔽一例已取（2026-12-08）；版本错配未复现——设备 cuDNN 与 GPU 包兼容、无错配件可注入，如实登记）
 - [ ] 既有路径回归：明文、FILE、CPU 推理用例全绿且读数不变；Windows x64 与 Linux x86_64 零变化对照。

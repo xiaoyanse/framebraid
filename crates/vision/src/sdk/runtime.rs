@@ -244,13 +244,21 @@ pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<Backend
                         // 仅 RKNN 平台域；其余平台第六行 deps 恒 0（§3.1 第六行口径）。
                         rknn && d.join("librknnrt.so").is_file()
                     }
-                    _ => d
-                        .join(if cfg!(windows) {
-                            "onnxruntime_providers_cuda.dll"
-                        } else {
-                            "libonnxruntime_providers_cuda.so"
-                        })
-                        .is_file(),
+                    _ => {
+                        let provider = d
+                            .join(if cfg!(windows) {
+                                "onnxruntime_providers_cuda.dll"
+                            } else {
+                                "libonnxruntime_providers_cuda.so"
+                            })
+                            .is_file();
+                        // Linux 判据对齐（enable-jetson-cuda-inference）：提供器之外
+                        // 还要求 libcuda.so.1 文件级在场与 cuDNN 可发现；Windows 维持
+                        // 既有提供器单条件（读数零变化）。
+                        provider
+                            && (cfg!(windows)
+                                || crate::backend::cuda_deps_present_linux(d))
+                    }
                 }
             });
             if backend == 4 {
@@ -471,12 +479,21 @@ mod backend_tests {
                 !rows[5].dependencies,
                 "RKNN 不得落入 CUDA deps 通配臂（先于 hw 臂触发）"
             );
-            assert!(rows[2].dependencies, "CUDA 行 deps 判定不受影响");
+            assert_eq!(
+                rows[2].dependencies,
+                cfg!(windows) || crate::backend::cuda_deps_present_linux(&dir),
+                "CUDA 行 deps 判定按平台口径、不受 RKNN 分支影响"
+            );
             std::fs::remove_file(dir.join(library_name())).unwrap();
             std::fs::remove_file(dir.join(provider)).unwrap();
             std::fs::remove_dir(&dir).unwrap();
         } else {
-            assert!(rknn.note.to_str().unwrap().contains("rknn"));
+            // 目标架构上运行库缺失时为通用缺运行库文案（不含 rknn），
+            // 两种均为合同内如实报告。
+            assert!(
+                rknn.note.to_str().unwrap().contains("rknn")
+                    || rknn.note.to_str().unwrap().contains("runtimeMissing")
+            );
         }
     }
     #[test]

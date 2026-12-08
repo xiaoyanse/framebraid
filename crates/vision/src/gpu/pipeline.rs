@@ -83,7 +83,14 @@ impl GpuPipeline {
     }
 
     /// 环境探测（能力位用；不建立上下文，只验证运行库可加载）。
+    /// 平台门（enable-jetson-cuda-inference）：互操作管线的帧合同是 D3D11 纹理，
+    /// 现只支持 Windows——非 Windows 在源头恒判不可用（Jetson 的 cudart/nvcuda
+    /// 可载，按旧判定会误置位）。三处消费点（能力位组装、级联入口、GPU 帧输入）
+    /// 都经本函数，门加在此处即一致生效。
     pub fn available() -> bool {
+        if !cfg!(windows) {
+            return false;
+        }
         static AVAILABLE: OnceLock<bool> = OnceLock::new();
         *AVAILABLE.get_or_init(|| CudaApi::load().is_ok() && DriverApi::load().is_ok())
     }
@@ -470,5 +477,25 @@ mod coldstart_tests {
         })
         .join()
         .expect("冷启动线程执行");
+    }
+
+    /// 平台门：非 Windows 恒不可用（Jetson cudart 可载时仍恒否——先红后绿的
+    /// Linux 臂只能在有 CUDA 运行库的设备上呈现，待设备用例单独承载）；
+    /// Windows 读数零变化，与装载判定同源。
+    #[test]
+    fn availability_respects_platform_gate() {
+        if cfg!(windows) {
+            let expected = super::CudaApi::load().is_ok() && super::DriverApi::load().is_ok();
+            assert_eq!(GpuPipeline::available(), expected);
+        } else {
+            assert!(!GpuPipeline::available());
+        }
+    }
+
+    #[cfg(all(target_os = "linux", target_arch = "aarch64"))]
+    #[test]
+    #[ignore = "待设备：Jetson 有 cudart 时平台门仍恒否（改造前旧判定会误置位，先红后绿的设备臂）"]
+    fn aarch64_gate_keeps_pipeline_unavailable_with_cuda_runtime() {
+        assert!(!GpuPipeline::available());
     }
 }

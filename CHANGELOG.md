@@ -23,6 +23,7 @@
 - 冻结基线 r17 → r18——r17 为 v0.8.7 发布基线，原字节归档至 `sdk/abi/history/freeze-v1.9-r17.json`；r18 含 `AM_FAULT_TLS=6` 兼容新增（PR #15），C ABI 签名与布局不变（Refs #14）。
 - 冻结基线 r18 → r19——保留 `AM_PROBE_TLS=6` 兼容新增；C ABI 1.9（65545）及既有结构布局不变（Refs #32）。
 - 冻结基线 r19 → r20——r19 原字节归档至 `sdk/abi/history/freeze-v1.9-r19.json`；ABI 主版本另起：`abiMajor` 1→2、`abiMinor` 9→0（`AM_ABI_VERSION` 65545→131072），`AM_FAULT_TLS` 与 `AM_PROBE_TLS` 移除、枚举值 6 保留不分配（原传输安全类别，已移除），其余枚举值与结构布局不变（OpenSpec change `remove-encrypted-input`）。
+- **兼容新增（无 ABI 变更）：Linux aarch64（Jetson，JetPack 6.2 家族）CUDA 推理一期——开发完成，设备验证第一批已执行（2026-12-08，Jetson Orin Nano）**：显式硬件探测 `amv_probe_inference_hardware` 补 Linux aarch64 实现（装载 `libcuda.so.1` 枚举 CUDA 设备，`framebraid.inference-devices/1` schema 不变，探测不可用如实报告）；`cuda_available` Linux 三判据（`libcuda.so.1` 文件级在场＋GPU 包提供器在场＋`libcudnn.so.9` 可发现，装载器解析域为准、GPU 包同目录为补充）；后端矩阵 CUDA 行 `deps_present` 同步按系统库判据；GPU 能力位平台门（`GpuPipeline::available()` 非 Windows 恒否——Linux 构建上两个 GPU 能力位不置位，GPU 帧输入与级联入口返回 `notSupported`，Windows 读数零变化）。CUDA/cuDNN 大版本判定与失败映射沿用既有 `vision.*` 人话错误键（未新增键）。ORT GPU 运行库不随包（来源与哈希见 `sdk/third-party/README.md`），依赖设备系统库（CUDA 12.6 家族＋cuDNN 9）；设备已验范围（探测、严格定向、CPU 包遮蔽、平台门与入口返回码）与未验项（cuDNN 错配未复现、Orin NX 未跑、MET-2 对照未测）详见 [交付状态](docs/RELEASE_STATUS.md)；接入说明见 `sdk/INTEGRATION.md`。
 
 ## [0.8.8-preview.1] - 2026-12-05
 
