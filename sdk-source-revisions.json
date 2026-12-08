@@ -1944,8 +1944,8 @@
     {
       "path": "crates/vision-ffi/src/inference/gpu_platform_gate_tests.rs",
       "previousSha256": null,
-      "sha256": "bda2e36b5bcfa6d1f90f30a96565312c1c476e04f317b7c7f152525f2c07ea9c",
-      "reason": "新增（2026-12-07，OpenSpec change enable-jetson-cuda-inference）：GPU 能力位平台门测试——非 Windows 构建两个 GPU 能力位不置位、Windows 读数零变化不由位值断言（发布库前后对照承载）；附 Jetson 真机待设备用例（能力位与 GPU 帧输入/级联入口读数）；仅测试代码。2026-12-07 修正（tb-14 复核）：待设备项标明尚未写成用例（随设备批补），空占位用例改为 aarch64_build_target_self_check（仅编译目标自检），入口级真机检查保留在待设备清单不冒充已覆盖（prior 6603fd34bbb2cfc49524dc6a676c40dd877054845a1c4812879453e9986ccc8b）。2026-12-08 设备批（tb-15，Jetson 真机）：aarch64 真机用例落地后补 cfg 门控，重算登记（prior a5227489efcdbb45cae684885496dfe57ccd016fd5493c1f08469a37568764e0）。"
+      "sha256": "d4a6ac1bcfb9e4645dc8dac73378e8a097483f7a5477df20f54a0782d85e7c9b",
+      "reason": "新增（2026-12-07，OpenSpec change enable-jetson-cuda-inference）：GPU 能力位平台门测试——非 Windows 构建两个 GPU 能力位不置位、Windows 读数零变化不由位值断言（发布库前后对照承载）；附 Jetson 真机待设备用例（能力位与 GPU 帧输入/级联入口读数）；仅测试代码。2026-12-07 修正（tb-14 复核）：待设备项标明尚未写成用例（随设备批补），空占位用例改为 aarch64_build_target_self_check（仅编译目标自检），入口级真机检查保留在待设备清单不冒充已覆盖（prior 6603fd34bbb2cfc49524dc6a676c40dd877054845a1c4812879453e9986ccc8b）。2026-12-08 设备批（tb-15，Jetson 真机）：aarch64 真机用例落地后补 cfg 门控，重算登记（prior a5227489efcdbb45cae684885496dfe57ccd016fd5493c1f08469a37568764e0）。2026-12-08 集成批：rustfmt 格式化（仅排版，不改内容），重算登记（prior bda2e36b5bcfa6d1f90f30a96565312c1c476e04f317b7c7f152525f2c07ea9c）。"
     }
   ]
 }

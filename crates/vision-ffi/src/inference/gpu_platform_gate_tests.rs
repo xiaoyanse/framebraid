@@ -138,11 +138,7 @@ mod gpu_platform_gate {
         let mut id = 0u64;
         let rc = unsafe {
             crate::inference::selected_exports::amv_model_load_selected(
-                ctx as _,
-                &desc,
-                &selection,
-                &mut out,
-                &mut id,
+                ctx as _, &desc, &selection, &mut out, &mut id,
             )
         };
         if rc != AM_ERR_SDK_OK {
@@ -237,7 +233,13 @@ mod gpu_platform_gate {
         let mut out = std::ptr::null_mut();
         let mut id = 0u64;
         let rc = unsafe {
-            crate::inference::exports::amv_infer_image_sync(model as _, &input, std::ptr::null(), &mut out, &mut id)
+            crate::inference::exports::amv_infer_image_sync(
+                model as _,
+                &input,
+                std::ptr::null(),
+                &mut out,
+                &mut id,
+            )
         };
         assert_eq!(
             rc, AM_ERR_SDK_NOT_SUPPORTED,
