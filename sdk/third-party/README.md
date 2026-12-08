@@ -31,9 +31,9 @@ The profiles describe different binaries. Never apply the minimal profile's mate
 
 ## ONNX Runtime / 推理运行库
 
-The recorded CPU DLL comes from `onnxruntime-openvino==1.24.1`, cp312/cp312/win_amd64, with fixed wheel/member hashes. The SDK validation uses the CPU core only; this is not an OpenVINO/CUDA provider bundle. Other wheel builds or provider packages need separate matching materials and validation. The original MIT LICENSE is in [onnxruntime/LICENSE](onnxruntime/LICENSE).
+The recorded CPU DLL comes from `onnxruntime-openvino==1.24.1`, cp312/cp312/win_amd64, with fixed wheel/member hashes. The SDK validation uses the CPU core only; this is not an OpenVINO/CUDA provider bundle. Other wheel builds or provider packages need separate matching materials and validation. The original MIT LICENSE is in [onnxruntime/LICENSE](onnxruntime/LICENSE). The three DirectML binaries registered in the lock carry `packagingScope: "verification-only"` (added 2026-12-08): they remain registered for verification provenance and component identity, are not shipped in Windows candidate packages, and the packager records their exclusion explicitly in the manifest `licensing.gaps` instead of requiring the files.
 
-已验 CPU DLL 来源与哈希固定，仅使用 CPU 核心，不表示附带 OpenVINO/CUDA provider。其他 wheel 或 provider 单独核材料及功能。
+已验 CPU DLL 来源与哈希固定，仅使用 CPU 核心，不表示附带 OpenVINO/CUDA provider。其他 wheel 或 provider 单独核材料及功能。锁内登记的 DirectML 三件自 2026-12-08 标记 `packagingScope: "verification-only"`（验证专用）：登记保留其验证溯源与组件身份，不随 Windows 候选包分发；打包器不再强制其实件，改为在 manifest `licensing.gaps` 显式注记「候选包未含该组」。
 
 ## Acquiring materials / 取得材料
 

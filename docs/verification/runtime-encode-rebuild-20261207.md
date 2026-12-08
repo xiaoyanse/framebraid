@@ -62,6 +62,8 @@ node scripts/sdk/package-delivery.mjs --dll-dir <工作树>/.local/build/current
 
 **待主线程裁决**：修复 Windows 打包入口与材料锁 DML/ORT 登记的匹配关系（打包清单补 DML 组与实件来源，或 DML 登记移出对账强制范围），修复后用本批换新的材料锁与归档运行库完整复跑打包。本批不改打包脚本（任务书写边界外）。
 
+**裁决与复跑结果（2026-12-08 追记）**：主线程裁定走「DML 组验证专用豁免（packagingScope=verification-only）＋ORT CPU 改用 cp312 wheel 解包目录」组合，复跑已通过（真实退出码 0，五判据读数与 staging 偏离登记见 [complete-candidate-20261208.md](complete-candidate-20261208.md)）；本节上述两缺口定性维持原记录。
+
 ## 5. 构建脚本开工自检验证
 
 `scripts/sdk/build-ffmpeg-runtime.py` 在参数解析后、任何下载/解压之前检查 `<msys-root>/mingw64/bin/pkg-config.exe`，缺失即失败并给补装指引（`pacman -S mingw-w64-x86_64-pkgconf`）。两场景实测（`tb12-20261207-121219/selfcheck-*.log`）：
