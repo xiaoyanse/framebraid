@@ -60,6 +60,31 @@ fn native_success_is_observed_when_output_budget_rejects_delivery() {
     assert_eq!(runtime::observations().unwrap().executed_mask, 1);
 }
 
+// 待设备：Jetson GPU 包（jetson-ai-lab jp6/cu126 ORT GPU aarch64 wheel 解包目录，
+// AM_SDK_ORT_LIBRARY 指向其 libonnxruntime.so）——CUDA EP 必须在提供器列表内
+// （装载自检，不能只看初始化成功），会话严格定向成功、actual_backend=2；同一
+// 环境换成 CPU 包即既有用例的 CPU 包遮蔽臂。cuDNN 版本错配的提交失败映射读数
+// 同在设备核对（若 ORT 静默回落 CPU 而提交不报错，属取错件未捕获，须登记）。
+#[test]
+#[ignore = "待设备：Jetson 真机 GPU 包 CUDA 会话与装载自检，不在容器/宿主冒充实测"]
+fn cuda_gpu_package_session_self_check_on_device() {
+    initialize(&PathBuf::from(std::env::var("AM_SDK_ORT_LIBRARY").unwrap())).unwrap();
+    let path = PathBuf::from(std::env::var("AM_SDK_RAW_MODEL").unwrap());
+    let cuda = BackendTarget {
+        backend: 2,
+        device_id: 0,
+    };
+    let policy = BackendSelectionPolicy {
+        priority: vec![cuda],
+        allow_fallback: false,
+        budget_ms: 5000,
+        device: None,
+    };
+    let model = Model::load_selected(ModelSource::Path(&path), None, &policy, 1).unwrap();
+    assert_eq!(model.actual_backend, 2, "严格 CUDA 定向必须真落在 CUDA EP");
+    assert!(!model.fallback);
+}
+
 #[test]
 #[ignore = "显式CPU ORT和越界Gather合成模型；真实Run错误不自动重放"]
 fn native_run_failure_is_reported_once_without_automatic_replay_or_model_switch() {
