@@ -395,6 +395,38 @@ class VersionContractTests(unittest.TestCase):
             profiles.check_version("avutil", 60 << 16)
 
 
+class NeutralInstallPrefixTests(unittest.TestCase):
+    def test_default_layout_and_record_shape_unchanged(self):
+        args = unix.make_parser().parse_args([])
+        self.assertIsNone(args.install_prefix)
+        configure_prefix, stage_dir, install_dir = unix.install_layout(Path("/out"))
+        self.assertEqual(configure_prefix, str(Path("/out/install")))
+        self.assertIsNone(stage_dir)
+        self.assertEqual(install_dir, Path("/out/install"))
+        self.assertEqual(unix.install_command(None), ["make", "install"])
+        self.assertEqual(unix.install_prefix_record(None), {})
+
+    def test_explicit_prefix_swaps_configure_destdir_and_layout(self):
+        configure_prefix, stage_dir, install_dir = unix.install_layout(
+            Path("/out"), "/opt/framebraid/decode-linux-arm64")
+        self.assertEqual(configure_prefix, "/opt/framebraid/decode-linux-arm64")
+        self.assertEqual(stage_dir, Path("/out/stage"))
+        self.assertEqual(install_dir, Path("/out/stage/opt/framebraid/decode-linux-arm64"))
+        self.assertEqual(unix.install_command(stage_dir),
+                         ["make", "install", "DESTDIR=" + str(Path("/out/stage"))])
+        options = unix.target_configure_args("linux-arm64", "decode", configure_prefix)
+        self.assertEqual(options, profiles.profile_configure_args("decode", configure_prefix))
+        self.assertEqual(options[-1], "--prefix=/opt/framebraid/decode-linux-arm64")
+        self.assertEqual(unix.install_prefix_record("/opt/framebraid/decode-linux-arm64"),
+                         {"installPrefix": "/opt/framebraid/decode-linux-arm64",
+                          "installPrefixNote": "二进制内嵌的 configure 命令行使用该前缀"})
+
+    def test_relative_prefix_is_rejected(self):
+        for bad in ("opt/framebraid", "./opt/framebraid", ""):
+            with self.assertRaisesRegex(ValueError, "绝对路径"):
+                unix.install_layout(Path("/out"), bad)
+
+
 class SourceConstantTests(unittest.TestCase):
     def test_constants_reuse_windows_script(self):
         self.assertEqual(unix.load_reference().__dict__["SOURCE_COMMIT"], win.SOURCE_COMMIT)

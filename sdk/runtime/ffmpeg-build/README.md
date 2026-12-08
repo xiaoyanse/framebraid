@@ -43,6 +43,8 @@ python3 scripts/sdk/build-ffmpeg-runtime-unix.py \
 
 与 Windows 构建的差别：不含 HTTPS/TLS（协议只有 file、tcp、udp、rtp、http），不含硬件解码，线程后端为 pthreads，输出为带主版本号的 `lib<组件>.so.<主版本>` 及两级符号链接。安卓运行库不能在 Linux 主机上装载，版本取自已安装头文件里的版本宏。这些运行库是否随发布包交付以[当前验证状态](../../../docs/RELEASE_STATUS.md)为准。
 
+随版分发的档包一律加 `--install-prefix <以 / 开头的绝对路径>` 构建（2026-12-08 新增）：FFmpeg 的 configure 命令行整体编进 libavutil（`FFMPEG_CONFIGURATION`）并写入 `config.h`，缺省 `--prefix` 是构建主机家目录下的绝对路径（含账号名），这类二进制不得随公开版本分发。给出该参数后 configure 使用中性前缀（如 `/opt/framebraid/<profile>-<target>`），安装步骤改为 `make install DESTDIR=<输出根>/stage`，脚本内的安装目录相应为 stage 目录拼该前缀，装载冒烟、版本核对与许可断言照常进行；构建记录新增 `installPrefix` 字段并注记「二进制内嵌的 configure 命令行使用该前缀」。不给参数时行为与以前完全一致；x264 静态库的前缀不进分发物，不随此参数变化。
+
 ### 编码档（Linux 与安卓）
 
 `--profile encode`（默认仍为 decode，解码档构建不变）在解码档之上启用 GPL 与 libx264：编码器 libx264、封装器 mp4 与 flv、协议 rtmp；nonfree 与 version3 保持关闭。两档都不带传输层加密（无 tls/https）；编码、存档写、推流三个入口必须使用编码档运行库，给解码档时按合同返回不支持。许可串为「GPL version 2 or later」（GPL-2.0-or-later）。
