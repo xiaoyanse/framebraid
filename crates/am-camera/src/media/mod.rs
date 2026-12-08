@@ -11,6 +11,7 @@ pub mod multipart;
 pub mod mux;
 pub mod pixel_ops;
 pub mod rtsp;
+mod rtsp_error;
 pub mod sdk_io;
 pub mod stream;
 

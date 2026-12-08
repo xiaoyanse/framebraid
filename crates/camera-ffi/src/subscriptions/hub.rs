@@ -26,7 +26,9 @@ fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoError) {
     use am_sdk_support::diagnostics::Detail;
 
     let (code, fault) = match error {
-        IoError::Auth => (AM_ERR_CAMERA_AUTH_FAILED, AM_FAULT_AUTH),
+        IoError::Auth | IoError::AuthRejected | IoError::AuthForbidden => {
+            (AM_ERR_CAMERA_AUTH_FAILED, AM_FAULT_AUTH)
+        }
         IoError::Resource => (AM_ERR_SDK_RESOURCE_EXHAUSTED, AM_FAULT_RESOURCE),
         IoError::Unsupported => (AM_ERR_CAMERA_CODEC_UNSUPPORTED, AM_FAULT_DECODE),
         IoError::Invalid => (AM_ERR_CAMERA_URL_INVALID, AM_FAULT_DECODE),
@@ -43,7 +45,7 @@ fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoError) {
             fault_class: fault as u32,
         },
     );
-    let (state, reason) = if error == IoError::Auth {
+    let (state, reason) = if error.is_auth() {
         (AM_SRC_AUTH_WAITING, c"camera.authenticationRejected")
     } else {
         (AM_SRC_RECONNECT_WAIT, c"camera.streamInterrupted")
@@ -437,7 +439,7 @@ impl Hub {
             }
             let error = result.err().unwrap_or(IoError::Network);
             report_rtsp_reconnect_failure(&source, error);
-            if error == IoError::Auth {
+            if error.is_auth() {
                 while !source.stop.load(Ordering::Acquire)
                     && revision == self.revision.load(Ordering::Acquire)
                 {

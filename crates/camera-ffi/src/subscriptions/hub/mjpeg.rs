@@ -104,7 +104,7 @@ pub(super) fn run(hub: &Arc<Hub>) {
             continue;
         }
         let error = result.err().unwrap_or(IoError::Network);
-        if error == IoError::Auth {
+        if error.is_auth() {
             source.report(
                 AM_SRC_AUTH_WAITING as u32,
                 AM_FAULT_AUTH as u32,

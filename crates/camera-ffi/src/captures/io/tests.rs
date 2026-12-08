@@ -5,6 +5,8 @@ fn io_failure_classes_match_capture_status_reporting() {
     assert_eq!(fault_class(IoError::Network), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Timeout), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Auth), AM_FAULT_AUTH as u32);
+    assert_eq!(fault_class(IoError::AuthRejected), AM_FAULT_AUTH as u32);
+    assert_eq!(fault_class(IoError::AuthForbidden), AM_FAULT_AUTH as u32);
     assert_eq!(fault_class(IoError::Resource), AM_FAULT_RESOURCE as u32);
     assert_eq!(fault_class(IoError::Unsupported), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Closed), AM_FAULT_NONE as u32);
@@ -234,4 +236,6 @@ fn retiring_last_consumer_serializes_with_inflight_cache_submission() {
 #[test]
 fn network_capture_maps_to_unreachable_status() {
     assert_eq!(error(IoError::Network), AM_ERR_CAMERA_UNREACHABLE);
+    assert_eq!(error(IoError::AuthRejected), AM_ERR_CAMERA_AUTH_FAILED);
+    assert_eq!(error(IoError::AuthForbidden), AM_ERR_CAMERA_AUTH_FAILED);
 }

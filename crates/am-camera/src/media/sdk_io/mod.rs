@@ -21,10 +21,19 @@ pub enum IoError {
     Invalid,
     Timeout,
     Auth,
+    /// RTSP 401/403 分立类别，供受管认证守卫按类别判定；通用 Auth 仍用于 HTTP/MJPEG 路径。
+    AuthRejected,
+    AuthForbidden,
     Network,
     Unsupported,
     Resource,
     Closed,
+}
+
+impl IoError {
+    pub fn is_auth(self) -> bool {
+        matches!(self, Self::Auth | Self::AuthRejected | Self::AuthForbidden)
+    }
 }
 
 /// 逐次操作预算，或从调用入口继承的单次探测截止点。
@@ -194,5 +203,23 @@ mod url_tests {
         );
         assert!(validate_url("rtsp://localhost:554/live", false).is_ok());
         assert!(validate_url("http://localhost/ISAPI/a", true).is_ok());
+    }
+}
+
+#[cfg(test)]
+mod io_error_tests {
+    use super::*;
+
+    #[test]
+    fn is_auth_covers_generic_and_split_rtsp_variants() {
+        assert!(IoError::Auth.is_auth());
+        assert!(IoError::AuthRejected.is_auth());
+        assert!(IoError::AuthForbidden.is_auth());
+        assert!(!IoError::Invalid.is_auth());
+        assert!(!IoError::Timeout.is_auth());
+        assert!(!IoError::Network.is_auth());
+        assert!(!IoError::Unsupported.is_auth());
+        assert!(!IoError::Resource.is_auth());
+        assert!(!IoError::Closed.is_auth());
     }
 }
