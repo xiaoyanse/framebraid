@@ -317,8 +317,21 @@ fn case02_wrong_password_terminal_zero_new_sends_and_equal_strength() {
     );
     let shared = shared_of(handle);
     assert!(shared.guard.latched(shared.credential_version()));
-    assert!(events.rejected_final.load(Ordering::Acquire) >= 1);
-    assert!(events.waiting_final.load(Ordering::Acquire) >= 1);
+    drop(shared);
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events
+            .rejected_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "终态事件应送达"
+    );
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events
+            .waiting_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "终态等待事件应送达"
+    );
     let (code, message) = detail_of(handle);
     assert_eq!(code, AM_ERR_CAMERA_AUTH_FINAL_FAILED);
     assert_eq!(message, c"camera.credentialsRejectedFinal");
@@ -393,7 +406,13 @@ fn case04_stale_always_narrow_gap_latches_and_one_resubmit_retry() {
     );
     let shared = shared_of(handle);
     assert!(shared.guard.latched(shared.credential_version()));
-    assert!(events.rejected_final.load(Ordering::Acquire) >= 1);
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events
+            .rejected_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "终态事件应送达"
+    );
     assert_eq!(counts.credentialed_total.load(Ordering::Relaxed), 1);
     std::thread::sleep(WINDOW);
     assert_eq!(
@@ -414,6 +433,7 @@ fn case04_stale_always_narrow_gap_latches_and_one_resubmit_retry() {
     assert!(wait_for(TERMINAL_LIMIT, || status_of(handle).state
         == AM_SRC_AUTH_WAITING));
     assert!(shared.guard.latched(shared.credential_version()));
+    drop(shared);
     std::thread::sleep(WINDOW);
     assert_eq!(Counts::of(&counts).credentialed, 2, "再锁后零新增发送");
     print_readings(&camera, "用例4");
@@ -439,7 +459,14 @@ fn case05_ntlm_only_locks_without_sending_credentials() {
         == AM_SRC_AUTH_WAITING));
     let shared = shared_of(handle);
     assert!(shared.guard.latched(shared.credential_version()));
-    assert!(events.rejected_final.load(Ordering::Acquire) >= 1);
+    drop(shared);
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events
+            .rejected_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "终态事件应送达"
+    );
     assert_eq!(
         counts.credentialed_total.load(Ordering::Relaxed),
         0,
@@ -624,9 +651,16 @@ fn case08_session_expiry_mid_stream_reconnects_into_terminal() {
             == AM_SRC_AUTH_WAITING),
         "退避重连的新 open 轮应拿终态"
     );
-    assert!(events.rejected_final.load(Ordering::Acquire) >= 1);
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events
+            .rejected_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "终态事件应送达"
+    );
     let shared = shared_of(handle);
     assert!(shared.guard.latched(shared.credential_version()));
+    drop(shared);
     let before = Counts::of(&counts);
     std::thread::sleep(WINDOW);
     let after = Counts::of(&counts);

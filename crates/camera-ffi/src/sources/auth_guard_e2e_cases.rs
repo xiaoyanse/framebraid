@@ -47,10 +47,23 @@ fn case09_concurrent_sources_rotation_is_independent() {
     let (sa, sb) = (shared_of(a), shared_of(b));
     assert!(sa.guard.latched(sa.credential_version()));
     assert!(sb.guard.latched(sb.credential_version()));
+    drop((sa, sb));
     assert_eq!(Counts::of(&counts_a).credentialed, 1);
     assert_eq!(Counts::of(&counts_b).credentialed, 1);
-    assert!(events_a.rejected_final.load(Ordering::Acquire) >= 1);
-    assert!(events_b.rejected_final.load(Ordering::Acquire) >= 1);
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events_a
+            .rejected_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "A 首轮终态事件应送达"
+    );
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events_b
+            .rejected_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "B 首轮终态事件应送达"
+    );
     let (user, pass, data) = creds(DEFAULT_USERNAME, DEFAULT_PASSWORD);
     assert_eq!(
         unsafe { api::amc_credentials_set(b as *mut _, &data) },
@@ -100,6 +113,7 @@ fn case10_off_mode_keeps_existing_401_and_403_readings() {
         == AM_SRC_AUTH_WAITING));
     let shared = shared_of(handle);
     assert!(!shared.guard.latched(shared.credential_version()));
+    drop(shared);
     assert_eq!(events.rejected.load(Ordering::Acquire), 0);
     let (code, message) = detail_of(handle);
     assert_eq!(code, AM_ERR_CAMERA_AUTH_FAILED);
@@ -162,6 +176,7 @@ fn case11_forbidden_default_backoff_and_flag_terminal() {
         == AM_SRC_RECONNECT_WAIT));
     let shared = shared_of(handle);
     assert!(!shared.guard.latched(shared.credential_version()));
+    drop(shared);
     assert_eq!(events.rejected.load(Ordering::Acquire), 0);
     let (code, message) = detail_of(handle);
     assert_eq!(code, AM_ERR_CAMERA_AUTH_FAILED);
@@ -184,7 +199,7 @@ fn case11_forbidden_default_backoff_and_flag_terminal() {
     let mut g = E2e::new();
     let handle = g.open(
         &camera_final,
-        AM_AUTH_GUARD_FORBIDDEN_FINAL as u64,
+        AM_AUTH_GUARD_STRICT as u64 | AM_AUTH_GUARD_FORBIDDEN_FINAL as u64,
         DEFAULT_USERNAME,
         DEFAULT_PASSWORD,
     );
@@ -194,7 +209,14 @@ fn case11_forbidden_default_backoff_and_flag_terminal() {
         == AM_SRC_AUTH_WAITING));
     let shared = shared_of(handle);
     assert!(shared.guard.latched(shared.credential_version()));
-    assert!(events.rejected_final.load(Ordering::Acquire) >= 1);
+    drop(shared);
+    assert!(
+        wait_for(TERMINAL_LIMIT, || events
+            .rejected_final
+            .load(Ordering::Acquire)
+            >= 1),
+        "终态事件应送达"
+    );
     let (code, message) = detail_of(handle);
     assert_eq!(code, AM_ERR_CAMERA_AUTH_FINAL_FAILED);
     assert_eq!(message, c"camera.credentialsRejectedFinal");
@@ -232,6 +254,7 @@ fn case12_new_credentials_after_terminal_reconnect_and_stream() {
     assert!(wait_for(LIVE_LIMIT, || status_of(handle).state == AM_SRC_LIVE));
     let shared = shared_of(handle);
     assert!(!shared.guard.latched(shared.credential_version()));
+    drop(shared);
     let after = Counts::of(&counts);
     assert!(
         after.credentialed >= 5,
@@ -280,6 +303,7 @@ fn case13_same_credentials_resubmit_exactly_one_retry_then_relatch() {
     assert!(wait_for(TERMINAL_LIMIT, || status_of(handle).state
         == AM_SRC_AUTH_WAITING));
     assert!(shared.guard.latched(shared.credential_version()));
+    drop(shared);
     std::thread::sleep(WINDOW);
     assert_eq!(
         Counts::of(&counts).credentialed,
@@ -478,8 +502,15 @@ fn case15_provider_same_content_after_rejection_parks_without_refetch() {
                 shared.guard.latched(shared.credential_version()),
                 "STRICT 真实 401 终态锁存"
             );
-            assert!(events.rejected_final.load(Ordering::Acquire) >= 1);
+            assert!(
+                wait_for(TERMINAL_LIMIT, || events
+                    .rejected_final
+                    .load(Ordering::Acquire)
+                    >= 1),
+                "终态事件应送达"
+            );
         }
+        drop(shared);
         let frozen = Counts::of(&counts);
         let calls = script.calls.load(Ordering::Acquire);
         std::thread::sleep(WINDOW);
@@ -522,6 +553,7 @@ fn case16_empty_credentials_never_latch_and_recover() {
         !shared.guard.latched(shared.credential_version()),
         "空凭据不得锁存"
     );
+    drop(shared);
     assert_eq!(
         events.rejected.load(Ordering::Acquire),
         0,

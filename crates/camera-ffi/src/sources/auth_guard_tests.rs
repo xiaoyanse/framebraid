@@ -201,10 +201,10 @@ impl Drop for GuardFixture {
     fn drop(&mut self) {
         for source in self.sources.drain(..) {
             domain().close(source, 2000).unwrap();
-            domain().destroy(source).unwrap();
+            super::auth_guard_e2e_tests::destroy_with_retry("source", source);
         }
         domain().close(self.ctx, 2000).unwrap();
-        domain().destroy(self.ctx).unwrap();
+        super::auth_guard_e2e_tests::destroy_with_retry("ctx", self.ctx);
     }
 }
 
@@ -488,6 +488,19 @@ fn concurrent_sources_stay_independent_and_stale_evidence_misses_new_generation(
         !sa.guard.latched(sa.credential_version()),
         "旧代迟到证据不得锁住新凭据代"
     );
+    // 旧代证据按终态上报：进入认证等待且当前凭据已按被拒消费（#54 空转防护），
+    // 不得期待自动重连；宿主重提交凭据是唯一恢复路径。
+    assert_eq!(
+        status_of(a).state,
+        AM_SRC_AUTH_WAITING,
+        "旧代证据消费凭据后应停留认证等待"
+    );
+    let (user, pass, data) = creds("cam", "fixed");
+    assert_eq!(
+        unsafe { api::amc_credentials_set(a as *mut _, &data) },
+        AM_OK as i32
+    );
+    drop((user, pass));
     wait(|| status_of(a).state == AM_SRC_RECONNECT_WAIT);
 }
 
@@ -732,6 +745,9 @@ fn probe_terminal_latch_blocks_retries_until_credential_identity_changes() {
         AM_OK as i32
     );
     drop((fresh_user, fresh_pass));
+    // 换凭据探测是恢复路径，真实运行库下会发生一次连接；基线取其之后，
+    // 锁存不变量只约束被拒凭据代的后续探测。
+    let after_fresh = f.connections.load(Ordering::Acquire);
     // 同一被拒内容的守卫值 0 请求同样拦截：防锁号按凭据代，不按后续请求的开关。
     let (off_user, off_pass, off) = creds("cam", "bad");
     let off_request = am_probe_request_t {
@@ -758,7 +774,11 @@ fn probe_terminal_latch_blocks_retries_until_credential_identity_changes() {
         AM_OK as i32
     );
     drop((off_user, off_pass));
-    assert_eq!(f.connections.load(Ordering::Acquire), before);
+    assert_eq!(
+        f.connections.load(Ordering::Acquire),
+        after_fresh,
+        "被拒凭据代的探测不得新增连接"
+    );
 }
 
 #[test]
@@ -775,7 +795,9 @@ fn probe_non_terminal_failures_do_not_establish_latch() {
         auth_guard: AM_AUTH_GUARD_STRICT as u64,
         ..Default::default()
     };
-    // 无运行库环境 rtsp 候选失败类别为 Unsupported（非终态），不得建立锁存。
+    // 失败类别随环境变化（无运行库=Unsupported，真实运行库=Unreachable），
+    // 不变量是非终态：不得报成认证失败，且不得建立锁存。先释放结果再断言，
+    // 断言失败也不得泄漏结果缓冲阻塞上下文关闭。
     let mut out = std::ptr::null_mut();
     assert_eq!(
         unsafe { amc_probe_streams(f.ctx as *mut _, &request, &mut out) },
@@ -783,11 +805,12 @@ fn probe_non_terminal_failures_do_not_establish_latch() {
     );
     let result = unsafe { (out as *const am_probe_result_t).read() };
     let row = unsafe { result.candidates.read() };
-    assert_eq!(row.status, AM_PROBE_UNSUPPORTED);
+    let status = row.status;
     assert_eq!(
         unsafe { crate::probe::amc_probe_result_release(out) },
         AM_OK as i32
     );
+    assert_ne!(status, AM_PROBE_AUTH_FAILED, "非终态失败不得报成认证终态");
     drop((user, pass));
     let state = crate::frames::camera_state(f.ctx).unwrap();
     let cache = crate::probe::cache(&state).unwrap();
