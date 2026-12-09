@@ -30,7 +30,7 @@ Windows开发环境可运行`scripts/sdk/test-camera-recovery.py`，显式提供
 
 ## Local Rust H264Hub bounds / 本地Rust辅助分发约束
 
-未发布修复：`am_camera::media::h264::session::H264Hub`的每订阅队列最多36项、8 MiB载荷（`fanout::CLIENT_QUEUE_MAX_BYTES`），GOP预滚最多35包并保留配置的字节上限。长GOP或种子超限时只先给配置，等待下一关键帧；持续视频分发不因此降采样。读取`ResyncRequired`时应重建消费端参考链，再从新关键帧继续。单包超8 MiB收到`Closed(1009, "media.packetTooLarge")`，持续不消费可收到1011；终态之后不再有新配置/包/叠层。叠层低优先级，仅保留最新一项，过载时先让位视频。
+未发布修复：`am_camera::media::h264::session::H264Hub`的每订阅队列最多36项、8 MiB载荷（`fanout::CLIENT_QUEUE_MAX_BYTES`），GOP预滚最多35包并保留配置的字节上限。长GOP或种子超限时只先给配置，等待下一关键帧；持续视频分发不因此降采样。读取`ResyncRequired`时应重建消费端参考链，再从新关键帧继续。单包超8 MiB收到`Closed(1009, "media.packetTooLarge")`，持续不消费可收到1011；终态之后不再有新配置/包/叠层。叠层低优先级，仅保留最新一项，过载时先让位视频。订阅句柄可带类型读取会话终态：`H264Subscription::terminal()` 返回 `Option<DenyReason>`（认证被拒 `AuthFailed`；主码流非 H.264 `CodecNotSupported(编码名)`；未终态与正常停流 `None`）。终态先登记、后投递关闭消息——收到 `Closed(1008, …)` 后读取必已非空。仅 401 等价类计终态：403 不判终态、按既有退避重试（本入口保持 `None`；403 计终态的开关在 C 接口 `auth_guard`）；订阅建立前发生的认证终态不经本入口暴露（`subscribe()` 持续返回未就绪、每次订阅重新尝试，既有行为）。
 
 This Rust helper has bounded payload and item retention, keyframe-safe resynchronization and irreversible close. It is separate from C source/subscription APIs and their Context budgets; an 8-MiB logical queue ceiling is not a process-RSS bound. Callers retain responsibility for overall source/session deployment and any messages they hold externally. See [verification](../docs/verification/sdk-r3-rust-fanout-20261027.md). No C ABI, published binaries or platform support changes.
 
