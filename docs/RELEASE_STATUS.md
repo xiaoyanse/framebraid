@@ -11,17 +11,20 @@
 
 ## 未发布（主干领先 v0.9.0）：受管 RTSP 认证防锁号（managed-rtsp-auth-guard，#52，进行中）
 
-主干在 v0.9.0（C ABI 2.1）之后新增受管 RTSP 认证防锁号（C ABI 2.2 兼容新增，`AM_ABI_VERSION` 131074，**未发布**；OpenSpec change `managed-rtsp-auth-guard`，Refs #52）：`auth_guard` 选择加入（默认关闭、不启用行为零变化）、`AM_EVENT_AUTH_REJECTED` 与固定原因串 `camera.credentialsRejectedFinal`/`camera.authForbidden`、凭据代终态锁存与恢复、Rust 侧结构化打开错误（过渡期便利）。**状态：进行中，未完成收口**——合同与生成链（批 1，提交 `4ccf811`）与 SDK 接线（批 2a `d73f36d`、批 2b `c2f55f8` 及单测修正 `d275c1d`，均 2026-12-08）已在特性分支 `pm/managed-rtsp-auth-guard` 落地，未合并主干。
+主干在 v0.9.0（C ABI 2.1）之后新增受管 RTSP 认证防锁号（C ABI 2.2 兼容新增，`AM_ABI_VERSION` 131074，**未发布**；OpenSpec change `managed-rtsp-auth-guard`，Refs #52）：`auth_guard` 选择加入（默认关闭、不启用行为零变化）、`AM_EVENT_AUTH_REJECTED` 与固定原因串 `camera.credentialsRejectedFinal`/`camera.authForbidden`、凭据代终态锁存与恢复、Rust 侧结构化打开错误（过渡期便利）。**状态：三平台（Windows x64、Linux x86_64、Linux ARM64）在受验提交 `3e32a73` 上验证通过（2026-12-09）**——合同与生成链（批 1，`4ccf811`）、SDK 接线（批 2a `d73f36d`、批 2b `c2f55f8` 及单测修正 `d275c1d`，2026-12-08）与竞态修复（`3e32a73`）已在特性分支 `pm/managed-rtsp-auth-guard` 落地（草稿请求 #67），未合并主干。
 
-已做的验证（Windows x64；命令、退出码与逐条读数见[验证记录](verification/managed-rtsp-auth-guard-20261209.md)）：
+已做的验证（命令、退出码与逐条读数见[验证记录](verification/managed-rtsp-auth-guard-20261209.md)）：
 
 - 静态门与单测（合成回环假相机不依赖运行库部分）：受影响 crate 的 check、clippy、fmt、`check-boundary` 等真实退出码 0；假相机单元用例 8 条全过；冒烟对表 7 条全过（接真实解码档运行库）；`am-camera` 全量非忽略单测 114 通过。
 - 16 条端到端用例（合成回环，经 C ABI 入口 `amc_source_open`/`amc_credentials_set`/`amc_probe_streams`/事件回调）复跑全绿（2026-12-09，真实运行库、单线程、退出码 0、全程 64 秒）——覆盖 STRICT 终态判定、凭据代锁存与旧代丢弃、终态后零新增发送（等强度钉值：STRICT 下错误密码单轮 open 带凭据发送总数实测＝1）、403 双口径（默认不锁存／FORBIDDEN_FINAL 计入终态，后者修正测试传参后首次真实执行）、恢复口径（新代恰一次重试）、探测拦截（锁存期内同凭据探测返回 `AM_PROBE_AUTH_FAILED`，不重发）与 #54 空转防护回归（两口径）。此前的拆解臂失败经排障线定位为测试夹具强引用钉住上下文——**非产品缺陷，v0.9.0 不受影响、不需要补丁**，随批修正（详见[验证记录](verification/managed-rtsp-auth-guard-20261209.md) §7）。
-- 稳定性与全量（2026-12-09 复跑批）：守卫单测 13 条在 Windows x64 与 Linux 容器各 5 轮全绿；全工作区测试 19 套件 717 过／0 失败（退出码 0）；clippy 与 `check-boundary` 退出码 0。
+- 竞态修复（`3e32a73`，2026-12-09）：认证失败上报只消费失败那次尝试所用的凭据代——**既有竞态**（自首个公开快照即存在，主干与已发布 v0.9.0 均带），宿主在状态可见与消费之间的微秒级窗口内重提交凭据会被迟到的失败上报静默吞掉、须再提交一次（不锁号、不新增发送）。本变更端到端用例 13 首次把该窗口写成可断言用例并在 Linux 慢机器上暴露；确定性红测试先红后绿，修复后 Linux 容器端到端 5 轮各 16/16＋用例 13 单跑 20 轮、Windows 3 轮各 16/16＋20 轮全过（[验证记录](verification/managed-rtsp-auth-guard-20261209.md) §8）。
+- **Windows x64 终版**（受验提交 `3e32a73`）：发布构建 0、库内提交戳各 1、静态十门 10/10、clippy 0、工作区测试 19 套件 721 过／0 败／118 ignored、37 门 37/37 首跑全绿、版本门 0 且 ABI 读回 131074、基线场景 8/8（baseline-decode 首跑计时漂移→安静复跑 0）、端到端 3 轮各 16/16、守卫单测 14／凭据单测 10／抓取 10／MJPEG 4／假相机 8；ignored 套件＝final 配方 45 个独一名＋supp-E 补跑 2 门＋Jetson 专用臂 1 门不在 Windows 跑＝上一版「49 门」口径。读数与 DLL SHA-256 见证据 `.local/evidence/managed-auth-guard-20261209/windows-3e32a73/`（`index.md`）与[验证记录](verification/managed-rtsp-auth-guard-20261209.md) §9。
+- **Linux x86_64 终版**（容器，受验提交 `3e32a73`）：37 门 37/37（`65-baseline-decode` 首跑与第 2 次满载越限、第 3 次负载 29% 安静窗复跑 0）；`libam_camera.so` `bbdb09a6…`、`libam_vision.so` `4d77eebb…`；导出 104／67；工作区测试 19 套件 603 过／0 败；端到端 5 轮各 16/16（用例 13 五轮全过）；容器内 `check-boundary` 0、C 头与 Python 生成器 `--check` 0；Rust ABI 生成器 `--check` 在 Linux 报「布局基线仅允许 Windows x64 编译器生成」为既有环境限制（该生成器仅在 Windows x64 作业执行），非本变更引入，如实登记。读数见证据 `.local/evidence/managed-auth-guard-20261209/linux-x64-3e32a73/`（`README.md`）与[验证记录](verification/managed-rtsp-auth-guard-20261209.md) §9。
+- **Linux ARM64 终版**（Jetson Orin，Ubuntu 22.04、aarch64，受验提交 `3e32a73`）：源码包 `git archive` tar 两侧 SHA-256 相等（`e323e87e…f3b1`；快照非 git 仓，验证库提交戳 `source_commit=unknown` 如实记——验证库非发布件）；发布库设备原生构建 0（`LC_ALL=C`、路径重映射）：`libam_camera.so` `3fc6b458…201b`、`libam_vision.so` `d35f7cb3…66aa`，导出 104／67，库内 `/home` 计数 0／0；37 门 37/37 逐门退出码 0（`65-baseline-decode` 计时读数按参考值记）；工作区测试 19 套件 605 过／0 败（较 Linux x64 多 2 条平台用例）；端到端 3 轮各 16/16（用例 13 三轮全过）；守卫单测 14／凭据单测 14／抓取 10／MJPEG 4／假相机 8（含 ignored，真运行库出帧）。首轮三处脚本性问题（构建缺目录切换、门清单路径变量与工作目录、装载证明过滤名）修正后重跑全绿，判据未放宽。读数见证据 `.local/evidence/managed-auth-guard-20261209/linux-arm64-3e32a73/`（`README.md`）与[验证记录](verification/managed-rtsp-auth-guard-20261209.md) §9。
 
 未验与在途（如实登记，不冒充已验）：
 
-- 三平台门清单未跑：Windows x64 37 门（解码档＋编码档）、Linux x86_64 容器 37 门、Linux ARM64 设备 37 门均未执行；Linux 设备未测。
+- 三平台终版读数见上与[验证记录](verification/managed-rtsp-auth-guard-20261209.md) §9；设备批首轮三处脚性问题修正后重跑全绿、判据未放宽（证据 README §6），场地收尾与设备空间回基线见证据 README §7。
 - 上列读数为特性分支批次读数；合并前门禁（含受控源指纹全量盘点）由收编批统一执行。
 
 ## v0.9.0 验证状态快照（2026-12-08 发布）

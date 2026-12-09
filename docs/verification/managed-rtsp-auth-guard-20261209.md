@@ -1,6 +1,6 @@
 # 受管 RTSP 认证防锁号验证记录（managed-rtsp-auth-guard，2026-12-09）
 
-OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。**状态：Windows x64 首测通过；三平台门清单与 Linux 设备未测**（未验收，不冒充已验收）；收口状态以 [RELEASE_STATUS](../RELEASE_STATUS.md)「未发布（主干领先 v0.9.0）」段为准。数据来源：批 3a 验证数据（staging `verification-data.md`，第一段 2026-12-08、第二段 2026-12-09 追加）与第三段复跑读数（2026-12-09，原始日志留档 `.local/evidence/managed-auth-guard-20261209/pm-checks-3a/`），按批次原样整理。
+OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。**状态：三平台（Windows x64、Linux x86_64、Linux ARM64）在受验提交 `3e32a73` 上验证通过（2026-12-09，见 §9）**（未验收，不冒充已验收）；收口状态以 [RELEASE_STATUS](../RELEASE_STATUS.md)「未发布（主干领先 v0.9.0）」段为准。数据来源：批 3a 验证数据（staging `verification-data.md`，第一段 2026-12-08、第二段 2026-12-09 追加）与第三段复跑读数（2026-12-09，原始日志留档 `.local/evidence/managed-auth-guard-20261209/pm-checks-3a/`），按批次原样整理。
 
 ## 1. 批次与受验对象
 
@@ -89,8 +89,27 @@ OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。*
 
 复跑结果（第三段，2026-12-09，真实运行库、单线程）：16 条端到端全绿（退出码 0，全程 64 秒）；错误密码单轮带凭据发送＝1、终态后零新增，与第二段钉值一致（用例 11 的「403 也终态」口径首次真实执行并通过）；守卫单测 13 条在 Windows x64 与 Linux 容器各 5 轮全绿；全工作区测试 19 套件 717 过／0 失败（退出码 0）；clippy 与 `check-boundary` 退出码 0（第一段新增 test-only 门控文件的指纹登记随批完成）。
 
-## 8. 未验项与留档（如实登记）
+## 8. 竞态修复：认证失败上报只消费失败尝试所用的凭据代（2026-12-09，提交 `3e32a73`）
 
-- 三平台门清单未跑：Windows x64 37 门（解码档＋编码档）、Linux x86_64 容器 37 门、Linux ARM64 设备 37 门均未执行；Linux 设备未测。
+- **现象**：本变更新增的端到端用例 13（同凭据重提交＝新代、恰好一次重试）在 Linux 慢机器上暴露竞态——宿主在「认证等待状态已可见」与「SDK 消费当前凭据」之间的窗口内重提交凭据时，该次重提交被迟到的失败上报吞掉，源停留认证等待、不再重试，须再提交一次。
+- **根因（修复前形态）**：`SharedSource::report` 把状态切到 AUTH_WAITING 后无条件调 `credentials.auth_failed()` 消费「此刻的当前凭据」，不校验版本；`auth_failed()` 清空当前 secret 并写入被拒摘要，宿主刚重提交的新凭据因此被当作被拒凭据锁定。
+- **既有竞态结论与依据**：该窗口自首个公开快照（v0.1.0 初始提交）即存在——修复前 `auth_failed()` 无版本参数（`3e32a73` 之前的形态），主干与已发布 v0.9.0 均带。用户可感后果限于上述微秒级窗口内的静默丢弃（须再提交一次），不造成锁号、不新增发送。
+- **修法**：`Credentials::auth_failed(expected: Option<u32>)`（`crates/camera-ffi/src/sources/credentials.rs:412`）版本比对不符即空操作；新增 `SharedSource::report_auth_waiting`（`crates/camera-ffi/src/sources/mod.rs:135`）绑定失败尝试的凭据代，内部 `report_state`（`sources/mod.rs:138`）把 expected 传入消费步（`sources/mod.rs:160`）；订阅守卫两条路径（`crates/camera-ffi/src/sources/auth_guard.rs:106`、`:149`）、ISAPI 抓取（`crates/camera-ffi/src/captures/io.rs:281`）、MJPEG 流（`crates/camera-ffi/src/subscriptions/hub/mjpeg.rs:108`）由尝试驱动的上报带版本；其余调用方经 `report()`（expected=None）保持旧行为。
+- **红→绿**：确定性红测试先红后绿——红证据 `.local/evidence/managed-auth-guard-20261209/race-fix/red-before-fix.log`、`red-captures-before-fix.log`；修复后绿（同目录 `green-captures-after-fix.log`）。
+- **稳定性**：Linux 容器端到端 5 轮各 16/16（用例 13 五轮全过）＋用例 13 单跑 20 轮全过；Windows 端到端 3 轮各 16/16（用例 13 三轮全过）＋用例 13 单跑 20 轮全过。
+
+## 9. 三平台终版对表（受验提交 `3e32a737c457702b364f577e54e5b0777d3ddafe`，2026-12-09）
+
+| 平台 | 终版读数 | 证据 |
+| --- | --- | --- |
+| Windows x64 | 发布构建 0；库内提交戳（full_hash）两 DLL 各 1；静态十门 10/10；clippy 0；工作区测试 19 套件 721 过／0 败／118 ignored；37 门 37/37 首跑全绿；版本门 0 且 ABI 读回 `amc`/`amv_get_abi_version`=131074（C ABI 2.2）×2；基线场景 8/8（baseline-decode 首跑计时漂移→安静复跑 0）；端到端 3 轮各 16/16（用例 13 三轮全过）；守卫单测 14、凭据单测 10（另 4 条 ignored 为带运行库 e2e，已在端到端三轮全过）、抓取 10、MJPEG 4、假相机 8。DLL SHA-256：`am_camera.dll`=4569e069…、`am_vision.dll`=6dcf7c66…（逐字节读数见证据 index.md） | `.local/evidence/managed-auth-guard-20261209/windows-3e32a73/`（`index.md` 逐项命令与退出码） |
+| Linux x86_64（容器） | 37 门 37/37（`65-baseline-decode` 首跑与第 2 次满载窗口计时越限、第 3 次负载 29% 安静窗复跑 0，按计时采信条件以安静窗为准）；`libam_camera.so` `bbdb09a6…`、`libam_vision.so` `4d77eebb…`（vision 与上轮逐字节同，变更不触 vision）；导出 `amc_`=104、`amv_`=67；工作区测试 19 套件 603 过／0 败；端到端 5 轮各 16/16（用例 13 五轮全过）；守卫单测 14×3、凭据 10×3、抓取 10×3、MJPEG 4×3、假相机 8；容器内 `check-boundary` 0、C 头与 Python 生成器 `--check` 0。Rust ABI 生成器 `--check` 在 Linux 报「布局基线仅允许 Windows x64 编译器生成」——**既有环境限制**（该生成器仅在 Windows x64 作业执行，持续集成同口径），非本变更引入，如实登记不掩盖 | `.local/evidence/managed-auth-guard-20261209/linux-x64-3e32a73/`（`README.md` 逐项命令与退出码） |
+| Linux ARM64（Jetson Orin，Ubuntu 22.04、aarch64） | 源码包 `git archive` tar 两侧 SHA-256 相等（`e323e87e…f3b1`；快照非 git 仓，验证库提交戳 `source_commit=unknown` 如实记——验证库非发布件）；发布库设备原生构建（`LC_ALL=C`、路径重映射）EXIT=0：`libam_camera.so` `3fc6b458…201b`、`libam_vision.so` `d35f7cb3…66aa`，导出 `amc_`=104、`amv_`=67，库内 `/home` 计数 0／0；37 门 37/37 逐门 EXIT=0（`65-baseline-decode` 计时读数按参考值记）；工作区测试 19 套件 605 过／0 败（较 Linux x64 多 2 条平台用例）；端到端 3 轮各 16/16（用例 13 三轮全过）；守卫单测 14、凭据单测 14、抓取 10、MJPEG 4、假相机 8（含 ignored，真运行库出帧）。首轮三处脚本性问题（构建缺目录切换、门清单路径变量与工作目录、装载证明过滤名）修正后重跑全绿，判据未放宽 | `.local/evidence/managed-auth-guard-20261209/linux-arm64-3e32a73/`（`README.md` 逐项读数与退出码） |
+
+**ignored 套件计数口径**（Windows 侧，主线程裁决口径）：final 配方机械计数 45 个独一名（vocab/world 两门在两个进程组各跑一次、独一名只计 1）＋supp-E 补跑 2 门（E4 `pool_e2e_sharded_batching_gpu_direct_full_flow`、E5 `gpu_cascade_public_entry_real_replay`，上一版发版时即单独补跑过、本轮按同口径补新鲜绿）＋Jetson 专用臂 1 门（不在 Windows 跑，记录为跳过）＝上一版「49 门」口径。A 组组内 `native_success` 红为自隔离断言门已知模式（与 70ec88c 轮同款），由 A3 独立进程臂同名单 EXIT=0 覆盖。
+
+## 10. 未验项与留档（如实登记）
+
+- 三平台终版读数见 §9（受验提交 `3e32a73`）；设备批首轮三处脚本性问题的修正经过与场地收尾（构建产物清理、派生进程盘点、设备空间回基线）见证据 `linux-arm64-3e32a73/README.md` §6/§7。
 - 第三段复跑的逐条命令与原始日志留档于仓内忽略目录 `.local/evidence/managed-auth-guard-20261209/pm-checks-3a/`：`exits.txt`（逐条退出码清单）、`e2e.log` 与 `tb30-e2e-full2.log`（端到端）、`test-workspace.log` 与 `tb30-ws-test.log`（全工作区测试）、`clippy.log`、`boundary.log`、`fmt-touched.log`、`tb30-agt3-round1..5.log`（Windows 稳定性五轮）、`tb30-linux2-round1..5.log`（Linux 容器稳定性五轮）。
 - 环境与进程纪律（第一、二段）：假相机均为进程内线程随用例回收，无独立子进程；ffmpeg/ffprobe CLI 仅只读核查（样本编码、MD5 仲裁）；存活自派生进程数 0；编译目录为各工作树 `.local/build/current` 独占。
