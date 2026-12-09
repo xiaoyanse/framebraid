@@ -374,6 +374,11 @@ AM_SEEK_KEYFRAME_BEFORE = 0
 AM_SEEK_KEYFRAME_AFTER = 1
 AM_SEEK_EXACT = 2
 
+am_auth_guard_e = c_int32
+AM_AUTH_GUARD_OFF = 0
+AM_AUTH_GUARD_STRICT = 1
+AM_AUTH_GUARD_FORBIDDEN_FINAL = 2
+
 am_source_state_e = c_int32
 AM_SRC_WAITING_CREDENTIALS = 0
 AM_SRC_CONNECTING = 1
@@ -477,6 +482,7 @@ AM_EVENT_GENERATION_CHANGED = 1
 AM_EVENT_ENCODED_RESYNC = 2
 AM_EVENT_SPATIAL_CHANGED = 3
 AM_EVENT_AUTH_WAITING = 4
+AM_EVENT_AUTH_REJECTED = 5
 
 am_lifecycle_state_e = c_int32
 AM_LIFECYCLE_RUNNING = 0
@@ -1196,6 +1202,7 @@ am_source_desc_t._fields_ = [
     ("provider", POINTER(am_credential_provider_t)),
     ("reuse", c_uint32),
     ("reserved", c_uint32 * 4),
+    ("auth_guard", c_uint64),
 ]
 
 am_frame_view_t._fields_ = [
@@ -1332,6 +1339,7 @@ am_probe_request_t._fields_ = [
     ("creds", POINTER(am_credential_data_t)),
     ("force_refresh", c_uint32),
     ("timeout_ms", c_uint32),
+    ("auth_guard", c_uint64),
 ]
 
 am_capture_request_t._fields_ = [
@@ -1471,7 +1479,7 @@ am_model_info_t._fields_ = [
     ("execution", am_backend_actual_t),
 ]
 
-AM_ABI_VERSION = 131073
+AM_ABI_VERSION = 131074
 AM_BACKEND_STRICT_CUDA_FP32 = 2
 AM_OK = 0
 AM_CODEC_H264 = 1

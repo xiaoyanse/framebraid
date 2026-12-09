@@ -5,7 +5,8 @@
 
 use super::ffmpeg_lib::api;
 use super::ffmpeg_sys::{AVFMT_FLAG_NOBUFFER, AV_CODEC_FLAG_LOW_DELAY};
-use super::rtsp::{apply_low_latency, open_input};
+use super::rtsp::{apply_low_latency, open_input, OpenCategory, OpenError};
+use super::rtsp_error::open_error_from_rc;
 use super::testkit::{ensure_mediamtx, which_ffmpeg};
 
 /// 本地文件源：实时流低延迟选项不得套用（议题 #37：nobuffer 使探测读掉的包不可回放，
@@ -243,7 +244,145 @@ fn open_input_rejects_non_rtsp_url_schemes_at_entry() {
             Ok(_) => panic!("{url}: non-rtsp scheme should be rejected"),
             Err(error) => error,
         };
-        assert_eq!(error, "不支持的源地址方案：只接受 rtsp:// 与本地文件路径");
-        assert!(!error.contains("tls") && !error.contains("加密"), "{error}");
+        assert_eq!(
+            error.to_string(),
+            "不支持的源地址方案：只接受 rtsp:// 与本地文件路径"
+        );
+        assert_eq!(error.category(), OpenCategory::Unsupported);
+        assert!(!error.to_string().contains("tls"));
+        assert!(!error.to_string().contains("加密"));
     }
+}
+
+/// 结构化错误分类：401/403 分立（防锁号判据），超时/取消/网络按类别，
+/// 文本兜底与既有分类同表（过渡期）。
+#[test]
+fn open_error_categories_split_auth_and_keep_timeout_network() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::Arc;
+
+    const RC_EXIT: i32 = -0x5449_5845;
+
+    let category = |rc: i32, message: &str, stop: *const AtomicBool| {
+        open_error_from_rc(rc, message.to_string(), stop).category()
+    };
+    assert_eq!(
+        category(
+            -825242872,
+            "打开输入失败: Server returned 401 Unauthorized",
+            std::ptr::null()
+        ),
+        OpenCategory::AuthRejected
+    );
+    assert_eq!(
+        category(
+            -858797304,
+            "打开输入失败: method DESCRIBE failed: 403 Forbidden",
+            std::ptr::null()
+        ),
+        OpenCategory::AuthForbidden
+    );
+    assert_eq!(
+        category(-110, "打开输入失败: Connection timed out", std::ptr::null()),
+        OpenCategory::Timeout
+    );
+    assert_eq!(
+        category(-10060, "打开输入失败: timeout", std::ptr::null()),
+        OpenCategory::Timeout
+    );
+
+    // stop 置位的中止归 Cancelled；同一文本无 stop 时仍是超时（deadline 触发）。
+    let stop = Arc::new(AtomicBool::new(true));
+    assert_eq!(
+        category(
+            RC_EXIT,
+            "打开输入失败: Immediate exit requested",
+            Arc::as_ptr(&stop)
+        ),
+        OpenCategory::Cancelled
+    );
+    assert_eq!(
+        category(
+            RC_EXIT,
+            "打开输入失败: Immediate exit requested",
+            std::ptr::null()
+        ),
+        OpenCategory::Timeout
+    );
+    stop.store(false, Ordering::Relaxed);
+    assert_eq!(
+        category(
+            RC_EXIT,
+            "打开输入失败: Immediate exit requested",
+            Arc::as_ptr(&stop)
+        ),
+        OpenCategory::Timeout
+    );
+
+    // 未知返回码走文本兜底（与 classify_open_failure 同表）。
+    assert_eq!(
+        category(-1, "打开输入失败: Connection refused", std::ptr::null()),
+        OpenCategory::Network
+    );
+    assert_eq!(
+        category(-1, "主机解析失败: bad host", std::ptr::null()),
+        OpenCategory::Network
+    );
+    assert_eq!(
+        category(-1, "打开输入失败: Invalid data found", std::ptr::null()),
+        OpenCategory::Other
+    );
+
+    // 401/403 归认证族；Network/Timeout/Invalid 不是认证。
+    let rejected = open_error_from_rc(
+        -825242872,
+        "打开输入失败: Server returned 401 Unauthorized".to_string(),
+        std::ptr::null(),
+    );
+    let forbidden = open_error_from_rc(
+        -858797304,
+        "打开输入失败: method DESCRIBE failed: 403 Forbidden".to_string(),
+        std::ptr::null(),
+    );
+    assert!(rejected.is_auth());
+    assert!(forbidden.is_auth());
+    let generic = OpenError::new(OpenCategory::Invalid, "invalid".to_string());
+    let timeout = OpenError::new(OpenCategory::Timeout, "timeout".to_string());
+    let network = OpenError::new(OpenCategory::Network, "network".to_string());
+    assert!(!generic.is_auth());
+    assert!(!timeout.is_auth());
+    assert!(!network.is_auth());
+}
+
+/// 文案钉住：open_input 一族 Display 与既有 String 失败文案逐字一致
+/// （锚点对照 codec_probe_tests 的文本匹配输入串）。
+#[test]
+fn open_error_display_matches_legacy_strings_verbatim() {
+    let pinned = |rc: i32, message: &str| {
+        let error = open_error_from_rc(rc, message.to_string(), std::ptr::null());
+        assert_eq!(error.to_string(), message);
+    };
+    pinned(-825242872, "打开输入失败: Server returned 401 Unauthorized");
+    pinned(
+        -858797304,
+        "打开输入失败: method DESCRIBE failed: 403 Forbidden",
+    );
+    pinned(-1, "打开输入失败: Immediate exit requested");
+    pinned(-1, "TCP 预连接失败: os error 10060");
+    pinned(-1, "TCP 预连接失败: Connection refused");
+    pinned(-1, "主机解析失败: bad host");
+    pinned(-1, "打开输入失败: Invalid data found");
+    pinned(-1, "打开输入失败: No such file or directory");
+    assert_eq!(
+        OpenError::new(OpenCategory::Invalid, "端口非法".to_string()).to_string(),
+        "端口非法"
+    );
+    assert_eq!(
+        OpenError::new(
+            OpenCategory::Unsupported,
+            "不支持的源地址方案：只接受 rtsp:// 与本地文件路径".to_string()
+        )
+        .to_string(),
+        "不支持的源地址方案：只接受 rtsp:// 与本地文件路径"
+    );
 }

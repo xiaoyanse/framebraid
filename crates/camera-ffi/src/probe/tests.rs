@@ -6,6 +6,8 @@ fn probe_failures_map_to_distinct_statuses() {
         (IoError::Network, AM_PROBE_UNREACHABLE),
         (IoError::Timeout, AM_PROBE_TIMEOUT),
         (IoError::Auth, AM_PROBE_AUTH_FAILED),
+        (IoError::AuthRejected, AM_PROBE_AUTH_FAILED),
+        (IoError::AuthForbidden, AM_PROBE_AUTH_FAILED),
         (IoError::Unsupported, AM_PROBE_UNSUPPORTED),
         (IoError::Resource, AM_PROBE_PENDING),
         (IoError::Closed, AM_PROBE_PENDING),

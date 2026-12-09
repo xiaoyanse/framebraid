@@ -1,6 +1,10 @@
 use super::tests::{status_of, wait, Fixture};
 use super::{api::*, *};
-use std::{ffi::CStr, sync::atomic::AtomicUsize, time::Duration};
+use std::{
+    ffi::CStr,
+    sync::{atomic::AtomicUsize, Weak},
+    time::Duration,
+};
 
 type Step = (&'static CStr, &'static CStr, u32);
 
@@ -71,6 +75,33 @@ fn unchanged_detail(source: usize) -> bool {
         .ok()
         .and_then(|(_, detail)| detail)
         .is_some_and(|detail| detail.message == c"camera.credentialUnchanged")
+}
+
+#[test]
+fn auth_failed_expected_version_skips_newer_generation_and_match_consumes() {
+    let credentials = std::sync::Arc::new(Credentials::default());
+    credentials
+        .replace(
+            Weak::new(),
+            Some(Secret {
+                username: "u".to_string(),
+                password: "p".to_string(),
+            }),
+            None,
+        )
+        .unwrap();
+    let version = credentials.version();
+    assert_ne!(version, 0);
+    assert!(!credentials.auth_failed(Some(version.wrapping_add(1))));
+    assert!(
+        credentials.secret().is_ok(),
+        "版本不匹配时不得消费或写被拒锁存"
+    );
+    assert!(credentials.auth_failed(Some(version)));
+    assert!(matches!(
+        credentials.secret(),
+        Err(AM_ERR_CAMERA_AUTH_FINAL_FAILED)
+    ));
 }
 
 #[test]

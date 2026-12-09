@@ -407,8 +407,13 @@ impl Credentials {
         self.changed.notify_all();
         Ok(true)
     }
-    pub fn auth_failed(&self) -> bool {
+    /// expected 为 None 时沿用旧行为；Some(v) 只消费失败尝试所用的凭据代，
+    /// 宿主已重提交（版本前进）时不得把新凭据当被拒凭据吞掉。
+    pub fn auth_failed(&self, expected: Option<u32>) -> bool {
         if let Ok(mut state) = self.state.lock() {
+            if expected.is_some_and(|expected| state.version != expected) {
+                return false;
+            }
             if state.secret.is_some() && !state.stopping {
                 state.rejected = state.secret.as_ref().map(|secret| self.digest(secret));
                 state.secret.take();
@@ -421,6 +426,14 @@ impl Credentials {
             }
         }
         false
+    }
+    /// 探测拦截比对：传入凭据是否正是被终态拒绝的那组内容（#54 同一摘要函数）。
+    pub(super) fn rejected_digest_matches(&self, secret: &Secret) -> bool {
+        self.state.lock().is_ok_and(|state| {
+            state
+                .rejected
+                .is_some_and(|rejected| rejected == self.digest(secret))
+        })
     }
     pub fn refresh(&self) {
         if let Ok(mut state) = self.state.lock() {

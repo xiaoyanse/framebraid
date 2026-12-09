@@ -8,6 +8,9 @@ use std::time::{Duration, Instant};
 
 use super::ffmpeg_lib::{api, FfmpegApi};
 use super::ffmpeg_sys::*;
+use crate::media::rtsp_error::open_error_from_rc;
+
+pub use crate::media::rtsp_error::{OpenCategory, OpenError};
 
 /// RGBA 解码帧（原 app-core media::hardware_hwaccel 定义，随拉流域迁入本 crate；
 /// app-core 侧经 hardware_hwaccel 模块 re-export 保持既有路径）。
@@ -166,7 +169,7 @@ impl Drop for InputGuard {
 /// FFmpeg Windows 构建的 tcp timeout 选项在 connect 阶段误报 ETIMEDOUT（实测），
 /// connect 快速失败由 Rust 侧承担，FFmpeg 侧用 interrupt 回调管握手与读超时；
 /// localhost 豁免探测：单会话 listen 源（测试用）会被探测连接占掉 accept。
-fn probe_tcp_reachable(url: &str) -> Result<(), String> {
+fn probe_tcp_reachable(url: &str) -> Result<(), OpenError> {
     let Some(rest) = url.strip_prefix("rtsp://") else {
         return Ok(()); // 本地文件等非 RTSP 源不探测
     };
@@ -176,7 +179,8 @@ fn probe_tcp_reachable(url: &str) -> Result<(), String> {
     let (host, port) = match authority.rsplit_once(':') {
         Some((host, port)) if !authority.ends_with(']') => (
             host.to_string(),
-            port.parse::<u16>().map_err(|_| "端口非法".to_string())?,
+            port.parse::<u16>()
+                .map_err(|_| OpenError::invalid("端口非法"))?,
         ),
         _ => (authority.to_string(), 554),
     };
@@ -190,12 +194,12 @@ fn probe_tcp_reachable(url: &str) -> Result<(), String> {
     use std::net::ToSocketAddrs;
     let mut addresses = (host, port)
         .to_socket_addrs()
-        .map_err(|e| format!("主机解析失败: {e}"))?;
+        .map_err(|e| OpenError::network(format!("主机解析失败: {e}")))?;
     let Some(address) = addresses.next() else {
-        return Err("主机无可用地址".into());
+        return Err(OpenError::network("主机无可用地址"));
     };
     std::net::TcpStream::connect_timeout(&address, Duration::from_secs(5))
-        .map_err(|e| format!("TCP 预连接失败: {e}"))?;
+        .map_err(|e| OpenError::from_io("TCP 预连接失败", &e))?;
     Ok(())
 }
 
@@ -226,7 +230,7 @@ fn verify_open_options(
     fmt_ctx: *mut AVFormatContext,
     dict: *mut AVDictionary,
     url: &str,
-) -> Result<(), String> {
+) -> Result<(), OpenError> {
     // SAFETY：fmt_ctx 来自 open 成功路径；dict 释放前只读。
     let (flags, probesize, analyzed, max_delay) = unsafe {
         (
@@ -239,38 +243,52 @@ fn verify_open_options(
     let is_rtsp = is_rtsp_url(url);
     if is_rtsp {
         if flags & AVFMT_FLAG_NOBUFFER == 0 {
-            return Err("低延迟选项未生效: fflags=nobuffer".into());
+            return Err(OpenError::unsupported("低延迟选项未生效: fflags=nobuffer"));
         }
         if probesize <= 0 || probesize > 32 {
-            return Err(format!("低延迟选项未生效: probesize={probesize}"));
+            return Err(OpenError::unsupported_value(
+                "低延迟选项未生效: probesize=",
+                probesize,
+            ));
         }
         if analyzed > 0 {
-            return Err(format!("低延迟选项未生效: analyzeduration={analyzed}"));
+            return Err(OpenError::unsupported_value(
+                "低延迟选项未生效: analyzeduration=",
+                analyzed,
+            ));
         }
         if max_delay != 0 {
-            return Err(format!("低延迟选项未生效: max_delay={max_delay}"));
+            return Err(OpenError::unsupported_value(
+                "低延迟选项未生效: max_delay=",
+                max_delay,
+            ));
         }
         // rtsp 专属项：RTSP 源必须被 demuxer 消费（留在 dict = 未生效）
         for key in ["rtsp_transport", "reorder_queue_size"] {
-            let key_c = CString::new(key).map_err(|_| "选项键非法".to_string())?;
+            let key_c = CString::new(key).map_err(|_| OpenError::invalid("选项键非法"))?;
             // SAFETY：dict 为本函数创建的有效字典；返回项指向 dict 内部存储。
             let leftover = unsafe { (lib.av_dict_get)(dict, key_c.as_ptr(), std::ptr::null(), 0) };
             if !leftover.is_null() {
-                return Err(format!("低延迟选项未被 RTSP 源消费: {key}"));
+                return Err(OpenError::unsupported_value(
+                    "低延迟选项未被 RTSP 源消费: ",
+                    key,
+                ));
             }
         }
     } else {
         if flags & AVFMT_FLAG_NOBUFFER != 0 {
-            return Err("文件源不应带低延迟选项: fflags=nobuffer".into());
+            return Err(OpenError::unsupported(
+                "文件源不应带低延迟选项: fflags=nobuffer",
+            ));
         }
         for (key, value) in super::sdk_io::open_options::open_options(true) {
-            let name = key.to_str().map_err(|_| "选项键非法")?;
+            let name = key.to_str().map_err(|_| OpenError::invalid("选项键非法"))?;
             let want: i64 = match name {
                 "probesize" | "analyzeduration" | "max_delay" => value
                     .to_str()
-                    .map_err(|_| "选项值非法")?
+                    .map_err(|_| OpenError::invalid("选项值非法"))?
                     .parse()
-                    .map_err(|_| format!("文件源清单值非法: {name}"))?,
+                    .map_err(|_| OpenError::invalid(format!("文件源清单值非法: {name}")))?,
                 _ => continue,
             };
             let read_back = match name {
@@ -279,9 +297,9 @@ fn verify_open_options(
                 _ => i64::from(max_delay),
             };
             if read_back != want {
-                return Err(format!(
+                return Err(OpenError::unsupported(format!(
                     "文件源打开选项漂移: {name}={read_back} 应为 {want}"
-                ));
+                )));
             }
         }
     }
@@ -290,17 +308,19 @@ fn verify_open_options(
 
 /// 打开 RTSP/文件源：TCP 传输 + 低延迟参数全集 + interrupt 中断（deadline/stop）。
 /// `stop` 指向租约释放标志（可为 null：一次性调用无停机需求）。
-pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, String> {
+pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, OpenError> {
     // 方案段白名单：加密/HTTP 形态在入口拒绝，不交给 FFmpeg；单字母段是盘符写法。
     if let Some((scheme, _)) = url.split_once("://") {
         if scheme.len() > 1 && !scheme.eq_ignore_ascii_case("rtsp") {
-            return Err("不支持的源地址方案：只接受 rtsp:// 与本地文件路径".into());
+            return Err(OpenError::unsupported(
+                "不支持的源地址方案：只接受 rtsp:// 与本地文件路径",
+            ));
         }
     }
-    let lib = api().map_err(|c| c.to_string())?;
+    let lib = api().map_err(|c| OpenError::unsupported(c.to_string()))?;
     network_init(lib);
     probe_tcp_reachable(url)?;
-    let url_c = CString::new(url).map_err(|_| "URL 含非法字节".to_string())?;
+    let url_c = CString::new(url).map_err(|_| OpenError::invalid("URL 含非法字节"))?;
     // interrupt 状态在 alloc 前建好（opaque 指向 Box 内容，移动安全）
     let interrupt = std::boxed::Box::new(InterruptState {
         deadline: std::cell::Cell::new(Instant::now() + IO_DEADLINE),
@@ -309,7 +329,7 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Stri
     // SAFETY：返回的 ctx 失败路径由 open_input 内部 free，成功路径由 guard 持有。
     let mut fmt_ctx = unsafe { (lib.avformat_alloc_context)() };
     if fmt_ctx.is_null() {
-        return Err("avformat_alloc_context 失败".into());
+        return Err(OpenError::resource("avformat_alloc_context 失败"));
     }
     // SAFETY：fmt_ctx 有效；opaque 指向本函数 Box（内容地址稳定）。
     unsafe {
@@ -324,14 +344,17 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Stri
     let mut dict: *mut AVDictionary = std::ptr::null_mut();
     if is_rtsp_url(url) {
         for (key, value) in OPEN_OPTIONS {
-            let key = CString::new(key).map_err(|_| "选项键非法".to_string())?;
-            let value = CString::new(value).map_err(|_| "选项值非法".to_string())?;
+            let key = CString::new(key).map_err(|_| OpenError::invalid("选项键非法"))?;
+            let value = CString::new(value).map_err(|_| OpenError::invalid("选项值非法"))?;
             // SAFETY：dict 指针有效，键值 NUL 结尾。
             let rc = unsafe { (lib.av_dict_set)(&mut dict, key.as_ptr(), value.as_ptr(), 0) };
             if rc != 0 {
                 // SAFETY：dict 由本函数创建。
                 unsafe { (lib.av_dict_free)(&mut dict) };
-                return Err(format!("设置打开选项失败: {}", lib.errstr(rc)));
+                return Err(OpenError::resource_value(
+                    "设置打开选项失败: ",
+                    lib.errstr(rc),
+                ));
             }
         }
     } else {
@@ -341,7 +364,10 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Stri
             if rc != 0 {
                 // SAFETY：dict 由本函数创建。
                 unsafe { (lib.av_dict_free)(&mut dict) };
-                return Err(format!("设置打开选项失败: {}", lib.errstr(rc)));
+                return Err(OpenError::resource_value(
+                    "设置打开选项失败: ",
+                    lib.errstr(rc),
+                ));
             }
         }
     }
@@ -357,7 +383,11 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Stri
     if rc != 0 || fmt_ctx.is_null() {
         // SAFETY：dict 由本函数创建，失败路径同样释放。
         unsafe { (lib.av_dict_free)(&mut dict) };
-        return Err(format!("打开输入失败: {}", lib.errstr(rc)));
+        return Err(open_error_from_rc(
+            rc,
+            format!("打开输入失败: {}", lib.errstr(rc)),
+            stop,
+        ));
     }
     if let Err(error) = verify_open_options(lib, fmt_ctx, dict, url) {
         // SAFETY：dict 由本函数创建；打开失败路径关回输入避免泄漏。
@@ -370,7 +400,7 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Stri
     // SAFETY：由 guard 释放。
     let pkt = unsafe { (lib.av_packet_alloc)() };
     if pkt.is_null() {
-        return Err("av_packet_alloc 失败".into());
+        return Err(OpenError::resource("av_packet_alloc 失败"));
     }
     Ok(InputGuard {
         fmt: fmt_ctx,
@@ -535,14 +565,17 @@ impl InputGuard {
 }
 
 /// 打开 RTSP/文件源并解码首个视频帧为 RGBA。
-pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
-    let lib = api().map_err(|c| c.to_string())?;
+pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, OpenError> {
+    let lib = api().map_err(|c| OpenError::unsupported(c.to_string()))?;
     let mut input = open_input(url, std::ptr::null())?;
-    let video = input.probe_video()?;
+    let video = input.probe_video().map_err(OpenError::other)?;
     // SAFETY：内建解码器按 codec_id 查找。
     let codec = unsafe { (lib.avcodec_find_decoder)(video.codec_id) };
     if codec.is_null() {
-        return Err(format!("解码器缺失 codec_id={}", video.codec_id));
+        return Err(OpenError::unsupported_value(
+            "解码器缺失 codec_id=",
+            video.codec_id,
+        ));
     }
     // SAFETY：probe 保证 codecpar 有效；fmt 布局前缀已核对。
     let stream = unsafe { *(*input.fmt).streams.add(video.stream_index as usize) };
@@ -562,20 +595,26 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
         unsafe { (lib.avcodec_alloc_context3)(codec) },
     );
     if ctx.0.is_null() {
-        return Err("alloc_context3 失败".into());
+        return Err(OpenError::resource("alloc_context3 失败"));
     }
     // SAFETY：ctx/codecpar 均有效；参数拷贝由 FFmpeg 完成。
     let rc = unsafe { (lib.avcodec_parameters_to_context)(ctx.0, codecpar) };
     if rc != 0 {
-        return Err(format!("参数拷贝失败: {}", lib.errstr(rc)));
+        return Err(OpenError::resource(format!(
+            "参数拷贝失败: {}",
+            lib.errstr(rc)
+        )));
     }
     if url.starts_with("rtsp") {
-        apply_low_latency(lib, ctx.0)?;
+        apply_low_latency(lib, ctx.0).map_err(OpenError::other)?;
     }
     // SAFETY：ctx 有效。
     let rc = unsafe { (lib.avcodec_open2)(ctx.0, codec, std::ptr::null_mut()) };
     if rc != 0 {
-        return Err(format!("open2 失败: {}", lib.errstr(rc)));
+        return Err(OpenError::unsupported(format!(
+            "open2 失败: {}",
+            lib.errstr(rc)
+        )));
     }
     struct FrameGuard(*mut AVFrame);
     impl Drop for FrameGuard {
@@ -592,7 +631,7 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
         unsafe { (lib.av_frame_alloc)() },
     );
     if frame.0.is_null() {
-        return Err("av_frame_alloc 失败".into());
+        return Err(OpenError::resource("av_frame_alloc 失败"));
     }
     // 常驻包（复用 decoder 同法）：av_packet_alloc 按真实布局清零，
     // 栈上构造手抄包缺尾部字段（opaque_ref 等）会解引用栈垃圾（2.2 已实证段错误根因）
@@ -601,11 +640,14 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
         unsafe { (lib.av_packet_alloc)() },
     );
     if pkt.0.is_null() {
-        return Err("av_packet_alloc 失败".into());
+        return Err(OpenError::resource("av_packet_alloc 失败"));
     }
     // 读包循环：直到解出首帧
     loop {
-        let raw = match input.read_video_packet(video.stream_index)? {
+        let raw = match input
+            .read_video_packet(video.stream_index)
+            .map_err(OpenError::other)?
+        {
             Some(raw) => raw,
             None => continue,
         };
@@ -626,7 +668,10 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
         // SAFETY：send 已完成（buf=NULL 路径 FFmpeg 已拷贝数据），复用前重置。
         unsafe { (lib.av_packet_unref)(pkt.0) };
         if rc != 0 && rc != AVERROR_EAGAIN {
-            return Err(format!("send_packet 失败: {}", lib.errstr(rc)));
+            return Err(OpenError::other(format!(
+                "send_packet 失败: {}",
+                lib.errstr(rc)
+            )));
         }
         // SAFETY：frame 有效。
         let rc = unsafe { (lib.avcodec_receive_frame)(ctx.0, frame.0) };
@@ -634,7 +679,10 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
             continue;
         }
         if rc != 0 {
-            return Err(format!("receive_frame 失败: {}", lib.errstr(rc)));
+            return Err(OpenError::other(format!(
+                "receive_frame 失败: {}",
+                lib.errstr(rc)
+            )));
         }
         // 首帧：转 RGBA 返回
         // SAFETY：frame 已由 receive_frame 填充。
@@ -656,7 +704,7 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
             )
         };
         if sws.is_null() {
-            return Err("sws_getContext 失败".into());
+            return Err(OpenError::resource("sws_getContext 失败"));
         }
         let mut dst_ptr = rgba.as_mut_ptr();
         let dst_stride = [w * 4; 8];
@@ -675,7 +723,9 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, String> {
         // SAFETY：转换完成后释放 sws 上下文。
         unsafe { (lib.sws_free_context)(sws) };
         if scaled != h {
-            return Err(format!("sws_scale 仅转换 {scaled}/{h} 行"));
+            return Err(OpenError::other(format!(
+                "sws_scale 仅转换 {scaled}/{h} 行"
+            )));
         }
         return Ok(RgbaFrame {
             width: w,

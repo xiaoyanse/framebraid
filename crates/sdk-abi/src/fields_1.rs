@@ -339,6 +339,10 @@ impl AbiLayout for am_source_desc_t {
             core::mem::offset_of!(am_source_desc_t, reserved),
             core::mem::size_of::<[u32; 4]>(),
         ),
+        (
+            core::mem::offset_of!(am_source_desc_t, auth_guard),
+            core::mem::size_of::<u64>(),
+        ),
     ];
 }
 impl AbiLayout for am_source_status_t {
@@ -466,6 +470,10 @@ impl AbiLayout for am_probe_request_t {
         (
             core::mem::offset_of!(am_probe_request_t, timeout_ms),
             core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_probe_request_t, auth_guard),
+            core::mem::size_of::<u64>(),
         ),
     ];
 }

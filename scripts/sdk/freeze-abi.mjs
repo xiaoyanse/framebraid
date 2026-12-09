@@ -29,11 +29,11 @@ export async function freezeAbi({ check = false } = {}) {
   const content =
     JSON.stringify(
       {
-        id: 'am-sdk-cabi-2.1-resident-r21',
+        id: 'am-sdk-cabi-2.2-resident-r22',
         previousFreezeSha256: createHash('sha256')
-          .update(await fs.readFile(path.join(root, 'sdk/abi/history/freeze-v2.0-r20.json')))
+          .update(await fs.readFile(path.join(root, 'sdk/abi/history/freeze-v2.1-r21.json')))
           .digest('hex'),
-        abiVersion: 131073,
+        abiVersion: 131074,
         designFrozen: true,
         runtimeAcceptance: 'pending',
         files,

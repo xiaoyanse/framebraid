@@ -5,6 +5,8 @@ fn io_failure_classes_match_capture_status_reporting() {
     assert_eq!(fault_class(IoError::Network), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Timeout), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Auth), AM_FAULT_AUTH as u32);
+    assert_eq!(fault_class(IoError::AuthRejected), AM_FAULT_AUTH as u32);
+    assert_eq!(fault_class(IoError::AuthForbidden), AM_FAULT_AUTH as u32);
     assert_eq!(fault_class(IoError::Resource), AM_FAULT_RESOURCE as u32);
     assert_eq!(fault_class(IoError::Unsupported), AM_FAULT_NETWORK as u32);
     assert_eq!(fault_class(IoError::Closed), AM_FAULT_NONE as u32);
@@ -234,4 +236,114 @@ fn retiring_last_consumer_serializes_with_inflight_cache_submission() {
 #[test]
 fn network_capture_maps_to_unreachable_status() {
     assert_eq!(error(IoError::Network), AM_ERR_CAMERA_UNREACHABLE);
+    assert_eq!(error(IoError::AuthRejected), AM_ERR_CAMERA_AUTH_FAILED);
+    assert_eq!(error(IoError::AuthForbidden), AM_ERR_CAMERA_AUTH_FAILED);
+}
+
+#[test]
+fn late_auth_failure_report_keeps_credentials_set_during_capture() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let params = amc_init_params_t {
+        abi_version: AM_ABI_VERSION,
+        ..Default::default()
+    };
+    let ctx = crate::open_shared_camera_ctx(&params);
+    let url = std::ffi::CString::new(format!("http://127.0.0.1:{port}/photo")).unwrap();
+    let username = std::ffi::CString::new("cam").unwrap();
+    let password = std::ffi::CString::new("bad").unwrap();
+    let initial = am_credential_data_t {
+        username_utf8: username.as_ptr(),
+        password_utf8: password.as_ptr(),
+        ..Default::default()
+    };
+    let desc = am_source_desc_t {
+        kind: AM_SRC_ISAPI_URL as u32,
+        url_utf8: url.as_ptr(),
+        creds: &initial,
+        ..Default::default()
+    };
+    let mut out = std::ptr::null_mut();
+    assert_eq!(
+        unsafe { crate::sources::api::amc_source_open(ctx as *mut _, &desc, &mut out) },
+        AM_OK as i32
+    );
+    let handle = out as usize;
+    let shared = crate::sources::get(handle)
+        .unwrap()
+        .data::<crate::sources::Source>()
+        .unwrap()
+        .shared
+        .clone();
+    let stale = shared.credential_version();
+    let worker_shared = shared.clone();
+    let worker = std::thread::spawn(move || capture(&worker_shared, Duration::from_secs(20)));
+    listener.set_nonblocking(true).unwrap();
+    let mut probe = loop {
+        match listener.accept() {
+            Ok((stream, _)) => break stream,
+            Err(_) => std::thread::sleep(Duration::from_millis(5)),
+        }
+    };
+    probe.set_nonblocking(false).unwrap();
+    probe
+        .set_read_timeout(Some(Duration::from_secs(10)))
+        .unwrap();
+    let mut request = Vec::new();
+    while !request.ends_with(b"\r\n\r\n") {
+        let mut byte = [0u8; 1];
+        probe.read_exact(&mut byte).unwrap();
+        request.push(byte[0]);
+        assert!(request.len() < 16 * 1024);
+    }
+    // 首个 401 必须带 Digest challenge：无 challenge 的 401 在 sdk_io 走
+    // Unsupported，不触发认证失败上报分支。
+    let challenge = b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"am\", nonce=\"n1\", qop=\"auth\"\r\nContent-Length: 0\r\n\r\n";
+    probe.write_all(challenge).unwrap();
+    // Digest 重授权重试复用连接池连接：重试请求到达后、最终 401 之前完成
+    // 凭据重提交，上报与消费步必然晚于 set。
+    let mut request = Vec::new();
+    while !request.ends_with(b"\r\n\r\n") {
+        let mut byte = [0u8; 1];
+        probe.read_exact(&mut byte).unwrap();
+        request.push(byte[0]);
+        assert!(request.len() < 16 * 1024);
+    }
+    let refreshed_user = std::ffi::CString::new("cam").unwrap();
+    let refreshed_pass = std::ffi::CString::new("fixed").unwrap();
+    let refreshed = am_credential_data_t {
+        username_utf8: refreshed_user.as_ptr(),
+        password_utf8: refreshed_pass.as_ptr(),
+        ..Default::default()
+    };
+    assert_eq!(
+        unsafe { crate::sources::api::amc_credentials_set(handle as *mut _, &refreshed) },
+        AM_OK as i32
+    );
+    let reply = b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n";
+    probe.write_all(reply).unwrap();
+    drop(probe);
+    let outcome = worker.join().unwrap();
+    let failure = match outcome {
+        Err(failure) => failure,
+        Ok(_) => panic!("401 抓取应失败"),
+    };
+    assert_eq!(failure.code, AM_ERR_CAMERA_AUTH_FAILED);
+    assert!(
+        shared.secret().is_ok(),
+        "迟到的旧代抓取失败上报不得吞掉宿主重提交的新凭据"
+    );
+    assert_eq!(shared.credential_version(), stale + 1);
+    drop(shared);
+    let mut lifecycle = 0u32;
+    assert_eq!(
+        unsafe { crate::sources::api::amc_source_close(handle as *mut _, 5000, &mut lifecycle) },
+        AM_OK as i32
+    );
+    domain().destroy(handle).unwrap();
+    domain().close(ctx, 2000).unwrap();
+    domain().destroy(ctx).unwrap();
 }

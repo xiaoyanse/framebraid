@@ -37,7 +37,7 @@ impl Observation {
     fn io_failure(error: IoError) -> Self {
         Self::failed(match error {
             IoError::Timeout => AM_PROBE_TIMEOUT,
-            IoError::Auth => AM_PROBE_AUTH_FAILED,
+            IoError::Auth | IoError::AuthRejected | IoError::AuthForbidden => AM_PROBE_AUTH_FAILED,
             IoError::Unsupported | IoError::Invalid => AM_PROBE_UNSUPPORTED,
             IoError::Resource | IoError::Closed => AM_PROBE_PENDING,
             IoError::Network => AM_PROBE_UNREACHABLE,
@@ -87,7 +87,7 @@ pub(crate) fn invalidate(ctx: usize) -> Result<()> {
     cache.generation.fetch_add(1, Ordering::AcqRel);
     cache.clear(false)
 }
-fn cache(state: &CameraState) -> Result<Arc<Cache>> {
+pub(crate) fn cache(state: &CameraState) -> Result<Arc<Cache>> {
     let ctx = state.ctx.data::<Context>()?;
     let mut services = ctx.services.lock().map_err(|_| AM_ERR_SDK_INTERNAL_ERROR)?;
     services
@@ -111,11 +111,20 @@ impl Buffer for ProbeResult {
     }
 }
 
-fn probe(state: &Arc<CameraState>, url: &str, secret: &Secret, budget: IoBudget) -> Observation {
-    budget
+/// 观察值连同失败类别一并返回：终态锁存的建立需要 IoError 分类，不能只看状态值。
+fn probe_with_error(
+    state: &Arc<CameraState>,
+    url: &str,
+    secret: &Secret,
+    budget: IoBudget,
+) -> (Observation, Option<IoError>) {
+    match budget
         .remaining()
         .and_then(|_| probe_io(state, url, secret, budget))
-        .unwrap_or_else(Observation::io_failure)
+    {
+        Ok(observation) => (observation, None),
+        Err(error) => (Observation::io_failure(error), Some(error)),
+    }
 }
 
 fn probe_io(
@@ -243,11 +252,19 @@ pub unsafe extern "C" fn amc_probe_streams(
         let references = plan.references()?;
         let mut rows = planning::exact_vec::<am_probe_candidate_t>(references.len())?;
         let identity = cache.identity(&secret);
+        let guard_mode = crate::sources::auth_guard::Mode::from_raw(req.auth_guard);
         let mut values: [Option<Observation>; MAX_CANDIDATES] = std::array::from_fn(|_| None);
         let mut misses = [0usize; MAX_CANDIDATES];
         let mut miss_count = 0;
+        // 锁存检查先于缓存与 force_refresh：终态凭据代不得借刷新绕过。
         for (i, reference) in references.iter().enumerate() {
             let url = reference.to_str().map_err(|_| AM_ERR_SDK_UTF8_INVALID)?;
+            if crate::sources::auth_guard::latched_for(state.ctx_key, url, &secret)
+                || cache.latched(url, identity)
+            {
+                values[i] = Some(Observation::failed(AM_PROBE_AUTH_FAILED));
+                continue;
+            }
             let hit = if req.force_refresh == 0 {
                 cache.get(url, identity)?
             } else {
@@ -294,11 +311,23 @@ pub unsafe extern "C" fn amc_probe_streams(
                         continue;
                     }
                     let budget = budget.clone();
+                    let cache = cache.clone();
                     let handle = state
                         .metrics
                         .threads
                         .spawn_scoped(scope, "am-sdk-probe", move || {
-                            probe(state, url, secret, budget)
+                            let (observation, error) = probe_with_error(state, url, secret, budget);
+                            // 终态建立与源路径同一套三条件（outcome）：模式非 OFF、
+                            // 分类为 AuthRejected 或带标志 AuthForbidden、凭据非空。
+                            if let Some(error) = error {
+                                if matches!(
+                                    crate::sources::auth_guard::outcome(guard_mode, &error, secret),
+                                    crate::sources::auth_guard::Outcome::Terminal
+                                ) {
+                                    cache.latch(url, identity);
+                                }
+                            }
+                            observation
                         })
                         .map_err(|_| AM_ERR_SDK_RESOURCE_EXHAUSTED)?;
                     threads[slot] = Some((index, handle));

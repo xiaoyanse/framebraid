@@ -20,6 +20,13 @@ use std::{
     },
 };
 pub(crate) mod api;
+pub(crate) mod auth_guard;
+#[cfg(test)]
+mod auth_guard_e2e_cases;
+#[cfg(test)]
+mod auth_guard_e2e_tests;
+#[cfg(test)]
+mod auth_guard_tests;
 mod credentials;
 #[cfg(test)]
 mod credentials_tests;
@@ -55,6 +62,7 @@ pub struct SharedSource {
     pub reconnect_attempts: AtomicU32,
     pub last_frame: AtomicI64,
     pub(crate) decode: Mutex<hardware::DecodeState>,
+    pub guard: auth_guard::Guard,
     owners: AtomicUsize,
     credentials: Arc<Credentials>,
     sources: Mutex<crate::captures::tables::Table<usize, Weak<Source>>>,
@@ -121,6 +129,13 @@ impl SharedSource {
         Ok((secret, version, generation, configuration))
     }
     pub fn report(&self, state: u32, fault: u32, reason: &'static CStr) {
+        self.report_state(state, fault, reason, None);
+    }
+    /// 认证等待上报绑定失败尝试的凭据代；宿主已重提交新代时消费步空操作。
+    pub fn report_auth_waiting(&self, fault: u32, reason: &'static CStr, expected: Option<u32>) {
+        self.report_state(AM_SRC_AUTH_WAITING as u32, fault, reason, expected);
+    }
+    fn report_state(&self, state: u32, fault: u32, reason: &'static CStr, expected: Option<u32>) {
         if self.stop.load(Ordering::Acquire) {
             return;
         }
@@ -142,7 +157,7 @@ impl SharedSource {
                     fault,
                     reason,
                 );
-                if self.credentials.auth_failed() {
+                if self.credentials.auth_failed(expected) {
                     let _ = self.changed();
                 }
             }
@@ -387,6 +402,7 @@ fn make_shared(
     isapi: bool,
     mjpeg: bool,
     file: bool,
+    guard: auth_guard::Mode,
 ) -> Result<Arc<SharedSource>> {
     let source_id = SOURCE_ID
         .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
@@ -414,6 +430,7 @@ fn make_shared(
         reconnect_attempts: AtomicU32::new(0),
         last_frame: AtomicI64::new(0),
         decode: Mutex::default(),
+        guard: auth_guard::Guard::new(guard),
         owners: AtomicUsize::new(1),
         credentials: Arc::new(Credentials::new(state.metrics.threads.clone())),
         sources: Mutex::default(),
@@ -422,5 +439,13 @@ fn make_shared(
 }
 #[cfg(test)]
 pub(crate) fn isolated_test_source(state: Arc<CameraState>) -> Arc<SharedSource> {
-    make_shared(state, String::new(), false, false, false).unwrap()
+    make_shared(
+        state,
+        String::new(),
+        false,
+        false,
+        false,
+        auth_guard::Mode::Off,
+    )
+    .unwrap()
 }

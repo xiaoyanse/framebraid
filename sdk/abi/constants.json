@@ -1,8 +1,8 @@
 {
  "abiMajor": 2,
- "abiMinor": 1,
+ "abiMinor": 2,
  "constants": {
-  "AM_ABI_VERSION": 131073,
+  "AM_ABI_VERSION": 131074,
   "AM_BACKEND_STRICT_CUDA_FP32": 2,
   "AM_OK": 0,
   "AM_CODEC_H264": 1,

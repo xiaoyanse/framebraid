@@ -21,10 +21,10 @@ function format(text) {
   });
 }
 
-/// 布局基线复用（2026-10-29）：基线条目含 offsets 且字段集与模型一致时复用，
-/// 仅新增/变更结构经 gcc 探针实测。基线全覆盖时零 gcc 调用——本机 gcc 工具链
-/// 因系统更新间歇不可用（cc1 加载失败）时生成器仍可运行；新结构在 gcc 不可用
-/// 时允许手工登记基线（须与 Rust layout_tests 单测交叉验证）。
+/// 布局基线复用（2026-10-29 立；2026-12-08 增类型签名）：基线条目含 offsets+types，
+/// 且字段名、类型签名、字段数与模型全部一致才复用，否则经 gcc 探针实测——类型
+/// 变更（如 u32 改 u64）不再沿用旧条目。基线全覆盖时零 gcc 调用（跨平台 --check
+/// 依赖此点）；gcc 不可用时允许手工登记基线（须与 Rust layout_tests 单测交叉验证）。
 async function measure(model) {
   if (process.platform !== 'win32' || process.arch !== 'x64')
     throw new Error('布局基线仅允许Windows x64编译器生成');
@@ -35,15 +35,21 @@ async function measure(model) {
   for (const structure of model.structures) {
     const entry = baseline[structure.name];
     const fieldNames = structure.fields.map((f) => f.name);
+    const entryTypes = entry?.types ?? {};
     if (
       entry?.offsets &&
+      entry?.types &&
       Object.keys(entry.offsets).length === fieldNames.length &&
-      fieldNames.every((name, i) => entry.offsets[name] !== undefined)
+      Object.keys(entryTypes).length === fieldNames.length &&
+      fieldNames.every(
+        (name, i) => entry.offsets[name] !== undefined && entryTypes[name] === structure.fields[i].type,
+      )
     ) {
       reusable[structure.name] = entry;
     } else pending.push(structure);
   }
-  if (pending.length === 0) return reusable;
+  if (pending.length === 0)
+    return { layouts: reusable, reused: Object.keys(reusable).length };
   const scratch = path.join(root, '.local/tests/abi-layout');
   for (const relative of ['.local', '.local/tests', '.local/tests/abi-layout']) {
     const stat = await fs.lstat(path.join(root, relative)).catch((e) => { if (e.code === 'ENOENT') return null; throw e; });
@@ -70,7 +76,7 @@ async function measure(model) {
       execFileSync(executable, [], { encoding: 'utf8' }),
       { ...model, structures: pending },
     );
-    return { ...reusable, ...measured };
+    return { layouts: { ...reusable, ...measured }, reused: Object.keys(reusable).length };
   } finally {
     // 探针目录只含本次两个普通文件，逐个删除，避免递归越过目录链接。
     for (const file of [source, executable])
@@ -90,7 +96,7 @@ export async function generateRustAbi({ check = false } = {}) {
   ]);
   const config = JSON.parse(configText);
   const model = parseAbiTypes(main, types);
-  const measured = await measure(model);
+  const { layouts: measured, reused } = await measure(model);
   const files = renderRustTypes(model);
   files['defaults.rs'] = renderDefaults(JSON.parse(defaultsText), model);
   const definedEnums = new Set(
@@ -155,7 +161,7 @@ export async function generateRustAbi({ check = false } = {}) {
   const baseline = Object.fromEntries(
     Object.entries(measured).map(([name, l]) => [
       name,
-      { size: l.size, align: l.align, offsets: l.offsets },
+      { size: l.size, align: l.align, offsets: l.offsets, types: l.types },
     ]),
   );
   const layoutFile = path.join(root, 'sdk/abi/layout-win-x64.json');
@@ -166,6 +172,8 @@ export async function generateRustAbi({ check = false } = {}) {
   } else await fs.writeFile(layoutFile, json);
   return {
     structures: model.structures.length,
+    reused,
+    probed: model.structures.length - reused,
     fields: Object.values(measured).reduce((sum, l) => sum + Object.keys(l.offsets).length, 0),
     files: Object.keys(files).length,
   };

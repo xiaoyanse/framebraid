@@ -230,25 +230,26 @@ fn pull_loop(core: &Arc<SessionCore>, resolver: &UrlResolver) {
         let mut input = match crate::media::rtsp::open_input(&url, std::ptr::from_ref(&core.stop)) {
             Ok(input) => input,
             Err(error) => {
-                core.diag_push("connect_fail", error.clone());
+                core.diag_push("connect_fail", error.to_string());
                 // 认证失败立即终态（AIeng V-R2 红线）：海康设备连续 401 会锁机
                 // 30 分钟，退避重试等于持续撞锁；凭据修正后由新订阅复活会话。
-                if error.contains("401") || error.to_lowercase().contains("unauthorized") {
-                    core.diag_push("auth_terminal", error);
+                if error.is_auth_terminal() {
+                    core.diag_push("auth_terminal", error.to_string());
                     mark_terminal(core, DenyReason::AuthFailed);
                     break;
                 }
                 // RTSP 453（会话/带宽资源不足）：相机侧残留会话未清（后端重启后
                 // 遗留），短退避反复撞锁会挤兑相机出口带宽（真机实证：突发攒批
                 // 发送）。切长退避（30s）等相机自清。
-                if error.contains("453") || error.contains("Not Enough Bandwidth") {
+                let detail = error.to_string();
+                if detail.contains("453") || detail.contains("Not Enough Bandwidth") {
                     core.diag_push("bandwidth_backoff", "453: 30s long backoff");
                     if wait_or_stop(core, Duration::from_secs(30)) {
                         break;
                     }
                     continue 'outer;
                 }
-                if fail_and_backoff(core, error, &mut backoff_idx) {
+                if fail_and_backoff(core, detail, &mut backoff_idx) {
                     break;
                 }
                 continue 'outer;
