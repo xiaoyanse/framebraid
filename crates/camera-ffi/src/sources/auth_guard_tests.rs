@@ -109,6 +109,20 @@ fn stamp_now(shared: &SharedSource) -> auth_guard::Stamp {
     }
 }
 
+// 注入前把 hub 推入长退避：在途打开尝试的失败上报会在注入后覆盖状态，锁存语义断言必须排除该交错。
+fn hold_hub_in_long_backoff(handle: usize) {
+    let long_backoff = am_reconnect_policy_t {
+        initial_backoff_ms: 60_000,
+        max_backoff_ms: 60_000,
+        jitter_ms: 0,
+        ..Default::default()
+    };
+    assert_eq!(
+        unsafe { api::amc_source_set_reconnect_policy(handle as *mut _, &long_backoff) },
+        AM_OK as i32
+    );
+}
+
 fn detail_message(source: usize) -> (&'static CStr, i32) {
     let (code, detail) = am_sdk_support::diagnostics::snapshot(domain(), source).unwrap();
     (detail.unwrap().message, code)
@@ -442,6 +456,7 @@ fn empty_credentials_cancel_and_timeout_never_latch() {
         username: String::new(),
         password: String::new(),
     };
+    hold_hub_in_long_backoff(handle);
     wait(|| status_of(handle).state == AM_SRC_RECONNECT_WAIT);
     auth_guard::report_outcome(&shared, stamp_now(&shared), &empty, IoError::AuthRejected);
     assert!(!shared.guard.latched(shared.credential_version()));
@@ -471,6 +486,8 @@ fn concurrent_sources_stay_independent_and_stale_evidence_misses_new_generation(
         Some(("cam", "bad")),
     );
     let (sa, sb) = (shared_of(a), shared_of(b));
+    hold_hub_in_long_backoff(a);
+    wait(|| status_of(a).state == AM_SRC_RECONNECT_WAIT);
     wait(|| status_of(b).state == AM_SRC_RECONNECT_WAIT);
     auth_guard::report_outcome(&sa, stamp_now(&sa), &provided(), IoError::AuthRejected);
     assert!(sa.guard.latched(sa.credential_version()));
@@ -488,20 +505,7 @@ fn concurrent_sources_stay_independent_and_stale_evidence_misses_new_generation(
         !sa.guard.latched(sa.credential_version()),
         "旧代迟到证据不得锁住新凭据代"
     );
-    // 旧代证据按终态上报：进入认证等待且当前凭据已按被拒消费（#54 空转防护），
-    // 不得期待自动重连；宿主重提交凭据是唯一恢复路径。
-    assert_eq!(
-        status_of(a).state,
-        AM_SRC_AUTH_WAITING,
-        "旧代证据消费凭据后应停留认证等待"
-    );
-    let (user, pass, data) = creds("cam", "fixed");
-    assert_eq!(
-        unsafe { api::amc_credentials_set(a as *mut _, &data) },
-        AM_OK as i32
-    );
-    drop((user, pass));
-    wait(|| status_of(a).state == AM_SRC_RECONNECT_WAIT);
+    // 旧代证据在真实链路被 hub 的 current() 门丢弃，直接注入只验证锁存语义，不断言其后状态。
 }
 
 #[test]
@@ -550,6 +554,7 @@ fn forbidden_defaults_to_backoff_and_flag_counts_as_terminal() {
         Some(("cam", "bad")),
     );
     let sa = shared_of(a);
+    hold_hub_in_long_backoff(a);
     wait(|| status_of(a).state == AM_SRC_RECONNECT_WAIT);
     assert!(!auth_guard::report_outcome(
         &sa,
@@ -564,6 +569,7 @@ fn forbidden_defaults_to_backoff_and_flag_counts_as_terminal() {
     assert_eq!(status_of(a).state, AM_SRC_RECONNECT_WAIT);
     let b = f.open(&f.url("/f403final"), 3, Some(("cam", "bad")));
     let sb = shared_of(b);
+    hold_hub_in_long_backoff(b);
     wait(|| status_of(b).state == AM_SRC_RECONNECT_WAIT);
     assert!(auth_guard::report_outcome(
         &sb,
@@ -834,6 +840,7 @@ fn guard_off_keeps_closed_mode_readings_for_401_and_403() {
     );
     let counter = events_of(handle);
     let shared = shared_of(handle);
+    hold_hub_in_long_backoff(handle);
     wait(|| status_of(handle).state == AM_SRC_RECONNECT_WAIT);
     assert!(auth_guard::report_outcome(
         &shared,
