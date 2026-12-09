@@ -319,6 +319,10 @@ Linux 与安卓使用同一份 SDK 代码，库文件名为 `libam_camera.so` / 
 
 **随版交付形态（自 v0.9.0 起）。** Linux x86_64 与 Linux ARM64 随版发布 SDK 归档（`FrameBraid-SDK-<平台>-<版本>.tar.gz`，包内 `sdk/` 目录与 Windows 包同构）与分开部署的运行库档包：FFmpeg 解码档、FFmpeg 编码档、ONNX Runtime CPU 档各平台各一件，档内带该档许可文本与构建记录；运行库目录传法不变，仍是初始化参数显式传入目标上的绝对目录。本版 Linux 能力边界：软解、CPU 推理、Jetson CUDA 推理（首批设备验证范围，2026-12-08）；GPU 帧输入、GPU NV12 级联入口与硬件解码按平台门恒否返回 `sdk.notSupported`。安卓 arm64 v0.9.0 不随版发布；本段写平台能力与交付边界，各平台验证状态以[交付状态](../docs/RELEASE_STATUS.md)为准。
 
+- 在支持 CPU 核热插拔离线的设备上部署 `libonnxruntime.so`（linux-aarch64）时，装载随包 1.24.1 运行库前应核对 `/sys/devices/system/cpu/present` 与 `online` 一致；不一致会在运行库静态初始化内中止（上游已在 1.27.0+ 修复，PR #28344）。自行构建运行库的接入方注意：同一代码路径存在无边界检查的逐核向量写入，若构建未启用 libstdc++ 断言，此类设备上可能表现为静默内存腐坏。
+
+- When deploying `libonnxruntime.so` (linux-aarch64) on devices where CPU cores can be hotplugged offline, verify `/sys/devices/system/cpu/present` equals `online` before loading the bundled 1.24.1 runtime; a mismatch causes an abort inside the runtime's static initialization (upstream fixed in 1.27.0+, PR #28344). Integrators who build their own runtime should note the same code path performs an unchecked per-core vector write and can corrupt memory on such devices if libstdc++ assertions are disabled.
+
 ### Linux aarch64 CUDA 推理（开发完成；设备验证第一批已执行）
 
 Linux aarch64（Jetson，JetPack 6.2 家族）的 CUDA 推理后端已实现，开发完成；设备验证第一批已于 2026-12-08 在 Jetson Orin Nano（L4T R36.4.7 / JetPack 6）执行——探测、严格 CUDA 定向、CPU 包遮蔽、平台门与入口返回码已验，cuDNN 错配臂未复现、MET-2 对照未测，已验范围与未验项见[交付状态](../docs/RELEASE_STATUS.md)。接入要点：

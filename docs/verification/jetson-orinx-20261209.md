@@ -48,7 +48,7 @@ v0.10.0（2026-12-09 发布）在第二台 Jetson 设备上的验证数据整理
 | b2 无驱动恒否 | 0 | 无驱动文件时 `cuda_available` 为否 | 绿 |
 | d1 平台门（管线不可用） | 0 | 有 CUDA 运行库时管线仍按平台门不可用 | 绿 |
 | c1 严格 CUDA 落位（GPU 包 capi 全套） | 0 | actual_backend=2、无回退（首轮红＝解包只放主库、缺 CUDA 提供器库；补齐全套后绿） | 绿 |
-| c2 CPU 包遮蔽上报（CPU 库） | 101／101（复跑） | ORT CPU 运行库 CreateEnv 即中止——设备条件红（见 §7） | 红-设备条件（对照机同用例绿） |
+| c2 CPU 包遮蔽上报（CPU 库） | 101／101（复跑） | ORT CPU 运行库装载期即中止——设备条件红（见 §7） | 红-设备条件（对照机同用例绿） |
 | c3 CPU 对照臂（预期失败） | 101 | 严格 CUDA 在 CPU-only 运行库按设计不可落位 | 预期负读数（与对照机同读数） |
 | d2 平台门（FFI 非忽略） | 0 | 能力位跟随平台门＋aarch64 构建目标自检 | 绿 |
 | e1 FFI 三设备用例（串行） | 0 | 能力位不置位＋GPU 帧入口 notSupported＋级联入口 notSupported，3/3（并行轮两红：GPU 包目录不全同 c1 已补；15W 在线 4 核下两 CUDA 会话线程预算 5>4 被拒——串行为门判据外跑法适配，不构成放宽） | 绿 |
@@ -83,7 +83,7 @@ v0.10.0（2026-12-09 发布）在第二台 Jetson 设备上的验证数据整理
 
 ### 7.1 发布件 ORT CPU 运行库初始化中止
 
-- 事实：v0.10.0 发布件锁定的 ORT CPU 运行库（manylinux wheel 1.24.1，SHA-256 `31d6df98d3a2942ce10472109f988037f330dad6cb1c19e214fd2b1327315ee0`）在本设备 C API CreateEnv 即 SIGABRT（退出码 134），断言文本 `std::vector<unsigned int>::operator[] Assertion '__n < this->size()' failed`，先导 cpuid unknown-vendor 警告；崩点在环境创建层，无 SDK 参与（裸复现脚本不经 SDK 直接调用，退出码 134）。
+- 事实：v0.10.0 发布件锁定的 ORT CPU 运行库（manylinux wheel 1.24.1，SHA-256 `31d6df98d3a2942ce10472109f988037f330dad6cb1c19e214fd2b1327315ee0`）在本设备运行库装载期（动态装载时的静态初始化，运行库内 CPU 拓扑表的全局构造）即 SIGABRT（退出码 134），早于任何 API 调用；断言文本 `std::vector<unsigned int>::operator[] Assertion '__n < this->size()' failed`，先导 cpuid unknown-vendor 警告；无 SDK 参与（裸复现脚本不经 SDK 直接调用，退出码 134）。2026-12-09 诊断更正：崩点为装载期静态初始化，非环境创建层（详见 [ort-cpu-abort-20261209](ort-cpu-abort-20261209.md)；原始读数不变）。
 - 复现与不绕过读数：加 `OMP_NUM_THREADS=1` 同断言、退出码 134（不绕过）；SDK 产品路径 c2 用例带显式线程数仍中止（退出码 101／101）；37-backends 探针臂子进程同断言。
 - 跨机对照事实：同一字节库（与对照机门清单所用逐位同哈希，18,559,840 B）在核全在线的对照机上同一探针同调用无中止、无断言、无 cpuid 警告——「同库、异机、异结果」。
 - 相关设备拓扑读数：present=0-5（6 核）、online=0-3（4 核）、nproc=4、nvpmodel=15W（只读盘点与拓扑日志在案）。

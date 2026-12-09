@@ -55,6 +55,10 @@ Finite local tests do not establish universal FPS, camera counts, lossless queue
 
 有限测试不保证通用 FPS、路数、无损队列、端到端延迟或 7×24 稳定性。设置预算、观测诊断并按负载验收。模型置信度不证明无危险，安全级停机须独立安全系统。
 
+- On ARM64 Linux devices with offline CPU cores (`present` > `online` under `/sys/devices/system/cpu/`, common on Jetson low-power modes), the bundled ONNX Runtime CPU runtime 1.24.1 aborts during library load, before the SDK can return an error. Set the device to a power mode that keeps all cores online, or provide a runtime of 1.27.0 or newer via the runtime directory. Process-level affinity limits (`taskset`) and `OMP_NUM_THREADS` do not prevent the abort. Builds without hardened libstdc++ assertions (e.g. custom or GPU builds) may silently corrupt memory under the same topology instead of aborting.
+
+- 在存在离线 CPU 核的 ARM64 Linux 设备上（`/sys/devices/system/cpu/` 下 `present` > `online`，Jetson 低功耗模式常见），随包的 ONNX Runtime CPU 运行库 1.24.1 会在库装载期中止，早于 SDK 能返回错误之前。请将设备切换到保持全部核在线的功耗模式，或通过运行库目录提供 1.27.0 及以上的运行库。进程级亲和限制（`taskset`）与 `OMP_NUM_THREADS` 均不能阻止中止；未启用 libstdc++ 硬化断言的构建（自建或 GPU 构建等）在同类拓扑下可能表现为静默内存越界写而非中止。
+
 This is a capability statement, not an additional license restriction. / 本文为能力说明，不增加许可限制。
 
 The opt-in GPU NV12 cascade (ABI 1.5) shipped in v0.7.1. See [the integration guide](../sdk/INTEGRATION.md#gpu-nv12-级联--gpu-nv12-cascade).
