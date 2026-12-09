@@ -13,20 +13,20 @@
 
 ## 2. SDK 接线（批 2）
 
-- [ ] `sdk_io/rtsp.rs`：`IoError::Auth` 细化为 401/403 子类（内部类型），映射点与既有消费端行为核对（先红后绿）。
-- [ ] STRICT 判定：源描述/探测请求的 `auth_guard` 字段读取（`uint64_t`；旧结构大小按关闭态、新库不得拒绝旧大小调用方；合法值 0／1／3，单独 2 按既有描述校验拒绝；非 0 只对 RTSP 流源有效，FILE／ISAPI／MJPEG 等范围外源类型非 0 按无效参数拒绝，DEVICE_REF 按解析后地址方案判定，探测请求候选含非 RTSP 地址且守卫非 0 整次拒绝）；凭据注入自查（非空）与空凭据排除；403 分流（默认不锁存，`FORBIDDEN_FINAL` 标志开启计入终态）；终态判定产出到 camera-ffi 层。
-- [ ] `camera-ffi`：终态锁存（SessionStamp 原子比对、旧代丢弃）、恢复挂钩（replace/invalidate 清锁存，同凭据重提交＝新代一次重试）、`AM_EVENT_AUTH_REJECTED` 事件与固定原因串、hub 与 probe 两入口对已锁凭据代的连接拦截。
-- [ ] Rust 侧结构化错误（design §4.5，下游要求 2026-12-08 已裁决）：`open_input` 一族与 `classify_open_failure` 改带类别枚举（Auth401／Auth403／Timeout／Network／Cancelled／Unsupported／Invalid，401 与 403 分立）；字符串文案经 `Display` 保留现值；`AUTH_MARKERS` 文本匹配路径保留并标注过渡（先红后绿）。
-- [ ] 凭据空转防护回归保护：#54（`d0870b9`）已落地相同内容无效更新与 `camera.credentialUnchanged`（`credentials.rs:332-341、:357-370`，用例 `credentials_tests.rs:76-105`）——本批不重实现，STRICT 接线不破坏其行为（用例 15 保持绿）。
-- [ ] 单测：用例 1～3、6～7、9～11、13～14、16 先红后绿，用例 15 回归保持绿（合成回环桩）；cargo fmt、clippy 受影响面零告警。
+- [x] `sdk_io/rtsp.rs`：`IoError::Auth` 细化为 401/403 子类（内部类型），映射点与既有消费端行为核对（先红后绿）。（2026-12-08 批 2a 完成：401/403 返回码分立，提交 `d73f36d`）
+- [x] STRICT 判定：源描述/探测请求的 `auth_guard` 字段读取（`uint64_t`；旧结构大小按关闭态、新库不得拒绝旧大小调用方；合法值 0／1／3，单独 2 按既有描述校验拒绝；非 0 只对 RTSP 流源有效，FILE／ISAPI／MJPEG 等范围外源类型非 0 按无效参数拒绝，DEVICE_REF 按解析后地址方案判定，探测请求候选含非 RTSP 地址且守卫非 0 整次拒绝）；凭据注入自查（非空）与空凭据排除；403 分流（默认不锁存，`FORBIDDEN_FINAL` 标志开启计入终态）；终态判定产出到 camera-ffi 层。（2026-12-08 批 2b 完成：STRICT 判定与范围外拒绝落地，提交 `c2f55f8`）
+- [x] `camera-ffi`：终态锁存（SessionStamp 原子比对、旧代丢弃）、恢复挂钩（replace/invalidate 清锁存，同凭据重提交＝新代一次重试）、`AM_EVENT_AUTH_REJECTED` 事件与固定原因串、hub 与 probe 两入口对已锁凭据代的连接拦截。（2026-12-08 批 2b 完成：锁存/恢复/事件/两入口拦截落地，提交 `c2f55f8`）
+- [x] Rust 侧结构化错误（design §4.5，下游要求 2026-12-08 已裁决）：`open_input` 一族与 `classify_open_failure` 改带类别枚举（Auth401／Auth403／Timeout／Network／Cancelled／Unsupported／Invalid，401 与 403 分立）；字符串文案经 `Display` 保留现值；`AUTH_MARKERS` 文本匹配路径保留并标注过渡（先红后绿）。（2026-12-08 批 2a 完成：结构化打开错误落地、文案经 `Display` 保留，提交 `d73f36d`）
+- [x] 凭据空转防护回归保护：#54（`d0870b9`）已落地相同内容无效更新与 `camera.credentialUnchanged`（`credentials.rs:332-341、:357-370`，用例 `credentials_tests.rs:76-105`）——本批不重实现，STRICT 接线不破坏其行为（用例 15 保持绿）。（2026-12-08 接线随批 2b 提交 `c2f55f8`；用例 15 两口径（STRICT/OFF）端到端回归实测保持绿，见验证记录 §5）
+- [x] 单测：用例 1～3、6～7、9～11、13～14、16 先红后绿，用例 15 回归保持绿（合成回环桩）；cargo fmt、clippy 受影响面零告警。（2026-12-08 批 2b 完成：单测先红后绿，提交 `c2f55f8`；Linux 持续集成两例失败暴露注入终态与在途连接上报竞态及凭据缓冲提前释放，修正提交 `d275c1d`；fmt/clippy 退出码 0 见验证记录 §6）
 
 ## 3. 集成验证与文档（批 3）
 
-- [ ] 合成回环相机基建扩展（摘要认证＋NTLM 质询脚本＋stale 质询脚本、带凭据请求计数器、只计数不记录认证材料）；用例 1～16 全绿。
-- [ ] 等强度验收（design §4.4）：错误密码场景带凭据发送总数与宿主兜底口径对比断言，服务器侧计数留证入验证记录（下游撤兜底依据）。
-- [ ] 三平台门清单：Windows x64（本仓解码档与编码档各一轮受影响测试，运行库零改动无重出门）、Linux x86_64 容器 37 门、Linux ARM64 设备 37 门（设备按既有授权口径：登录用户家目录专用目录、不用 root、不改系统设置、无界面、批后清理回报）；真实退出码登记（重定向取码，禁管道吃码）。
-- [ ] 文档同步：`sdk/INTEGRATION.md`（STRICT 接入与事件消费指引、撤兜底条件）、双语 README、`docs/SUPPORT.md`、`CHANGELOG.md` Unreleased（绑定实现提交）、`docs/RELEASE_STATUS.md`（各平台实测/未测如实；窄缺口如实登记）。
-- [ ] OFF 路径与范围外路径（ISAPI/MJPEG/独立读源/FILE）对照读数不变。
+- [x] 合成回环相机基建扩展（摘要认证＋NTLM 质询脚本＋stale 质询脚本、带凭据请求计数器、只计数不记录认证材料）；用例 1～16 全绿。（2026-12-09 完成：复跑 16 条全绿——真实运行库、单线程、退出码 0、全程 64 秒；读数见 `docs/verification/managed-rtsp-auth-guard-20261209.md` §5/§7 与端到端复跑日志。此前拆解臂失败经排障定性为夹具强引用钉住上下文（非产品缺陷，v0.9.0 不受影响），随批修正）
+- [x] 等强度验收（design §4.4）：错误密码场景带凭据发送总数与宿主兜底口径对比断言，服务器侧计数留证入验证记录（下游撤兜底依据）。（2026-12-09 完成：STRICT 错误密码单轮 open 带凭据发送总数实测钉值 1（三次独立实测＋用例 2 断言钉死）、终态后零新增（用例 2/4/5/8/9/10/11/13 观察窗口断言），依据与读数见验证记录 §4/§5）
+- [ ] 三平台门清单：Windows x64（本仓解码档与编码档各一轮受影响测试，运行库零改动无重出门）、Linux x86_64 容器 37 门、Linux ARM64 设备 37 门（设备按既有授权口径：登录用户家目录专用目录、不用 root、不改系统设置、无界面、批后清理回报）；真实退出码登记（重定向取码，禁管道吃码）。（三平台均未跑，Linux 设备未测；待缺陷修复后随收口批执行）
+- [x] 文档同步：`sdk/INTEGRATION.md`（STRICT 接入与事件消费指引、撤兜底条件）、双语 README、`docs/SUPPORT.md`、`CHANGELOG.md` Unreleased（绑定实现提交）、`docs/RELEASE_STATUS.md`（各平台实测/未测如实；窄缺口如实登记）。（2026-12-09 批 3b 完成：另含 MIGRATION 2.1→2.2 双节、验证记录入仓、RELEASE_CHECKLIST 日期笔误更正；改动在工作树未提交，随收编批核）
+- [ ] OFF 路径与范围外路径（ISAPI/MJPEG/独立读源/FILE）对照读数不变。（OFF 臂读数已有（用例 1/6/10/16）；范围外源类型对照读数未测，随门清单批补）
 
 ## 附录 A 备选任务（不在本批，启用时另立）
 

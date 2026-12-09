@@ -107,7 +107,7 @@ Linux 交叉编译使用 `build-local-release.py --platform <Linux 目标> --tar
 
 ## Version consistency & compatibility matrix / 版本一致性与兼容矩阵（定版提交前核对，2026-11-15 统一发布架构纪律层新增）
 
-- [ ] **vl 锚点核对（兼容矩阵联合验证）**：发版前核对 vl-SDK 固定引用方当前 pin（tag 双哈希锚点或 rev）与本版组合验证声明是否仍成立——当前基线 **framebraid v0.7.2 × vl v0.6.3 无已知冲突**（AM-RT 链消费中）。pin 发生变化、或本版改动半径触及 vl 消费面（ABI/绑定/包形态）时，先按联合验证跑对方消费冒烟再定版；组合验证声明随下游通知附件发布并回填本项。固定引用方只读核对事实（2026-12-09 登记）：判断 SDK 仓 contract-lock.json 记 framebraid_revision `9ecd93307fc46947cf1aa70be165077e1cd1f072`（vendor 目录副本）；AM-RT 仓自 2026-12-02 起用仓内副本、基准 v0.8.5。上列基线「framebraid v0.7.2 × vl v0.6.3」与下游仓实际 pin 不一致，待与下游核对后更正。
+- [ ] **vl 锚点核对（兼容矩阵联合验证）**：发版前核对 vl-SDK 固定引用方当前 pin（tag 双哈希锚点或 rev）与本版组合验证声明是否仍成立——当前基线 **framebraid v0.7.2 × vl v0.6.3 无已知冲突**（AM-RT 链消费中）。pin 发生变化、或本版改动半径触及 vl 消费面（ABI/绑定/包形态）时，先按联合验证跑对方消费冒烟再定版；组合验证声明随下游通知附件发布并回填本项。固定引用方只读核对事实（2026-12-08 登记）：判断 SDK 仓 contract-lock.json 记 framebraid_revision `9ecd93307fc46947cf1aa70be165077e1cd1f072`（vendor 目录副本）；AM-RT 仓自 2026-12-02 起用仓内副本、基准 v0.8.5。上列基线「framebraid v0.7.2 × vl v0.6.3」与下游仓实际 pin 不一致，待与下游核对后更正。
 - [ ] **版本四点一致校验**：**crate 版本（workspace Cargo.toml）= 发布版本（CHANGELOG 定版段）= tag 版本 = build-record 版本**，定版提交前单点核对；任一点不一致即中止定版并先对齐，不得带差异发版（统一发版管线单 rev 驱动的前提检查）。**DLL 文件属性回读**：两个 DLL 的文件版本/产品版本与包版本同源（包版本补足四段），文件描述、产品名称、版权、原始文件名齐全——`python -X utf8 scripts/sdk/test-version-info.py --dll-dir <release 输出目录> --work-dir <仓内 .local/tests 下的新子目录>` 全绿（含文件属性一项）。`--dll-dir` 用构建输出目录（`…/release`，2026-12-02 立）：版本门核对 DLL 所在目录名与内嵌的构建 profile 一致，指到发布目录 `.local/release/<版本>` 会因目录名不符失败。
 
 ## Publication authorization and scope / 发布授权与范围
