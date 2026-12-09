@@ -378,9 +378,20 @@ fn wrong_password_terminal_latches_with_zero_new_connections_and_recovers() {
         AM_AUTH_GUARD_STRICT as u64,
         Some(("cam", "bad")),
     );
+    // 注入终态前把 hub 推入长退避：在途连接尝试的失败上报会在锁存后覆盖状态。
+    let long_backoff = am_reconnect_policy_t {
+        initial_backoff_ms: 60_000,
+        max_backoff_ms: 60_000,
+        jitter_ms: 0,
+        ..Default::default()
+    };
+    assert_eq!(
+        unsafe { api::amc_source_set_reconnect_policy(handle as *mut _, &long_backoff) },
+        AM_OK as i32
+    );
     let counter = events_of(handle);
     let shared = shared_of(handle);
-    wait(|| status_of(handle).state != AM_SRC_WAITING_CREDENTIALS);
+    wait(|| status_of(handle).state == AM_SRC_RECONNECT_WAIT);
     assert!(auth_guard::report_outcome(
         &shared,
         stamp_now(&shared),
@@ -602,7 +613,6 @@ fn probe_intercepts_latched_generation_without_connecting_until_generation_chang
         before,
         "锁存期探测不得打开连接"
     );
-    drop((rejected_user, rejected_pass));
     // 被拒内容之外的新凭据是恢复路径，不得被源锁存误拦。
     let (fresh_user, fresh_pass, fresh) = creds("cam", "fixed");
     let fresh_request = am_probe_request_t {
@@ -647,6 +657,8 @@ fn probe_intercepts_latched_generation_without_connecting_until_generation_chang
         unsafe { crate::probe::amc_probe_result_release(out) },
         AM_OK as i32
     );
+    // request.creds 借用被拒凭据缓冲直到本次探测，提前释放即悬垂。
+    drop((rejected_user, rejected_pass));
 }
 
 #[test]
