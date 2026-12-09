@@ -1,0 +1,198 @@
+name: linux-x64-baseline-timing
+
+# One-shot timing evidence on a GitHub-hosted shared VM; manual trigger only,
+# deliberately kept out of the regular CI gate.
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit or tag to measure; a v-tag also selects the matching release assets"
+        required: false
+        default: "v0.10.0"
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  baseline-timing:
+    name: Linux x86_64 baseline timing (one-shot)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout measured ref
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          persist-credentials: false
+
+      - name: Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install measurement dependencies
+        run: python -m pip install --quiet opencv-python-headless numpy
+
+      - name: Record environment (before)
+        run: |
+          {
+            echo "== runner environment =="
+            uname -a
+            echo "cpu: $(lscpu | awk -F': +' '/Model name/ {print $2; exit}')"
+            echo "cores: $(nproc)"
+            free -h
+            echo "loadavg(before): $(cat /proc/loadavg)"
+            python --version
+            python -c "import numpy, cv2; print('numpy', numpy.__version__, 'cv2', cv2.__version__)"
+            cargo --version
+            rustc --version
+            echo "checked ref: ${REF} head: $(git rev-parse HEAD)"
+          } | tee timing-env.txt
+        env:
+          REF: ${{ github.event.inputs.ref }}
+
+      - name: Download and verify release archives
+        run: |
+          set -e
+          case "$REF" in
+            v*) VER="${REF#v}" ;;
+            *) echo "ref must be a v-tag so release assets match the registered hashes" >&2; exit 2 ;;
+          esac
+          base="https://github.com/xiaoyanse/framebraid/releases/download/v${VER}"
+          curl -fsSL -o ffmpeg-decode.tar.gz "${base}/FrameBraid-Runtime-ffmpeg-decode-linux-x64-${VER}.tar.gz"
+          curl -fsSL -o onnxruntime-cpu.tar.gz "${base}/FrameBraid-Runtime-onnxruntime-cpu-linux-x64-${VER}.tar.gz"
+          echo "90f4f06f7406804085bd2a24a15d3ecf56a3339e53ef007e5065910ec6d829ab  ffmpeg-decode.tar.gz" | sha256sum -c -
+          echo "e882dc7d8a32bbe1ce25dace3d46db385a32c3ce73e3de8c762fc0773a450d98  onnxruntime-cpu.tar.gz" | sha256sum -c -
+          mkdir -p runtimes/ffmpeg runtimes/onnx
+          tar -xzf ffmpeg-decode.tar.gz -C runtimes/ffmpeg
+          tar -xzf onnxruntime-cpu.tar.gz -C runtimes/onnx
+          find runtimes/onnx -maxdepth 3 | head -30
+          AVCODEC="$(find runtimes/ffmpeg -name 'libavcodec.so*' | head -1)"
+          test -n "$AVCODEC"
+          FF_LIB="$(dirname "$AVCODEC")"
+          echo "FF_LIB=$FF_LIB" >> "$GITHUB_ENV"
+          echo "ffmpeg runtime dir: $FF_LIB"
+          ls "$FF_LIB"
+        env:
+          REF: ${{ github.event.inputs.ref }}
+
+      - name: Build release FFI libraries (same shape as CI Linux job)
+        run: |
+          cargo build --release --locked -p am-camera-ffi -p am-vision-ffi \
+            --features am-camera-ffi/shared-frames,am-vision-ffi/shared-frames
+          ls .local/build/current/release/libam_*.so
+
+      - name: Run baselines and scenarios with load sampling
+        run: |
+          REL=".local/build/current/release"
+          OUT=timing-out
+          mkdir -p "$OUT"
+          run_one() {
+            name="$1"; shift
+            cat /proc/loadavg > "$OUT/load-before-$name.txt"
+            code=0
+            python -B "$@" > "$OUT/run-$name.log" 2>&1 || code=$?
+            cat /proc/loadavg > "$OUT/load-after-$name.txt"
+            echo "$name EXIT=$code" | tee -a "$OUT/exit-codes.txt"
+          }
+          run_one decode scripts/sdk/baselines/baseline_decode.py \
+            --dll-dir "$REL" --runtime-dir "$FF_LIB" \
+            --baseline scripts/sdk/baselines/recorded.json --output "$OUT/result-decode.json"
+          run_one capture_cadence scripts/sdk/baselines/baseline_capture_cadence.py \
+            --dll-dir "$REL" --runtime-dir "$FF_LIB" \
+            --baseline scripts/sdk/baselines/recorded.json --output "$OUT/result-capture_cadence.json"
+          run_one lanes scripts/sdk/baselines/baseline_lanes.py \
+            --dll-dir "$REL" --runtime-dir "$FF_LIB" \
+            --baseline scripts/sdk/baselines/recorded.json --output "$OUT/result-lanes.json"
+          run_one binding_load scripts/sdk/scenarios/scenario_binding_load.py \
+            --dll-dir "$REL" --output "$OUT/result-binding_load.json"
+          run_one budget_4k scripts/sdk/scenarios/scenario_budget_4k.py \
+            --dll-dir "$REL" --runtime-dir "$FF_LIB" --output "$OUT/result-budget_4k.json"
+          run_one cadence scripts/sdk/scenarios/scenario_cadence.py \
+            --dll-dir "$REL" --runtime-dir "$FF_LIB" --output "$OUT/result-cadence.json"
+          run_one fault_observability scripts/sdk/scenarios/scenario_fault_observability.py \
+            --dll-dir "$REL" --runtime-dir "$FF_LIB" --output "$OUT/result-fault_observability.json"
+          run_one mjpeg_stream scripts/sdk/scenarios/scenario_mjpeg_stream.py \
+            --dll-dir "$REL" --runtime-dir "$FF_LIB" --output "$OUT/result-mjpeg_stream.json"
+          echo "loadavg(after): $(cat /proc/loadavg)" | tee -a timing-env.txt
+          # Nonzero script exits are evidence (drift or unrecorded), not job failure;
+          # only a missing decode result means the run itself broke.
+          test -f "$OUT/result-decode.json"
+          cat "$OUT/exit-codes.txt"
+
+      - name: Write readings to job summary
+        if: always()
+        run: |
+          python -B - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json
+          from pathlib import Path
+
+          out = Path("timing-out")
+          lines = []
+          codes = {}
+          codes_file = out / "exit-codes.txt"
+          if codes_file.exists():
+              for line in codes_file.read_text().split():
+                  if " " in line:
+                      name, value = line.split()
+                      codes[name] = value.split("=", 1)[-1]
+          lines.append("## Linux x86_64 baseline timing readings\n")
+          lines.append("GitHub-hosted runner: shared VM, one-shot measurement, not a dedicated timing environment.\n")
+
+          result = out / "result-decode.json"
+          if result.exists():
+              data = json.loads(result.read_text(encoding="utf-8"))
+              baseline = Path("scripts/sdk/baselines/recorded.linux-x64.json")
+              recorded = {}
+              if baseline.exists():
+                  rec = json.loads(baseline.read_text(encoding="utf-8"))
+                  recorded = {c["height"]: c for c in rec.get("decode", {}).get("cells", [])}
+              lines.append("### decode baseline (SDK capture vs OpenCV imdecode)\n")
+              lines.append("| height | arm | observed p50/p95 ms | recorded p50 ms | drift ms |")
+              lines.append("|---|---|---|---|---|")
+              for cell in data.get("cells", []):
+                  h = cell["height"]
+                  rec = recorded.get(h, {})
+                  for arm in ("sdk", "cv"):
+                      stats = cell[arm]
+                      drift = cell.get("drift_ms", {}).get(arm, "-")
+                      lines.append(
+                          f"| {h}p | {arm} | {stats['p50_ms']}/{stats['p95_ms']} "
+                          f"| {rec.get(f'{arm}_p50_ms', '-')} | {drift} |"
+                      )
+              lines.append("")
+          else:
+              lines.append("### decode baseline result missing (run broke; check run-decode.log artifact)\n")
+
+          lines.append("### script exit codes (0 pass, 1 fail/drift, 3 unrecorded)\n")
+          for name, code in codes.items():
+              lines.append(f"- {name}: EXIT={code}")
+          lines.append("")
+          for extra in ("result-capture_cadence.json", "result-lanes.json",
+                        "result-binding_load.json", "result-budget_4k.json",
+                        "result-cadence.json", "result-fault_observability.json",
+                        "result-mjpeg_stream.json"):
+              path = out / extra
+              if path.exists():
+                  lines.append(f"### {extra}\n")
+                  lines.append("```json")
+                  lines.append(path.read_text(encoding="utf-8"))
+                  lines.append("```")
+                  lines.append("")
+          print("\n".join(lines))
+          PY
+
+      - name: Upload evidence artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: linux-x64-baseline-timing
+          path: |
+            timing-out/
+            timing-env.txt
+          if-no-files-found: warn
