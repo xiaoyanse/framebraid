@@ -30,13 +30,32 @@ jobs:
         with:
           toolchain: "1.97.1"
 
+      # Pinned to the linux-x64 baseline recording environment (Python 3.11.2,
+      # numpy 1.24.2, cv2 4.6.0) so the decode input JPEG digests stay comparable.
       - name: Python
         uses: actions/setup-python@v5
         with:
-          python-version: "3.13"
+          python-version: "3.11"
 
       - name: Install measurement dependencies
-        run: python -m pip install --quiet opencv-python-headless numpy
+        run: python -m pip install --quiet numpy==1.24.2 opencv-python-headless==4.6.0.66
+
+      # Runners have no ffmpeg CLI; AM_SDK_TEST_JPEG is the documented remote mode
+      # (sdk/README.md). The decode baseline replaces the fixture image before serving.
+      - name: Prepare fixture JPEG for fixture-based scripts
+        run: |
+          python -B - <<'PY'
+          import cv2
+          import numpy as np
+          image = np.zeros((48, 64, 3), dtype=np.uint8)
+          image[:, :, 2] = 255
+          ok, encoded = cv2.imencode(".jpg", image)
+          assert ok
+          open("fixture-64x48.jpg", "wb").write(encoded.tobytes())
+          PY
+          test -s fixture-64x48.jpg
+          sha256sum fixture-64x48.jpg
+          echo "AM_SDK_TEST_JPEG=$GITHUB_WORKSPACE/fixture-64x48.jpg" >> "$GITHUB_ENV"
 
       - name: Record environment (before)
         run: |
@@ -51,6 +70,7 @@ jobs:
             python -c "import numpy, cv2; print('numpy', numpy.__version__, 'cv2', cv2.__version__)"
             cargo --version
             rustc --version
+            echo "fixture jpeg: $(sha256sum fixture-64x48.jpg)"
             echo "checked ref: ${REF} head: $(git rev-parse HEAD)"
           } | tee timing-env.txt
         env:
