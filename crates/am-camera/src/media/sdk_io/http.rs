@@ -9,13 +9,57 @@ use std::{
     time::Instant,
 };
 
-/// 进程级 Digest challenge 缓存（origin → 最近 challenge）。逐 origin 覆盖不逐出
-///（键来自宿主已验证 URL，增长速度受宿主控制，非服务器可控 DoS——P3 审计定级）；
-/// nonce 失效由 401 拒收回退刷新，不存凭据。
-static CHALLENGE_CACHE: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
+/// 进程级 Digest challenge 缓存（origin → 最近 challenge、其 nonce 与已用计数）。
+/// 逐 origin 覆盖不逐出（键来自宿主已验证 URL，增长速度受宿主控制，非服务器可控
+/// DoS——P3 审计定级）；nonce 失效由 401 拒收回退刷新，不存凭据。
+static CHALLENGE_CACHE: OnceLock<Mutex<HashMap<String, CacheEntry>>> = OnceLock::new();
 
-fn challenge_cache() -> &'static Mutex<HashMap<String, String>> {
+struct CacheEntry {
+    challenge: String,
+    nonce: Option<String>,
+    count: u32,
+}
+
+fn challenge_cache() -> &'static Mutex<HashMap<String, CacheEntry>> {
     CHALLENGE_CACHE.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// 授权计数必须在缓存锁内原子分配：同一 nonce 递增（饱和，不回绕），换 nonce 从
+/// 1 起重计；快路径、抓图 401 重试与 MJPEG 建连三条授权路径共用本入口。取号后
+/// 请求未发出（超时等）允许跳号；锁不可用时按新 nonce 从 1 处理（缓存尽力而为）。
+fn authorize_with_count(
+    cache_key: Option<&str>,
+    challenge: &str,
+    secret: &Secret,
+    uri: &str,
+) -> Result<String, IoError> {
+    let nonce = digest::challenge_nonce(challenge)?;
+    let nc = match cache_key {
+        Some(key) => challenge_cache()
+            .lock()
+            .ok()
+            .map(|mut cache| {
+                let entry = cache.entry(key.to_owned()).or_insert(CacheEntry {
+                    challenge: String::new(),
+                    nonce: None,
+                    count: 0,
+                });
+                let nc = if entry.nonce.as_deref() == nonce.as_deref() {
+                    entry.count.saturating_add(1)
+                } else {
+                    1
+                };
+                *entry = CacheEntry {
+                    challenge: challenge.to_owned(),
+                    nonce,
+                    count: nc,
+                };
+                nc
+            })
+            .unwrap_or(1),
+        None => 1,
+    };
+    digest::authorization(challenge, secret, uri, nc)
 }
 
 fn port_map(port: Option<u16>) -> String {
@@ -68,7 +112,7 @@ pub fn capture(
         challenge_cache()
             .lock()
             .ok()
-            .and_then(|cache| cache.get(&cache_key).cloned())
+            .and_then(|cache| cache.get(&cache_key).map(|entry| entry.challenge.clone()))
     };
     let mut uri = parsed.path().to_owned();
     if let Some(query) = parsed.query() {
@@ -80,7 +124,8 @@ pub fn capture(
         // 拒收并附新 challenge——该响应直接进入下方统一分支消费新 challenge
         // 重授权（无匿名回退）：任何 nonce 语义下每拍 ≤2 事务，可复用 nonce
         // 的服务器 1 事务。
-        let authorization = digest::authorization(&header, secret, &uri).ok();
+        let authorization =
+            authorize_with_count(Some(cache_key.as_str()), &header, secret, &uri).ok();
         match authorization.and_then(|auth| {
             client
                 .get(url)
@@ -114,12 +159,16 @@ pub fn capture(
                     .is_some_and(|p| p.eq_ignore_ascii_case("digest "))
             })
             .ok_or(IoError::Unsupported)?;
-        if !cache_key.is_empty() {
-            if let Ok(mut cache) = challenge_cache().lock() {
-                cache.insert(cache_key, header.to_owned());
-            }
-        }
-        let authorization = digest::authorization(header, secret, &uri)?;
+        let authorization = authorize_with_count(
+            if cache_key.is_empty() {
+                None
+            } else {
+                Some(cache_key.as_str())
+            },
+            header,
+            secret,
+            &uri,
+        )?;
         drop(response);
         response = client
             .get(url)
@@ -208,14 +257,17 @@ pub(crate) fn authorized_retry(
             h.get(..7)
                 .is_some_and(|p| p.eq_ignore_ascii_case("digest "))
         })
-        .ok_or(IoError::Unsupported)?
-        .to_owned();
-    if !cache_key.is_empty() {
-        if let Ok(mut cache) = challenge_cache().lock() {
-            cache.insert(cache_key, header.clone());
-        }
-    }
-    let authorization = super::digest::authorization(&header, secret, &uri)?;
+        .ok_or(IoError::Unsupported)?;
+    let authorization = authorize_with_count(
+        if cache_key.is_empty() {
+            None
+        } else {
+            Some(cache_key.as_str())
+        },
+        header,
+        secret,
+        &uri,
+    )?;
     drop(unauthorized);
     client
         .get(url)

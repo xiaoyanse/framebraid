@@ -5,6 +5,8 @@ use std::{
 };
 
 mod digest;
+#[cfg(test)]
+mod digest_nc_tests;
 pub(crate) mod http;
 mod nal;
 pub(crate) mod open_options;
