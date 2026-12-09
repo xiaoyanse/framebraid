@@ -330,7 +330,7 @@ Linux aarch64（Jetson，JetPack 6.2 家族）的 CUDA 推理后端已实现，�
 - **运行库自备**：ORT GPU 运行库由接入方自备，来源与哈希见[第三方材料登记](third-party/README.md)；**不随包再分发**。运行库目录经 `runtime_dirs_utf8` 显式传入（与 CPU 线同一路径合同；每进程单 ORT——GPU 包与 CPU 包同进程混装不受支持）。
 - **系统库要求**：CUDA 12.6 家族（驱动库 `libcuda.so.1` 在装载域可见）＋ cuDNN 9（`libcudnn.so.9` 以系统装载器解析域为准，GPU 包同目录为补充）。判据前置：`ldconfig -p | grep -E 'libcuda\.so\.1|libcudnn\.so\.9'`。
 - **平台门**：GPU 帧直传与 GPU 级联的帧合同是 D3D11 纹理，现只支持 Windows——Linux 构建上两个 GPU 能力位恒不置位，GPU 帧输入与级联入口返回 `notSupported`；Jetson 上走像素路径即可（预处理语义与 Windows 像素路径同档案同规则）。
-- **失败时的人话错误**：取错件（误装 CPU 包，提供器列表无 CUDA EP）严格定向返回 `vision.backendStrictUnavailable`（阶段 `compiled_provider`），允许回退时回退 CPU 并在 `fallback_reason` 如实标注、不冒充 CUDA；运行库缺失 `vision.gpuRuntimeMissing`/`vision.runtimeMissing`;cuDNN 缺失或大版本错配在会话提交阶段报 `vision.backendStrictUnavailable`（阶段 `model_session`）——cuDNN 错配臂的设备实测未复现（设备 cuDNN 与 GPU 包兼容、无错配件可注入，如实登记）；CPU 包遮蔽臂已于 2026-12-08 设备实测：严格定向按 `vision.backendStrictUnavailable` 上报、不静默回落。
+- **失败时的人话错误**：严格 CUDA 定向的两种失败均返回 `vision.backendStrictUnavailable`、不崩溃、不静默回落——取错件（误装 CPU 包，提供器列表无 CUDA EP）在 `compiled_provider` 阶段报错；依赖错配（如 cuDNN 大版本不符，装载器以 `version 'libcudnn.so.9' not found` 拒载提供器）在提供器装载阶段（`provider_registration`）报错（2026-12-09 Orin Nano 设备实测；原推演的会话提交阶段 `model_session` 以实测为准）。允许回退时回退 CPU 并在 `fallback_reason` 如实标注、不冒充 CUDA；运行库缺失 `vision.gpuRuntimeMissing`/`vision.runtimeMissing`；cuDNN 完全缺失的报错阶段保留文档口径（`model_session`，未实测）；CPU 包遮蔽臂已于 2026-12-08 设备实测：严格定向按 `vision.backendStrictUnavailable` 上报、不静默回落（读数见[验证记录](../docs/verification/jetson-cudnn-met2-20261209.md)）。
 - **设备定向与探测**：CUDA 设备名匹配在 Linux 可用（选择器匹配域为 CUDA/DXGI 设备名，CUDA 名平台通用）；显式硬件探测 `amv_probe_inference_hardware` 在 Linux aarch64 可用（装载 `libcuda.so.1` 枚举设备，字段与 Windows 同义、schema 不变），探测不可用时如实报告（`stopped` 携带失败原因，不冒充空结果）。
 
 ### 2.1 运行时版本与构建身份
