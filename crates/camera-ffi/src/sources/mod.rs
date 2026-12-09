@@ -22,6 +22,10 @@ use std::{
 pub(crate) mod api;
 pub(crate) mod auth_guard;
 #[cfg(test)]
+mod auth_guard_e2e_cases;
+#[cfg(test)]
+mod auth_guard_e2e_tests;
+#[cfg(test)]
 mod auth_guard_tests;
 mod credentials;
 #[cfg(test)]

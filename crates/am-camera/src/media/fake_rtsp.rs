@@ -35,6 +35,9 @@ pub enum Script {
     Forbidden,
     /// 读到首个请求后直接断连，不回任何应答。
     DisconnectOnFirstRequest,
+    /// 首连接按 HappyPath 放行出帧，发出 60 个访问单元（约 1.2 秒，须盖过
+    /// ffmpeg 打开期探测读）后断连；后续连接恒 401。
+    ExpireAfterPlay,
 }
 
 /// 服务端计数：只有布尔与条数，无任何认证材料。
@@ -219,8 +222,8 @@ fn serve(shared: Shared, listener: TcpListener) {
     while !shared.stop.load(Ordering::Relaxed) {
         match listener.accept() {
             Ok((stream, _)) => {
-                shared.counts.connections.fetch_add(1, Ordering::Relaxed);
-                handle_connection(shared.clone(), stream);
+                let ordinal = shared.counts.connections.fetch_add(1, Ordering::Relaxed) + 1;
+                handle_connection(shared.clone(), stream, ordinal);
             }
             Err(ref error) if error.kind() == ErrorKind::WouldBlock => {
                 std::thread::sleep(READ_POLL);
@@ -230,7 +233,7 @@ fn serve(shared: Shared, listener: TcpListener) {
     }
 }
 
-fn handle_connection(shared: Shared, mut stream: TcpStream) {
+fn handle_connection(shared: Shared, mut stream: TcpStream, ordinal: usize) {
     let _ = stream.set_nonblocking(false);
     let _ = stream.set_read_timeout(Some(READ_POLL));
     let _ = stream.set_write_timeout(Some(Duration::from_secs(2)));
@@ -243,6 +246,7 @@ fn handle_connection(shared: Shared, mut stream: TcpStream) {
     let mut stream_index = 0usize;
     let mut stale_once_used = false;
     let mut stale_slot = 0usize;
+    let mut aus_local = 0usize;
 
     while !shared.stop.load(Ordering::Relaxed) && started.elapsed() < CONNECTION_TIMEOUT {
         match stream.read(&mut chunk) {
@@ -258,7 +262,13 @@ fn handle_connection(shared: Shared, mut stream: TcpStream) {
             let Incoming::Request(text) = message else {
                 continue;
             };
-            let outcome = respond(&shared, &text, &mut stale_once_used, &mut stale_slot);
+            let outcome = respond(
+                &shared,
+                &text,
+                ordinal,
+                &mut stale_once_used,
+                &mut stale_slot,
+            );
             if let Some(reply) = outcome.reply {
                 if stream.write_all(reply.as_bytes()).is_err() {
                     return;
@@ -289,7 +299,11 @@ fn handle_connection(shared: Shared, mut stream: TcpStream) {
                 .counts
                 .access_units_sent
                 .fetch_add(1, Ordering::Relaxed);
+            aus_local += 1;
             next_send = Instant::now() + SEND_PACING;
+            if shared.script == Script::ExpireAfterPlay && aus_local >= 60 {
+                break;
+            }
         }
     }
     let _ = stream.shutdown(std::net::Shutdown::Both);
@@ -325,6 +339,7 @@ struct Outcome {
 fn respond(
     shared: &Shared,
     text: &str,
+    ordinal: usize,
     stale_once_used: &mut bool,
     stale_slot: &mut usize,
 ) -> Outcome {
@@ -372,10 +387,11 @@ fn respond(
         },
         Script::NtlmOnly => reject(cseq, 401, ntlm_challenge()),
         Script::Forbidden => reject(cseq, 403, String::new()),
-        Script::HappyPath | Script::StaleOnce | Script::StaleAlways => {
+        Script::HappyPath | Script::StaleOnce | Script::StaleAlways | Script::ExpireAfterPlay => {
             let verified = auth_value
                 .map(|value| verify_digest(value, method_text, &shared.auth))
-                .unwrap_or(false);
+                .unwrap_or(false)
+                && !(shared.script == Script::ExpireAfterPlay && ordinal > 1);
             let stale_first = match shared.script {
                 Script::StaleOnce => method == Method::Describe && !*stale_once_used,
                 Script::StaleAlways => true,

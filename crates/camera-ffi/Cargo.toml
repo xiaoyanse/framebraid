@@ -20,3 +20,5 @@ am-camera-core = { package = "am-camera", path = "../am-camera", default-feature
 [dev-dependencies]
 image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
 tempfile = "3"
+# 测试用假相机（testkit 门控模块）；同一包不能双重改名，沿既有 am-camera-core 键开特性。
+am-camera-core = { package = "am-camera", path = "../am-camera", features = ["testkit"] }
