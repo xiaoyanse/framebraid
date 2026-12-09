@@ -1,6 +1,6 @@
 # 受管 RTSP 认证防锁号验证记录（managed-rtsp-auth-guard，2026-12-09）
 
-OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。**状态：三平台（Windows x64、Linux x86_64、Linux ARM64）在受验提交 `3e32a73` 上验证通过（2026-12-09，见 §9）**（未验收，不冒充已验收）；收口状态以 [RELEASE_STATUS](../RELEASE_STATUS.md)「v0.10.0 发布候选验证登记」段为准。数据来源：批 3a 验证数据（staging `verification-data.md`，第一段 2026-12-08、第二段 2026-12-09 追加）与第三段复跑读数（2026-12-09，原始日志留档 `.local/evidence/managed-auth-guard-20261209/pm-checks-3a/`），按批次原样整理。
+OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。**状态：三平台（Windows x64、Linux x86_64、Linux ARM64）在受验提交 `3e32a73` 上验证通过（2026-12-09，见 §9）**（未验收，不冒充已验收）；收口状态以 [RELEASE_STATUS](../RELEASE_STATUS.md)「v0.10.0 验证状态快照」段为准。数据来源：批 3a 验证数据（staging `verification-data.md`，第一段 2026-12-08、第二段 2026-12-09 追加）与第三段复跑读数（2026-12-09，原始日志留档 `.local/evidence/managed-auth-guard-20261209/pm-checks-3a/`），按批次原样整理。
 
 ## 1. 批次与受验对象
 
