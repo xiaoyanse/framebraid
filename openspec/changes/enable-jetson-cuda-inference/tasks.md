@@ -14,7 +14,7 @@
 ## 2. 运行库取得与登记
 
 - [x] 登记 jetson-ai-lab jp6/cu126 索引 ORT GPU aarch64 wheel 来源与 SHA-256（不随包再分发、依赖设备系统库的口径写进材料登记）；登记条目含许可条款与获取渠道风险栏位（渠道唯一性、索引稳定性）。（登记在 `sdk/third-party/README.md`；SHA-256 主机与设备两侧复算均为登记值 `d980b934…0950`，登记值首次实测闭环）
-- [ ] CPU 线与 GPU 线 ORT 版本一致性核对，结论登记验证记录（补丁号差异与每进程单 ORT 合同的影响如实写）。（读数已取——GPU 包严格 CUDA 定向通过（actual=CUDA）、CPU 包下严格 CUDA 定向按设计上报不可用；同一输入的 CPU 与 CUDA 输出数值对照未做，书面结论未落档）
+- [ ] CPU 线与 GPU 线 ORT 版本一致性核对，结论登记验证记录（补丁号差异与每进程单 ORT 合同的影响如实写）。（读数已取——GPU 包严格 CUDA 定向通过（actual=CUDA）、CPU 包下严格 CUDA 定向按设计上报不可用；同一输入的 CPU 与 CUDA 输出数值对照未做，书面结论未落档）（2026-12-09 Orin NX 批：GPU wheel 1.24.0 与发布 CPU wheel 1.24.1 的补丁号差异、同字节库跨机对照读数已登记（`docs/verification/jetson-orinx-20261209.md`）；该设备 CPU 库初始化中止（设备条件红，该记录 §7），CPU 与 CUDA 数值对照仍未做——保持开放）
 
 ## 3. 文档与记录
 
@@ -22,7 +22,7 @@
 
 ## 4. 验证（设备实测，前置条件满足后执行）
 
-- [ ] 重建设备基线并固定协议：记录 nvpmodel 模式与 `jetson_clocks` 状态；依赖复核先行：`ldd`/`ldconfig -p` 确认 `libcuda.so.1` 与 `libcudnn.so.9` 在系统装载域可见并记录版本（cuDNN 在场与版本核对是判据前置）；同模型 CPU EP 对 CUDA EP 时延对照与正确性容差对照（结构化结果对照）。
+- [ ] 重建设备基线并固定协议：记录 nvpmodel 模式与 `jetson_clocks` 状态；依赖复核先行：`ldd`/`ldconfig -p` 确认 `libcuda.so.1` 与 `libcudnn.so.9` 在系统装载域可见并记录版本（cuDNN 在场与版本核对是判据前置）；同模型 CPU EP 对 CUDA EP 时延对照与正确性容差对照（结构化结果对照）。（2026-12-09 Orin NX 批：设备基线已重建——nvpmodel=15W、present=0-5/online=0-3、cuDNN 9.3.0.75、CUDA 12.7、`libcuda.so.1` 三路在场已记（`docs/verification/jetson-orinx-20261209.md` §1）；`jetson_clocks` 状态未记、CPU EP 对 CUDA EP 时延与正确性对照未做——保持开放）
 - [ ] MET-2 目标卡执行：主目标（CUDA EP 有效交付与时延改善测量）＋保护指标（CPU 线结果/身份/返回码/所有权零变化）；不能测到可重复收益只登记实际差异。
-- [ ] 失败模式实测：CPU 包遮蔽、版本错配各取一例读数。（CPU 包遮蔽一例已取（2026-12-08）；版本错配未复现——设备 cuDNN 与 GPU 包兼容、无错配件可注入，如实登记）
-- [ ] 既有路径回归：明文、FILE、CPU 推理用例全绿且读数不变；Windows x64 与 Linux x86_64 零变化对照。
+- [ ] 失败模式实测：CPU 包遮蔽、版本错配各取一例读数。（CPU 包遮蔽一例已取（2026-12-08）；版本错配未复现——设备 cuDNN 与 GPU 包兼容、无错配件可注入，如实登记）（2026-12-09 Orin NX 批：CPU 包遮蔽第二台设备读数已取——发布件 CPU 运行库初始化中止，按设备条件红登记（`docs/verification/jetson-orinx-20261209.md` §7）；版本错配仍未复现）
+- [ ] 既有路径回归：明文、FILE、CPU 推理用例全绿且读数不变；Windows x64 与 Linux x86_64 零变化对照。（2026-12-09 Orin NX 批：设备侧非忽略全量 am-vision、am-vision-ffi 全绿；Windows x64 与 Linux x86_64 零变化对照归发版门证据线，本项保持开放）
