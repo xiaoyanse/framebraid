@@ -324,3 +324,134 @@ fn remaining_errors_fall_back_to_expected_faults() {
     assert_eq!(fault_of(IoError::Timeout), AM_FAULT_NETWORK);
     assert_eq!(fault_of(IoError::Resource), AM_FAULT_RESOURCE);
 }
+
+/// 同代 401 消费该次尝试的凭据代、新一代 401 消费新一代：绑定失败尝试的
+/// 版本后与旧行为对同代语义逐点一致。
+#[test]
+fn auth_waiting_consumes_each_attempt_generation() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server_stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let stop_flag = server_stop.clone();
+    let server = std::thread::spawn(move || {
+        let stop_flag = stop_flag;
+        listener.set_nonblocking(true).unwrap();
+        while !stop_flag.load(std::sync::atomic::Ordering::Acquire) {
+            match listener.accept() {
+                Ok((mut stream, _)) => {
+                    stream
+                        .set_read_timeout(Some(Duration::from_secs(5)))
+                        .unwrap();
+                    let read_request = |stream: &mut TcpStream| -> bool {
+                        let mut request = Vec::new();
+                        while !request.ends_with(b"\r\n\r\n") {
+                            let mut byte = [0u8; 1];
+                            if stream.read_exact(&mut byte).is_err() {
+                                return false;
+                            }
+                            request.push(byte[0]);
+                            if request.len() > 16 * 1024 {
+                                return false;
+                            }
+                        }
+                        true
+                    };
+                    let _ = read_request(&mut stream);
+                    let _ = stream.write_all(
+                        b"HTTP/1.1 401 Unauthorized\r\nWWW-Authenticate: Digest realm=\"am\", nonce=\"n1\", qop=\"auth\"\r\nContent-Length: 0\r\n\r\n",
+                    );
+                    let _ = read_request(&mut stream);
+                    let _ =
+                        stream.write_all(b"HTTP/1.1 401 Unauthorized\r\nContent-Length: 0\r\n\r\n");
+                }
+                Err(_) => std::thread::sleep(Duration::from_millis(5)),
+            }
+        }
+    });
+    let params = amc_init_params_t {
+        abi_version: AM_ABI_VERSION,
+        ..Default::default()
+    };
+    let ctx = crate::open_shared_camera_ctx(&params);
+    let url = std::ffi::CString::new(format!("http://127.0.0.1:{port}/video")).unwrap();
+    let username = std::ffi::CString::new("cam").unwrap();
+    let password = std::ffi::CString::new("bad").unwrap();
+    let initial = am_credential_data_t {
+        username_utf8: username.as_ptr(),
+        password_utf8: password.as_ptr(),
+        ..Default::default()
+    };
+    let desc = am_source_desc_t {
+        kind: AM_SRC_MJPEG_URL as u32,
+        url_utf8: url.as_ptr(),
+        creds: &initial,
+        ..Default::default()
+    };
+    let mut source = std::ptr::null_mut();
+    assert_eq!(
+        unsafe { amc_source_open(ctx as _, &desc, &mut source) },
+        AM_OK as i32
+    );
+    let handle = source as usize;
+    let shared = crate::sources::get(handle)
+        .unwrap()
+        .data::<crate::sources::Source>()
+        .unwrap()
+        .shared
+        .clone();
+    let sub_desc = am_frame_sub_desc_t {
+        pixel_format: AM_PF_RGBA8 as u32,
+        mode: AM_SUB_PULL,
+        ..Default::default()
+    };
+    let mut sub = std::ptr::null_mut();
+    assert_eq!(
+        unsafe { crate::subscriptions::amc_subscribe_frames(source, &sub_desc, &mut sub) },
+        AM_OK as i32
+    );
+    let first = shared.credential_version();
+    let until = std::time::Instant::now() + Duration::from_secs(15);
+    while shared.secret().is_ok() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(
+        matches!(shared.secret(), Err(AM_ERR_CAMERA_AUTH_FINAL_FAILED)),
+        "同代 401 应照旧消费该次尝试的凭据"
+    );
+    let refreshed_user = std::ffi::CString::new("cam").unwrap();
+    let refreshed_pass = std::ffi::CString::new("fixed").unwrap();
+    let refreshed = am_credential_data_t {
+        username_utf8: refreshed_user.as_ptr(),
+        password_utf8: refreshed_pass.as_ptr(),
+        ..Default::default()
+    };
+    assert_eq!(
+        unsafe { crate::sources::api::amc_credentials_set(source, &refreshed) },
+        AM_OK as i32
+    );
+    let until = std::time::Instant::now() + Duration::from_secs(15);
+    while shared.secret().is_ok() && std::time::Instant::now() < until {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert_ne!(shared.credential_version(), first, "重提交应前进凭据代");
+    assert!(
+        matches!(shared.secret(), Err(AM_ERR_CAMERA_AUTH_FINAL_FAILED)),
+        "新一代 401 应消费新一代凭据"
+    );
+    drop(shared);
+    server_stop.store(true, std::sync::atomic::Ordering::Release);
+    let mut lifecycle = 0;
+    assert_eq!(
+        unsafe { crate::subscriptions::amc_frame_unsubscribe(sub, 5000, &mut lifecycle) },
+        AM_OK as i32
+    );
+    assert_eq!(
+        unsafe { crate::sources::api::amc_source_close(source, 5000, &mut lifecycle) },
+        AM_OK as i32
+    );
+    domain().destroy(sub as usize).unwrap();
+    domain().destroy(handle).unwrap();
+    domain().close(ctx, 2000).unwrap();
+    domain().destroy(ctx).unwrap();
+    server.join().unwrap();
+}

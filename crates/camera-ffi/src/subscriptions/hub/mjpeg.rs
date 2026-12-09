@@ -105,10 +105,10 @@ pub(super) fn run(hub: &Arc<Hub>) {
         }
         let error = result.err().unwrap_or(IoError::Network);
         if error.is_auth() {
-            source.report(
-                AM_SRC_AUTH_WAITING as u32,
+            source.report_auth_waiting(
                 AM_FAULT_AUTH as u32,
                 c"camera.authenticationRejected",
+                Some(stamp.credentials),
             );
             while !source.stop.load(Ordering::Acquire)
                 && revision == hub.revision.load(Ordering::Acquire)

@@ -546,6 +546,65 @@ fn same_credentials_resubmit_grants_exactly_one_retry_then_relatches() {
 }
 
 #[test]
+fn late_stale_failure_report_keeps_resubmitted_credentials() {
+    let mut f = GuardFixture::new();
+    let handle = f.open(
+        &f.url("/late-report"),
+        AM_AUTH_GUARD_STRICT as u64,
+        Some(("cam", "bad")),
+    );
+    let shared = shared_of(handle);
+    hold_hub_in_long_backoff(handle);
+    wait(|| status_of(handle).state == AM_SRC_RECONNECT_WAIT);
+    let stale = stamp_now(&shared);
+    assert!(auth_guard::report_outcome(
+        &shared,
+        stale,
+        &provided(),
+        IoError::AuthRejected
+    ));
+    let (user, pass, data) = creds("cam", "fixed");
+    assert_eq!(
+        unsafe { api::amc_credentials_set(handle as *mut _, &data) },
+        AM_OK as i32
+    );
+    drop((user, pass));
+    wait(|| shared.credential_version() != stale.credentials);
+    wait(|| shared.secret().is_ok());
+    assert!(shared.secret().is_ok());
+    shared.report_auth_waiting(
+        AM_FAULT_AUTH as u32,
+        c"camera.authenticationRejected",
+        Some(stale.credentials),
+    );
+    assert!(
+        shared.secret().is_ok(),
+        "迟到的旧代失败上报不得吞掉宿主重提交的新凭据"
+    );
+    assert_eq!(
+        shared.credential_version(),
+        stale.credentials + 1,
+        "迟到上报不得改变凭据版本"
+    );
+    assert!(
+        !shared.guard.latched(shared.credential_version()),
+        "迟到旧代证据不得锁住新凭据代"
+    );
+    let (user, pass, data) = creds("cam", "fixed2");
+    assert_eq!(
+        unsafe { api::amc_credentials_set(handle as *mut _, &data) },
+        AM_OK as i32
+    );
+    drop((user, pass));
+    wait(|| {
+        matches!(
+            status_of(handle).state,
+            AM_SRC_RECONNECT_WAIT | AM_SRC_CONNECTING
+        )
+    });
+}
+
+#[test]
 fn forbidden_defaults_to_backoff_and_flag_counts_as_terminal() {
     let mut f = GuardFixture::new();
     let a = f.open(

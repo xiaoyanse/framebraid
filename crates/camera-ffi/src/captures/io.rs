@@ -278,10 +278,10 @@ fn capture(source: &Arc<SharedSource>, timeout: Duration) -> CaptureResult<Arc<R
         let code = error(e);
         let fault_class = fault_class(e);
         if code == AM_ERR_CAMERA_AUTH_FAILED {
-            source.report(
-                AM_SRC_AUTH_WAITING as u32,
+            source.report_auth_waiting(
                 AM_FAULT_AUTH as u32,
                 c"camera.authFailed",
+                Some(credential),
             );
         } else if code == AM_ERR_CAMERA_TIMEOUT || code == AM_ERR_CAMERA_UNREACHABLE {
             source.report(

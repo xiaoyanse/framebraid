@@ -70,7 +70,11 @@ pub enum Outcome {
     Forbidden,
     Other,
 }
-pub(crate) fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoError) {
+pub(crate) fn report_rtsp_reconnect_failure(
+    source: &SharedSource,
+    error: IoError,
+    expected: Option<u32>,
+) {
     use am_sdk_support::diagnostics::Detail;
 
     let (code, fault) = match error {
@@ -98,7 +102,11 @@ pub(crate) fn report_rtsp_reconnect_failure(source: &SharedSource, error: IoErro
     } else {
         (AM_SRC_RECONNECT_WAIT, c"camera.streamInterrupted")
     };
-    source.report(state as u32, fault as u32, reason);
+    if state == AM_SRC_AUTH_WAITING {
+        source.report_auth_waiting(fault as u32, reason, expected);
+    } else {
+        source.report(state as u32, fault as u32, reason);
+    }
 }
 
 pub fn outcome(mode: Mode, error: &IoError, secret: &Secret) -> Outcome {
@@ -138,10 +146,10 @@ pub fn report_outcome(
                     fault_class: AM_FAULT_AUTH as u32,
                 },
             );
-            source.report(
-                AM_SRC_AUTH_WAITING as u32,
+            source.report_auth_waiting(
                 AM_FAULT_AUTH as u32,
                 c"camera.credentialsRejectedFinal",
+                Some(stamp.credentials),
             );
             source.event(
                 AM_EVENT_AUTH_REJECTED,
@@ -169,7 +177,7 @@ pub fn report_outcome(
             false
         }
         Outcome::Other => {
-            report_rtsp_reconnect_failure(source, error);
+            report_rtsp_reconnect_failure(source, error, Some(stamp.credentials));
             error.is_auth()
         }
     }

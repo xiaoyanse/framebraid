@@ -129,6 +129,13 @@ impl SharedSource {
         Ok((secret, version, generation, configuration))
     }
     pub fn report(&self, state: u32, fault: u32, reason: &'static CStr) {
+        self.report_state(state, fault, reason, None);
+    }
+    /// 认证等待上报绑定失败尝试的凭据代；宿主已重提交新代时消费步空操作。
+    pub fn report_auth_waiting(&self, fault: u32, reason: &'static CStr, expected: Option<u32>) {
+        self.report_state(AM_SRC_AUTH_WAITING as u32, fault, reason, expected);
+    }
+    fn report_state(&self, state: u32, fault: u32, reason: &'static CStr, expected: Option<u32>) {
         if self.stop.load(Ordering::Acquire) {
             return;
         }
@@ -150,7 +157,7 @@ impl SharedSource {
                     fault,
                     reason,
                 );
-                if self.credentials.auth_failed() {
+                if self.credentials.auth_failed(expected) {
                     let _ = self.changed();
                 }
             }
