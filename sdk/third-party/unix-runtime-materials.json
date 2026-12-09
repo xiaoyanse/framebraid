@@ -16,11 +16,12 @@
         "memberSha256": "94ac52f650e195b784587e1cb7d25b4bf074048b50fa9a7127795b2ed34db22e"
       },
       "linux-arm64": {
-        "archive": "onnxruntime-1.24.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
-        "source": "https://pypi.org/project/onnxruntime/1.24.1/#files",
-        "sha256": "780add442ce2d4175fafb6f3102cdc94243acffa3ab16eacc03dd627cc7b1b54",
-        "member": "onnxruntime/capi/libonnxruntime.so.1.24.1",
-        "memberSha256": "31d6df98d3a2942ce10472109f988037f330dad6cb1c19e214fd2b1327315ee0"
+        "version": "1.27.0",
+        "archive": "onnxruntime-1.27.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+        "source": "https://pypi.org/project/onnxruntime/1.27.0/#files",
+        "sha256": "c6fddce0539a4898c7bef35b052ffd37935b2190e35488eab99ce91887743ea1",
+        "member": "onnxruntime/capi/libonnxruntime.so.1.27.0",
+        "memberSha256": "9275ef52956228686ae47b0219f67476a1148505084bdc5571e7bf1bf69b11f2"
       },
       "android-arm64": {
         "archive": "onnxruntime-android-1.24.1.aar",
