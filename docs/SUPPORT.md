@@ -8,6 +8,8 @@ Local Python/C# notification buffers are bounded to 256 hints per model; overflo
 
 Local auxiliary Rust H264Hub (shipped in v0.2.0): 16 current sources per instance; stopping work cannot be replaced until exit. Handle `DenyReason::TooManySources` in exhaustive matches. / 与C ABI Context额度分开，不是全进程线程保证，见[记录](verification/sdk-r3-rust-hub-20261027.md)。
 
+Subscription handles expose the typed session terminal reason via `terminal()` (`AuthFailed` / `CodecNotSupported(<codec>)`; `None` before terminal state and on normal stop; guaranteed non-empty once `Closed(1008, …)` arrives). Only the HTTP 401 equivalence class is terminal — 403 keeps backoff retry (the 403-as-terminal switch is the C `auth_guard`); auth terminals arising before a subscription exists are not exposed here. / 订阅句柄经 `terminal()` 带类型读取会话终态（`AuthFailed`／`CodecNotSupported(编码名)`；未终态与正常停流为 `None`；收到 `Closed(1008, …)` 后必非空）。仅 401 等价类计终态：403 按退避重试不判终态（403 计终态开关在 C 接口 `auth_guard`）；订阅建立前发生的认证终态不经本入口暴露。
+
 [Documentation / 文档入口](README.md)
 
 Supported delivery scope (2026-12-02): the released DLLs, C headers, Python/C# bindings and checksum files; the published Rust sources are reference material, and direct source dependencies receive no compatibility commitment or support. Interface presence, tested behavior and release commitments are separate. No support SLA is promised. See [current local evidence](RELEASE_STATUS.md).

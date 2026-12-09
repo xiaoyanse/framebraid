@@ -168,8 +168,8 @@
     {
       "path": "crates/am-camera/src/media/h264/session.rs",
       "previousSha256": "f2d5ad0b3a6992502c3ff8c5d35d4fd9702211a4ac171e015b2f6f97b46506dd",
-      "sha256": "b758b247102b0887eff3c923dff359d79affb183f0399717b2f4da36db0f7448",
-      "reason": "P0 hotfix (integrator production loop): unready startup limit now follows last subscription interest (deny NotReady retries keep session alive; no-interest still expires, leak-safe) + session diag ring (32 events: connect attempt/ok/fail/ready/read_fail/stop cause) + hub diag_snapshot/session_states Rust API; startup limit injectable for semantic tests；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：拉取循环认证终态判定改 is_auth_terminal()，错误详情携带结构化类别。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 f8f8db871730ca69e0b89bcb451ce46d9a36902e4e5863c595d3ecfc9541d655"
+      "sha256": "0925e3a2ad84bce540a72bb20117ba8c00ec7a92f2d42ee8c36804bd29d73c01",
+      "reason": "P0 hotfix (integrator production loop): unready startup limit now follows last subscription interest (deny NotReady retries keep session alive; no-interest still expires, leak-safe) + session diag ring (32 events: connect attempt/ok/fail/ready/read_fail/stop cause) + hub diag_snapshot/session_states Rust API; startup limit injectable for semantic tests；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：拉取循环认证终态判定改 is_auth_terminal()，错误详情携带结构化类别。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 f8f8db871730ca69e0b89bcb451ce46d9a36902e4e5863c595d3ecfc9541d655；2026-12-09 H264 订阅终态读数批：DenyReason 补派生 Clone/PartialEq/Eq，底部新增 mod terminal 与 terminal_tests 模块声明（净增 4 行，入口本体与测试拆至 session/ 子文件），C 合同与生成物不变。Prior approved SHA-256 b758b247102b0887eff3c923dff359d79affb183f0399717b2f4da36db0f7448；2026-12-09 增补：AuthFailed 文档补「仅 401 等价类计终态、403 不判终态」边界句（无新变体），Prior approved SHA-256 ec2fe891b264d7e1f13757be1160ed8d5cd920333f2316a469bd7a8a212bf1a2"
     },
     {
       "path": "crates/am-camera/src/media/h264/session/budget_tests.rs",
@@ -1986,8 +1986,20 @@
     {
       "path": "crates/am-camera/src/media/fake_rtsp_tests.rs",
       "previousSha256": null,
-      "sha256": "01249f13224a571e500a3c04ab448fe06e59b8dd3dbe5e9c0d6c08e9054cbade",
-      "reason": "managed-rtsp-auth-guard 批 3a 第一段：假相机冒烟与单元用例，test 门控"
+      "sha256": "6d3a46a5a8c061a175e23c8b6066ea7b77ea2acdd48484d42ec872824c66725e",
+      "reason": "managed-rtsp-auth-guard 批 3a 第一段：假相机冒烟与单元用例，test 门控；2026-12-09 H264 订阅终态读数批：并入 H264Hub 订阅认证终态端到端用例（ExpireAfterPlay 首连放行断连后重连恒 401，在订队列收到 Closed(1008, media.sourceAuthFailed) 后 terminal() 为 Some(AuthFailed)），#[ignore] 口径与既有假相机用例一致。Prior approved SHA-256 01249f13224a571e500a3c04ab448fe06e59b8dd3dbe5e9c0d6c08e9054cbade"
+    },
+    {
+      "path": "crates/am-camera/src/media/h264/session/terminal.rs",
+      "previousSha256": null,
+      "sha256": "3e1129c156dfc174e1f94f053103a0b2fee90fb709d37c5c509265c7d396b34b",
+      "reason": "H264 订阅终态读数批：H264Subscription::terminal() 只读入口本体（终态先登记、后投递关闭消息的时序保证写入方法文档；session 子模块可读私有字段，session.rs 不再加行），C 合同与生成物不变；2026-12-09 增补：方法文档补 403 不判终态与订阅建立前终态不经本入口暴露两条边界，Prior approved SHA-256 51ba659928e4bfdef829a9c04a1841b39c1bd13503aa21978dd8c39e970a974b"
+    },
+    {
+      "path": "crates/am-camera/src/media/h264/session/terminal_tests.rs",
+      "previousSha256": null,
+      "sha256": "53af29f61645a8f454630af3acdfd1bcf03c0e310e4641f3e0a009498f995991",
+      "reason": "H264 订阅终态读数批：四态单测（未终态 None／认证终态带类型且 Closed(1008, media.sourceAuthFailed) 入队／编码终态携带编码名／正常停流 Closed(1001) 仍 None），test 门控；2026-12-09 增补：队列排空后读数稳定（认证终态两次读同值、正常停流保持 None）与线程退出清理（SessionWorker 真实析构）后旧句柄读数不变单测，Prior approved SHA-256 53c1dcbdaa2b498029e7a7aac9b55690da2e581a1ec91a6909f1c557f0019cfa"
     },
     {
       "path": "crates/camera-ffi/src/sources/auth_guard_e2e_tests.rs",
