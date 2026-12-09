@@ -1,6 +1,6 @@
 # 受管 RTSP 认证防锁号验证记录（managed-rtsp-auth-guard，2026-12-09）
 
-OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。**状态：三平台（Windows x64、Linux x86_64、Linux ARM64）在受验提交 `3e32a73` 上验证通过（2026-12-09，见 §9）**（未验收，不冒充已验收）；收口状态以 [RELEASE_STATUS](../RELEASE_STATUS.md)「未发布（主干领先 v0.9.0）」段为准。数据来源：批 3a 验证数据（staging `verification-data.md`，第一段 2026-12-08、第二段 2026-12-09 追加）与第三段复跑读数（2026-12-09，原始日志留档 `.local/evidence/managed-auth-guard-20261209/pm-checks-3a/`），按批次原样整理。
+OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。**状态：三平台（Windows x64、Linux x86_64、Linux ARM64）在受验提交 `3e32a73` 上验证通过（2026-12-09，见 §9）**（未验收，不冒充已验收）；收口状态以 [RELEASE_STATUS](../RELEASE_STATUS.md)「v0.10.0 发布候选验证登记」段为准。数据来源：批 3a 验证数据（staging `verification-data.md`，第一段 2026-12-08、第二段 2026-12-09 追加）与第三段复跑读数（2026-12-09，原始日志留档 `.local/evidence/managed-auth-guard-20261209/pm-checks-3a/`），按批次原样整理。
 
 ## 1. 批次与受验对象
 
@@ -11,7 +11,7 @@ OpenSpec change `managed-rtsp-auth-guard`（Refs #52）的验证数据整理。*
 | 批 2b STRICT 接线 | 终态判定、凭据代锁存、事件与两入口拦截 | `c2f55f8` |
 | 批 2b 单测修正 | 消除注入终态与在途连接上报的竞态及凭据缓冲提前释放（Linux 持续集成两例失败暴露） | `d275c1d` |
 
-验证运行环境（两段相同口径）：第一段工作树 `auth-guard-3a`（分支 `pm/managed-auth-guard-3a`，HEAD `cf70705`——含批 1＋2a；第二段起点 HEAD `2c4b720`，含批 1、2a、2b 与第一段假相机）。运行库 `E:/dev/01-active/014-framebraid/.local/runtimes/ffmpeg-win-x64-encode-20261207/runtime`（Windows 编码档六件），经树内 `.local/run-3a.sh` 注入 `AM_RT_FFMPEG_DIR` 后 exec cargo（直接 cargo，不经包装）。样本 `crates/am-camera/src/media/testdata/probe_source.mp4`（H.264 High 640x360 yuv420p，ffprobe 核）。所有退出码为命令重定向后单独 `echo $?` 实取，非管道吃码。
+验证运行环境（两段相同口径）：第一段工作树 `auth-guard-3a`（分支 `pm/managed-auth-guard-3a`，HEAD `cf70705`——含批 1＋2a；第二段起点 HEAD `2c4b720`，含批 1、2a、2b 与第一段假相机）。运行库 `.local/runtimes/ffmpeg-win-x64-encode-20261207/runtime`（Windows 编码档六件），经树内 `.local/run-3a.sh` 注入 `AM_RT_FFMPEG_DIR` 后 exec cargo（直接 cargo，不经包装）。样本 `crates/am-camera/src/media/testdata/probe_source.mp4`（H.264 High 640x360 yuv420p，ffprobe 核）。所有退出码为命令重定向后单独 `echo $?` 实取，非管道吃码。
 
 ## 2. 假相机与单元用例（不依赖运行库）
 
