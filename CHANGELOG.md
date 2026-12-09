@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- **修复（Rust 内部，C ABI 不变）**：HTTP Digest 复用同一 nonce 时请求计数（nc）不再写死 `00000001`——抓图快路径、抓图 401 重试与 MJPEG 建连三条授权路径共用一个在缓存锁内原子分配的计数入口：同一 nonce 严格递增（八位十六进制、饱和不回绕、取号后未发出的请求允许跳号），换 nonce 从 `00000001` 起重计，摘要与头部一致使用实际 nc。对同一 nonce 要求递增 nc 的服务器（RFC 7616 qop=auth），第二次起的抓图不再被 401 拒收。行为不变项：每拍至多 2 个 HTTP 事务、401/403 仍映射认证错误、无 qop 挑战与 `-sess` 算法语义保持、challenge 缓存仍按 origin 且不存凭据。验证读数见[验证记录](docs/verification/digest-nonce-count-2026-12-09.md)。（Refs #69）实现提交 `e38e547`。
+- **Fix (Rust-internal; C ABI unchanged)**: when a cached HTTP Digest challenge (and its nonce) is reused, the qop=auth request counter (`nc`) is no longer hardcoded to `00000001` — the capture fast path, the capture 401 retry and the MJPEG connection setup all allocate the counter atomically under the challenge-cache lock: strictly increasing per nonce (8-digit hex, saturating, skips allowed when a numbered request is never sent), restarting at `00000001` on a new nonce, with the digest and the header always using the actual `nc`. Cameras that reject reused nonces carrying a stale counter no longer cause repeated 401 failures from the second capture onward. Unchanged behavior: at most 2 HTTP transactions per capture, 401/403 still map to the auth error, no-qop challenges and `-sess` algorithms keep their semantics, the challenge cache stays per-origin and stores no credentials. Verification readings are recorded in the verification record (docs/verification/digest-nonce-count-2026-12-09.md). (Refs #69) Implementation commit `e38e547`.
+
 ## [0.10.0] - 2026-12-09
 
 实现提交 / Implementation: 受管 RTSP 认证防锁号合同与生成链（含 Rust ABI 生成器布局基线类型校验）`4ccf811` · SDK 接线、事件与两入口拦截 `c2f55f8` · Rust 结构化打开错误 `d73f36d` · 凭据竞态修复 `3e32a73` · H264 订阅终态入口 `71d8a83`（登记 `c8eefb8`）。逐条目锚见各条与 docs/verification，完整清单随定版提交以 `git log v0.9.0..HEAD` 核对。
