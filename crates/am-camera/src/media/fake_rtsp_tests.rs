@@ -4,10 +4,12 @@
 
 use std::net::SocketAddr;
 use std::sync::atomic::Ordering;
+use std::sync::Arc;
 use std::time::Duration;
 
 use super::fake_rtsp::{FakeRtspCamera, Script, DEFAULT_PASSWORD, DEFAULT_USERNAME};
 use super::fake_rtsp_stream::SampleSource;
+use super::h264::session::{DenyReason, H264Hub, H264Message, GOP_CACHE_MAX_BYTES};
 use super::rtsp::{decode_first_frame, open_input, OpenCategory};
 use super::testkit::wait_until;
 
@@ -238,5 +240,49 @@ fn standalone_fake_camera_for_external_probe() {
     );
     wait_until(Duration::from_secs(120), || false);
     print_readings(&camera, "独立裁判");
+    camera.stop();
+}
+
+/// H264 订阅终态端到端：首连接放行出帧，断连重连恒 401 认证终态；
+/// 在订队列收到 Closed(1008, media.sourceAuthFailed) 后 terminal() 必已非空。
+#[tokio::test]
+#[ignore = "需要显式FFmpeg运行库（AM_RT_FFMPEG_DIR）"]
+async fn hub_subscribe_surfaces_auth_terminal_after_closed_message() {
+    assert!(sample_available(), "样本缺失（冒烟不静默跳过）");
+    let camera =
+        FakeRtspCamera::start(Script::ExpireAfterPlay, sample_source()).expect("假相机应可启动");
+    let hub = H264Hub::new(Arc::new(|_| None), GOP_CACHE_MAX_BYTES);
+    let url = camera.url(DEFAULT_USERNAME, DEFAULT_PASSWORD);
+    let subscribe_deadline = std::time::Instant::now() + Duration::from_secs(10);
+    let subscription = loop {
+        match hub.subscribe(&url) {
+            Ok(subscription) => break subscription,
+            Err(DenyReason::NotReady) => {
+                assert!(
+                    std::time::Instant::now() < subscribe_deadline,
+                    "会话应就绪并允许订阅"
+                );
+                tokio::time::sleep(Duration::from_millis(50)).await;
+            }
+            Err(other) => panic!("就绪前不应出现其他拒绝: {other:?}"),
+        }
+    };
+    let closed_deadline = std::time::Instant::now() + Duration::from_secs(15);
+    loop {
+        assert!(
+            std::time::Instant::now() < closed_deadline,
+            "应期限内收到认证终态关闭消息"
+        );
+        let message = tokio::time::timeout(Duration::from_secs(5), subscription.recv())
+            .await
+            .expect("recv 不应超过 5s")
+            .expect("关闭消息前订阅不应静默结束");
+        if let H264Message::Closed(1008, reason) = message {
+            assert_eq!(reason.as_ref(), "media.sourceAuthFailed");
+            break;
+        }
+    }
+    assert_eq!(subscription.terminal(), Some(DenyReason::AuthFailed));
+    print_readings(&camera, "订阅终态");
     camera.stop();
 }

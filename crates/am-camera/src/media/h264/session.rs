@@ -64,7 +64,7 @@ pub enum H264Message {
 }
 
 /// 订阅被拒原因（WS 分诊用）。
-#[derive(Debug)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DenyReason {
     /// 会话连接中/尚无配置：客户端慢重试。
     NotReady,
@@ -75,6 +75,7 @@ pub enum DenyReason {
     /// 主码流非 H.264（终态，含探测到的编码名）。
     CodecNotSupported(String),
     /// 认证失败（终态）：防海康连续失败锁机——退避重试会激化锁定，立即终态。
+    /// 仅 401 等价类计终态；403 不判终态按退避重试，403 计终态的开关在 C 接口 `auth_guard`。
     AuthFailed,
 }
 
@@ -820,3 +821,6 @@ impl Drop for H264Subscription {
 
 #[cfg(test)]
 mod budget_tests;
+mod terminal;
+#[cfg(test)]
+mod terminal_tests;
