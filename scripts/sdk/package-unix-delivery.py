@@ -190,9 +190,13 @@ def ort_member_name(source):
     return PurePosixPath(source["member"]).name
 
 
+def ort_lock_version(source, materials):
+    return source.get("version", materials["version"])
+
+
 def verify_ort_member(members, record, platform, materials):
     source = materials["platforms"][platform]
-    if (record.get("upstreamPrebuilt") != source or record.get("version") != materials["version"]
+    if (record.get("upstreamPrebuilt") != source or record.get("version") != ort_lock_version(source, materials)
             or record.get("license") != materials["license"] or record.get("schemaVersion") != 1):
         raise ValueError("ORT upstream provenance does not match the platform lock")
     filename = ort_member_name(source)
@@ -367,7 +371,7 @@ def ort_package(args, materials):
         raise ValueError("ORT library SHA-256 does not match the platform lock")
     name = ort_member_name(source)
     row = {"file": name, "sha256": digest(library), "bytes": len(library)}
-    record = {"schemaVersion": 1, "target": args.platform, "version": materials["version"],
+    record = {"schemaVersion": 1, "target": args.platform, "version": ort_lock_version(source, materials),
               "license": materials["license"], "upstreamPrebuilt": source, "binaries": [row]}
     artifacts = {"build-record.json": json_entry(record)}
     add_record_binary(artifacts, "runtime/" + name, library, row, args.platform)
