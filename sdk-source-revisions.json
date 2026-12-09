@@ -204,8 +204,8 @@
     {
       "path": "crates/am-camera/src/media/mod.rs",
       "previousSha256": "5a90d087c65a05ae5f3e3da9bf93b1a1fa77c77ffbad41c02e01cc06287a10d8",
-      "sha256": "442baf15f646c7c6eb668508e0813b794d2296a99ab0b342b55fbffb7188ebb4",
-      "reason": "Audit 2026-11-16 F05 (sdk-fixc): register mux_blackhole directed-gate module (three local black-hole arms: handshake 15s bounded Timeout / tcp backpressure 5s Io / open-stop <2s); workspace green; C ABI unchanged; prior approved 4aaf3593 = S5 encoder/archive/stream (RTMP reconnect)；跨平台第二批拆分（2026-12-02）：注册 pub mod ffmpeg_names（装载名单源模块）；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：登记新增模块 rtsp_error。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 ffc2fb012d113f2c31020ea786b1e4efddf2a2cd3c84441c8ead875b151ae8f2"
+      "sha256": "3803bc9daea3c3df86059da148d246f4a125a8a1c04760202550f648e9158db9",
+      "reason": "Audit 2026-11-16 F05 (sdk-fixc): register mux_blackhole directed-gate module (three local black-hole arms: handshake 15s bounded Timeout / tcp backpressure 5s Io / open-stop <2s); workspace green; C ABI unchanged; prior approved 4aaf3593 = S5 encoder/archive/stream (RTMP reconnect)；跨平台第二批拆分（2026-12-02）：注册 pub mod ffmpeg_names（装载名单源模块）；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：登记新增模块 rtsp_error。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 ffc2fb012d113f2c31020ea786b1e4efddf2a2cd3c84441c8ead875b151ae8f2；批3a第一段：登记 fake_rtsp/fake_rtsp_auth/fake_rtsp_stream 测试专用模块声明（补登）"
     },
     {
       "path": "crates/am-camera/src/media/multipart.rs",
@@ -318,8 +318,8 @@
     {
       "path": "crates/camera-ffi/Cargo.toml",
       "previousSha256": "c8dd9dfefcfe91fbe7fcb171c604180edf32144257c026a2195045644700d35b",
-      "sha256": "6724b06a7ed8fcf1ce4f215f077431906870052cd5d90eb77a72d292e4a4e873",
-      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 0b8b0c5 (2026-11-22): image dev-dependency gains the png feature for the MJPEG content-variant tests (test-only, no production or ABI impact); fingerprint registered 2026-12-02 after check-boundary surfaced the omission"
+      "sha256": "1967db8e440e821eaaf03703f8f6d4e8bb5968f140a6a9a97b85069ecdffb5c2",
+      "reason": "S5 reviewed encoder/archive/stream implementation (libx264 zerolatency, segmented MP4 verified playable, RTMP reconnect; receive export + fractional fps bound); workspace 404 green; 0b8b0c5 (2026-11-22): image dev-dependency gains the png feature for the MJPEG content-variant tests (test-only, no production or ABI impact); fingerprint registered 2026-12-02 after check-boundary surfaced the omission；批3a第二段：dev-dependencies 沿 am-camera-core 键开 testkit 特性引测试专用假相机（同包不能双重改名，不动产品特性）"
     },
     {
       "path": "crates/camera-ffi/src/archive.rs",
@@ -606,8 +606,8 @@
     {
       "path": "crates/camera-ffi/src/sources/mod.rs",
       "previousSha256": "770025024c5b26a2567c15d565812a3b82cc4cd7122754146601b6084534ddfa",
-      "sha256": "1ccb5fdad1b74503354651cbe69b6167de78abde0b9b47dc9388fa2413d58497",
-      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()；2026-12-04（Issue #14 线 A）：新增 record_failure——把当前失败写入全部句柄键的对象级错误快照（合同 §2.4 last_error 写入方扩展；同步入口作用域内走线程局部随本次失败落盘，后台工作线程直接落盘）；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-08 认证重试放大止血（issue #52）：新增 #[cfg(test)] mod credentials_tests 测试模块声明，Prior approved SHA-256 cd8577fe0cff8f8d23006b84af9385220ec6d27cda296f2c1f7d50ace06f930d；2026-12-08 managed-rtsp-auth-guard 守卫实施批（批 2b，camera-ffi STRICT 判定、凭据代锁存与订阅/探测两入口拦截）：登记 auth_guard 与 auth_guard_tests 模块，SharedSource 增设 guard 字段，make_shared/isolated_test_source 携带守卫模式。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 60e837e7239f2f2c01d79a3c79d1632acfbc80d284d6455b27b3098fb157264b"
+      "sha256": "8fa2442fd7affc4b023ad929e2a92311855674d09866b3cb069f58b1f259a65a",
+      "reason": "R7 reviewed mjpeg source lifecycle wiring (kind dispatch, mjpeg flag in SharedSource/reuse, stream loop in hub with local multipart server integration test); workspace green; C ABI enum addition only; previous SHA-256 c6ba061832e39b34b8e767ec9b697ab395f1263184b55e0d573aedf818f2f9d9: FILE source stage 1 (P1-8): file flag in SharedSource + make_shared + file_ended()；2026-12-04（Issue #14 线 A）：新增 record_failure——把当前失败写入全部句柄键的对象级错误快照（合同 §2.4 last_error 写入方扩展；同步入口作用域内走线程局部随本次失败落盘，后台工作线程直接落盘）；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-08 认证重试放大止血（issue #52）：新增 #[cfg(test)] mod credentials_tests 测试模块声明，Prior approved SHA-256 cd8577fe0cff8f8d23006b84af9385220ec6d27cda296f2c1f7d50ace06f930d；2026-12-08 managed-rtsp-auth-guard 守卫实施批（批 2b，camera-ffi STRICT 判定、凭据代锁存与订阅/探测两入口拦截）：登记 auth_guard 与 auth_guard_tests 模块，SharedSource 增设 guard 字段，make_shared/isolated_test_source 携带守卫模式。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 60e837e7239f2f2c01d79a3c79d1632acfbc80d284d6455b27b3098fb157264b；批3a第二段：登记 auth_guard_e2e_tests 与 auth_guard_e2e_cases 测试模块声明"
     },
     {
       "path": "crates/camera-ffi/src/sources/snapshot.rs",
@@ -624,8 +624,8 @@
     {
       "path": "crates/camera-ffi/src/sources/tests.rs",
       "previousSha256": "fe71c967664d88c30de9c724b58906010eddeeb09eeb089a0d50f314e727f706",
-      "sha256": "5623f762dfa0838fbb2bbba5d9e976a7832a1909c759641b523aad291ef96c25",
-      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-07 remove-encrypted-input：测试随动（新增 rtsps 流源与 https MJPEG/ISAPI 地址返回 URL_INVALID 且详情无 TLS 字样的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 53c4092956bf7ffd70308b5766d03ea14206e5ff06fde037198d782796f32f6e；2026-12-08 认证重试放大止血（issue #52）：Fixture::new/open 与 status_of/wait 放开 pub(super) 供 credentials_tests 复用既有夹具（仅可见性，无逻辑变化），Prior approved SHA-256 3304a94bddcf4e77b825bafb714c1ae7b8311c4fc076773b925a9c2e83e2da24"
+      "sha256": "e943b90660c61425bdb70de16765f96c1e861126b8326170266a9d86c0045c3f",
+      "reason": "FILE stage 2 (P1-9): seek/duration/rate/loop control plane, EOF revival, EXACT dual semantics; workspace 429 green + real-machine seek integration green; 2026-12-02 registration: changed on main by 2fd836e (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission；PR #30 shared-source request error isolation: request-specific capture errors update only the initiating handle; source-worker failures still broadcast to active aliases, closed aliases are skipped; ABI unchanged；2026-12-07 remove-encrypted-input：测试随动（新增 rtsps 流源与 https MJPEG/ISAPI 地址返回 URL_INVALID 且详情无 TLS 字样的先红后绿用例），OpenSpec change remove-encrypted-input，Prior approved SHA-256 53c4092956bf7ffd70308b5766d03ea14206e5ff06fde037198d782796f32f6e；2026-12-08 认证重试放大止血（issue #52）：Fixture::new/open 与 status_of/wait 放开 pub(super) 供 credentials_tests 复用既有夹具（仅可见性，无逻辑变化），Prior approved SHA-256 3304a94bddcf4e77b825bafb714c1ae7b8311c4fc076773b925a9c2e83e2da24；2026-12-09 managed-rtsp-auth-guard 单测确定性修正：wait 轮询上限 2 秒对齐到 10 秒——等待条件多依赖后台打开失败轮，单轮合法延迟可达运行库中断上限（5 秒）＋退避，并行持续集成负载下 2 秒上限产生假失败；Prior approved SHA-256 5623f762dfa0838fbb2bbba5d9e976a7832a1909c759641b523aad291ef96c25"
     },
     {
       "path": "crates/camera-ffi/src/stream.rs",
@@ -1962,8 +1962,44 @@
     {
       "path": "crates/camera-ffi/src/sources/auth_guard_tests.rs",
       "previousSha256": null,
-      "sha256": "7e27208d30b2e413cda986771e05e11559d4ab92aa785483bc2373f319dee495",
-      "reason": "；2026-12-08 managed-rtsp-auth-guard 守卫实施批（批 2b，camera-ffi STRICT 判定、凭据代锁存与订阅/探测两入口拦截）：守卫单测：新旧结构协商（旧大小不被拒绝且按关闭态）、范围外源类型与单独 2 值及探测非 RTSP 候选拒绝、错误密码终态＋零新增连接（本地 TcpListener 计数）＋新凭据代恢复、空凭据/取消/超时不锁、并发两源独立与旧代迟到证据不误锁、同凭据重提交恰好一次重试再拒再锁、403 默认与 FORBIDDEN_FINAL 两口径、探测锁存期拦截（源侧按被拒摘要比对、探测侧含 force_refresh=1 不绕过与换凭据重试）、非终态失败不建立锁存、关闭态 401/403 对照。OpenSpec change managed-rtsp-auth-guard"
+      "sha256": "0e8afa7ca150afb92a01247e822c28c2b816dcce74af5c3adadd1868eecfe458",
+      "reason": "；2026-12-08 managed-rtsp-auth-guard 守卫实施批（批 2b，camera-ffi STRICT 判定、凭据代锁存与订阅/探测两入口拦截）：守卫单测：新旧结构协商（旧大小不被拒绝且按关闭态）、范围外源类型与单独 2 值及探测非 RTSP 候选拒绝、错误密码终态＋零新增连接（本地 TcpListener 计数）＋新凭据代恢复、空凭据/取消/超时不锁、并发两源独立与旧代迟到证据不误锁、同凭据重提交恰好一次重试再拒再锁、403 默认与 FORBIDDEN_FINAL 两口径、探测锁存期拦截（源侧按被拒摘要比对、探测侧含 force_refresh=1 不绕过与换凭据重试）、非终态失败不建立锁存、关闭态 401/403 对照。OpenSpec change managed-rtsp-auth-guard；2026-12-09 managed-rtsp-auth-guard 两次修正合并登记：其一，批 2b 单测竞态修正（注入终态与在途连接上报竞态、凭据缓冲提前释放）此前只改源码未重登，本次补记；其二，拆解确定性——GuardFixture 拆解期销毁改有界重试（后台线程短暂持有句柄 Arc 时 destroy 返回 TRY_AGAIN 属正常瞬态，原先直接 unwrap 在重排 panic 上下文中形成二连恐慌中止），probe 终态锁存用例的连接数基线取换凭据探测之后（恢复路径在真实运行库下发生一次合法连接，旧基线只在无运行库环境成立）；Prior approved SHA-256 7e27208d30b2e413cda986771e05e11559d4ab92aa785483bc2373f319dee495"
+    },
+    {
+      "path": "crates/am-camera/src/media/fake_rtsp.rs",
+      "previousSha256": null,
+      "sha256": "3d1c62a80d8c4f415956c2ad2641cbff61d1e7d6535e15f38eeca8d88862a9af",
+      "reason": "managed-rtsp-auth-guard 批 3a：测试专用 RTSP 假相机（摘要认证、脚本化应答、带凭据请求计数），第二段新增 ExpireAfterPlay 会话失效脚本供用例 8 承载；整文件 test/testkit 门控，不进产品代码"
+    },
+    {
+      "path": "crates/am-camera/src/media/fake_rtsp_auth.rs",
+      "previousSha256": null,
+      "sha256": "777ea80981f049e681a6f648a9d9a67e56d858bb1d21c48436c9d4c5ed317b1c",
+      "reason": "managed-rtsp-auth-guard 批 3a 第一段：假相机摘要认证件（RFC 2617/2069 校验、挑战构造、NTLM 挑战），test/testkit 门控，只计数不落认证材料"
+    },
+    {
+      "path": "crates/am-camera/src/media/fake_rtsp_stream.rs",
+      "previousSha256": null,
+      "sha256": "567de1d00e6abf7459a3f87d272e58fc39c03a68f0e163e098c37fc232d013c4",
+      "reason": "managed-rtsp-auth-guard 批 3a 第一段：假相机合成流源与 RTP 打包件，test/testkit 门控"
+    },
+    {
+      "path": "crates/am-camera/src/media/fake_rtsp_tests.rs",
+      "previousSha256": null,
+      "sha256": "01249f13224a571e500a3c04ab448fe06e59b8dd3dbe5e9c0d6c08e9054cbade",
+      "reason": "managed-rtsp-auth-guard 批 3a 第一段：假相机冒烟与单元用例，test 门控"
+    },
+    {
+      "path": "crates/camera-ffi/src/sources/auth_guard_e2e_tests.rs",
+      "previousSha256": null,
+      "sha256": "67a8b98535f4198ea2141540d7ee2a03e6bf29c5da983f9fbc7615ca47d2a056",
+      "reason": "managed-rtsp-auth-guard 批 3a 第二段：design §8 用例端到端夹具与用例 1～8（真实运行库＋假相机回环，含 4.4 等强度计数断言与终态后零新增窗口），test 门控；2026-12-09 managed-rtsp-auth-guard 批 3a 第二段修正：用例内经测试助手取得的共享源引用在拆解前显式释放（共享源经相机状态钉住上下文注册项，测试自持引用期间 destroy(ctx) 正确返回 TRY_AGAIN，非产品缺陷）；异步事件计数器改有界等待送达；Prior approved SHA-256 cef1ff846c7c78803637b9c7bdc7e3fa997a1967c588bf04e098a6f4f03bc0be"
+    },
+    {
+      "path": "crates/camera-ffi/src/sources/auth_guard_e2e_cases.rs",
+      "previousSha256": null,
+      "sha256": "645bae54001f80ef6a6d33ed906cb456b6a9299e5977a92c62eeee5373e75cac",
+      "reason": "managed-rtsp-auth-guard 批 3a 第二段：design §8 用例 9～16 经 C ABI 端到端（并发轮换、403 双口径、#54 空转防护回归、空凭据、probe 受管），test 门控；2026-12-09 managed-rtsp-auth-guard 批 3a 第二段修正：共享源引用拆解前显式释放（同上）；FORBIDDEN_FINAL 口径改传 STRICT|FORBIDDEN_FINAL 组合值 3（合同定义 单独 2 为无效参数，留档期该段被拆解失败遮蔽未实际执行）；异步事件计数器改有界等待送达；Prior approved SHA-256 96393c818c8e6e0560f0e6111bbe31c35a2cd67f1af1c5cb9be84f69e89575f4"
     }
   ]
 }

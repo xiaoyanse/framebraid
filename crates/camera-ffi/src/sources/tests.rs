@@ -478,7 +478,8 @@ pub(super) fn status_of(source: usize) -> am_source_status_t {
     out
 }
 pub(super) fn wait(mut check: impl FnMut() -> bool) {
-    let until = Instant::now() + Duration::from_secs(2);
+    // 等待条件多依赖后台打开失败轮：单轮合法延迟可达运行库中断上限（5 秒）＋退避。
+    let until = Instant::now() + Duration::from_secs(10);
     while !check() {
         assert!(Instant::now() < until);
         std::thread::sleep(Duration::from_millis(1));
