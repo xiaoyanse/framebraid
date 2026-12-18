@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-18 · #31 / #97 MJPEG 断线取帧时序与策略锁复验通过，Windows Release 双 DLL 定向通过，未发布。[复现及读数](verification/mjpeg-reconnect-20261218.md)。
+
 2026-12-18 · #77 Linux ARM64 ORT CPU 1.27.0 候选在 Orin NX 和 Nano 六核在线时均通过整套验证。四核在线有裸推理和 CPU 回退记录，未复跑整套。未发布。[验证记录](verification/ort-arm64-20261218.md)。
 
 2026-12-18 · #94 解码门更正后 Orin NX 两轮和 Orin Nano 一轮均 37/37，Windows 双 DLL 定向通过。[复测记录](verification/decode-gate-20261218.md)。
