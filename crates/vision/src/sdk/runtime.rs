@@ -209,13 +209,24 @@ fn system_directml_available() -> bool {
 
 /// 仅读取调用方提供的可见性快照，不调用原生硬件驱动。
 pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<BackendStatus>> {
+    query_platform_snapshot(dirs, cuda, rknn_supported())
+}
+
+fn query_platform_snapshot(
+    dirs: &[String],
+    cuda: CudaSnapshot,
+    rknn: bool,
+) -> Result<Vec<BackendStatus>> {
     let state = observations()?;
     let ready = initialized();
-    let rknn = rknn_supported();
     Ok((0..6)
         .map(|backend| {
             let mut dependencies = dirs.iter().any(|d| {
                 let d = Path::new(d);
+                // Native RKNN is independent of the ONNX Runtime installation.
+                if backend == 5 {
+                    return rknn && d.join("librknnrt.so").is_file();
+                }
                 if !d.join(library_name()).is_file() {
                     return false;
                 }
@@ -238,11 +249,6 @@ pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<Backend
                             && ["openvino.dll", "libopenvino.so", "libopenvino.so.2510"]
                                 .iter()
                                 .any(|n| d.join(n).is_file())
-                    }
-                    5 => {
-                        // RKNN（ABI 2.1）：deps=librknnrt.so 文件存在（runtime_dirs 提供），
-                        // 仅 RKNN 平台域；其余平台第六行 deps 恒 0（§3.1 第六行口径）。
-                        rknn && d.join("librknnrt.so").is_file()
                     }
                     _ => {
                         let provider = d
@@ -310,7 +316,7 @@ pub fn query_snapshot(dirs: &[String], cuda: CudaSnapshot) -> Result<Vec<Backend
                 } else if backend == 5 && !rknn {
                     c"rknn-platform-unsupported; supported: linux-aarch64-android-arm64"
                 } else if backend == 5 && !dependencies {
-                    c"vision.runtimeMissing"
+                    c"vision.runtimeMissing; rknn requires librknnrt.so in runtime_dirs"
                 } else if backend == 5 && !hardware {
                     c"rknn-npu-device-not-detected; check-devfreq-node-and-driver"
                 } else if backend == 5 {
@@ -440,6 +446,23 @@ mod backend_tests {
         std::fs::remove_file(dir.join(name)).unwrap();
         std::fs::remove_dir(&dir).unwrap();
     }
+    #[test]
+    fn rknn_runtime_needs_no_colocated_ort() {
+        let dir = std::env::temp_dir().join(format!("amv-rknn-alone-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let runtime = dir.join("librknnrt.so");
+        std::fs::write(&runtime, b"file presence only").unwrap();
+        let dirs = [dir.to_string_lossy().into_owned()];
+        let supported = query_platform_snapshot(&dirs, CudaSnapshot::Unprobed, true).unwrap();
+        let unsupported = query_platform_snapshot(&dirs, CudaSnapshot::Unprobed, false).unwrap();
+        std::fs::remove_file(runtime).unwrap();
+        std::fs::remove_dir(dir).unwrap();
+        assert!(supported[5].dependencies);
+        assert!(!supported[0].dependencies);
+        assert!(!supported[5].loaded && !supported[5].executed);
+        assert!(!unsupported[5].dependencies);
+    }
+
     #[test]
     fn rknn_row_follows_the_sixth_row_contract() {
         // ABI 2.1（合同 §3.1 第六行）：矩阵六行；非 RKNN 平台 hw=0、deps=0、note 报
