@@ -131,11 +131,17 @@ pub(super) fn fallback_category(message: &str) -> OpenCategory {
     .find_map(|prefix| detail.strip_prefix(prefix))
     .unwrap_or(detail);
     if status.eq_ignore_ascii_case("401 Unauthorized")
+        || status.eq_ignore_ascii_case("401 (Unauthorized)")
+        || status.eq_ignore_ascii_case("401 Unauthorized (authorization failed)")
         || status.eq_ignore_ascii_case("Unauthorized")
     {
         return OpenCategory::AuthRejected;
     }
-    if status.eq_ignore_ascii_case("403 Forbidden") || status.eq_ignore_ascii_case("Forbidden") {
+    if status.eq_ignore_ascii_case("403 Forbidden")
+        || status.eq_ignore_ascii_case("403 (Forbidden)")
+        || status.eq_ignore_ascii_case("403 Forbidden (access denied)")
+        || status.eq_ignore_ascii_case("Forbidden")
+    {
         return OpenCategory::AuthForbidden;
     }
     const TIMEOUT_MARKERS: [&str; 6] = [
@@ -203,6 +209,43 @@ mod auth_terminal_tests {
             assert!(
                 open_error_from_rc(-1, text.into(), std::ptr::null()).is_auth_terminal(),
                 "{text}"
+            );
+        }
+    }
+
+    #[test]
+    fn legacy_ffmpeg_status_includes_parenthetical_detail() {
+        for (message, category) in [
+            (
+                "method OPTIONS failed: 401 (Unauthorized)",
+                OpenCategory::AuthRejected,
+            ),
+            (
+                "method DESCRIBE failed: 403 (Forbidden)",
+                OpenCategory::AuthForbidden,
+            ),
+            (
+                "打开输入失败: Server returned 401 Unauthorized (authorization failed)",
+                OpenCategory::AuthRejected,
+            ),
+            (
+                "Server returned 403 Forbidden (access denied)",
+                OpenCategory::AuthForbidden,
+            ),
+            (
+                "not 401 Unauthorized (authorization failed)",
+                OpenCategory::Other,
+            ),
+            (
+                "/stream/401 Unauthorized (authorization failed)",
+                OpenCategory::Other,
+            ),
+        ] {
+            let err = open_error_from_rc(-1, message.into(), std::ptr::null());
+            assert_eq!(err.category(), category);
+            assert_eq!(
+                err.is_auth_terminal(),
+                category == OpenCategory::AuthRejected
             );
         }
     }

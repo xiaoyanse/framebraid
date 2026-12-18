@@ -273,11 +273,21 @@ mod tests {
     #[test]
     #[ignore = "Requires AM_RT_ORT_LIBRARY and FRAMEBRAID_POSE_MODEL"]
     fn alternating_jpegs_match_owned_ort_input() {
-        use crate::{decode, InferenceBackend, PoseModel};
+        compare_owned(crate::InferenceBackend::Cpu);
+    }
+
+    #[test]
+    #[ignore = "Requires CUDA runtime, AM_RT_ORT_GPU_LIBRARY and FRAMEBRAID_POSE_MODEL"]
+    fn alternating_jpegs_match_owned_cuda_input() {
+        compare_owned(crate::InferenceBackend::Cuda);
+    }
+
+    fn compare_owned(backend: crate::InferenceBackend) {
+        use crate::{decode, PoseModel};
         use ort::value::Tensor;
         let path = std::env::var_os("FRAMEBRAID_POSE_MODEL").unwrap();
-        let mut model =
-            PoseModel::load(std::path::Path::new(&path), InferenceBackend::Cpu).unwrap();
+        let mut model = PoseModel::load(std::path::Path::new(&path), backend).unwrap();
+        assert_eq!(model.execution.backend, backend, "{:?}", model.execution);
         let images = [(1920, 1080), (1080, 1920)].map(|(w, h)| {
             let mut data = Vec::new();
             JpegEncoder::new(&mut data)
