@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-18 · #94 解码门更正后 Orin NX 两轮和 Orin Nano 一轮均 37/37，Windows 双 DLL 定向通过。[复测记录](verification/decode-gate-20261218.md)。
+
 2026-12-18 · #41 开发版，开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux RK3588 尚未实测。Windows DLL 不支持 RKNN。运行库待授权，未随包。[读数及限制](verification/rknn-20261218.md)。未定版。
 
 - 2026-12-18 #41 #42 #77 · [ARM64 验证](verification/arm64-resume-20261218.md)。Android CPU Identity 与分目录能力查询通过，NPU 模型未验。Jetson 系统 GStreamer 30/30 帧与软解相同，系统 FFmpeg 硬解缺帧，未接入 SDK。ORT 1.27.0 仅复验六核在线 NX，草稿 #82 保留。
