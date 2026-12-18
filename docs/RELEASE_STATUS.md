@@ -1,10 +1,12 @@
 # Release status / 交付状态
 
+2026-12-18 · #77 Linux ARM64 ORT CPU 1.27.0 候选在 Orin NX 和 Nano 六核在线时均通过整套验证。四核在线有裸推理和 CPU 回退记录，未复跑整套。未发布。[验证记录](verification/ort-arm64-20261218.md)。
+
 2026-12-18 · #94 解码门更正后 Orin NX 两轮和 Orin Nano 一轮均 37/37，Windows 双 DLL 定向通过。[复测记录](verification/decode-gate-20261218.md)。
 
 2026-12-18 · #41 开发版，开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux RK3588 尚未实测。Windows DLL 不支持 RKNN。运行库待授权，未随包。[读数及限制](verification/rknn-20261218.md)。未定版。
 
-- 2026-12-18 #41 #42 #77 · [ARM64 验证](verification/arm64-resume-20261218.md)。Android CPU Identity 与分目录能力查询通过，NPU 模型未验。Jetson 系统 GStreamer 30/30 帧与软解相同，系统 FFmpeg 硬解缺帧，未接入 SDK。ORT 1.27.0 仅复验六核在线 NX，草稿 #82 保留。
+- 2026-12-18 #41 #42 #77 · 早期记录 [ARM64 验证](verification/arm64-resume-20261218.md)。Android CPU Identity 与分目录能力查询通过，NPU 模型未验。Jetson 系统 GStreamer 30/30 帧与软解相同，系统 FFmpeg 硬解缺帧，未接入 SDK。ORT 1.27.0 仅复验六核在线 NX，草稿 #82 保留。
 
 - 2026-12-18 #80 · Windows Release Python 调用 test-notification-budget.py，使用总预算模拟。默认 2/4/5 从拒绝变为通知送达、取回姿态、确认与注销成功，8 保持送达。预算 1、显式 4+0 或 3+1 占满仍拒绝额外线程。非物理四核设备验收。support/vision/vision-ffi 30/176/94 通过，忽略 0/29/23。冻结 r23 仅生成头注释变化，r22 原字节保留，ABI 2.2 无签名/布局改动。未发布。
 

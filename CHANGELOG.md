@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Linux ARM64 ORT CPU 候选由 1.24.1 升至 1.27.0，按平台锁定版本，修复部分核离线时旧库的装载问题。其他平台不变。见[设备复验](docs/verification/ort-arm64-20261218.md)（Refs #77，1b772af）。
+- Linux ARM64 ORT CPU candidate 1.27.0 replaces 1.24.1 to address the offline-core initialization failure. Other platforms retain their versions. See [device checks](docs/verification/ort-arm64-20261218.md).
+
 - RK3588 native RKNN execution through the existing backend 5 C ABI. [Android tests](docs/verification/rknn-20261218.md) cover FP16, INT8 and Windows controls. No bundled RKNN runtime.
 
 - #41 修复 RKNN 与 ORT 分目录时的依赖误报。RKNN dependency discovery no longer requires a colocated ONNX Runtime. This does not enable NPU inference.

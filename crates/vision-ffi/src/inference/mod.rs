@@ -76,3 +76,28 @@ pub fn lock<T>(mutex: &std::sync::Mutex<T>) -> Result<std::sync::MutexGuard<'_, 
 pub fn intern_detail(text: &str) -> &'static std::ffi::CStr {
     am_sdk_support::diagnostics::intern(text)
 }
+
+#[cfg(test)]
+fn test_ort_dir() -> String {
+    std::env::var("AM_SDK_ORT_DIR").unwrap_or_else(|_| {
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../.local/runtimes/ort-gpu-131-final")
+            .to_str()
+            .unwrap()
+            .to_owned()
+    })
+}
+
+#[cfg(test)]
+fn test_fixture(group: &str, file: &str) -> String {
+    std::env::var_os("AM_SDK_TEST_FIXTURES")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|| {
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../.local/tests")
+        })
+        .join(group)
+        .join(file)
+        .to_str()
+        .unwrap()
+        .to_owned()
+}

@@ -15,9 +15,6 @@ use std::{
     },
 };
 
-const RUNTIME_DIR: &str = "E:\\projects\\framebraid\\.local\\runtimes\\ort-gpu-131-final";
-const MODEL_A: &str = "E:\\projects\\framebraid\\.local\\tests\\met2-s3\\yolo26n-pose.onnx";
-const INPUT_PNG: &str = "E:\\projects\\framebraid\\.local\\tests\\met2-s3\\input.png";
 const PROFILE_ID: &str = "pose-yolo26-e2e-coco17-v1";
 
 static FIRST_BOUNCE: std::sync::atomic::AtomicI32 = std::sync::atomic::AtomicI32::new(0);
@@ -249,11 +246,12 @@ fn swap_failure_keeps_slot() {
 #[test]
 #[ignore = "需要 ORT 运行库与真实模型；验证槽位寻址/身份/两条释放路径（M5.4）"]
 fn swap_slot_addressing_and_release_paths() {
-    let ctx = init_ctx(&[RUNTIME_DIR]);
-    let k1 = load_model(ctx, MODEL_A, PROFILE_ID);
+    let ctx = init_ctx(&[&super::test_ort_dir()]);
+    let path = super::test_fixture("met2-s3", "yolo26n-pose.onnx");
+    let k1 = load_model(ctx, &path, PROFILE_ID);
     let uid1 = uid_of(k1);
     let state = State::get(ctx).unwrap();
-    let (code, k2, old) = do_swap(ctx, MODEL_A, false);
+    let (code, k2, old) = do_swap(ctx, &path, false);
     assert_eq!(code, 0);
     assert_ne!(k2, k1);
     assert_eq!(old, k1 as u64);
@@ -269,14 +267,14 @@ fn swap_slot_addressing_and_release_paths() {
         AM_LIFECYCLE_RUNNING as u32,
         "非 DETACH：旧模型保持运行态等调用方处置"
     );
-    let png = std::fs::read(INPUT_PNG).unwrap();
+    let png = std::fs::read(super::test_fixture("met2-s3", "input.png")).unwrap();
     assert_eq!(infer_once(ctx, k1, &png), Ok(uid1));
     assert_eq!(infer_once(ctx, k2, &png), Ok(uid2));
-    let (code, k3, old2) = do_swap(ctx, MODEL_A, false);
+    let (code, k3, old2) = do_swap(ctx, &path, false);
     assert_eq!(code, 0);
     assert_eq!(old2, k2 as u64);
     assert_ne!(k3, k2);
-    let (code, k4, old3) = do_swap(ctx, MODEL_A, true);
+    let (code, k4, old3) = do_swap(ctx, &path, true);
     assert_eq!(code, 0);
     assert_eq!(old3, k3 as u64);
     assert_eq!(
@@ -295,8 +293,9 @@ fn swap_slot_addressing_and_release_paths() {
 #[test]
 #[ignore = "需要 ORT 运行库与真实模型；swap 新模型加载失败槽位保持（M5.4）"]
 fn swap_failure_keeps_serving_model() {
-    let ctx = init_ctx(&[RUNTIME_DIR]);
-    let k1 = load_model(ctx, MODEL_A, PROFILE_ID);
+    let ctx = init_ctx(&[&super::test_ort_dir()]);
+    let path = super::test_fixture("met2-s3", "yolo26n-pose.onnx");
+    let k1 = load_model(ctx, &path, PROFILE_ID);
     let uid1 = uid_of(k1);
     let state = State::get(ctx).unwrap();
     let (code, out, old) = do_swap(ctx, "E:\\nonexistent\\missing.onnx", false);
@@ -304,7 +303,7 @@ fn swap_failure_keeps_serving_model() {
     assert_eq!(out, 0);
     assert_eq!(old, 0);
     assert_eq!(state.swap_slots.lock().unwrap().get(&0), Some(&k1));
-    let png = std::fs::read(INPUT_PNG).unwrap();
+    let png = std::fs::read(super::test_fixture("met2-s3", "input.png")).unwrap();
     assert_eq!(infer_once(ctx, k1, &png), Ok(uid1));
     dispose(&[k1], ctx);
 }
@@ -312,10 +311,11 @@ fn swap_failure_keeps_serving_model() {
 #[test]
 #[ignore = "需要 ORT 运行库与真实模型；并发请求跨 swap 零失败且身份分流（M5.4 原子性）"]
 fn swap_concurrent_requests_split_identity() {
-    let ctx = init_ctx(&[RUNTIME_DIR]);
-    let k1 = load_model(ctx, MODEL_A, PROFILE_ID);
+    let ctx = init_ctx(&[&super::test_ort_dir()]);
+    let path = super::test_fixture("met2-s3", "yolo26n-pose.onnx");
+    let k1 = load_model(ctx, &path, PROFILE_ID);
     let uid1 = uid_of(k1);
-    let png = Arc::new(std::fs::read(INPUT_PNG).unwrap());
+    let png = Arc::new(std::fs::read(super::test_fixture("met2-s3", "input.png")).unwrap());
     let swapped = Arc::new(AtomicBool::new(false));
     let failures = Arc::new(AtomicUsize::new(0));
     let bounces = Arc::new(AtomicUsize::new(0));
@@ -363,7 +363,7 @@ fn swap_concurrent_requests_split_identity() {
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     let bp_pre = bounces.load(Ordering::Acquire);
-    let (k2, uid2) = do_swap_publish(ctx, MODEL_A, k1);
+    let (k2, uid2) = do_swap_publish(ctx, &path, k1);
     *slot.lock().unwrap() = (k2, uid2);
     swapped.store(true, Ordering::Release);
     for w in workers {
@@ -403,13 +403,17 @@ fn do_swap_publish(ctx: usize, path: &str, expected_old: usize) -> (usize, u64) 
 #[test]
 #[ignore = "真实热切换实测（M5.5）：ORT 运行库 + 真实模型；8 线程持续推理跨 swap 零失败"]
 fn real_hot_swap_sustained_inference() {
-    let ctx = init_ctx(&[RUNTIME_DIR]);
-    let k1 = load_model(ctx, MODEL_A, PROFILE_ID);
+    let ctx = init_ctx(&[&super::test_ort_dir()]);
+    let path = super::test_fixture("met2-s3", "yolo26n-pose.onnx");
+    let k1 = load_model(ctx, &path, PROFILE_ID);
     let uid1 = uid_of(k1);
     let state = State::get(ctx).unwrap();
-    let b_path = std::path::Path::new(MODEL_A).with_file_name("yolo26n-pose.meToo.onnx");
-    std::fs::copy(MODEL_A, &b_path).unwrap();
-    let png = Arc::new(std::fs::read(INPUT_PNG).unwrap());
+    let b_path = std::path::Path::new(&path)
+        .with_file_name(format!("pose-swap-{}.onnx", std::process::id()));
+    let mut copy = std::fs::File::create_new(&b_path).unwrap();
+    std::io::copy(&mut std::fs::File::open(&path).unwrap(), &mut copy).unwrap();
+    drop(copy);
+    let png = Arc::new(std::fs::read(super::test_fixture("met2-s3", "input.png")).unwrap());
     let swapped = Arc::new(AtomicBool::new(false));
     let failures = Arc::new(AtomicUsize::new(0));
     let bounces = Arc::new(AtomicUsize::new(0));
@@ -483,5 +487,5 @@ fn real_hot_swap_sustained_inference() {
         FIRST_BOUNCE.load(Ordering::Acquire),
         failures.load(Ordering::Acquire)
     );
-    let _ = std::fs::remove_file(&b_path);
+    std::fs::remove_file(&b_path).unwrap();
 }
