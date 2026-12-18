@@ -1,6 +1,7 @@
 //! RTSP 拉流底座（P08 1.1 技术门矩阵② + 2.1 持续拉流）：
 //! 打开（TCP 传输 + 5s 网络超时）→ 单帧软解 → RGBA；持续拉流线程复用 open/probe/read 工具。
 //! 硬解路径经 hardware_hwaccel 探测后由管线层装配，此处管拉流+解码+取帧链路。
+mod probe;
 use std::ffi::CString;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::OnceLock;
@@ -125,10 +126,12 @@ pub struct InputGuard {
     fmt: *mut AVFormatContext,
     pkt: *mut AVPacket,
     interrupt: std::boxed::Box<InterruptState>,
+    opened: bool,
+    video_deadline: Option<Instant>,
 }
 
 impl InputGuard {
-    /// 刷新单段 IO deadline（连接建立后每轮读前调用，静默断流 5s 内暴露）。
+    /// 仅流信息探测使用独立窗口，读包窗口由目标视频进度控制。
     fn refresh_deadline(&self) {
         self.interrupt.deadline.set(Instant::now() + IO_DEADLINE);
     }
@@ -148,6 +151,15 @@ impl InputGuard {
     }
 }
 
+struct OptionsGuard(*mut AVDictionary, &'static FfmpegApi);
+
+impl Drop for OptionsGuard {
+    fn drop(&mut self) {
+        // SAFETY：字典槽始终指向 FFmpeg 留给调用方的未消费选项，允许 NULL。
+        unsafe { (self.1.av_dict_free)(&mut self.0) }
+    }
+}
+
 impl Drop for InputGuard {
     fn drop(&mut self) {
         if !self.pkt.is_null() {
@@ -158,8 +170,14 @@ impl Drop for InputGuard {
         }
         if !self.fmt.is_null() {
             if let Ok(lib) = api() {
-                // SAFETY：指针来自 open_input 成功路径且未二次关闭。
-                unsafe { (lib.avformat_close_input)(&mut self.fmt) };
+                // SAFETY：Drop 完成后才释放 interrupt。未打开的上下文只释放分配。
+                unsafe {
+                    if self.opened {
+                        (lib.avformat_close_input)(&mut self.fmt)
+                    } else {
+                        (lib.avformat_free_context)(self.fmt)
+                    }
+                }
             }
         }
     }
@@ -169,7 +187,7 @@ impl Drop for InputGuard {
 /// FFmpeg Windows 构建的 tcp timeout 选项在 connect 阶段误报 ETIMEDOUT（实测），
 /// connect 快速失败由 Rust 侧承担，FFmpeg 侧用 interrupt 回调管握手与读超时；
 /// localhost 豁免探测：单会话 listen 源（测试用）会被探测连接占掉 accept。
-fn probe_tcp_reachable(url: &str) -> Result<(), OpenError> {
+fn probe_tcp_reachable(url: &str, stop: *const AtomicBool) -> Result<(), OpenError> {
     let Some(rest) = url.strip_prefix("rtsp://") else {
         return Ok(()); // 本地文件等非 RTSP 源不探测
     };
@@ -191,16 +209,23 @@ fn probe_tcp_reachable(url: &str) -> Result<(), OpenError> {
     {
         return Ok(());
     }
-    use std::net::ToSocketAddrs;
-    let mut addresses = (host, port)
-        .to_socket_addrs()
-        .map_err(|e| OpenError::network(format!("主机解析失败: {e}")))?;
-    let Some(address) = addresses.next() else {
-        return Err(OpenError::network("主机无可用地址"));
-    };
-    std::net::TcpStream::connect_timeout(&address, Duration::from_secs(5))
-        .map_err(|e| OpenError::from_io("TCP 预连接失败", &e))?;
-    Ok(())
+    let host = host.to_owned();
+    probe::run(stop, move |deadline, abandoned| {
+        use std::net::ToSocketAddrs;
+        let mut addresses = (host, port)
+            .to_socket_addrs()
+            .map_err(|e| OpenError::network(format!("主机解析失败: {e}")))?;
+        let Some(address) = addresses.next() else {
+            return Err(OpenError::network("主机无可用地址"));
+        };
+        if abandoned.load(Ordering::Acquire) {
+            return Err(probe::cancelled());
+        }
+        let remaining = probe::remaining(deadline)?;
+        std::net::TcpStream::connect_timeout(&address, remaining)
+            .map_err(|e| OpenError::from_io("TCP 预连接失败", &e))?;
+        Ok(())
+    })
 }
 
 /// RTSP 源判定（打开选项与生效校验共用同一分源口径）。
@@ -309,6 +334,7 @@ fn verify_open_options(
 /// 打开 RTSP/文件源：TCP 传输 + 低延迟参数全集 + interrupt 中断（deadline/stop）。
 /// `stop` 指向租约释放标志（可为 null：一次性调用无停机需求）。
 pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, OpenError> {
+    probe::check_stop(stop)?;
     // 方案段白名单：加密/HTTP 形态在入口拒绝，不交给 FFmpeg；单字母段是盘符写法。
     if let Some((scheme, _)) = url.split_once("://") {
         if scheme.len() > 1 && !scheme.eq_ignore_ascii_case("rtsp") {
@@ -319,15 +345,42 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Open
     }
     let lib = api().map_err(|c| OpenError::unsupported(c.to_string()))?;
     network_init(lib);
-    probe_tcp_reachable(url)?;
+    probe_tcp_reachable(url, stop)?;
     let url_c = CString::new(url).map_err(|_| OpenError::invalid("URL 含非法字节"))?;
     // interrupt 状态在 alloc 前建好（opaque 指向 Box 内容，移动安全）
     let interrupt = std::boxed::Box::new(InterruptState {
         deadline: std::cell::Cell::new(Instant::now() + IO_DEADLINE),
         stop,
     });
-    // SAFETY：返回的 ctx 失败路径由 open_input 内部 free，成功路径由 guard 持有。
-    let mut fmt_ctx = unsafe { (lib.avformat_alloc_context)() };
+    // SAFETY：dict 空初始；set 仅写入选项键值。
+    let mut dict = OptionsGuard(std::ptr::null_mut(), lib);
+    if is_rtsp_url(url) {
+        for (key, value) in OPEN_OPTIONS {
+            let key = CString::new(key).map_err(|_| OpenError::invalid("选项键非法"))?;
+            let value = CString::new(value).map_err(|_| OpenError::invalid("选项值非法"))?;
+            // SAFETY：dict 指针有效，键值 NUL 结尾。
+            let rc = unsafe { (lib.av_dict_set)(&mut dict.0, key.as_ptr(), value.as_ptr(), 0) };
+            if rc != 0 {
+                return Err(OpenError::resource_value(
+                    "设置打开选项失败: ",
+                    lib.errstr(rc),
+                ));
+            }
+        }
+    } else {
+        for &(key, value) in super::sdk_io::open_options::open_options(true) {
+            // SAFETY：dict 指针有效，键值为 CStr（NUL 结尾）。
+            let rc = unsafe { (lib.av_dict_set)(&mut dict.0, key.as_ptr(), value.as_ptr(), 0) };
+            if rc != 0 {
+                return Err(OpenError::resource_value(
+                    "设置打开选项失败: ",
+                    lib.errstr(rc),
+                ));
+            }
+        }
+    }
+    // SAFETY：分配成功后立即由 InputGuard 接管。
+    let fmt_ctx = unsafe { (lib.avformat_alloc_context)() };
     if fmt_ctx.is_null() {
         return Err(OpenError::resource("avformat_alloc_context 失败"));
     }
@@ -340,73 +393,37 @@ pub fn open_input(url: &str, stop: *const AtomicBool) -> Result<InputGuard, Open
                 .cast::<core::ffi::c_void>(),
         };
     }
-    // SAFETY：dict 空初始；set 仅写入选项键值。
-    let mut dict: *mut AVDictionary = std::ptr::null_mut();
-    if is_rtsp_url(url) {
-        for (key, value) in OPEN_OPTIONS {
-            let key = CString::new(key).map_err(|_| OpenError::invalid("选项键非法"))?;
-            let value = CString::new(value).map_err(|_| OpenError::invalid("选项值非法"))?;
-            // SAFETY：dict 指针有效，键值 NUL 结尾。
-            let rc = unsafe { (lib.av_dict_set)(&mut dict, key.as_ptr(), value.as_ptr(), 0) };
-            if rc != 0 {
-                // SAFETY：dict 由本函数创建。
-                unsafe { (lib.av_dict_free)(&mut dict) };
-                return Err(OpenError::resource_value(
-                    "设置打开选项失败: ",
-                    lib.errstr(rc),
-                ));
-            }
-        }
-    } else {
-        for &(key, value) in super::sdk_io::open_options::open_options(true) {
-            // SAFETY：dict 指针有效，键值为 CStr（NUL 结尾）。
-            let rc = unsafe { (lib.av_dict_set)(&mut dict, key.as_ptr(), value.as_ptr(), 0) };
-            if rc != 0 {
-                // SAFETY：dict 由本函数创建。
-                unsafe { (lib.av_dict_free)(&mut dict) };
-                return Err(OpenError::resource_value(
-                    "设置打开选项失败: ",
-                    lib.errstr(rc),
-                ));
-            }
-        }
-    }
-    // SAFETY：fmt_ctx 来自 alloc（失败时 FFmpeg 置 NULL 且内部已清理）；dict 为本函数创建。
+    let mut input = InputGuard {
+        fmt: fmt_ctx,
+        pkt: std::ptr::null_mut(),
+        interrupt,
+        opened: false,
+        video_deadline: None,
+    };
+    // SAFETY：直接传递守卫中的槽，失败时 FFmpeg 释放并置空，避免保留旧指针。
     let rc = unsafe {
         (lib.avformat_open_input)(
-            &mut fmt_ctx,
+            &mut input.fmt,
             url_c.as_ptr(),
             std::ptr::null(),
-            std::ptr::from_mut(&mut dict).cast::<*mut core::ffi::c_void>(),
+            std::ptr::from_mut(&mut dict.0).cast::<*mut core::ffi::c_void>(),
         )
     };
-    if rc != 0 || fmt_ctx.is_null() {
-        // SAFETY：dict 由本函数创建，失败路径同样释放。
-        unsafe { (lib.av_dict_free)(&mut dict) };
+    if rc != 0 || input.fmt.is_null() {
         return Err(open_error_from_rc(
             rc,
             format!("打开输入失败: {}", lib.errstr(rc)),
             stop,
         ));
     }
-    if let Err(error) = verify_open_options(lib, fmt_ctx, dict, url) {
-        // SAFETY：dict 由本函数创建；打开失败路径关回输入避免泄漏。
-        unsafe { (lib.av_dict_free)(&mut dict) };
-        unsafe { (lib.avformat_close_input)(&mut fmt_ctx) };
-        return Err(error);
-    }
-    // SAFETY：dict 由本函数创建，验证完成后释放。
-    unsafe { (lib.av_dict_free)(&mut dict) };
-    // SAFETY：由 guard 释放。
-    let pkt = unsafe { (lib.av_packet_alloc)() };
-    if pkt.is_null() {
+    input.opened = true;
+    verify_open_options(lib, input.fmt, dict.0, url)?;
+    // SAFETY：分配结果直接交由 input 释放。
+    input.pkt = unsafe { (lib.av_packet_alloc)() };
+    if input.pkt.is_null() {
         return Err(OpenError::resource("av_packet_alloc 失败"));
     }
-    Ok(InputGuard {
-        fmt: fmt_ctx,
-        pkt,
-        interrupt,
-    })
+    Ok(input)
 }
 
 impl InputGuard {
@@ -529,12 +546,33 @@ impl InputGuard {
 
     /// 读下一个视频包；非视频流包跳过返回 None；EOF/网络错误返回 Err。
     pub fn read_video_packet(&mut self, stream_index: i32) -> Result<Option<RawPacket>, String> {
-        let lib = api().map_err(|c| c.to_string())?;
-        self.refresh_deadline();
+        self.read_typed(stream_index).map_err(|e| e.to_string())
+    }
+
+    fn begin_video_read(&mut self, now: Instant) -> Result<(), OpenError> {
+        let deadline = *self.video_deadline.get_or_insert_with(|| now + IO_DEADLINE);
+        self.interrupt.deadline.set(deadline);
+        check_video_wait(&self.interrupt, now)
+    }
+
+    fn read_typed(&mut self, stream_index: i32) -> Result<Option<RawPacket>, OpenError> {
+        let lib = api().map_err(|c| OpenError::other(c.to_string()))?;
+        self.begin_video_read(Instant::now())?;
         // SAFETY：fmt/pkt 有效。
         let rc = unsafe { (lib.av_read_frame)(self.fmt, self.pkt) };
+        if let Err(e) = check_video_wait(&self.interrupt, Instant::now()) {
+            if rc == 0 {
+                // SAFETY：超时或取消与成功读包竞态时仍须归还该包。
+                unsafe { (lib.av_packet_unref)(self.pkt) };
+            }
+            return Err(e);
+        }
         if rc != 0 {
-            return Err(format!("读包失败: {}", lib.errstr(rc)));
+            return Err(open_error_from_rc(
+                rc,
+                format!("读包失败: {}", lib.errstr(rc)),
+                self.interrupt.stop,
+            ));
         }
         // SAFETY：pkt 已由 read_frame 填充。
         let pkt = unsafe { &*self.pkt };
@@ -560,6 +598,9 @@ impl InputGuard {
         };
         // SAFETY：包复用前重置（data 已拷贝）。
         unsafe { (lib.av_packet_unref)(self.pkt) };
+        if !raw.data.is_empty() {
+            self.video_deadline = None;
+        }
         Ok(Some(raw))
     }
 }
@@ -644,10 +685,7 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, OpenError> {
     }
     // 读包循环：直到解出首帧
     loop {
-        let raw = match input
-            .read_video_packet(video.stream_index)
-            .map_err(OpenError::other)?
-        {
+        let raw = match input.read_typed(video.stream_index)? {
             Some(raw) => raw,
             None => continue,
         };
@@ -732,5 +770,45 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, OpenError> {
             height: h,
             data: rgba,
         });
+    }
+}
+
+fn check_video_wait(state: &InterruptState, now: Instant) -> Result<(), OpenError> {
+    probe::check_stop(state.stop)?;
+    if now >= state.deadline.get() {
+        return Err(OpenError::new(OpenCategory::Timeout, "读视频包超时"));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod deadline_tests {
+    use super::*;
+    #[test]
+    fn skipped_packets_never_extend_video_deadline() {
+        let start = Instant::now();
+        let mut input = InputGuard {
+            fmt: std::ptr::null_mut(),
+            pkt: std::ptr::null_mut(),
+            opened: false,
+            video_deadline: None,
+            interrupt: Box::new(InterruptState {
+                stop: std::ptr::null(),
+                deadline: std::cell::Cell::new(start),
+            }),
+        };
+        for step in 0..100 {
+            input
+                .begin_video_read(start + Duration::from_millis(50 * step))
+                .unwrap();
+            assert_eq!(input.interrupt.deadline.get(), start + IO_DEADLINE);
+        }
+        assert_eq!(
+            input
+                .begin_video_read(start + IO_DEADLINE)
+                .unwrap_err()
+                .category(),
+            OpenCategory::Timeout
+        );
     }
 }

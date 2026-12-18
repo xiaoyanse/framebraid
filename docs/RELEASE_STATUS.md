@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-19 · #122 Rust RTSP 定向回归通过，覆盖预停机、阻塞期间取消、探测名额和持续跳包的 5 秒截止。am-camera 单元测试 136 项通过、28 项忽略。未对原生分配失败逐点注入。仅涉及参考源码，C ABI、绑定、DLL 接入步骤和示例不变。
+
 2026-12-18 · [v0.12.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.12.0) · C ABI 2.2 · [验证与放行范围](verification/v0120-release-20261218.md)。Windows、Linux x64 解码基线超限，本版暂停复验。
 
 2026-12-18 · #104 新 Windows 编码档以 FFmpeg 303510f9d1 和 x264 c24e06c2 两份原始源码构建。[记录](../sdk/third-party/windows-encode-source.json)覆盖六 DLL、构建工具、配方及导入表。独立三包复验后，配开发版双 DLL 通过生命周期、CPU 推理、解码、编码、解码档拒绝编码、MP4 回读、缺依赖诊断和回环推流。旧档混配被拒绝。历史编码档未获补证。公开支持范围及 C ABI 不变，外部接入文档和示例无需因本地配方改动调整。

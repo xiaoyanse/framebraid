@@ -1,5 +1,7 @@
 # Support boundaries / 支持边界
 
+开发版 Rust 参考实现的 RTSP 远程预连接最多 32 个并发探测，DNS 和 TCP 合计 5 秒。调用方每 50 ms 内检查一次停止标志，已进入系统调用的线程在退出前继续占用名额。读包等待在取得非空目标视频包后才开启新窗口。该限制不改变 C 接口的独立超时配置。
+
 开发版 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。本次仅封装拉取模式和编码图像批次，C# 仍覆盖部分 C 接口。
 
 Development C# version queries were tested with Windows x64 v0.11.0 binaries. / 开发版 C# 双库版本读取已配 Windows x64 v0.11.0 双 DLL 实测。其他平台的托管调用未验，C ABI 未变。
