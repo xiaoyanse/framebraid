@@ -42,34 +42,10 @@ pub fn codec_display(codec_id: i32) -> String {
 /// 过渡期兜底：生产主路径已按 open_input 的 OpenError 结构化类别分类，本函数仅为
 /// 未接结构化错误的旧调用方与既有锚点测试保留，后续批次评估移除。
 pub fn classify_open_failure(message: &str) -> ProbeOutcome {
-    let detail = message.to_string();
-    const AUTH_MARKERS: [&str; 4] = ["401", "Unauthorized", "403", "Forbidden"];
-    const TIMEOUT_MARKERS: [&str; 6] = [
-        "timed out",
-        "timeout",
-        "超时",
-        "Immediate exit",
-        "period of time",
-        "10060",
-    ];
-    const UNREACHABLE_MARKERS: [&str; 6] = [
-        "refused",
-        "拒绝",
-        "unreachable",
-        "No route",
-        "主机解析失败",
-        "预连接失败",
-    ];
-    if AUTH_MARKERS.iter().any(|m| message.contains(m)) {
-        return ProbeOutcome::AuthFailed { detail };
-    }
-    if TIMEOUT_MARKERS.iter().any(|m| message.contains(m)) {
-        return ProbeOutcome::Timeout { detail };
-    }
-    if UNREACHABLE_MARKERS.iter().any(|m| message.contains(m)) {
-        return ProbeOutcome::Unreachable { detail };
-    }
-    ProbeOutcome::Other { detail }
+    open_outcome(&OpenError::new(
+        crate::media::rtsp_error::fallback_category(message),
+        message,
+    ))
 }
 
 /// 流参数探测结果（复用 rtsp::VideoStream 字段）。

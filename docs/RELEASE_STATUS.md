@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+- 2026-12-18 #83 · Windows 本地。am-camera 130、am-camera-ffi 166 通过（常规分别忽略 28、41）。显式 FFmpeg 回环 8 项及独立夹具 1 项通过，C ABI 鉴权守卫 16 项通过，含换代恢复、403、停流。并行首轮 MJPEG 重连超时，双线程全套与单项另跑三次通过，原因未定。DLL 抓图按原生返回码分类，无需文本兜底。无 ABI、绑定、接入或支持范围变化。未做现场验收，未发布。
+
 主干历史于 2026-12-06 做过作者身份规范化改写：此前记录引用的提交哈希已按映射更新，改写前页面显示的旧哈希对应关系见登记议题 [#45](https://github.com/xiaoyanse/framebraid/issues/45)。
 
 预览版 `v0.8.8-preview.1` 已撤回（2026-12-06），内容并入 v0.9.0；v0.9.0 已发布（2026-12-08），对外支持扩展到 Windows x64、Linux x86_64 与 Linux ARM64；安卓不随本版。撤回前的预览记录见 [CHANGELOG](../CHANGELOG.md#088-preview1--2026-12-05) 与 [SDK 发布说明](../sdk/RELEASE-NOTES.md)。下列各正式版本的验证记录继续适用。
