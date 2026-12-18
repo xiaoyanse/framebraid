@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-18 · #104 新 Windows 编码档以 FFmpeg 303510f9d1 和 x264 c24e06c2 两份原始源码构建。[记录](../sdk/third-party/windows-encode-source.json)覆盖六 DLL、构建工具、配方及导入表。独立三包复验后，配开发版双 DLL 通过生命周期、CPU 推理、解码、编码、解码档拒绝编码、MP4 回读、缺依赖诊断和回环推流。旧档混配被拒绝。历史编码档未获补证。公开支持范围及 C ABI 不变，外部接入文档和示例无需因本地配方改动调整。
+
 2026-12-18 · [开发期四平台复验](verification/v012-platforms.md) 记录 #106 Jetson CPU / CUDA 对照、#112 冲突修复、#113 和 #115 断言修正。未发布新版本。
 
 2026-12-18 · #108 开发版 C# 绑定新增两项版本查询，配 Windows x64 v0.11.0 两库分别读取到 ABI 2.2、相同包版本和目标。48 个结构及 328 个字段布局核对通过，CPU Identity 与共享帧通过。见[版本查询合同](design/dual-dll-abi-csharp.md)。

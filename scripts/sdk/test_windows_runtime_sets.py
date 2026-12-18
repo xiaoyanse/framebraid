@@ -1,5 +1,6 @@
 """Offline tests for the local Windows runtime packager."""
 import hashlib
+import json
 from pathlib import Path
 import runpy
 import tempfile
@@ -29,6 +30,20 @@ class RuntimeSets(unittest.TestCase):
             pin(self.base, "test.dll", "0" * 64)
         with self.assertRaisesRegex(ValueError, "invalid material"):
             pin(self.base, "../test.dll", digest)
+
+    def test_encode_sources_and_imports(self):
+        lock = json.loads((package["MATERIALS"] / "windows-encode-source.json").read_bytes())
+        self.assertEqual(lock["x264Sha256"], package["X264_SHA256"])
+        self.assertEqual(lock["x264Commit"], package["X264_COMMIT"])
+        xname = f"libx264-{package['X264_BUILD']}.dll"
+        self.assertIn(xname, lock["binaries"]["avcodec-63.dll"]["imports"])
+        system = {"kernel32.dll", "msvcrt.dll", "bcrypt.dll", "user32.dll", "ole32.dll", "ws2_32.dll"}
+        for row in lock["binaries"].values():
+            for dep in row["imports"]:
+                self.assertTrue(dep.lower() in system or dep in lock["binaries"], dep)
+        for name, digest in lock["recipes"].items():
+            data = Path(__file__).with_name(name).read_bytes().replace(b"\r\n", b"\n")
+            self.assertEqual(hashlib.sha256(data).hexdigest(), digest)
 
     def test_exact_members_and_contents(self):
         path = self.base / "local.zip"

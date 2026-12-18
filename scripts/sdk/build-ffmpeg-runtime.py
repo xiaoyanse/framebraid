@@ -1,4 +1,4 @@
-"""构建无外部媒体依赖的 Windows x64 SDK FFmpeg 运行库；不改系统环境或主项目 vendor。"""
+"""Build Windows x64 FFmpeg, optionally compiling the pinned x264 source locally."""
 import argparse
 import ctypes
 import hashlib
@@ -11,6 +11,7 @@ import subprocess
 import tarfile
 import urllib.request
 import zipfile
+from ffmpeg_unix_profiles import X264_COMMIT, X264_SHA256, X264_BUILD
 
 SOURCE_SHA256 = "5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a"
 SOURCE_COMMIT = "303510f9d1"
@@ -32,7 +33,19 @@ TOOLS = {
 
 
 def digest(path):
-    return hashlib.file_digest(path.open("rb"), "sha256").hexdigest()
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def imports_of(msys_root, path):
+    output = subprocess.check_output([
+        str(msys_root / "mingw64/bin/objdump.exe"), "-p", str(path)
+    ], text=True, encoding="utf-8")
+    imports = [line.split("DLL Name:", 1)[1].strip()
+               for line in output.splitlines() if "DLL Name:" in line]
+    if not imports or any("pthread" in value.lower() or "libgcc" in value.lower() for value in imports):
+        raise ValueError("unexpected native dependencies: " + path.name)
+    return imports
 
 
 def msys_path(path):
@@ -77,6 +90,7 @@ def configure_args(prefix):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source-archive", type=Path, required=True)
+    parser.add_argument("--x264-source", type=Path, help="Use the SDK-pinned source instead of MSYS2 x264")
     parser.add_argument("--output-root", type=Path, required=True)
     parser.add_argument("--msys-root", type=Path, default=Path("C:/msys64"))
     parser.add_argument("--jobs", type=int, default=6)
@@ -95,6 +109,11 @@ def main():
     if digest(archive) != SOURCE_SHA256:
         raise ValueError("FFmpeg 源码归档 SHA-256 不匹配；禁止混配版本")
     root = args.output_root.resolve()
+    if args.x264_source:
+        if digest(args.x264_source) != X264_SHA256:
+            raise ValueError("x264 source SHA-256 mismatch")
+        if args.resume or root.exists() and any(p.name != "tools" for p in root.iterdir()):
+            raise ValueError("source builds require fresh output")
     root.mkdir(parents=True, exist_ok=True)
     if root == archive.parent or root == args.msys_root.resolve():
         raise ValueError("输出必须使用专属构建目录")
@@ -115,6 +134,10 @@ def main():
             subprocess.run([str(bash), "-lc", "cd " + shlex.quote(msys_path(tools))
                             + " && tar --zstd -xf " + shlex.quote(name)], check=True)
     source_dir = source / ("FFmpeg-" + SOURCE_COMMIT)
+    xdir = source / ("x264-" + X264_COMMIT)
+    if args.x264_source:
+        with tarfile.open(args.x264_source) as package:
+            package.extractall(source, filter="data")
     # 续建逐文件核对原归档，防止将修改过的源码标记成原版，也避免覆盖正在使用的源码。
     with tarfile.open(archive) as package:
         if args.resume and source_dir.is_dir():
@@ -130,7 +153,7 @@ def main():
             package.extractall(source, filter="data")
     if not (source_dir / "configure").is_file():
         raise ValueError("源码根目录不符合冻结归档")
-    prefix = msys_path(root / "install")
+    prefix = "/framebraid" if args.x264_source else msys_path(root / "install")
     options = configure_args(prefix)
     options_file = root / "configure.args.json"
     resume = args.resume and (build / "config.h").is_file() and options_file.is_file()
@@ -141,18 +164,35 @@ def main():
                            msys_path(args.msys_root / "mingw64/bin"),
                            msys_path(args.msys_root / "usr/bin")])
     make = msys_path(tools / "usr/bin/make.exe")
+    xsteps = []
+    install = " install"
+    if args.x264_source:
+        xprefix = shlex.quote(msys_path(root / "x264"))
+        xsteps = [
+            "cd " + shlex.quote(msys_path(xdir)),
+            "./configure --prefix=" + xprefix + " --enable-shared --disable-cli --disable-opencl "
+            "--disable-avs --disable-lavf --disable-ffms --disable-gpac --disable-lsmash "
+            "--extra-ldflags=-static-libgcc > ../../x264-configure.log 2>&1",
+            shlex.quote(make) + " -j" + str(args.jobs) + " > ../../x264-build.log 2>&1",
+            shlex.quote(make) + " install > ../../x264-install.log 2>&1",
+            "export PKG_CONFIG_PATH=" + xprefix + "/lib/pkgconfig",
+            "export PKG_CONFIG_LIBDIR=$PKG_CONFIG_PATH",
+            "export PATH=" + xprefix + "/bin:$PATH",
+        ]
+        install = " install DESTDIR=" + shlex.quote(msys_path(root / "stage"))
     script = "\n".join([
         "#!/usr/bin/env bash", "set -euo pipefail", "export PATH=" + shlex.quote(tool_path),
         "export PKG_CONFIG_PATH=/mingw64/lib/pkgconfig",
         "export TMPDIR=" + shlex.quote(msys_path(root / "tmp")),
+        *xsteps,
         "cd " + shlex.quote(msys_path(build)),
         (":" if resume else shlex.quote(msys_path(source_dir / "configure")) + " "
          + " ".join(map(shlex.quote, options)) + " > ../configure.log 2>&1"),
         shlex.quote(make) + " -j" + str(args.jobs) + " "
         + shlex.quote("EXTRALIBS=" + MAKE_EXTRALIBS) + " > ../build.log 2>&1",
-        shlex.quote(make) + " install > ../install.log 2>&1", "",
+        shlex.quote(make) + install + " > ../install.log 2>&1", "",
     ])
-    (root / "run.sh").write_text(script, encoding="utf-8")
+    (root / "run.sh").write_bytes(script.encode())
     print("构建日志：", root / "build.log", flush=True)
     subprocess.run([str(bash), str(root / "run.sh")], check=True)
     runtime = root / "runtime"
@@ -161,7 +201,14 @@ def main():
     versions = {}
     actual_configurations = {}
     # ⑤ x264 为动态依赖（mingw64 系统 DLL）：进入运行库闭包（GPL 许可文本随附）。
-    if GPL_BUILD:
+    xname = "libx264-165.dll"
+    if args.x264_source:
+        (root / "stage/framebraid").rename(root / "install")
+        xname = f"libx264-{X264_BUILD}.dll"
+        shutil.copy2(root / "x264/bin" / xname, root / "install/bin" / xname)
+        (root / "x264-license").mkdir()
+        shutil.copy2(xdir / "COPYING", root / "x264-license")
+    elif GPL_BUILD:
         x264_src = args.msys_root / "mingw64/bin/libx264-165.dll"
         shutil.copy2(x264_src, root / "install/bin/libx264-165.dll")
         x264_lic = args.msys_root / "mingw64/share/licenses/x264"
@@ -188,25 +235,21 @@ def main():
             license_fn.restype = ctypes.c_char_p
             # ⑤ x264 构建为 GPL（2026-10-29 用户裁决）；license 声明随 profile。
             assert license_fn().decode() == EXPECTED_LICENSE
-            imports = subprocess.check_output([
-                str(args.msys_root / "mingw64/bin/objdump.exe"), "-p", str(path)
-            ], text=True, encoding="utf-8")
-            imports = [line.split("DLL Name:", 1)[1].strip()
-                       for line in imports.splitlines() if "DLL Name:" in line]
-            if any("pthread" in value.lower() or "libgcc" in value.lower() for value in imports):
-                raise ValueError("存在意外 GCC 动态依赖：" + name)
+            imports = imports_of(args.msys_root, path)
             if library == "avcodec":
+                if GPL_BUILD and xname not in imports:
+                    raise ValueError("avcodec does not import the selected " + xname)
                 hardware_configs = validate_hardware_configs(loaded)
             shutil.copy2(path, runtime / name)
             binaries.append({"group": "ffmpeg", "file": name, "sha256": digest(path),
                              "bytes": path.stat().st_size, "directPeImports": imports})
         if GPL_BUILD:
             # x264 运行库闭包：avcodec 的 GPL 编码依赖，随 runtime 分发。
-            x264_dll = root / "install/bin/libx264-165.dll"
-            shutil.copy2(x264_dll, runtime / "libx264-165.dll")
-            binaries.append({"group": "x264", "file": "libx264-165.dll",
+            x264_dll = root / "install/bin" / xname
+            shutil.copy2(x264_dll, runtime / xname)
+            binaries.append({"group": "x264", "file": xname,
                              "sha256": digest(x264_dll), "bytes": x264_dll.stat().st_size,
-                             "directPeImports": []})
+                             "directPeImports": imports_of(args.msys_root, x264_dll)})
     license_names = ["COPYING.LGPLv2.1", "LICENSE.md"]
     if GPL_BUILD:
         license_names.append("COPYING.GPLv2")
@@ -246,6 +289,9 @@ def main():
               "actualConfigurations": actual_configurations, "binaries": binaries,
               "decoderHardwareConfigs": hardware_configs,
               "scope": "H264/HEVC/MJPEG SDK transport/decode, native Windows hardware backends; no programs"}
+    if args.x264_source:
+        record["externalMediaLibraries"] = [{"name": "x264", "commit": X264_COMMIT,
+                                            "sha256": X264_SHA256, "build": X264_BUILD}]
     (root / "build-record.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
     print(json.dumps({"runtime": str(runtime), "record": str(root / "build-record.json")}), flush=True)
 
