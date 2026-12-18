@@ -1,9 +1,9 @@
 """解码基线：SDK 抓图解码路径 vs OpenCV 配对（同确定性 JPEG，同输入 sha256 铁律）。
 
-同一确定性 JPEG（numpy 固定种子+q85）喂两臂：SDK 臂走抓图 CPU_FRAME
+同一确定性 JPEG（固定渐变+q85）喂两臂：SDK 臂走抓图 CPU_FRAME
 （本地 Digest 替身请求/响应节流，单次=HTTP+MJPEG 解码+RGBA8 拷贝），
 cv2 臂 cv2.imdecode 纯解码；P50/P95 + --baseline 漂移断言。
-判读：退出码 0=过；输入 sha256 不一致或 p50 漂移超限=FAIL。
+判读：退出码 0=过；输入、输出校验失败或 p50 增加超限=FAIL，明显下降提示复核。
 用法：python baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin>
       [--baseline recorded.json] [--record candidate.json] [--output result.json]
 --record 把本轮测量写成当前平台的候选记录（只落本检出的 .local/ 下，带 --record 不做漂移断言）；
@@ -73,7 +73,8 @@ def fixture_jpeg(height):
     pixels = np.stack([(xx * 255 // width), (yy * 255 // height), ((xx + yy) * 255 // (width + height))],
                       axis=2).astype(np.uint8)
     ok, encoded = cv2.imencode(".jpg", pixels, [cv2.IMWRITE_JPEG_QUALITY, 85])
-    assert ok
+    if not ok:
+        raise ValueError("JPEG encoding failed")
     return encoded.tobytes()
 
 
@@ -83,6 +84,16 @@ def summary(samples):
         "p50_ms": round(median(samples), 3),
         "p95_ms": round(ordered[max(0, int(len(ordered) * 0.95) - 1)], 3),
     }
+
+
+def check_pixels(width, height, bgr_at):
+    # Spot-check the deterministic ramp outside the timed region. JPEG is lossy.
+    for y in (height // 8, height // 2, height * 7 // 8):
+        for x in (width // 8, width // 2, width * 7 // 8):
+            expected = (x * 255 // width, y * 255 // height, (x + y) * 255 // (width + height))
+            actual = bgr_at(x, y)
+            if any(abs(int(a) - b) > 8 for a, b in zip(actual, expected, strict=True)):
+                raise ValueError(f"decoded pixel mismatch at {x},{y}: {actual} vs {expected}")
 
 
 def sdk_capture_arm(lib, ctx, port, jpeg, height):
@@ -102,8 +113,16 @@ def sdk_capture_arm(lib, ctx, port, jpeg, height):
                 view = out.contents.view.contents
                 expected = (height * 16 // 9, height, a.AM_PF_RGBA8)
                 dims = (view.width, view.height, view.format)
-                assert dims == expected, f"cpu_frame 尺寸不符: {dims} != {expected}"
-                assert view.plane_size_bytes[0] == expected[0] * expected[1] * 4, view.plane_size_bytes[0]
+                if (dims != expected or view.plane_count != 1 or not view.planes[0]
+                        or view.strides[0] != expected[0] * 4
+                        or view.plane_size_bytes[0] != expected[0] * height * 4):
+                    raise ValueError(f"invalid CPU frame layout: {dims}")
+
+                def bgr_at(x, y):
+                    offset = y * view.strides[0] + x * 4
+                    return view.planes[0][offset:offset + 3][::-1]
+
+                check_pixels(expected[0], height, bgr_at)
             finally:
                 checked(lib, lib.amc_image_release(out), "image_release")
             if i >= WARMUP:
@@ -113,14 +132,17 @@ def sdk_capture_arm(lib, ctx, port, jpeg, height):
         fixture.close_object(lib, source)
 
 
-def cv_arm(jpeg):
+def cv_arm(jpeg, height):
     array = np.frombuffer(jpeg, dtype=np.uint8)
     samples = []
     for _ in range(WARMUP + SAMPLES):
         started = time.perf_counter()
         image = cv2.imdecode(array, cv2.IMREAD_COLOR)
         elapsed_ms = (time.perf_counter() - started) * 1000
-        assert image is not None
+        width = height * 16 // 9
+        if image is None or image.shape != (height, width, 3):
+            raise ValueError("invalid OpenCV frame")
+        check_pixels(width, height, lambda x, y: image[y, x])
         samples.append(elapsed_ms)
     return summary(samples)
 
@@ -152,7 +174,8 @@ def main():
                 if not args.record:
                     for height, digest in digests.items():
                         recorded = next(cc for cc in baseline["decode"]["cells"] if cc["height"] == height)
-                        assert digest == recorded["jpeg_sha256"], f"{height}p 输入 sha256 漂移"
+                        if digest != recorded["jpeg_sha256"]:
+                            raise ValueError(f"{height}p 输入 sha256 漂移")
                     print("[input] fixture sha256 与 recorded.json 一致", flush=True)
 
         stage = "init"
@@ -182,7 +205,7 @@ def main():
                 stage = f"sdk-{height}"
                 sdk_stats = sdk_capture_arm(lib, ctx, server.server_address[1], jpeg, height)
                 stage = f"cv-{height}"
-                cv_stats = cv_arm(jpeg)
+                cv_stats = cv_arm(jpeg, height)
                 cell = {"height": height, "jpeg_sha256": digests[height],
                         "sdk": sdk_stats, "cv": cv_stats}
                 if baseline and not args.record:
@@ -191,15 +214,20 @@ def main():
                         arm: round((sdk_stats if arm == "sdk" else cv_stats)["p50_ms"] - recorded[f"{arm}_p50_ms"], 3)
                         for arm in ("sdk", "cv")
                     }
+                    stage = f"compare-{height}"
+                    cell["timing"] = {}
                     for arm in ("sdk", "cv"):
-                        observed = (sdk_stats if arm == "sdk" else cv_stats)["p50_ms"]
-                        tolerance = recorded.get("tolerance_pct", 25.0)
-                        floor = recorded.get("abs_floor_ms", 2.0)
-                        delta = observed - recorded[f"{arm}_p50_ms"]
-                        assert abs(delta) <= max(recorded[f"{arm}_p50_ms"] * tolerance / 100.0, floor), (
-                            f"{height}p {arm} p50 漂移超限: 实测 {observed:.2f}ms vs "
-                            f"基线 {recorded[f'{arm}_p50_ms']:.2f}ms (容差 max({tolerance}%, {floor}ms))"
-                        )
+                        observed = cell[arm]["p50_ms"]
+                        reference = recorded[f"{arm}_p50_ms"]
+                        status = baseline_record.decode_timing(
+                            observed, reference, recorded.get("tolerance_pct", 25.0),
+                            recorded.get("abs_floor_ms", 2.0))
+                        cell["timing"][arm] = status
+                        if status != "within":
+                            print(f"[{status}] {height}p {arm} p50 {observed} ms vs {reference} ms",
+                                  flush=True)
+                        if status == "slower":
+                            result["ok"] = False
                 result["cells"].append(cell)
                 print(f"[cell] {height}p sdk_p50={sdk_stats['p50_ms']:.2f}ms sdk_p95={sdk_stats['p95_ms']:.2f}ms", flush=True)
                 print(f"[cell] {height}p cv_p50={cv_stats['p50_ms']:.2f}ms cv_p95={cv_stats['p95_ms']:.2f}ms", flush=True)
@@ -213,6 +241,8 @@ def main():
             args.output.parent.mkdir(parents=True, exist_ok=True)
             args.output.write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")
         print(json.dumps(result, ensure_ascii=False))
+        if not result["ok"]:
+            sys.exit(1)
         if args.record:
             cells = [{"height": cell["height"], "jpeg_sha256": cell["jpeg_sha256"],
                       "sdk_p50_ms": cell["sdk"]["p50_ms"], "sdk_p95_ms": cell["sdk"]["p95_ms"],

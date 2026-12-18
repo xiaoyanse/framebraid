@@ -1,5 +1,6 @@
 """基线记录的平台解析：平台键、记录文件定位与平台校验；纯函数，不做测量。"""
 import json
+import math
 import platform as _platform
 from pathlib import Path
 
@@ -29,3 +30,16 @@ def load(path, key):
     if recorded != key:
         raise ValueError(f"基线文件的平台不符: 记录 {recorded} != 当前平台 {key}")
     return data
+
+
+def decode_timing(observed, reference, tolerance_pct=25.0, abs_floor_ms=2.0):
+    """Latency is lower-is-better. Flag large gains for review without failing."""
+    if (not all(math.isfinite(v) for v in (observed, reference, tolerance_pct, abs_floor_ms))
+            or min(observed, reference) <= 0 or min(tolerance_pct, abs_floor_ms) < 0):
+        raise ValueError("invalid decode timing or tolerance")
+    limit = max(reference * tolerance_pct / 100.0, abs_floor_ms)
+    if observed > reference + limit:
+        return "slower"
+    if observed < reference - limit:
+        return "faster"
+    return "within"
