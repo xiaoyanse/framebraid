@@ -1,5 +1,7 @@
 # FrameBraid SDK
 
+开发版 C# 绑定支持在初始化前调用 `SdkVersion.Camera()` 和 `SdkVersion.Vision()`，见[接入说明](sdk/INTEGRATION.md)。v0.11.0 包内的绑定尚无这两个方法。
+
 [v0.11.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.11.0) · 2026-12-18 · [Verification / 验证](docs/verification/v0110-release-20261218.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
 
 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux ARM64 仅通过 RKNN 替身测试，Linux RK3588 实机待验。Windows DLL 不支持 RKNN。运行库待授权，未随包。[验证记录](docs/verification/rknn-20261218.md)。

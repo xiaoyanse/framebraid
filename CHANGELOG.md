@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #108 C# 新增 SdkVersion.Camera() 和 SdkVersion.Vision()，读取双库版本、目标与运行库说明，沿用 C ABI 2.2。
+
 - #107 正式版附件回验可按版本核对双 DLL、源码、Windows SDK 和两种 Linux 架构的 SDK 与运行库。清单为空或重复列名时拒绝通过。SDK 与 C ABI 未变。
 
 ## [0.11.0] - 2026-12-18
