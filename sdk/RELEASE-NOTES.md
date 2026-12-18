@@ -2,6 +2,8 @@
 
 ## v0.11.0 (2026-12-18) · C ABI 2.2 (131074)
 
+[Published / 已发布](https://github.com/xiaoyanse/framebraid/releases/tag/v0.11.0) · [Verification / 验证](../docs/verification/v0110-release-20261218.md)
+
 Windows x64, Linux x64 and Linux ARM64. Match both libraries, headers and bindings from this version. The ABI is unchanged. This release fixes HTTP Digest request counting, MJPEG reconnect policy blocking and RTSP authentication classification. It also updates Linux ARM64 CPU ONNX Runtime to 1.27.0 and improves inference scheduling. The RKNN backend requires a separately supplied licensed runtime. Linux RK3588 hardware remains unverified. No RKNN runtime is distributed.
 
 Windows x64、Linux x64、Linux ARM64 双库与绑定须同版配套。修复 HTTP Digest 计数、MJPEG 重连策略阻塞与 RTSP 鉴权判定，改进推理调度。Linux ARM64 CPU 请同步换用 1.27.0 运行库。RKNN 运行库未随包，Linux RK3588 实机未验证。既有明文输入边界不变。
