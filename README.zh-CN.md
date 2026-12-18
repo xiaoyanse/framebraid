@@ -1,6 +1,6 @@
 # FrameBraid SDK
 
-开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux RK3588 尚未实测。Windows DLL 不支持 RKNN。运行库待授权，未随包。[验证记录](docs/verification/rknn-20261218.md)。
+开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux ARM64 仅通过 RKNN 替身测试，Linux RK3588 实机待验。Windows DLL 不支持 RKNN。运行库待授权，未随包。[验证记录](docs/verification/rknn-20261218.md)。
 
 ![FrameBraid SDK — Media SDK 与 Vision SDK](assets/brand/framebraid-banner.webp)
 
