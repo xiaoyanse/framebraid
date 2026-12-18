@@ -2,32 +2,34 @@
 
 ## [Unreleased]
 
-- #39 编码帧预算预留避免新版 Rust 的弃用告警，最低 Rust 版本、上限和错误不变。
-- Encoded frame reservations avoid a deprecated atomic API without raising the Rust version floor.
+## [0.11.0] - 2026-12-18
+
+- #39 编码帧预算预留避免新版 Rust 的弃用告警，最低 Rust 版本、上限和错误不变。 (`baf286a`)
+- Encoded frame reservations avoid a deprecated atomic API without raising the Rust version floor. (`baf286a`)
 
 
-- MJPEG 重连等待期间释放策略锁，修复达到次数上限后设置策略可能阻塞的问题。断流仍清空未消费帧。[验证](docs/verification/mjpeg-reconnect-20261218.md)。
-- MJPEG retry waits no longer hold the reconnect policy lock. Disconnects still discard unread frames.
+- MJPEG 重连等待期间释放策略锁，修复达到次数上限后设置策略可能阻塞的问题。断流仍清空未消费帧。[验证](docs/verification/mjpeg-reconnect-20261218.md)。 (`a598324`)
+- MJPEG retry waits no longer hold the reconnect policy lock. Disconnects still discard unread frames. (`a598324`)
 
-- Linux ARM64 ORT CPU 候选由 1.24.1 升至 1.27.0，按平台锁定版本，修复部分核离线时旧库的装载问题。其他平台不变。见[设备复验](docs/verification/ort-arm64-20261218.md)（Refs #77，1b772af）。
-- Linux ARM64 ORT CPU candidate 1.27.0 replaces 1.24.1 to address the offline-core initialization failure. Other platforms retain their versions. See [device checks](docs/verification/ort-arm64-20261218.md).
+- Linux ARM64 ORT CPU 候选由 1.24.1 升至 1.27.0，按平台锁定版本，修复部分核离线时旧库的装载问题。其他平台不变。见[设备复验](docs/verification/ort-arm64-20261218.md)（Refs #77，1b772af）。 (`1b772af`)
+- Linux ARM64 ORT CPU candidate 1.27.0 replaces 1.24.1 to address the offline-core initialization failure. Other platforms retain their versions. See [device checks](docs/verification/ort-arm64-20261218.md). (`1b772af`)
 
-- RK3588 native RKNN execution through the existing backend 5 C ABI. [Android tests](docs/verification/rknn-20261218.md) cover FP16, INT8 and Windows controls. No bundled RKNN runtime.
+- RK3588 native RKNN execution through the existing backend 5 C ABI. [Android tests](docs/verification/rknn-20261218.md) cover FP16, INT8 and Windows controls. No bundled RKNN runtime. (`ba6602f`)
 
-- #41 修复 RKNN 与 ORT 分目录时的依赖误报。RKNN dependency discovery no longer requires a colocated ONNX Runtime. This does not enable NPU inference.
+- #41 修复 RKNN 与 ORT 分目录时的依赖误报。RKNN dependency discovery no longer requires a colocated ONNX Runtime. This does not enable NPU inference. (`8e75767`)
 
-- #80 单个默认 CPU 模型在 2～5 线程预算下为结果通知预留一个线程，显式上限不变。Automatic worker and intra-op sizing now leaves room for result notification with one default CPU model and budgets of 2–5. Explicit limits are unchanged.
+- #80 单个默认 CPU 模型在 2～5 线程预算下为结果通知预留一个线程，显式上限不变。Automatic worker and intra-op sizing now leaves room for result notification with one default CPU model and budgets of 2–5. Explicit limits are unchanged. (`5f924c0`)
 
-- #84 参考执行池新增可选冷启动预算，优先替换最久闲置会话。FairExecutor checks an optional cold-start reserve before replacing the longest-idle session.
+- #84 参考执行池新增可选冷启动预算，优先替换最久闲置会话。FairExecutor checks an optional cold-start reserve before replacing the longest-idle session. (`37c18c4`)
 
-- #86 #87 姿态参考实现按行缩放并复用输入，视觉 DLL 解码复用 RGB 缓冲。Pose uses row-wise Triangle filtering and a session-local input. Vision DLL avoids a redundant RGB copy and decoder setup. [Verification](docs/verification/vision-preprocess-20261218.md)
+- #86 #87 姿态参考实现按行缩放并复用输入，视觉 DLL 解码复用 RGB 缓冲。Pose uses row-wise Triangle filtering and a session-local input. Vision DLL avoids a redundant RGB copy and decoder setup. [Verification](docs/verification/vision-preprocess-20261218.md) (`dd501ca`)
 
-- #85 执行池在仍有可用槽时唤醒等待者。FairExecutor wakes eligible waiters before evicting the old session.
+- #85 执行池在仍有可用槽时唤醒等待者。FairExecutor wakes eligible waiters before evicting the old session. (`cb06048`)
 
-- #83 兼容 FFmpeg 带括注的 401/403 状态。Recognize FFmpeg status text with parenthetical details. RTSP 会话优先采用原生错误，通道路径不再触发鉴权停试。RTSP sessions preserve native errors and ignore channel numbers when classifying authentication failures.
+- #83 兼容 FFmpeg 带括注的 401/403 状态。Recognize FFmpeg status text with parenthetical details. RTSP 会话优先采用原生错误，通道路径不再触发鉴权停试。RTSP sessions preserve native errors and ignore channel numbers when classifying authentication failures. (`e4b2b36`)
 
-- **修复（Rust 内部，C ABI 不变）**：HTTP Digest 复用同一 nonce 时请求计数（nc）不再写死 `00000001`——抓图快路径、抓图 401 重试与 MJPEG 建连三条授权路径共用一个在缓存锁内原子分配的计数入口：同一 nonce 严格递增（八位十六进制、饱和不回绕、取号后未发出的请求允许跳号），换 nonce 从 `00000001` 起重计，摘要与头部一致使用实际 nc。对同一 nonce 要求递增 nc 的服务器（RFC 7616 qop=auth），第二次起的抓图不再被 401 拒收。行为不变项：每拍至多 2 个 HTTP 事务、401/403 仍映射认证错误、无 qop 挑战与 `-sess` 算法语义保持、challenge 缓存仍按 origin 且不存凭据。验证读数见[验证记录](docs/verification/digest-nonce-count-2026-12-09.md)。（Refs #69）实现提交 `e38e547`。
-- **Fix (Rust-internal; C ABI unchanged)**: when a cached HTTP Digest challenge (and its nonce) is reused, the qop=auth request counter (`nc`) is no longer hardcoded to `00000001` — the capture fast path, the capture 401 retry and the MJPEG connection setup all allocate the counter atomically under the challenge-cache lock: strictly increasing per nonce (8-digit hex, saturating, skips allowed when a numbered request is never sent), restarting at `00000001` on a new nonce, with the digest and the header always using the actual `nc`. Cameras that reject reused nonces carrying a stale counter no longer cause repeated 401 failures from the second capture onward. Unchanged behavior: at most 2 HTTP transactions per capture, 401/403 still map to the auth error, no-qop challenges and `-sess` algorithms keep their semantics, the challenge cache stays per-origin and stores no credentials. Verification readings are recorded in the verification record (docs/verification/digest-nonce-count-2026-12-09.md). (Refs #69) Implementation commit `e38e547`.
+- **修复（Rust 内部，C ABI 不变）**：HTTP Digest 复用同一 nonce 时请求计数（nc）不再写死 `00000001`——抓图快路径、抓图 401 重试与 MJPEG 建连三条授权路径共用一个在缓存锁内原子分配的计数入口：同一 nonce 严格递增（八位十六进制、饱和不回绕、取号后未发出的请求允许跳号），换 nonce 从 `00000001` 起重计，摘要与头部一致使用实际 nc。对同一 nonce 要求递增 nc 的服务器（RFC 7616 qop=auth），第二次起的抓图不再被 401 拒收。行为不变项：每拍至多 2 个 HTTP 事务、401/403 仍映射认证错误、无 qop 挑战与 `-sess` 算法语义保持、challenge 缓存仍按 origin 且不存凭据。验证读数见[验证记录](docs/verification/digest-nonce-count-2026-12-09.md)。（Refs #69）实现提交 `e38e547`。 (`e38e547`)
+- **Fix (Rust-internal; C ABI unchanged)**: when a cached HTTP Digest challenge (and its nonce) is reused, the qop=auth request counter (`nc`) is no longer hardcoded to `00000001` — the capture fast path, the capture 401 retry and the MJPEG connection setup all allocate the counter atomically under the challenge-cache lock: strictly increasing per nonce (8-digit hex, saturating, skips allowed when a numbered request is never sent), restarting at `00000001` on a new nonce, with the digest and the header always using the actual `nc`. Cameras that reject reused nonces carrying a stale counter no longer cause repeated 401 failures from the second capture onward. Unchanged behavior: at most 2 HTTP transactions per capture, 401/403 still map to the auth error, no-qop challenges and `-sess` algorithms keep their semantics, the challenge cache stays per-origin and stores no credentials. Verification readings are recorded in the verification record (docs/verification/digest-nonce-count-2026-12-09.md). (Refs #69) Implementation commit `e38e547`. (`e38e547`)
 
 ## [0.10.0] - 2026-12-09
 
