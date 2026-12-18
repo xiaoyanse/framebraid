@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #41 修复 RKNN 与 ORT 分目录时的依赖误报。RKNN dependency discovery no longer requires a colocated ONNX Runtime. This does not enable NPU inference.
+
 - #80 单个默认 CPU 模型在 2～5 线程预算下为结果通知预留一个线程，显式上限不变。Automatic worker and intra-op sizing now leaves room for result notification with one default CPU model and budgets of 2–5. Explicit limits are unchanged.
 
 - #84 参考执行池新增可选冷启动预算，优先替换最久闲置会话。FairExecutor checks an optional cold-start reserve before replacing the longest-idle session.

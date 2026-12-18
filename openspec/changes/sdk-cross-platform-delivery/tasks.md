@@ -109,5 +109,5 @@
 
 ## 5. 加速路径（另行立项，不在本包）
 
-- [ ] Jetson：CUDA 推理（ONNX Runtime 的 ARM64 Linux CUDA 包）与硬解的可行性证据。
+- [x] Jetson：CUDA 推理（ONNX Runtime 的 ARM64 Linux CUDA 包）与硬解的可行性证据。见 #42、docs/verification/arm64-resume-20261218.md。系统 GStreamer 路径可行，FFmpeg 硬解缺帧，不启用 SDK 硬解。
 - [ ] RK3588：NPU 推理后端（模型转换、运行库装载、零拷贝范围）的方案与合同变更。
