@@ -1,6 +1,6 @@
 # FrameBraid SDK
 
-[v0.12.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.12.0) · 2026-12-18 · [Verification / 验证](docs/verification/v0120-release-20261218.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
+[v0.12.1](https://github.com/xiaoyanse/framebraid/releases/tag/v0.12.1) · 2026-12-19 · [Verification / 验证](docs/RELEASE_STATUS.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
 
 v0.12.0 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。见[示例](sdk/examples/README.md)。
 

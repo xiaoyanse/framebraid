@@ -1,5 +1,11 @@
 # FrameBraid release notes / FrameBraid 发布说明
 
+## v0.12.1 · C ABI 2.2 (131074) · #125
+
+RTSP cleanup, cancellable DNS/TCP preflight and video progress deadlines (#122). Rust reference sources expose a stateless HTTP Digest helper (#123). Replace both libraries together. Same platform and runtime scope as v0.12.0. Windows and Linux x64 decode timing retests remain suspended.
+
+RTSP 打开失败回收资源，DNS 和 TCP 预连接共用 5 秒并支持停机取消，非目标包不再延长等待。Rust 参考源码提供无状态 Digest 计算，调用方管理 nc 和 cnonce。沿用下方 v0.12.0 的接入画像、运行库及平台范围，双库整组升级或回退。Windows 和 Linux x64 解码耗时复验继续暂停，上版超限未改记为通过。Linux RK3588 实机未验证。
+
 ## v0.12.0 · C ABI 2.2 (131074) · #119
 
 Windows x64 and Linux x64/ARM64 release. Use matching libraries, headers and bindings. The C# wrapper adds version queries, JPEG pulls, encoded batches, statistics and limits. Windows encoding requires the complete new runtime with x264 build 164. Keep the previous set intact for rollback. Android remains a validation target. No CUDA or RKNN vendor runtime is bundled.
