@@ -1,6 +1,6 @@
 # FrameBraid SDK
 
-v0.11.0 · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
+[v0.11.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.11.0) · 2026-12-18 · [Verification / 验证](docs/verification/v0110-release-20261218.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
 
 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux ARM64 仅通过 RKNN 替身测试，Linux RK3588 实机待验。Windows DLL 不支持 RKNN。运行库待授权，未随包。[验证记录](docs/verification/rknn-20261218.md)。
 
