@@ -1,7 +1,7 @@
 # spec Specification
 
 ## Purpose
-TBD - created by archiving change sdk-v1-consumer-validation. Update Purpose after archive.
+定义 SDK 消费方的发布验收要求，覆盖性能基线、场景回归、采集与编码输出、推理后端及模型生命周期。维护者据此核对替代方案、硬件实测范围与发布阻断项。
 
 ## Requirements
 
