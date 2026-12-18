@@ -1,12 +1,10 @@
 # FrameBraid SDK
 
-[v0.12.0 candidate scope](sdk/RELEASE-NOTES.md) · Local evaluation only. Latest published version is v0.11.0.
+[v0.12.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.12.0) · 2026-12-18 · [Verification / 验证](docs/verification/v0120-release-20261218.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
 
-Development C# bindings add continuous JPEG pulls, encoded image batches, statistics and limits. See [examples](sdk/examples/README.md).
+v0.12.0 C# bindings add continuous JPEG pulls, encoded image batches, statistics and limits. See [examples](sdk/examples/README.md).
 
-Development C# bindings expose `SdkVersion.Camera()` and `SdkVersion.Vision()` before initialization. See [integration](sdk/INTEGRATION.md). These helpers are absent from the v0.11.0 binding package.
-
-[v0.11.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.11.0) · 2026-12-18 · [Verification / 验证](docs/verification/v0110-release-20261218.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
+v0.12.0 C# bindings expose `SdkVersion.Camera()` and `SdkVersion.Vision()` before initialization. See [integration](sdk/INTEGRATION.md). These helpers are absent from the v0.11.0 binding package.
 
 Development builds include the RKNN backend. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux ARM64 passed stub tests only. Linux RK3588 hardware remains unverified. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. [Evidence](docs/verification/rknn-20261218.md).
 

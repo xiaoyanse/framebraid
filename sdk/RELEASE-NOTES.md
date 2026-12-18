@@ -1,10 +1,12 @@
 # FrameBraid release notes / FrameBraid 发布说明
 
-## v0.12.0 candidate · C ABI 2.2 (131074) · #119
+## v0.12.0 · C ABI 2.2 (131074) · #119
 
-Local evaluation only. Use matching libraries, headers and bindings. The C# wrapper adds version queries, JPEG pulls, encoded batches, statistics and limits. Windows encoding requires the complete new runtime with x264 build 164. Keep the previous set intact for rollback. Android remains a validation target. No CUDA or RKNN vendor runtime is bundled.
+Windows x64 and Linux x64/ARM64 release. Use matching libraries, headers and bindings. The C# wrapper adds version queries, JPEG pulls, encoded batches, statistics and limits. Windows encoding requires the complete new runtime with x264 build 164. Keep the previous set intact for rollback. Android remains a validation target. No CUDA or RKNN vendor runtime is bundled.
 
-本地候选，尚未发布。两库、头文件与绑定整组更换，失败时整组回退。C# 封装范围见下表。Windows 编码档从 x264 165 切换到源码构建的 164，禁止单换 DLL。Linux ARM64 CPU 沿用 ORT 1.27.0。跨加速域冲突优先报告，RTSP 回归按实际选中的后端核对。Linux RK3588 实机仍未验证。
+正式交付 Windows x64 和 Linux x64/ARM64。Windows 独立运行库未公开分发。两库、头文件与绑定整组更换，失败时整组回退。C# 封装范围见下表。Windows 编码档从 x264 165 切换到源码构建的 164，禁止单换 DLL。Linux ARM64 CPU 沿用 ORT 1.27.0。跨加速域冲突优先报告，RTSP 回归按实际选中的后端核对。Linux RK3588 实机仍未验证。
+
+Windows and Linux x64 decode timing exceeded the baseline. Retesting is suspended for this release. Windows 与 Linux x64 解码耗时超限，本版暂停复验，未记为通过。See [#119](https://github.com/xiaoyanse/framebraid/issues/119).
 
 | C# 范围 | extern 声明 / C 导出 | 生命周期与限制 |
 | --- | --- | --- |

@@ -2,17 +2,17 @@
 
 ## [Unreleased]
 
-- [v0.12.0 候选范围](sdk/RELEASE-NOTES.md)（#119）沿用 ABI 2.2。四平台包独立验证，未发布。
+## [0.12.0] - 2026-12-18
 
-- #104 Windows 编码档可使用锁定源码构建 FFmpeg 与 x264 164，并将对应源码、配方、工具链声明及导入表与运行库一起校验。不得与旧 x264 165 档混用。
+- #104 Windows 编码档可使用锁定源码构建 FFmpeg 与 x264 164，并将对应源码、配方、工具链声明及导入表与运行库一起校验。不得与旧 x264 165 档混用。 [验证](docs/verification/v0120-release-20261218.md)
 
-- #112 已选加速后端时，模型加载先检查进程域冲突，避免另一后端缺失掩盖冲突并意外回退 CPU。沿用现有错误码和 C ABI。#113 补全 Windows 共享帧能力测试。
+- #112 已选加速后端时，模型加载先检查进程域冲突，避免另一后端缺失掩盖冲突并意外回退 CPU。沿用现有错误码和 C ABI。#113 补全 Windows 共享帧能力测试。 [验证](docs/verification/v0120-release-20261218.md)
 
-- #108 C# 新增 SdkVersion.Camera() 和 SdkVersion.Vision()，读取双库版本、目标与运行库说明，沿用 C ABI 2.2。
-- #108 开发版 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。
-- #104 Windows 可按固定材料分别生成 FFmpeg 解码、编码和 ORT CPU 本地测试包并复验。尚未开放运行库分发，C ABI 不变。
+- #108 C# 新增 SdkVersion.Camera() 和 SdkVersion.Vision()，读取双库版本、目标与运行库说明，沿用 C ABI 2.2。 [验证](docs/verification/v0120-release-20261218.md)
+- #108 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。 [验证](docs/verification/v0120-release-20261218.md)
+- #104 Windows 可按固定材料分别生成 FFmpeg 解码、编码和 ORT CPU 本地测试包并复验。尚未开放运行库分发，C ABI 不变。 [验证](docs/verification/v0120-release-20261218.md)
 
-- #107 正式版附件回验可按版本核对双 DLL、源码、Windows SDK 和两种 Linux 架构的 SDK 与运行库。清单为空或重复列名时拒绝通过。SDK 与 C ABI 未变。
+- #107 正式版附件回验可按版本核对双 DLL、源码、Windows SDK 和两种 Linux 架构的 SDK 与运行库。清单为空或重复列名时拒绝通过。SDK 与 C ABI 未变。 [验证](docs/verification/v0120-release-20261218.md)
 
 ## [0.11.0] - 2026-12-18
 
