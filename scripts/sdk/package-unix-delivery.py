@@ -107,8 +107,20 @@ def checksum_entry(members):
                  .encode("utf-8"))
 
 
+def reject_rknn_payloads(members):
+    # The review lock identifies test inputs only. Enabling redistribution
+    # requires a separate licensing and packaging change.
+    blocked = {item["sha256"] for item in material_profiles()["rknn"]["platforms"].values()}
+    for name, entry in members.items():
+        leaf = PurePosixPath(name).name.lower()
+        if (leaf == "librknnrt.so" or leaf.startswith("librknnrt.so.")
+                or leaf.endswith(".rknn") or digest(entry.data) in blocked):
+            raise ValueError("RKNN runtime and models are not approved for distribution")
+
+
 def verify_archive(archive):
     members = archive_members(archive)
+    reject_rknn_payloads(members)
     manifest = json.loads(members[MANIFEST].data)
     sums = members.pop("sdk/" + SUMS if manifest["kind"] == "sdk" else SUMS)
     if sums != checksum_entry(members):
@@ -382,6 +394,7 @@ def ort_package(args, materials):
 
 def write_archive(archive, members, platform, kind, version, *, public_preview=False,
                   formal_release=False):
+    reject_rknn_payloads(members)
     if public_preview and formal_release:
         raise ValueError("public preview and formal release are mutually exclusive")
     if public_preview and not preview_scope(platform, version, kind):

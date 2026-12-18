@@ -135,15 +135,15 @@ pub(super) fn choose<T>(
                 let resource = !legacy
                     && failure.stage == "resource_admission"
                     && failure.error.0 == "sdk.resourceExhausted";
-                // ABI 2.1 过渡：仅「RKNN 引擎未实现」这一种失败可转下一候选；
+                // 有序候选在引擎平台或模型类型不适配时可转下一候选；
                 // 旧式单后端入口不适用（requested=5 维持确定性 sdk.notSupported）。
-                let engine_unimplemented =
+                let engine_unsupported =
                     !legacy && failure.stage == "engine" && failure.error.0 == "sdk.notSupported";
                 let stop = !policy.allow_fallback
                     || failure.error.0 != "vision.backendStrictUnavailable"
                         && !(failure.error.0 == "vision.backendConflict" && !legacy)
                         && !resource
-                        && !engine_unimplemented;
+                        && !engine_unsupported;
                 report.attempts.push(BackendAttempt {
                     target: *target,
                     stage: failure.stage,
@@ -277,7 +277,7 @@ mod tests {
     }
     #[test]
     fn rknn_engine_gap_falls_through_but_other_not_supported_sources_stop() {
-        // ABI 2.1 过渡：非 legacy 下仅「RKNN 引擎未实现」（engine 段 sdk.notSupported）
+        // ABI 2.1 过渡：非 legacy 下仅「RKNN 平台或格式不支持」（engine 段 sdk.notSupported）
         // 可转下一候选；其他 stage 的 notSupported 与 legacy 入口一律即停。
         let mut p = policy();
         p.priority[0] = BackendTarget {

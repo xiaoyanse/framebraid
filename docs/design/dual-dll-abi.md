@@ -684,7 +684,7 @@ AM_API am_status_t amv_backend_retry(const amv_init_params_t* params);
 
 **ORT 运行库共存合同（B14）**：
 
-- **每进程单一兼容 ORT 运行库**：显式提供runtime_dirs的amv_init首次校验并加载onnxruntime，成功后锁定路径/版本；用户确认的例外是显式AM_INIT_SHARED_FRAMES且runtime_dirs为空，仅共享帧功能可用、模型入口报runtimeMissing，不要求ORT；本 ctx 及后续模型共用同一运行库实例，以**多个 Execution Provider 会话**覆盖 CPU/加速组合（每模型一个会话，EP 按后端策略分配）。
+- **每进程单一兼容 ORT 运行库**：除 §3.1 的 RKNN 独立目录外，显式提供runtime_dirs的amv_init首次校验并加载onnxruntime，成功后锁定路径/版本；用户确认的例外是显式AM_INIT_SHARED_FRAMES且runtime_dirs为空，仅共享帧功能可用、模型入口报runtimeMissing，不要求ORT；本 ctx 及后续模型共用同一运行库实例，以**多个 Execution Provider 会话**覆盖 CPU/加速组合（每模型一个会话，EP 按后端策略分配）。
 - **初始化失败恢复（P9）**：首次加载失败 → 进程标记 backendUnavailable，后续 amv_init 返回 `vision.runtimeMissing`/`runtimeLoadFailed`（详情经 `amv_get_init_error`，§1.2）；显式 `amv_backend_retry`（可带新 runtime_dirs）在**进程内无登记ctx（包括CLOSED未destroy项）**时重试初始化，成功清除标记——不要求重启进程，也不在仍有 ctx 存活时静默换运行库。装载预检（损坏/缺符号/旧API 即拒，`vision.runtimeLoadFailed`）各平台一致；预检通过后底层装载仍失败的进程不重复装载，后续初始化（含 `amv_backend_retry`）只回 `vision.runtimeLoadFailed`。Windows 预检失败详情（系统码/尝试路径/126/127 缺件点名）见「错误上下文编码约定」装载预检条——键不变；首次真实装载尝试失败的详情经 `amv_get_init_error` 下发（状态名＋详情，255 字节截断策略见该条），装载槽消耗后的后续初始化只回状态名。
 - 检测到进程内已存在不兼容 ORT（宿主自行加载了不同版本/位数）→ `vision.backendConflict`（错误详情注明冲突版本与来源），明确拒绝，不悄悄替换已在用的运行库；各平台一致：按进程内已装载的运行库对象判断；"每进程多套 ORT 并存"不在首版承诺内。
 - 冻结候选组合：CPU-only / CPU+OpenVINO / CPU+CUDA（**CPU+单加速后端**；跨加速组合 backendConflict，§9-O9）；初始化顺序矩阵（先探测→加载 EP→建会话；严格/允许回退两列；正反顺序逐行验证）归 SDK-G3 实测留证，未测行标未验。
@@ -941,7 +941,7 @@ AM_API am_status_t amv_receipt_release(am_batch_receipt_t* receipt);
 
 - **DirectML 后端（随 v0.2.1 发布，E2）**：`AM_BACKEND_DIRECTML=3` 作为第四推理路径（Windows 任意 GPU：Intel/AMD/NVIDIA）。矩阵第四行字段语义同其他后端（hw=运行库目录或系统含 DirectML.dll 且枚举到适配器；deps=d3d11+DirectML 运行库；loadable=ORT 会话以 DmlExecutionProvider 创建成功；verified=真实推理成功一次）。候选元组 device_id 忽略（EP 内部选卡，合同固定）；策略回退语义与其他后端一致。显式探测报告新增 directml 段（available；不承诺具体适配器型号）。不支持该值的旧绑定将收到 invalidArgument 而非未知崩溃。
 
-- **RKNN 后端（合同先行批次，ABI 2.1 兼容新增；引擎实现进行中）**：`AM_BACKEND_RKNN=5` 作为第六推理路径（Rockchip RKNPU2/librknnrt 动态装载直连，绕开 ORT——RK3588 NPU）。矩阵第六行语义：`hw_detected`＝NPU 设备存在性（devfreq 节点存在性判据，驱动版本可读则报）；`deps_present`＝`librknnrt.so` 文件存在（runtime_dirs 提供）；`provider_loadable`/`verified`＝本进程真实观察（口径与既有行一致——引擎实现交付前该两位置位条件不存在，RKNN 行 loaded/verified 恒 0）。RKNN 行不占 ORT 加速域、不依赖 ORT 初始化（同 backend=4 语义）。运行库与驱动版本检测、可读而版本不匹配时明确报错（驱动 ≥0.9.8 推荐；示例固件 0.8.8 低版——版本检测与人话报错是引擎批次的硬要求）。**运行库随包（带分发闸）**：`librknnrt.so` 取自厂商官方发布包二进制（Linux aarch64 与 Android arm64-v8a 两件，来源与 SHA-256 进材料锁、许可文本随包）；**取得厂商书面授权或法务确认前不进任何发布候选包，交付状态页标「待授权，未随包」**；内核驱动不随包（GPL-2.0，随设备固件）。**平台**：仅 Linux aarch64 与 Android arm64（RK3588）；其他平台第六行 hw=0、deps=0、note 报平台不支持。**组合口径**：同 OpenVINO 原生引擎——不占加速域、不进冻结组合表（「CPU＋单加速后端」不含 NPU）、与其他加速后端共存行为未验。**线程记账**：仿 OpenVINO 原生引擎——不另设线程配额，执行占用既有推理槽；厂商运行库内部线程不归 SDK 线程预算。**引擎未落地的过渡口径（2026-12-07 修订：有序候选沿用）**：backend=5 合法、引擎未实现按候选失败处理（错误 `sdk.notSupported`、阶段 engine，失败详情经 `amv_get_last_error` 说明引擎批次未落地，来源键 `vision.backend.rknn`），回退裁决沿用有序候选列表既有语义：`allow_fallback=1` 且还有后继候选时转入下一候选（失败与最终选择随选择报告对调用方可见，不静默）；`allow_fallback=0`、仅 RKNN 单候选（候选全为 5）与旧式单后端入口 `am_backend_policy_t.requested=5` 确定性返回 `sdk.notSupported`（6）。仅 RKNN 候选的拒绝发生在任何模型解析之前——模型字节不是 ONNX（如伪造 .rknn 头）也返回 6 而非 modelLoadFailed；其他来源的 `sdk.notSupported` 与其他候选错误的回退行为不变；不按未知值拒绝，不支持该值的旧绑定收到 invalidArgument（先例：DIRECTML/E2、OPENVINO_NATIVE/E1 同式）。
+- **RKNN 后端（ABI 2.1）** `AM_BACKEND_RKNN=5`，RK3588 Android arm64 / Linux aarch64。按 runtime_dirs、AM_SDK_RKNN_DIR、可执行目录下 vendor/rknpu/<android-arm64|linux-arm64> 顺序查找 librknnrt.so，进程首次成功装载后固定路径，不卸载。仅加载可信来源的 RKNN 二进制（内存或文件），纯 RKNN 不依赖 ORT，不占 ORT 加速域。ONNX 可按策略跳过 RKNN，RKNN 字节不交给 ONNX 后端。平台不支持、格式不适配返回 sdk.notSupported，缺库 vision.runtimeMissing，模型初始化或版本校验失败 vision.modelLoadFailed，详情经 vision.backend.rknn。运行库至少 1.4.0，驱动可读时至少 0.8.2，推荐 ≥0.9.8，仍需模型与固件匹配。静态稠密 IO，输入以 float32 NCHW 传递，四维 NHWC 输入转述为 NCHW，输出按查询布局请求 float32，量化由运行库处理。沿用档案 IO 校验、输出预算、同步执行和原结果所有权，无新增线程、回调或队列。第六行 hw_detected 看 devfreq 节点，deps_present 看文件，provider_loadable / verified 分别记录实际装载模型和执行成功。运行库待授权，未随包，驱动随固件。 仅指定 RKNN 库目录时 amv_init 可在没有 ORT 时成功，amv_backend_retry 仍为 ORT 重试。旧式单后端不因格式不适配自动切换，混合有序列表按允许的回退策略执行。每侧最多 32 个张量，每张量最多 8 维。
 
 ### 3.5a 推理池（多 Model 编排容器；P1，ABI 1.4 兼容新增）
 
@@ -1430,7 +1430,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | 视频源数 | 个/域 | 16 | 部署预算 |
 | 预处理缓冲 | 字节/域 | 64 MiB | 推理侧解码/letterbox/归一化中间缓冲（**预处理入账**，B10） |
 | 模型句柄数 | 个/域 | 8 | RAW/PROFILE 合计 |
-| 推理并行执行与总线程预算 | 并行 4 线程/执行器域；总预算 0=机器核数 | 4 / 0=默认 | 执行器工作线程+ORT intra/inter-op+预处理线程合计（P4：total_thread_budget 配置、stats.threads_active/peak 观测；§10.2 尾注） |
+| 推理并行执行与总线程预算 | 自动并行度为 clamp(总预算−1, 1, 4)，后续 0 继承；总预算 0=机器核数 | 4 / 0=默认 | 执行器工作线程+ORT intra/inter-op+预处理线程合计（P4：total_thread_budget 配置、stats.threads_active/peak 观测；§10.2 尾注） |
 | 实时推理在途 | 请求/模型×槽 | 每槽 16 | 槽隔离与公平轮转（B11） |
 | 离线批量单次 | 项/提交 | 64 | 等待者另计 |
 | 结果保留（抓图+推理） | 项+字节+TTL | 256 项 + 64 MiB + 60s | **结果/掩膜字节入账**（B02/B10）：掩膜按 stride×height 计；ack 释放缓存引用，外部持有续计 |
@@ -1444,6 +1444,8 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | 句柄销毁隔离区 | 个/库 | 4096 | P1 三轮：已销毁句柄地址保留上限；未满永不复用，满后最老地址允许复用（destroy 后使用=UB）；条目为纯地址记录不占工作资源 |
 | 默认超时 | 关闭/同步推理/同步抓图/解码 receive | 5 000 / 30 000 / 10 000 / 1 000 ms | 关闭 0=立即返回 Closing；统一口径见 §9-O8 |
 | 重连退避 | initial/max/包络上限 | 1 000 / 30 000 / 60 000 ms | 抖动默认 500ms；§2.4/§9-O8 统一 |
+
+**推理线程自动配置（#80）**  首次初始化的 infer_threads=0 采用上表默认值，显式取值仍允许 1..min(总预算,4)。模型 intra_threads=0 在总预算减并行度至少为 2 时取 2，否则取 1。单模型默认 CPU 配置、预算至少 2 时为一个通知线程留出空间。预算 1、显式占满、额外模型或后端线程不足时仍拒绝超订，通知注册返回 resourceExhausted。预算 8 及以上的默认读数不变。线程数属于自适应参数，签名、布局、枚举、所有权和回调线程合同不变。
 
 - 所有默认值仅可在冻结包络内**调低**（set_limits / queue_policy），不可调高；用量、拒绝、丢弃计数经 stats 可观测。
 - 硬解失败转软解、批量接受、连续抓图共享等新增分配路径均先过本表预算准入，超限返回 `sdk.resourceExhausted`（B13/B10）。
@@ -1648,7 +1650,7 @@ C ABI 只有一份：函数签名、结构布局、枚举值、错误码、调�
 | GPU 帧相关入口（GPU 帧订阅、GPU 帧编码导出） | GPU 帧订阅入口与 GPU 帧池创建、句柄借用/归还/查询导出统一返回 `sdk.notSupported`（GPU 帧交付未接线；`crates/camera-ffi/src/subscriptions/mod.rs:134-136`、`crates/camera-ffi/src/decoder/gpu_pool.rs:305-307`、`:313-318`）；GPU 帧编码导出 `amc_frame_encode_gpu` 可用（§2.12） | 订阅与池类入口与 Windows 同一守卫、返回 `sdk.notSupported`（代码位置同左）；平台只软解、不产生 GPU 帧（§2.1 按平台的能力位）；`amc_frame_encode_gpu` 返回 `sdk.notSupported`（§2.12 平台补充；此前没有入口守卫，实现随后登记） | 同 Linux |
 | 能力位（`AMC_CAP_ENCODED_H264` / `AMC_CAP_ENCODED_H265` 为编码流订阅位（§2.5），不代表 SDK 编码器（§2.12）） | 全量位集与像素格式位，同既有行为（§2.1 按平台的能力位） | 报抓拍管线与独立解码器位集，像素格式位与 Windows 相同；不报编码订阅位、长度前缀封装与共享帧池（§2.1 按平台的能力位） | 同 Linux（§2.1 按平台的能力位） |
 | 装载失败与缺组件的返回 | 与其他平台同一套装载诊断：缺库、缺组件、坏文件、缺导出符号、主版本不符等附可定位详情返回，版本类失败带检测值与期望线（§7 尾段；诊断键与文案单源 `crates/camera-ffi/src/decoder/diagnostics.rs:10-70`） | 同一套装载诊断（ORT 装载预检各平台一致，§3.1）；运行库是解码档时，编码、存档写、推流三入口返回 `sdk.notSupported`，错误详情说明缺的是编码器还是封装器并附部署指引（§2.12 平台补充） | 同 Linux |
-| 推理后端 RKNN（backend=5，ABI 2.1，§3.1 第六行） | 不可用：矩阵第六行 hw=0、deps=0、note 报平台不支持；选择 backend=5 返回 `sdk.notSupported`（旧式单后端入口/仅 RKNN 候选/allow_fallback=0；有序候选 allow_fallback=1 时按候选失败转下一候选，§3.1 过渡口径） | Linux ARM64（RK3588）：合同与查询层已落地、引擎实现进行中——矩阵行按探测与依赖如实报告，引擎落地前 backend=5 按候选失败处理（`sdk.notSupported`；有序候选 allow_fallback=1 转下一候选，其余形态返回 6，§3.1 过渡口径）；运行库 `librknnrt.so` 随包带分发闸（取得厂商书面授权或法务确认前不进候选包）、内核驱动不随包（随设备固件）、驱动 ≥0.9.8 推荐、可读而版本不匹配时明确报错（引擎批次硬要求） | 安卓 ARM64（RK3588）：同 Linux ARM64 口径（同 API、同一 `.rknn` 模型；运行库进程内只装载一次、不卸载，§1.1 安卓平台补充） |
+| 推理后端 RKNN（backend=5，ABI 2.1，§3.1 第六行） | 不可用：矩阵第六行 hw=0、deps=0、note 报平台不支持；选择 backend=5 返回 `sdk.notSupported`（旧式单后端入口/仅 RKNN 候选/allow_fallback=0；有序候选 allow_fallback=1 时按候选失败转下一候选，§3.1） | Linux ARM64（RK3588）原生 RKNN，版本和运行库分发限制见 §3.1 | 安卓 ARM64（RK3588）：同 Linux ARM64 口径（同 API、同一 `.rknn` 模型；运行库进程内只装载一次、不卸载，§1.1 安卓平台补充） |
 
 两条说明：
 

@@ -161,3 +161,15 @@ fn probe_cache_ttl_and_reprobe() {
         "探测结果应回填缓存"
     );
 }
+
+#[test]
+fn channel_number_is_not_a_status() {
+    assert!(matches!(
+        classify_open_failure("rtsp://localhost/Streaming/Channels/401"),
+        ProbeOutcome::Other { .. }
+    ));
+    assert!(matches!(
+        classify_open_failure("/unauthorized/stream timed out"),
+        ProbeOutcome::Timeout { .. }
+    ));
+}

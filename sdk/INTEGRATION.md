@@ -1,8 +1,20 @@
 # FrameBraid 双 SDK 接入说明
 
+### RK3588 · development builds / 开发版
+
+Development builds support native RK3588 inference. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux RK3588 is untested. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. / 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux RK3588 尚未实测。Windows DLL 不支持 RKNN。运行库待授权，未随包。
+
+Use the matching [Rockchip Toolkit2](https://github.com/airockchip/rknn-toolkit2) to convert a trusted model for RK3588. Supply a directory containing `librknnrt.so` in `runtime_dirs_utf8`, then request `AM_BACKEND_RKNN` with `strict=1` and pass the RKNN file or bytes. No ORT is needed in a native-only directory. Use float32 tensors, NCHW for images. Check `execution.actual` and probe hardware after loading. A backend list cannot convert RKNN bytes to ONNX.
+
+使用与设备兼容的 Toolkit2 转换模型。按 runtime_dirs、AM_SDK_RKNN_DIR、可执行文件旁 vendor/rknpu/android-arm64 或 linux-arm64 查找库，进程固定首次成功加载的路径。最低运行库 1.4.0，可读驱动最低 0.8.2，推荐 0.9.8 以上。最低要求不保证模型兼容，实测新版模型需单独提供 2.5.0。纯 RKNN 目录可独立初始化，含 ORT 时仍执行原初始化。模型档案要求名称和静态形状匹配，RAW 输出保持运行库查询布局并转 float32。模型与驱动均不随包。记录错误时检查 amv_get_last_error，涉及硬件版本请先调用 amv_probe_inference_hardware。
+
 安全像素输入：优先使用Python `owner.pixels().infer(model, asynchronous=True)` 或C# `owner.Pixels().Submit(model)`；门面在调用期间锁定拥有者并保持GC根。异步默认复制，提交返回后可归还共享借用，结果仍须wait/fetch/ack。`copy_planes/CopyPlanes`是额外复制；Python RgbBuffer复制构造，C#原构造仍pin用户数组，`RgbBuffer.Copy`才隔离原数组写入。旧裸视图需调用方保护。见[验证](../docs/verification/sdk-r4-owned-pixels-20261027.md)。
 
 Python Model.notifications/C# TryTakeNotification每模型最多保留256条提示，满时丢旧。notifications_dropped/NotificationsDropped只计语言缓冲丢失；通知不保证完整，请保留提交ID并查询/fetch/ack结果。注销保留已入队提示，原生屏障完成前固定回调拥有者。
+
+自动线程预算（#80）  首次初始化默认并行度为 max(1,min(总预算−1,4))，后续 0 继承；默认 intra_threads 在剩余预算至少 2 时为 2，否则为 1。单个默认 CPU 模型在预算 2～5 时可容纳一个通知线程。单线程、显式占满及多模型或后端额外开销仍受总预算限制。
+
+Automatic thread sizing (#80) uses max(1,min(total−1,4)) workers on first initialization. Later zero values inherit the executor. Default intra-op threads are two if at least two slots remain, otherwise one. A single default CPU model leaves room for one notification thread at budgets of two or more. Explicit settings and additional models or providers remain subject to the total cap.
 
 绑定参数对齐（v0.3.2）：Python 与 C# 绑定统一透传 init 线程参数（`infer_threads`/`total_thread_budget`/`domain_infer_slots`/`feature_flags`，0/缺省=SDK 自适应）、模型加载 `intra_threads`（0=SDK 默认，从 total_thread_budget 记账）、推理 `confidence` 阈值、抓图 `deadline_ms`（0=SDK 默认）、帧订阅 PULL 队列参数（`queue_max_items`/`queue_max_bytes`；PUSH 待回调封装开放，当前绑定层拒绝）、`open_source` 的 `stream`（`"main"`/`"sub"` 子码流，缺省按协议取默认）；C# `abi_version` 与像素视图 magic 引用生成常量 `AbiConstants`（随 `generate-csharp-types.py` 同步，勿手改）。
 
@@ -330,7 +342,7 @@ Linux aarch64（Jetson，JetPack 6.2 家族）的 CUDA 推理后端已实现，�
 - **运行库自备**：ORT GPU 运行库由接入方自备，来源与哈希见[第三方材料登记](third-party/README.md)；**不随包再分发**。运行库目录经 `runtime_dirs_utf8` 显式传入（与 CPU 线同一路径合同；每进程单 ORT——GPU 包与 CPU 包同进程混装不受支持）。
 - **系统库要求**：CUDA 12.6 家族（驱动库 `libcuda.so.1` 在装载域可见）＋ cuDNN 9（`libcudnn.so.9` 以系统装载器解析域为准，GPU 包同目录为补充）。判据前置：`ldconfig -p | grep -E 'libcuda\.so\.1|libcudnn\.so\.9'`。
 - **平台门**：GPU 帧直传与 GPU 级联的帧合同是 D3D11 纹理，现只支持 Windows——Linux 构建上两个 GPU 能力位恒不置位，GPU 帧输入与级联入口返回 `notSupported`；Jetson 上走像素路径即可（预处理语义与 Windows 像素路径同档案同规则）。
-- **失败时的人话错误**：取错件（误装 CPU 包，提供器列表无 CUDA EP）严格定向返回 `vision.backendStrictUnavailable`（阶段 `compiled_provider`），允许回退时回退 CPU 并在 `fallback_reason` 如实标注、不冒充 CUDA；运行库缺失 `vision.gpuRuntimeMissing`/`vision.runtimeMissing`;cuDNN 缺失或大版本错配在会话提交阶段报 `vision.backendStrictUnavailable`（阶段 `model_session`）——cuDNN 错配臂的设备实测未复现（设备 cuDNN 与 GPU 包兼容、无错配件可注入，如实登记）；CPU 包遮蔽臂已于 2026-12-08 设备实测：严格定向按 `vision.backendStrictUnavailable` 上报、不静默回落。
+- **失败时的人话错误**：严格 CUDA 定向的两种失败均返回 `vision.backendStrictUnavailable`、不崩溃、不静默回落——取错件（误装 CPU 包，提供器列表无 CUDA EP）在 `compiled_provider` 阶段报错；依赖错配（如 cuDNN 大版本不符，装载器以 `version 'libcudnn.so.9' not found` 拒载提供器）在提供器装载阶段（`provider_registration`）报错（2026-12-09 Orin Nano 设备实测；原推演的会话提交阶段 `model_session` 以实测为准）。允许回退时回退 CPU 并在 `fallback_reason` 如实标注、不冒充 CUDA；运行库缺失 `vision.gpuRuntimeMissing`/`vision.runtimeMissing`；cuDNN 完全缺失的报错阶段保留文档口径（`model_session`，未实测）；CPU 包遮蔽臂已于 2026-12-08 设备实测：严格定向按 `vision.backendStrictUnavailable` 上报、不静默回落（读数见[验证记录](../docs/verification/jetson-cudnn-met2-20261209.md)）。
 - **设备定向与探测**：CUDA 设备名匹配在 Linux 可用（选择器匹配域为 CUDA/DXGI 设备名，CUDA 名平台通用）；显式硬件探测 `amv_probe_inference_hardware` 在 Linux aarch64 可用（装载 `libcuda.so.1` 枚举设备，字段与 Windows 同义、schema 不变），探测不可用时如实报告（`stopped` 携带失败原因，不冒充空结果）。
 
 ### 2.1 运行时版本与构建身份

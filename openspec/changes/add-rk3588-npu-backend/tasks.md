@@ -10,10 +10,10 @@
 
 ## 2. 引擎与装载实现
 
-- [ ] `engine/` 增 rknn 模块（动态装载 `librknnrt.so`；`AM_SDK_RKNN_DIR`＋`vendor/rknpu/<平台>` 定位）；`ModelEngine::Rknn` 臂与 `model.rs` 各 match 扩臂。
-- [ ] Rust 绑定自建（约 20 个主 API；社区 crate 只作参考不作依赖）。
-- [ ] 装载链按引擎分叉：绕过 ONNX 专属校验；`rknn_query` IO 契约与档案比对；输出请求浮点（`want_float`，INT8 反量化）；输入侧对调用方一律 float32（张量信息 dtype 恒 0，INT8 转换由运行库完成）；FP16 与 INT8 支持。
-- [ ] 运行库版本检测；NPU 驱动版本可读则报、不可读标未知；不匹配（可读且过低）人话报错。
+- [x] `engine/` 增 rknn 模块（动态装载 `librknnrt.so`；`AM_SDK_RKNN_DIR`＋`vendor/rknpu/<平台>` 定位）；`ModelEngine::Rknn` 臂与 `model.rs` 各 match 扩臂。
+- [x] Rust 绑定自建（约 20 个主 API；社区 crate 只作参考不作依赖）。
+- [x] 装载链按引擎分叉：绕过 ONNX 专属校验；`rknn_query` IO 契约与档案比对；输出请求浮点（`want_float`，INT8 反量化）；输入侧对调用方一律 float32（张量信息 dtype 恒 0，INT8 转换由运行库完成）；FP16 与 INT8 支持。
+- [x] 运行库版本检测；NPU 驱动版本可读则报、不可读标未知；不匹配（可读且过低）人话报错。
 - [ ] 关键路径单测先红后绿：装载成功/损坏文件/版本过旧/IO 契约不匹配。
 
 ## 3. 进程级接线
@@ -26,19 +26,21 @@
 ## 分发前置（外部依赖，未授权前不阻塞其余任务）
 
 - [ ] 取得厂商书面授权或法务确认（决策人侧动作，列为本 change 的外部依赖；办理材料由决策人保管，不入库）。
-- [ ] 打包脚本与材料锁登记：两份二进制（Linux aarch64 与 Android arm64-v8a）的来源与 SHA-256、许可文本随包条目。
+- [x] Linux aarch64 与 Android arm64-v8a 来源、SHA-256 与许可原件摘要已进 unix-runtime-materials.json。生成与复核均拒绝运行库和 .rknn 文件，许可随包留待取得授权。
 - [ ] 交付说明与许可文本随包；未取得授权前交付状态页标「待授权，未随包」，其余任务照常推进。
 
 ## 4. 验证（设备实测，验证设备方案定后执行）
 
-- [ ] 验证设备方案经决策人裁决后执行（平板运行库在只读分区、驱动版本不可读，「放入新版运行库即可验证」不成立——见 design 验证设计）；`rknn_benchmark` 取五条件性能基线。
-- [ ] 设备验证第一步：识别库 CPU 推理在该设备先跑通（安卓/设备上 vision CPU 推理零实测证据）；依赖复核：`ldd`/`ldconfig -p` 确认 `librknnrt.so` 在装载域可见并记录版本。
-- [ ] FP16 与 INT8 模型各一例：装载→推理→结构化结果全链，与宿主机预生成基准输出容差对照（不依赖设备 CPU 推理线）。
-- [ ] 版本过旧/损坏文件负向读数；矩阵第六行与硬件报告 `npu` 成员读数。
+- [x] 平板隔离目录实测及 rknn_benchmark 参考读数，未锁频。
+- [x] 设备验证第一步：识别库 CPU 推理在该设备先跑通；依赖复核：Linux 用 `ldd`/`ldconfig -p`，Android 用 `dlopen` 确认 `librknnrt.so` 在装载域可见并记录版本。（2026-12-18 Android 通过独立 dlopen、符号解析及 CPU Identity 实测，见 docs/verification/arm64-resume-20261218.md。当前进程可读驱动 0.8.2，模型执行未验。）
+- [x] FP16 与 INT8 模型各一例：装载→推理→结构化结果全链，与宿主机预生成基准输出容差对照（不依赖设备 CPU 推理线）。
+- [x] 版本过旧/损坏文件负向读数；矩阵第六行与硬件报告 `npu` 成员读数。
 - [ ] 既有后端与明文/FILE 回归：读数不变；Windows x64 零变化对照。
-- [ ] 安卓线按设备登记实测/未测。
+- [x] 安卓线按设备登记实测/未测。
 
 ## 5. 文档与记录
 
-- [ ] `sdk/INTEGRATION.md` RKNN 后端接入说明（运行库随包口径：授权或法务确认前候选包不含、标「待授权，未随包」；版本要求、模型转换指引指向 rknn-toolkit2 官方文档）；双语 README、`docs/SUPPORT.md` 矩阵行。（2026-12-07 注：按任务书本批不写，留引擎批次）
+- [x] `sdk/INTEGRATION.md` RKNN 后端接入说明（运行库随包口径：授权或法务确认前候选包不含、标「待授权，未随包」；版本要求、模型转换指引指向 rknn-toolkit2 官方文档）；双语 README、`docs/SUPPORT.md` 矩阵行。（2026-12-07 注：按任务书本批不写，留引擎批次）
 - [ ] CHANGELOG Unreleased（兼容新增，次版本 2.1）；`docs/RELEASE_STATUS.md` 验证登记；关联议题 #41 评论回填读数。（2026-12-07 注：前两项合同批已完成并登记，议题 #41 评论回填未做，整项保持开放）
+
+2026-12-18 引擎及 Android 证据见 [实测记录](../../../docs/verification/rknn-20261218.md)。实际绑定 7 个所需符号。旧库用替身测，Windows 为定向回归，未穷尽后端。

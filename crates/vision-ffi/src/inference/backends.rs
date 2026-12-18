@@ -15,7 +15,7 @@ mod backends_tests;
 
 static INITIALIZATION: Mutex<Option<i32>> = Mutex::new(None);
 /// 矩阵六行（0..5）：backend=4（OpenVINO 原生，E1）随 v0.8 补齐（合同 §3.1 引擎段）；
-/// backend=5（RKNN，ABI 2.1）合同先行——查询语义落地，引擎实现随批次交付。
+/// backend=5（RKNN，ABI 2.1）原生引擎独立于 ORT。
 pub struct Rows(pub Box<[am_backend_row_t; 6]>);
 impl Default for Rows {
     fn default() -> Self {
@@ -63,6 +63,16 @@ unsafe fn initialize_inner(
         //（可选候选，装载期回退）。环境变量 AM_SDK_OPENVINO_DIR 仍可显式覆盖。
         runtime::note_openvino_dirs(&c.runtime_dirs);
         if !retry && c.runtime_dirs.is_empty() && c.flags & AM_INIT_SHARED_FRAMES as u64 != 0 {
+            return Ok(());
+        }
+        // A native-only directory must work even after a failed ORT probe.
+        if !retry
+            && runtime::rknn_present(&c.runtime_dirs)
+            && !c
+                .runtime_dirs
+                .iter()
+                .any(|d| Path::new(d).join(runtime::library_name()).is_file())
+        {
             return Ok(());
         }
         if !retry {

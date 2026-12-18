@@ -1,10 +1,10 @@
 # cross-platform-delivery
 
-同一套 C 接口在 Windows 之外的平台上可构建、可装载、可调用；能力查询与实际支持一致。
-
 ## ADDED Requirements
 
 ### Requirement: 两个动态库可在新目标上构建
+
+同一套 C 接口在 Windows 之外的平台上可构建、可装载、可调用；能力查询与实际支持一致。
 
 系统 SHALL 能由本仓受控脚本在 Linux ARM64、Linux x86_64 与安卓 ARM64 上构建出两个动态库，导出名与 Windows 相同。
 

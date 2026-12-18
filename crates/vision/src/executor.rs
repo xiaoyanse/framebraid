@@ -251,6 +251,22 @@ impl<S: FairSlot> FairExecutor<S> {
         usage: usize,
         make: impl FnOnce() -> Arc<S>,
     ) -> Result<(Lease<S>, UsageGuard<S>), AcquireError> {
+        self.acquire_with_cold_budget(key, deadline, kind, usage, Duration::ZERO, make)
+    }
+
+    /// Recheck the caller's minimum cold-start time when this ticket wins.
+    /// A warm slot needs no reserve. Insufficient time returns DeadlineExceeded
+    /// without constructing a slot, evicting a session or consuming a turn.
+    /// No caller-supplied admission callback runs under the pool lock.
+    pub fn acquire_with_cold_budget(
+        &self,
+        key: &str,
+        deadline: Instant,
+        kind: RequestClass,
+        usage: usize,
+        minimum: Duration,
+        make: impl FnOnce() -> Arc<S>,
+    ) -> Result<(Lease<S>, UsageGuard<S>), AcquireError> {
         let id = self.inner.serial.fetch_add(1, Ordering::Relaxed);
         let mut p = match self.inner.state.lock() {
             Ok(p) => p,
@@ -295,15 +311,22 @@ impl<S: FairSlot> FairExecutor<S> {
                 return Err(AcquireError::DeadlineExceeded);
             }
             if next(&p).is_some_and(|i| p.waiting[i].id == id) {
+                let cold = !p.slots.contains_key(key);
+                if cold && deadline.saturating_duration_since(Instant::now()) < minimum {
+                    // UsageGuard removes the ticket, refunds usage and wakes the queue.
+                    drop(p);
+                    return Err(AcquireError::DeadlineExceeded);
+                }
                 p.waiting.retain(|t| t.id != id);
                 p.turn = (p.turn + 1) % 4;
                 let local_turn = p.version_turns.entry(key.to_owned()).or_default();
                 *local_turn = (*local_turn + 1) % 4;
-                let evicted = if !p.slots.contains_key(key) && p.slots.len() >= p.max_parallel {
+                let evicted = if cold && p.slots.len() >= p.max_parallel {
                     let evict = p
                         .slots
                         .iter()
-                        .find(|(_, s)| !s.is_busy())
+                        .filter(|(_, s)| !s.is_busy())
+                        .max_by_key(|(_, s)| s.idle_for())
                         .map(|(k, _)| k.clone());
                     evict.and_then(|k| p.slots.remove(&k))
                 } else {
@@ -311,7 +334,13 @@ impl<S: FairSlot> FairExecutor<S> {
                 };
                 let slot = p.slots.entry(key.to_owned()).or_insert_with(make).clone();
                 slot.set_busy(true);
+                // A release may have woken only waiters that saw this ticket
+                // ahead of them. Hand off before potentially slow eviction.
+                let handoff = !p.waiting.is_empty() && next(&p).is_some();
                 drop(p);
+                if handoff {
+                    self.inner.cv.notify_all();
+                }
                 if let Some(old) = evicted {
                     old.evict();
                 }
