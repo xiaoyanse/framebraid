@@ -1956,8 +1956,8 @@
     {
       "path": "crates/am-camera/src/media/rtsp_error.rs",
       "previousSha256": null,
-      "sha256": "5ef1f811bafc4493701056fb58c09238093cc1e7e27f961497d282cfc49a979f",
-      "reason": "；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：新增文件——Rust 侧结构化打开错误 OpenError/OpenCategory（AuthRejected/AuthForbidden 与 Timeout/Network/Cancelled/Unsupported/Invalid 分立，Display 保留既有文案，is_auth_terminal）。OpenSpec change managed-rtsp-auth-guard；2026-12-18 #83 原生错误优先，仅明确状态判定 RTSP 拒绝，复用探测分类并覆盖路径误报，Prior approved SHA-256 18ff104b40e59e9229c07c8b1fbe84b9ad5a2caf759242efa39e75b018ac4d97"
+      "sha256": "8f9cae6f135853370885c47ccadbde76994285d372c5dd62e256cf13af07bf5e",
+      "reason": "；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：新增文件——Rust 侧结构化打开错误 OpenError/OpenCategory（AuthRejected/AuthForbidden 与 Timeout/Network/Cancelled/Unsupported/Invalid 分立，Display 保留既有文案，is_auth_terminal）。OpenSpec change managed-rtsp-auth-guard；2026-12-18 #83 原生错误优先，仅明确状态判定 RTSP 拒绝，复用探测分类并覆盖路径误报，Prior approved SHA-256 18ff104b40e59e9229c07c8b1fbe84b9ad5a2caf759242efa39e75b018ac4d97；2026-12-18 #83 兼容实测 FFmpeg av_strerror 与 RTSP 日志的 401/403 完整括注及否定、路径反例，Prior approved SHA-256 5ef1f811bafc4493701056fb58c09238093cc1e7e27f961497d282cfc49a979f"
     },
     {
       "path": "crates/camera-ffi/src/sources/auth_guard.rs",
