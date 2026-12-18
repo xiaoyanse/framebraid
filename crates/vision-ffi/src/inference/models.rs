@@ -300,7 +300,7 @@ unsafe fn load_inner(
     let limits = *lock(&context.limits)?;
     let budget = context.thread_budget.ok_or(AM_ERR_SDK_INTERNAL_ERROR)?;
     let threads = if threads == 0 {
-        2.min(budget.total.saturating_sub(budget.parallel) + 1)
+        budget.default_intra()
     } else {
         threads
     };

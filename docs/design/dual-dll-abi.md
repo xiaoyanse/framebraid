@@ -1430,7 +1430,7 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | 视频源数 | 个/域 | 16 | 部署预算 |
 | 预处理缓冲 | 字节/域 | 64 MiB | 推理侧解码/letterbox/归一化中间缓冲（**预处理入账**，B10） |
 | 模型句柄数 | 个/域 | 8 | RAW/PROFILE 合计 |
-| 推理并行执行与总线程预算 | 并行 4 线程/执行器域；总预算 0=机器核数 | 4 / 0=默认 | 执行器工作线程+ORT intra/inter-op+预处理线程合计（P4：total_thread_budget 配置、stats.threads_active/peak 观测；§10.2 尾注） |
+| 推理并行执行与总线程预算 | 自动并行度为 clamp(总预算−1, 1, 4)，后续 0 继承；总预算 0=机器核数 | 4 / 0=默认 | 执行器工作线程+ORT intra/inter-op+预处理线程合计（P4：total_thread_budget 配置、stats.threads_active/peak 观测；§10.2 尾注） |
 | 实时推理在途 | 请求/模型×槽 | 每槽 16 | 槽隔离与公平轮转（B11） |
 | 离线批量单次 | 项/提交 | 64 | 等待者另计 |
 | 结果保留（抓图+推理） | 项+字节+TTL | 256 项 + 64 MiB + 60s | **结果/掩膜字节入账**（B02/B10）：掩膜按 stride×height 计；ack 释放缓存引用，外部持有续计 |
@@ -1444,6 +1444,8 @@ Python `Frame/BorrowedFrame/RgbBuffer.pixels()` 和 C# `CameraFrame/SharedBorrow
 | 句柄销毁隔离区 | 个/库 | 4096 | P1 三轮：已销毁句柄地址保留上限；未满永不复用，满后最老地址允许复用（destroy 后使用=UB）；条目为纯地址记录不占工作资源 |
 | 默认超时 | 关闭/同步推理/同步抓图/解码 receive | 5 000 / 30 000 / 10 000 / 1 000 ms | 关闭 0=立即返回 Closing；统一口径见 §9-O8 |
 | 重连退避 | initial/max/包络上限 | 1 000 / 30 000 / 60 000 ms | 抖动默认 500ms；§2.4/§9-O8 统一 |
+
+**推理线程自动配置（#80）**  首次初始化的 infer_threads=0 采用上表默认值，显式取值仍允许 1..min(总预算,4)。模型 intra_threads=0 在总预算减并行度至少为 2 时取 2，否则取 1。单模型默认 CPU 配置、预算至少 2 时为一个通知线程留出空间。预算 1、显式占满、额外模型或后端线程不足时仍拒绝超订，通知注册返回 resourceExhausted。预算 8 及以上的默认读数不变。线程数属于自适应参数，签名、布局、枚举、所有权和回调线程合同不变。
 
 - 所有默认值仅可在冻结包络内**调低**（set_limits / queue_policy），不可调高；用量、拒绝、丢弃计数经 stats 可观测。
 - 硬解失败转软解、批量接受、连续抓图共享等新增分配路径均先过本表预算准入，超限返回 `sdk.resourceExhausted`（B13/B10）。

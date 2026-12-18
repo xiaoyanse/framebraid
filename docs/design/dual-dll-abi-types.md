@@ -691,7 +691,7 @@ typedef struct am_model_desc_s {
                               AM_LOAD_RAW：generic 模式，不要求档案，仅原始张量出口 */
   const char* profile_id;  /* PROFILE 模式：档案 ID；NULL=尝试元数据唯一识别，识别不了报
                               profileRequired（RAW 模式忽略本字段） */
-  const am_backend_policy_t* backend; uint32_t intra_threads;  /* P2 指针化；threads 0=默认 2 */ /* zero=default */
+  const am_backend_policy_t* backend; uint32_t intra_threads;  /* P2 指针化；threads 0=按剩余预算取 1 或 2，见 §6 */ /* zero=default */
 } am_model_desc_t;
 /* 模型描述结构无变化确认（ABI 2.1，RKNN 值域扩展随枚举段）：`am_model_desc_t.backend`
    （经 am_backend_policy_t.requested，数值字段）与 `am_model_memory_desc_t.backend` 不做

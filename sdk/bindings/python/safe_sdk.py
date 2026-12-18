@@ -244,7 +244,7 @@ class VisionContext(Context):
                  feature_flags=None):
         """线程与执行器参数透传 amv_init（None=不设，用 SDK 默认）。
 
-        infer_threads：推理执行线程预算，0=SDK 自适应（min(总预算,4)）；
+        infer_threads：推理执行线程预算，0=继承或 SDK 自适应（首次 max(1,min(总预算-1,4))）；
             合法区间 1..min(total_thread_budget,4)。
         total_thread_budget：执行器工作线程+ORT intra/inter-op+预处理线程的合计上限，
             0/None=机器逻辑核数；上限即机器逻辑核数。

@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+- 2026-12-18 #80 · Windows Release Python 调用 test-notification-budget.py，使用总预算模拟。默认 2/4/5 从拒绝变为通知送达、取回姿态、确认与注销成功，8 保持送达。预算 1、显式 4+0 或 3+1 占满仍拒绝额外线程。非物理四核设备验收。support/vision/vision-ffi 30/176/94 通过，忽略 0/29/23。冻结 r23 仅生成头注释变化，r22 原字节保留，ABI 2.2 无签名/布局改动。未发布。
+
 - 2026-12-18 #84 · Windows 执行池 14 项通过。仅新键在获租前比较剩余时间，不足返回 DeadlineExceeded，退票退账且不推进轮次。原 acquire 采用零下限。已核对 DLL 显式加载模型，提交推理不按键淘汰，不新增回调或 ABI。未发布。
 
 - 2026-12-18 #86 #87 · [Windows Release 对照](verification/vision-preprocess-20261218.md)，CPU 姿态与 Python DLL 回归通过，未测 CUDA、未发布。

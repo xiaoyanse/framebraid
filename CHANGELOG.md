@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #80 单个默认 CPU 模型在 2～5 线程预算下为结果通知预留一个线程，显式上限不变。Automatic worker and intra-op sizing now leaves room for result notification with one default CPU model and budgets of 2–5. Explicit limits are unchanged.
+
 - #84 参考执行池新增可选冷启动预算，优先替换最久闲置会话。FairExecutor checks an optional cold-start reserve before replacing the longest-idle session.
 
 - #86 #87 姿态参考实现按行缩放并复用输入，视觉 DLL 解码复用 RGB 缓冲。Pose uses row-wise Triangle filtering and a session-local input. Vision DLL avoids a redundant RGB copy and decoder setup. [Verification](docs/verification/vision-preprocess-20261218.md)
