@@ -10,8 +10,13 @@ use std::path::Path;
 
 mod source;
 
-/// RKNN 候选确定性拒绝的固定详情文本（进程内经 intern 驻留，进 last_error 详情）。
-const RKNN_UNAVAILABLE_DETAIL: &str = "rknn backend (AM_BACKEND_RKNN=5) is declared by the ABI but the rknn engine is not implemented in this build; candidate rejected before any native load";
+const RKNN_UNAVAILABLE_DETAIL: &str = "rknn requires an RKNN model on Linux or Android ARM64";
+#[derive(Default)]
+struct LoadOptions<'a> {
+    legacy: bool,
+    cuda_fp32: bool,
+    dirs: Option<&'a [String]>,
+}
 
 #[derive(Clone, Debug)]
 pub struct TensorInfo {
@@ -285,7 +290,7 @@ impl Model {
         strict: bool,
         threads: usize,
     ) -> Result<Self> {
-        Self::load_with_precision(source, profile, backend, strict, threads, false)
+        Self::load_with_precision(source, profile, backend, strict, threads, false, None)
     }
 
     /// Disable TF32 for this CUDA session only when explicitly requested.
@@ -296,6 +301,7 @@ impl Model {
         strict: bool,
         threads: usize,
         cuda_fp32: bool,
+        dirs: Option<&[String]>,
     ) -> Result<Self> {
         if cuda_fp32 && (backend != 2 || !strict) {
             return Err(Error("sdk.invalidArgument".into()));
@@ -317,9 +323,18 @@ impl Model {
             budget_ms: 1500,
             device: None,
         };
-        Self::load_selected_inner(source, profile, &policy, threads, true, cuda_fp32, |_| {
-            Ok(())
-        })
+        Self::load_selected_inner(
+            source,
+            profile,
+            &policy,
+            threads,
+            LoadOptions {
+                legacy: true,
+                cuda_fp32,
+                dirs,
+            },
+            |_| Ok(()),
+        )
         .map_err(|failure| failure.error)
     }
     pub fn load_selected(
@@ -328,7 +343,14 @@ impl Model {
         policy: &super::selection::BackendSelectionPolicy,
         threads: usize,
     ) -> super::selection::SelectionResult<Self> {
-        Self::load_selected_inner(source, profile, policy, threads, false, false, |_| Ok(()))
+        Self::load_selected_inner(
+            source,
+            profile,
+            policy,
+            threads,
+            LoadOptions::default(),
+            |_| Ok(()),
+        )
     }
     /// 每候选原生构造前准入；函数必须短小，不得迁移仍在执行的旧会话。
     /// 调用方持有的预留须覆盖返回模型的整个寿命；准入函数本身不拥有许可。
@@ -337,9 +359,20 @@ impl Model {
         profile: Option<&str>,
         policy: &super::selection::BackendSelectionPolicy,
         threads: usize,
+        dirs: &[String],
         admit: impl FnMut(super::selection::BackendTarget) -> Result<()>,
     ) -> super::selection::SelectionResult<Self> {
-        Self::load_selected_inner(source, profile, policy, threads, false, false, admit)
+        Self::load_selected_inner(
+            source,
+            profile,
+            policy,
+            threads,
+            LoadOptions {
+                dirs: Some(dirs),
+                ..Default::default()
+            },
+            admit,
+        )
     }
     pub fn selection_report(&self) -> &super::selection::BackendSelectionReport {
         &self.selection
@@ -349,8 +382,11 @@ impl Model {
         profile: Option<&str>,
         policy: &super::selection::BackendSelectionPolicy,
         threads: usize,
-        legacy: bool,
-        cuda_fp32: bool,
+        LoadOptions {
+            legacy,
+            cuda_fp32,
+            dirs,
+        }: LoadOptions<'_>,
         mut admit: impl FnMut(super::selection::BackendTarget) -> Result<()>,
     ) -> super::selection::SelectionResult<Self> {
         use super::selection::{
@@ -400,10 +436,9 @@ impl Model {
                 priority: resolved.targets,
                 ..policy.clone()
             };
-            // 仅 RKNN 候选：引擎批次未落地，在任何模型解析之前确定性拒绝
-            // （sdk.notSupported）——不读模型字节、不做 ONNX 校验、不进候选准入，
-            // 尝试记录随报告下发；混合候选列表的回退裁决归 selection::choose。
-            if effective.priority.iter().all(|target| target.backend == 5) {
+            if !super::runtime::rknn_supported()
+                && effective.priority.iter().all(|target| target.backend == 5)
+            {
                 super::runtime::note_rknn_failure(RKNN_UNAVAILABLE_DETAIL);
                 selection.attempts.push(selection::BackendAttempt {
                     target: effective.priority[0],
@@ -416,7 +451,10 @@ impl Model {
             }
             let p = profile.map(profiles::find).transpose()?;
             let bytes = source::read(source)?;
-            let configuration = if let Some(base) = p {
+            let native = bytes.starts_with(b"RKNN");
+            let has_rknn = effective.priority.iter().any(|t| t.backend == 5);
+            let rknn_only = effective.priority.iter().all(|t| t.backend == 5);
+            let configuration = if let Some(base) = p.filter(|_| !native && !rknn_only) {
                 super::onnx::profile_configuration(&bytes)?
                     .map(|(json, digest)| profiles::Configuration::parse(base, json, digest))
                     .transpose()?
@@ -429,21 +467,53 @@ impl Model {
             } else {
                 source
             };
-            super::onnx::validate_external(
-                &bytes,
-                match source {
-                    ModelSource::Path(path) => Some(path),
-                    _ => None,
-                },
-            )
-            .map_err(|error| {
-                if configuration.is_some() && error.0 == "vision.externalDataUnsupported" {
-                    profiles::configuration::rejected("externalWeightsUnsupported")
-                } else {
-                    error
-                }
-            })?;
+            if !native && !rknn_only {
+                super::onnx::validate_external(
+                    &bytes,
+                    match source {
+                        ModelSource::Path(path) => Some(path),
+                        _ => None,
+                    },
+                )
+                .map_err(|error| {
+                    if configuration.is_some() && error.0 == "vision.externalDataUnsupported" {
+                        profiles::configuration::rejected("externalWeightsUnsupported")
+                    } else {
+                        error
+                    }
+                })?;
+            }
             let engine = selection::choose(&effective, legacy, &mut selection, |target| {
+                super::runtime::clear_rknn_failure();
+                if target.backend == 5 && (!native || !super::runtime::rknn_supported()) {
+                    super::runtime::note_rknn_failure(RKNN_UNAVAILABLE_DETAIL);
+                    return Err(selection::AttemptError::key("sdk.notSupported", "engine"));
+                }
+                if target.backend != 5 && native {
+                    return Err(if has_rknn {
+                        selection::AttemptError::key("sdk.notSupported", "engine")
+                    } else {
+                        selection::AttemptError::key("vision.formatIncompatible", "model_session")
+                    });
+                }
+                if target.backend != 5 && super::runtime::rknn_supported() && has_rknn {
+                    if let Some(dirs) = dirs {
+                        let lib = dirs
+                            .iter()
+                            .map(|d| Path::new(d).join(super::runtime::library_name()))
+                            .find(|p| p.is_file())
+                            .ok_or_else(|| {
+                                selection::AttemptError::key("vision.runtimeMissing", "engine")
+                            })?;
+                        super::runtime::initialize(&lib).map_err(|error| {
+                            selection::AttemptError {
+                                error,
+                                stage: "engine",
+                                native_code: None,
+                            }
+                        })?;
+                    }
+                }
                 admit(target).map_err(|error| selection::AttemptError {
                     error,
                     stage: "resource_admission",
@@ -492,11 +562,20 @@ impl Model {
                         ModelEngine::Ov(std::sync::Arc::new(engine))
                     }
                     5 => {
-                        // RKNN（ABI 2.1）：引擎批次未落地，按候选失败处理
-                        // （sdk.notSupported/engine）；是否回退由 choose 裁决，详情进
-                        // runtime 失败详情通道随 last_error 下发（仿 OV 原生引擎路径）。
-                        super::runtime::note_rknn_failure(RKNN_UNAVAILABLE_DETAIL);
-                        return Err(selection::AttemptError::key("sdk.notSupported", "engine"));
+                        use crate::engine::rknn;
+                        let engine = rknn::Engine::create(&bytes, dirs.unwrap_or_default())
+                            .map_err(|detail| {
+                                super::runtime::note_rknn_failure(detail);
+                                selection::AttemptError::key(
+                                    if detail == rknn::MISSING {
+                                        "vision.runtimeMissing"
+                                    } else {
+                                        "vision.modelLoadFailed"
+                                    },
+                                    "engine",
+                                )
+                            })?;
+                        ModelEngine::Rknn(Box::new(engine))
                     }
                     _ => ModelEngine::Ort(super::session::create(
                         source, &bytes, target, threads, cuda_fp32, ov_gpu,
@@ -523,6 +602,7 @@ impl Model {
                     4 if matches!(&engine, ModelEngine::Ov(ov) if ov.is_gpu()) => {
                         "OpenVINO:GPU".to_owned()
                     }
+                    5 => "RKNN:0".to_owned(),
                     4 => "OpenVINO:CPU".to_owned(),
                     _ => "CPU".to_owned(),
                 },
@@ -535,6 +615,7 @@ impl Model {
             };
             let (inputs, outputs, batch) = match &engine {
                 ModelEngine::Ort(session) => ort_io_and_batch(session, configuration.is_some())?,
+                ModelEngine::Rknn(engine) => (engine.inputs.clone(), engine.outputs.clone(), 0),
                 ModelEngine::Ov(engine) => (engine.inputs.clone(), engine.outputs.clone(), 0),
             };
             if let Some(profile) = configuration.as_deref().map(|config| &config.profile).or(p) {
@@ -545,6 +626,9 @@ impl Model {
                         Error("vision.formatIncompatible".into())
                     });
                 }
+            }
+            if actual_backend == 5 {
+                super::runtime::loaded(5);
             }
             selection.model_accepted = true;
             Ok(Self {
@@ -571,7 +655,7 @@ impl Model {
         match &self.engine {
             ModelEngine::Ort(session) => session,
             // GPU 直传入口由 is_cuda() 门控；OpenVINO 引擎不持 ORT 会话。
-            ModelEngine::Ov(_) => panic!("ort_session 仅在 ORT 后端可用"),
+            ModelEngine::Ov(_) | ModelEngine::Rknn(_) => panic!("ort_session 仅在 ORT 后端可用"),
         }
     }
 
@@ -599,7 +683,7 @@ impl Model {
     pub fn ov_gpu_domain_snapshot(&self) -> Option<String> {
         match &self.engine {
             ModelEngine::Ov(engine) => engine.gpu_domain_snapshot(),
-            ModelEngine::Ort(_) => None,
+            ModelEngine::Ort(_) | ModelEngine::Rknn(_) => None,
         }
     }
 
@@ -616,7 +700,7 @@ impl Model {
     ) -> Result<(OvRemoteFrame, super::ImageTransform)> {
         let engine = match &self.engine {
             ModelEngine::Ov(engine) => engine,
-            ModelEngine::Ort(_) => {
+            ModelEngine::Ort(_) | ModelEngine::Rknn(_) => {
                 return Err(Error("sdk.notSupported|ov remote 仅 OV 会话可用".into()))
             }
         };
@@ -639,7 +723,7 @@ impl Model {
     ) -> Result<Vec<TensorData>> {
         let engine = match &self.engine {
             ModelEngine::Ov(engine) => engine,
-            ModelEngine::Ort(_) => {
+            ModelEngine::Ort(_) | ModelEngine::Rknn(_) => {
                 return Err(Error(
                     "vision.inferenceFailed|ov remote 仅 OV 会话可用".into(),
                 ))
@@ -698,6 +782,24 @@ impl Model {
             return self.run_openvino_ref(inputs, output_budget);
         }
         self.validate_input_refs(inputs)?;
+        if let ModelEngine::Rknn(engine) = &mut self.engine {
+            let mut native = None;
+            let result = engine.infer(inputs, output_budget, &mut native);
+            match native {
+                Some(0) => Self::observe_ok(&mut self.selection),
+                Some(code) => {
+                    self.selection.native_failures =
+                        self.selection.native_failures.saturating_add(1);
+                    self.selection.last_native_run_succeeded = Some(false);
+                    self.selection.last_native_error_code = Some(code);
+                }
+                None => {}
+            }
+            if result.is_ok() {
+                self.selection.delivered_runs = self.selection.delivered_runs.saturating_add(1);
+            }
+            return result;
+        }
         let values = inputs
             .iter()
             .map(|v| {
@@ -719,7 +821,7 @@ impl Model {
             .collect::<Result<Vec<_>>>()?;
         let session = match &mut self.engine {
             ModelEngine::Ort(session) => session,
-            ModelEngine::Ov(_) => unreachable!("run 仅在 Ort 分支进入"),
+            ModelEngine::Ov(_) | ModelEngine::Rknn(_) => unreachable!("run 仅在 Ort 分支进入"),
         };
         let result = match session.run(values) {
             Ok(result) => {
@@ -767,7 +869,9 @@ impl Model {
         self.validate_inputs(inputs)?;
         let engine = match &self.engine {
             ModelEngine::Ov(engine) => engine,
-            ModelEngine::Ort(_) => unreachable!("run_openvino 仅在 Ov 分支进入"),
+            ModelEngine::Ort(_) | ModelEngine::Rknn(_) => {
+                unreachable!("run_openvino 仅在 Ov 分支进入")
+            }
         };
         let outputs = match engine.infer(inputs, output_budget) {
             Ok(outputs) => outputs,
@@ -1089,6 +1193,10 @@ mod rknn_gate_tests {
         assert_ne!(failure.error.0, "sdk.notSupported");
     }
     #[test]
+    #[cfg(not(all(
+        target_arch = "aarch64",
+        any(target_os = "linux", target_os = "android")
+    )))]
     fn rknn_only_candidates_reject_before_model_parsing() {
         // 仅 RKNN 候选在任何模型解析之前确定性拒绝：本质不是 ONNX 的字节（伪造
         // .rknn 头）也必须得 sdk.notSupported，而不是模型解析的 modelLoadFailed。

@@ -49,13 +49,16 @@ fn detect_npu() -> Option<NpuDeviceReport> {
     }
     Some(NpuDeviceReport {
         vendor: "rockchip",
-        // 运行库版本随引擎批次可读（本批不装载 librknnrt）；
-        // 驱动版本在 debugfs，非 root 常不可读，不可读如实标未知。
-        runtime_version: None,
-        driver_version: std::fs::read_to_string("/sys/kernel/debug/rknpu/version")
-            .ok()
-            .map(|v| v.trim().to_owned())
-            .filter(|v| !v.is_empty()),
+        runtime_version: crate::engine::rknn::VERSIONS.get().map(|v| v.0.clone()),
+        driver_version: crate::engine::rknn::VERSIONS
+            .get()
+            .and_then(|v| v.1.clone())
+            .or_else(|| {
+                std::fs::read_to_string("/sys/kernel/debug/rknpu/version")
+                    .ok()
+                    .map(|v| v.trim().to_owned())
+                    .filter(|v| !v.is_empty())
+            }),
         core_count: None,
     })
 }

@@ -284,13 +284,18 @@ unsafe fn load_inner(
     {
         return Err(AM_ERR_SDK_INVALID_ARGUMENT);
     }
-    let runtime = context
-        .runtime_dirs
-        .iter()
-        .map(|p| Path::new(p).join(am_vision_core::sdk::runtime::library_name()))
-        .find(|p| p.is_file())
-        .ok_or(AM_ERR_VISION_RUNTIME_MISSING)?;
-    am_vision_core::sdk::initialize(&runtime).map_err(error)?;
+    let has_rknn = selected.as_ref().map_or(policy.requested == 5, |(p, _)| {
+        p.priority.iter().any(|t| t.backend == 5)
+    });
+    if !(has_rknn && am_vision_core::sdk::runtime::rknn_supported()) {
+        let runtime = context
+            .runtime_dirs
+            .iter()
+            .map(|p| Path::new(p).join(am_vision_core::sdk::runtime::library_name()))
+            .find(|p| p.is_file())
+            .ok_or(AM_ERR_VISION_RUNTIME_MISSING)?;
+        am_vision_core::sdk::initialize(&runtime).map_err(error)?;
+    }
     // E1：每次模型加载重扫 runtime_dirs（首次登记优先），并清零上次 OV 失败详情。
     am_vision_core::sdk::runtime::note_openvino_dirs(&context.runtime_dirs);
     am_vision_core::sdk::runtime::clear_openvino_load_failure();
@@ -343,6 +348,7 @@ unsafe fn load_inner(
             profile.as_deref(),
             selected_policy,
             threads as usize,
+            &context.runtime_dirs,
             |target| {
                 let extra = threads as usize - 1
                     + if target.backend == AM_BACKEND_OPENVINO as u32 {
@@ -372,6 +378,7 @@ unsafe fn load_inner(
             policy.strict != 0,
             threads as usize,
             cuda_fp32,
+            Some(&context.runtime_dirs),
         )
         .map_err(|failure| load_error(ctx, failure))
     };
@@ -395,9 +402,7 @@ unsafe fn load_inner(
                         },
                     );
                 }
-            } else if e == AM_ERR_SDK_NOT_SUPPORTED {
-                // RKNN（ABI 2.1）：引擎批次未落地，选 backend=5 得 6 且详情说明原因；
-                // 详情仅在本次加载真实走过 RKNN 候选臂时存在。
+            } else {
                 if let Some(detail) = am_vision_core::sdk::runtime::rknn_failure() {
                     am_sdk_support::diagnostics::record(
                         crate::domain(),

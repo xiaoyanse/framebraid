@@ -1,5 +1,13 @@
 # FrameBraid 双 SDK 接入说明
 
+### RK3588 · development builds / 开发版
+
+Development builds support native RK3588 inference. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux RK3588 is untested. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. / 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux RK3588 尚未实测。Windows DLL 不支持 RKNN。运行库待授权，未随包。
+
+Use the matching [Rockchip Toolkit2](https://github.com/airockchip/rknn-toolkit2) to convert a trusted model for RK3588. Supply a directory containing `librknnrt.so` in `runtime_dirs_utf8`, then request `AM_BACKEND_RKNN` with `strict=1` and pass the RKNN file or bytes. No ORT is needed in a native-only directory. Use float32 tensors, NCHW for images. Check `execution.actual` and probe hardware after loading. A backend list cannot convert RKNN bytes to ONNX.
+
+使用与设备兼容的 Toolkit2 转换模型。按 runtime_dirs、AM_SDK_RKNN_DIR、可执行文件旁 vendor/rknpu/android-arm64 或 linux-arm64 查找库，进程固定首次成功加载的路径。最低运行库 1.4.0，可读驱动最低 0.8.2，推荐 0.9.8 以上。最低要求不保证模型兼容，实测新版模型需单独提供 2.5.0。纯 RKNN 目录可独立初始化，含 ORT 时仍执行原初始化。模型档案要求名称和静态形状匹配，RAW 输出保持运行库查询布局并转 float32。模型与驱动均不随包。记录错误时检查 amv_get_last_error，涉及硬件版本请先调用 amv_probe_inference_hardware。
+
 安全像素输入：优先使用Python `owner.pixels().infer(model, asynchronous=True)` 或C# `owner.Pixels().Submit(model)`；门面在调用期间锁定拥有者并保持GC根。异步默认复制，提交返回后可归还共享借用，结果仍须wait/fetch/ack。`copy_planes/CopyPlanes`是额外复制；Python RgbBuffer复制构造，C#原构造仍pin用户数组，`RgbBuffer.Copy`才隔离原数组写入。旧裸视图需调用方保护。见[验证](../docs/verification/sdk-r4-owned-pixels-20261027.md)。
 
 Python Model.notifications/C# TryTakeNotification每模型最多保留256条提示，满时丢旧。notifications_dropped/NotificationsDropped只计语言缓冲丢失；通知不保证完整，请保留提交ID并查询/fetch/ack结果。注销保留已入队提示，原生屏障完成前固定回调拥有者。
