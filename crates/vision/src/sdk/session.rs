@@ -16,6 +16,15 @@ pub(super) fn create(
     if !super::runtime::initialized() {
         return Err(AttemptError::key("vision.runtimeMissing", "runtime"));
     }
+    // 已选域的冲突优先于 provider 缺失。探测不占用域，注册前仍在锁内复查。
+    let domain_error = |error| AttemptError {
+        error,
+        stage: "backend_domain",
+        native_code: None,
+    };
+    if target.backend != 0 {
+        super::runtime::check_backend(target.backend).map_err(domain_error)?;
+    }
     let supported = match target.backend {
         0 => ort::ep::CPU::default().is_available(),
         1 => ort::ep::OpenVINO::default().is_available(),
@@ -68,11 +77,7 @@ pub(super) fn create(
             cuda.build().error_on_failure()
         }
     };
-    super::runtime::claim_backend(target.backend).map_err(|e| AttemptError {
-        error: e,
-        stage: "backend_domain",
-        native_code: None,
-    })?;
+    super::runtime::claim_backend(target.backend).map_err(domain_error)?;
     builder = builder.with_execution_providers([provider]).map_err(|e| {
         AttemptError::native(
             e,

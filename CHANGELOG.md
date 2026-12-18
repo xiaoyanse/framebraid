@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #112 已选加速后端时，模型加载先检查进程域冲突，避免另一后端缺失掩盖冲突并意外回退 CPU。沿用现有错误码和 C ABI。#113 补全 Windows 共享帧能力测试。
+
 - #108 C# 新增 SdkVersion.Camera() 和 SdkVersion.Vision()，读取双库版本、目标与运行库说明，沿用 C ABI 2.2。
 - #104 Windows 可按固定材料分别生成 FFmpeg 解码、编码和 ORT CPU 本地测试包并复验。尚未开放运行库分发，C ABI 不变。
 
