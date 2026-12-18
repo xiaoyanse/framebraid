@@ -4,6 +4,8 @@
 
 当前公开版本为 **v0.11.0**。14 件附件两轮回下载一致。Windows 和 Linux 双库已发布，Android 仅本地验证。以下按各次验证时点记录。
 
+2026-12-18 · [v0.12.0 技术审计](verification/v012-audit.md) 复测 v0.11.0 原件，未生成新版本。
+
 2026-12-18 · #39 帧预算原子操作与合并后 Windows 双 DLL 已复测，计时有波动，未发布。[验证记录](verification/frame-budget-20261218.md)。
 
 2026-12-18 · #31 / #97 MJPEG 断线取帧时序与策略锁复验通过，Windows Release 双 DLL 定向通过，未发布。[复现及读数](verification/mjpeg-reconnect-20261218.md)。

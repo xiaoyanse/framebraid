@@ -3,7 +3,7 @@
 
 用法：
   python verify-release-assets.py --release-dir <原件目录> --download-dir <下载回验目录>
-      [--manifest <SHA256SUMS.txt>] [--json <result.json>]
+      [--manifest <SHA256SUMS.txt>] [--formal-version X.Y.Z] [--json <result.json>]
 
 判定：ok 一致；missing 原件有而下载缺；unexpected 下载多出；mismatch 字节数或哈希不同。
 清单逐行（sha256␣␣文件名，LF）须在原件目录找到同名文件且哈希一致；不给 --manifest 时取原件目录内 SHA256SUMS.txt。
@@ -63,8 +63,21 @@ def compare_files(release_files, download_files):
     return entries
 
 
-def check_manifest(manifest_path, release_files):
+def formal_assets(version):
+    from delivery_scopes import FORMAL_KINDS, FORMAL_PLATFORMS
+
+    names = {"am_camera.dll", "am_vision.dll", "build-record.json", MANIFEST_NAME,
+             f"FrameBraid-SDK-source-{version}.zip", f"FrameBraid-SDK-windows-x64-{version}.zip"}
+    for platform in FORMAL_PLATFORMS:
+        for kind in FORMAL_KINDS:
+            label = "SDK" if kind == "sdk" else "Runtime-" + kind
+            names.add(f"FrameBraid-{label}-{platform}-{version}.tar.gz")
+    return names
+
+
+def check_manifest(manifest_path, release_files, required=None):
     problems = []
+    seen = set()
     text = manifest_path.read_text(encoding="utf-8")
     for number, line in enumerate(text.splitlines(), start=1):
         stripped = line.strip()
@@ -76,12 +89,22 @@ def check_manifest(manifest_path, release_files):
             continue
         expected = parts[0].lower()
         name = parts[1].strip()
+        if name in seen:
+            problems.append(f"manifest line {number}: duplicate entry: {name}")
+        seen.add(name)
         source = release_files.get(name)
         if source is None:
             problems.append(f"manifest line {number}: file not in release dir: {name}")
             continue
         if sha256_of(source)[1] != expected:
             problems.append(f"manifest line {number}: hash mismatch for {name}")
+    if not seen:
+        problems.append("empty manifest")
+    if required is not None:
+        for name in sorted(required - seen):
+            problems.append(f"missing manifest entry: {name}")
+        for name in sorted(release_files.keys() - required):
+            problems.append(f"unexpected release asset: {name}")
     return problems
 
 
@@ -92,6 +115,7 @@ def build_parser():
     parser.add_argument("--manifest", default=None,
                         help=f"清单路径（默认 <release-dir>/{MANIFEST_NAME}）")
     parser.add_argument("--json", dest="json_output", default=None, help="机读结果输出路径")
+    parser.add_argument("--formal-version", help="正式版本 X.Y.Z，另需 --manifest 指向全部附件摘要")
     return parser
 
 
@@ -117,7 +141,18 @@ def main(argv):
 
         release_files = collect_files(release_dir)
         entries = compare_files(release_files, collect_files(download_dir))
-        manifest_problems = check_manifest(manifest_path, release_files)
+        required = None
+        if args.formal_version is not None:
+            if not args.manifest or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", args.formal_version):
+                raise ValueError("formal verification requires X.Y.Z and --manifest")
+            if release_dir.samefile(download_dir):
+                raise ValueError("formal verification requires separate directories")
+            required = formal_assets(args.formal_version)
+        manifest_problems = check_manifest(manifest_path, release_files, required)
+        if required and MANIFEST_NAME in release_files:
+            dlls = {n: p for n, p in release_files.items() if n.endswith(".dll")}
+            manifest_problems.extend(check_manifest(release_files[MANIFEST_NAME], dlls,
+                                                    {"am_camera.dll", "am_vision.dll"}))
         passed = not manifest_problems and all(entry["status"] == STATUS_OK for entry in entries)
 
         if args.json_output:
@@ -140,7 +175,7 @@ def main(argv):
             for problem in manifest_problems:
                 print(f"PROBLEM {problem}", file=sys.stderr)
         return 0 if passed else 1
-    except (OSError, UnicodeDecodeError) as error:
+    except (OSError, ValueError) as error:
         print(f"ERROR {error}", file=sys.stderr)
         return 2
 

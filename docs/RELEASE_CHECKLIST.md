@@ -77,6 +77,7 @@ v0.3.2 起最低形态：
 - [ ] `FrameBraid-SDK-windows-x64-<ver>.zip`：`sdk/` 目录包含双 DLL、`include/`、`bindings/`、`INTEGRATION.md`、`RELEASE-NOTES.md`、`SHA256SUMS.txt`、`build-record.json` 和 `LICENSE`。
 - [ ] `FrameBraid-SDK-source-<ver>.zip`（git archive 全仓源码）
 - [ ] `SHA256SUMS.txt`（裸 DLL 哈希）
+- [ ] 正式版在发布目录外保存逐件 SHA-256 清单（包含上述双库清单自身）。草稿与正式版各下载到独立空目录，执行 `python -B scripts/sdk/verify-release-assets.py --formal-version X.Y.Z --release-dir <原件目录> --download-dir <回下载目录> --manifest <完整清单>`。正式范围目前为 Windows 六件和 Linux 两架构各四件。预览、本地候选不使用本模式。目录比对不替代包内校验与实测。
 - [ ] `build-record.json`（独立附件，与 zip 内同源）
 
 附件形态不得低于上一正式版；缺项须当版登记原因，不得静默缩水。zip 打包前必须过排除检查（下节），上传前必须核对附件字节大小与本地一致。
