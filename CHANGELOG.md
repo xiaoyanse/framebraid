@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- #39 编码帧预算预留避免新版 Rust 的弃用告警，最低 Rust 版本、上限和错误不变。
+- Encoded frame reservations avoid a deprecated atomic API without raising the Rust version floor.
+
+
 - MJPEG 重连等待期间释放策略锁，修复达到次数上限后设置策略可能阻塞的问题。断流仍清空未消费帧。[验证](docs/verification/mjpeg-reconnect-20261218.md)。
 - MJPEG retry waits no longer hold the reconnect policy lock. Disconnects still discard unread frames.
 
