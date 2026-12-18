@@ -2,6 +2,7 @@
 import argparse
 from copy import deepcopy
 import io
+import json
 from pathlib import Path
 import runpy
 import sys
@@ -27,7 +28,8 @@ def ort_members(platform, library, materials, filename=None, *, provenance=True)
     ort = materials["onnxruntime"]
     source = ort["platforms"][platform]
     filename = filename or Path(source["member"]).name
-    record = {"schemaVersion": 1, "target": platform, "version": ort["version"],
+    record = {"schemaVersion": 1, "target": platform,
+              "version": source.get("version", ort["version"]),
               "license": ort["license"], "binaries": [{"file": filename, "bytes": len(library),
                                                        "sha256": package["digest"](library)}]}
     if provenance:
@@ -59,7 +61,7 @@ class FormalReleaseTests(unittest.TestCase):
             write_archive(target, ort_members("linux-x64", library, materials),
                           "linux-x64", "onnxruntime-cpu", "0.9.0", formal_release=True)
             self.assertEqual(verify_archive(target)["platform"], "linux-x64")
-            manifest = package["json"].loads(package["archive_members"](target)[package["MANIFEST"]].data)
+            manifest = json.loads(package["archive_members"](target)[package["MANIFEST"]].data)
             self.assertFalse(manifest["releaseEligible"])
             self.assertEqual(manifest["distribution"], "release-candidate")
 
@@ -91,7 +93,7 @@ class FormalReleaseTests(unittest.TestCase):
             target = Path(output) / "candidate.tar.gz"
             write_archive(target, ort_members("linux-x64", library, materials),
                           "linux-x64", "onnxruntime-cpu", "0.9.0")
-            manifest = package["json"].loads(package["archive_members"](target)[package["MANIFEST"]].data)
+            manifest = json.loads(package["archive_members"](target)[package["MANIFEST"]].data)
             self.assertNotIn("distribution", manifest)
             self.assertFalse(manifest["releaseEligible"])
             self.assertEqual(verify_archive(target)["kind"], "onnxruntime-cpu")
@@ -240,7 +242,7 @@ class ArchiveTests(unittest.TestCase):
             write_archive(target, ort_members("linux-x64", library, materials),
                           "linux-x64", "onnxruntime-cpu", "0.8.8-preview.1", public_preview=True)
             self.assertEqual(verify_archive(target)["platform"], "linux-x64")
-            manifest = package["json"].loads(package["archive_members"](target)[package["MANIFEST"]].data)
+            manifest = json.loads(package["archive_members"](target)[package["MANIFEST"]].data)
             self.assertTrue(manifest["releaseEligible"])
             self.assertEqual(manifest["distribution"], "developer-preview")
 
@@ -256,6 +258,29 @@ class ArchiveTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, "public preview covers only"):
                         write_archive(target, {}, platform, kind, version, public_preview=True)
             self.assertFalse(target.exists())
+
+    def test_ort_arm64_record_requires_platform_version(self):
+        library = candidate_elf(183)
+        materials = fixture_materials("linux-arm64", library)
+        ort = materials["onnxruntime"]
+        source = ort["platforms"]["linux-arm64"]
+        self.assertNotEqual(source["version"], ort["version"])
+        self.assertEqual(package["ort_lock_version"](ort["platforms"]["linux-x64"], ort),
+                         ort["version"])
+        with tempfile.TemporaryDirectory() as output, fixture_lock(materials):
+            for valid in (True, False):
+                target = Path(output) / f"arm64-{valid}.tar.gz"
+                members = ort_members("linux-arm64", library, materials)
+                if not valid:
+                    record = json.loads(members["build-record.json"].data)
+                    record["version"] = ort["version"]
+                    members["build-record.json"] = package["json_entry"](record)
+                write_archive(target, members, "linux-arm64", "onnxruntime-cpu", "0.10.0")
+                if valid:
+                    self.assertEqual(verify_archive(target)["platform"], "linux-arm64")
+                else:
+                    with self.assertRaisesRegex(ValueError, "provenance"):
+                        verify_archive(target)
 
     def test_runtime_material_digests_are_valid_sha256(self):
         profiles = package["material_profiles"]()
