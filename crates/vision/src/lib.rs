@@ -23,7 +23,7 @@ pub use backend::{
 };
 use ort::{
     session::Session,
-    value::{Tensor, TensorElementType, ValueType},
+    value::{TensorElementType, TensorRef, ValueType},
 };
 use std::{path::Path, sync::OnceLock, time::Instant};
 
@@ -207,6 +207,7 @@ unsafe extern "system" {
 
 pub struct PoseModel {
     session: Session,
+    input: Vec<f32>,
     pub info: PoseModelInfo,
     /// 会话实际执行路径：请求的后端注册失败时回退 CPU 并记录原因。
     pub execution: ExecutionInfo,
@@ -323,6 +324,7 @@ impl PoseModel {
         drop(meta);
         Ok(Self {
             session,
+            input: Vec::new(),
             info,
             execution,
         })
@@ -332,10 +334,10 @@ impl PoseModel {
         if !confidence.is_finite() || !(0.0..=1.0).contains(&confidence) {
             return Err(Error("vision.confidenceRange".into()));
         }
-        let prepared = preprocess::prepare(image)?;
-        let tensor =
-            Tensor::from_array(([1usize, 3, 640, 640], prepared.tensor.into_boxed_slice()))
-                .map_err(|e| Error(e.to_string()))?;
+        let mapping = preprocess::prepare(image, &mut self.input)?;
+        // Run is synchronous and infer borrows the session exclusively.
+        let tensor = TensorRef::from_array_view(([1usize, 3, 640, 640], self.input.as_slice()))
+            .map_err(|e| Error(e.to_string()))?;
         let start = Instant::now();
         let output = self
             .session
@@ -347,10 +349,10 @@ impl PoseModel {
         if shape.as_ref() != [1, 300, 57] {
             return Err(Error("vision.outputShapeMismatch".into()));
         }
-        let detections = decode::decode(values, &prepared.mapping, confidence)?;
+        let detections = decode::decode(values, &mapping, confidence)?;
         Ok(PoseFrame {
-            width: prepared.mapping.width,
-            height: prepared.mapping.height,
+            width: mapping.width,
+            height: mapping.height,
             inference_ms: start.elapsed().as_millis() as u64,
             detections,
         })

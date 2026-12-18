@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #86 #87 姿态参考实现按行缩放并复用输入，视觉 DLL 解码复用 RGB 缓冲。Pose uses row-wise Triangle filtering and a session-local input. Vision DLL avoids a redundant RGB copy and decoder setup. [Verification](docs/verification/vision-preprocess-20261218.md)
+
 - #85 执行池在仍有可用槽时唤醒等待者。FairExecutor wakes eligible waiters before evicting the old session.
 
 - #83 RTSP 会话优先采用原生错误，通道路径不再触发鉴权停试。RTSP sessions preserve native errors and ignore channel numbers when classifying authentication failures.
