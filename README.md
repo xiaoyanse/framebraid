@@ -1,5 +1,7 @@
 # FrameBraid SDK
 
+Development builds support native RK3588 inference. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux RK3588 is untested. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. [Evidence](docs/verification/rknn-20261218.md).
+
 ![FrameBraid SDK — Media SDK and Vision SDK](assets/brand/framebraid-banner.webp)
 
 [简体中文](README.zh-CN.md) · [Documentation](docs/README.md) · [Getting started](docs/GETTING_STARTED.md) · [Roadmap](docs/ROADMAP.md)

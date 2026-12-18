@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- RK3588 native RKNN execution through the existing backend 5 C ABI. [Android tests](docs/verification/rknn-20261218.md) cover FP16, INT8 and Windows controls. No bundled RKNN runtime.
+
 - #41 修复 RKNN 与 ORT 分目录时的依赖误报。RKNN dependency discovery no longer requires a colocated ONNX Runtime. This does not enable NPU inference.
 
 - #80 单个默认 CPU 模型在 2～5 线程预算下为结果通知预留一个线程，显式上限不变。Automatic worker and intra-op sizing now leaves room for result notification with one default CPU model and budgets of 2–5. Explicit limits are unchanged.

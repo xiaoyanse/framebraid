@@ -207,6 +207,31 @@ class FormalReleaseTests(unittest.TestCase):
 
 
 class ArchiveTests(unittest.TestCase):
+    def test_rknn_not_distributable_even_outside_runtime(self):
+        with tempfile.TemporaryDirectory() as output:
+            target = Path(output) / "candidate.zip"
+            for name in ("sdk/vendor/librknnrt.so", "other/librknnrt.so.2",
+                         "assets/example.rknn"):
+                with self.assertRaisesRegex(ValueError, "RKNN"):
+                    write_archive(target, {name: Entry(b"test")}, "android-arm64", "sdk", "0.10.0")
+                self.assertFalse(target.exists())
+            with zipfile.ZipFile(target, "w") as archive:
+                info = zipfile.ZipInfo("extra/librknnrt.so")
+                info.external_attr = 0o100644 << 16
+                archive.writestr(info, b"test")
+            with self.assertRaisesRegex(ValueError, "RKNN"):
+                verify_archive(target)
+
+    def test_renamed_rknn_library_is_rejected_by_digest(self):
+        materials = deepcopy(package["material_profiles"]())
+        rknn = materials["rknn"]
+        self.assertEqual(set(rknn["platforms"]), {"linux-arm64", "android-arm64"})
+        for source in rknn["platforms"].values():
+            self.assertRegex(source["sha256"], r"^[a-f0-9]{64}$")
+        rknn["platforms"]["linux-arm64"]["sha256"] = package["digest"](b"fixture")
+        with fixture_lock(materials), self.assertRaisesRegex(ValueError, "RKNN"):
+            package["reject_rknn_payloads"]({"extra/renamed.bin": Entry(b"fixture")})
+
     def test_public_preview_is_explicit_and_readable(self):
         library = candidate_elf(62)
         materials = fixture_materials("linux-x64", library)
