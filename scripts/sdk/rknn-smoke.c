@@ -172,7 +172,12 @@ static int run_utf8(int argc, char **argv) {
   code = amv_query_backends(ctx, &m);
   if (code)
     goto cleanup;
-  if (m.row_count != 6 || !m.rows[5].hw_detected || !m.rows[5].deps_present ||
+#ifdef TEST_RKNN_STUB
+  const int expect_device = 0;
+#else
+  const int expect_device = 1;
+#endif
+  if (m.row_count != 6 || m.rows[5].hw_detected != expect_device || !m.rows[5].deps_present ||
       !m.rows[5].provider_loadable || !m.rows[5].verified) {
     code = 1;
     goto cleanup;
@@ -187,11 +192,11 @@ static int run_utf8(int argc, char **argv) {
   if (code)
     goto cleanup;
   const char *npu = strstr(report, "\"npu\"");
-  if (!npu) {
+  if ((npu != NULL) != expect_device) {
     code = 1;
     goto cleanup;
   }
-  printf("loaded=1 verified=1 %s\n", npu);
+  printf("loaded=1 verified=1 %s\n", npu ? npu : "stub, no NPU");
 cleanup:
   if (result != NULL) {
     close_code = amv_result_release(result);

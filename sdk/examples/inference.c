@@ -27,7 +27,16 @@ static int run_utf8(int argc, char** argv) {
     init.runtime_dirs_utf8 = (const char* const*)&argv[1]; init.runtime_dir_count = 1; init.infer_threads = 2;
     code = amv_init(&init, &ctx); if (code != AM_OK) goto cleanup;
     desc.struct_size = sizeof(desc); desc.path_utf8 = argv[2]; desc.load_mode = AM_LOAD_RAW;
-    code = amv_model_load(ctx, &desc, &model); if (code != AM_OK) goto cleanup;
+#ifdef TEST_RKNN_FALLBACK
+    /* Process an ONNX model via explicit RKNN -> CPU fallback. */
+    am_backend_candidate_t candidates[] = {{AM_BACKEND_RKNN, 0}, {AM_BACKEND_CPU, 0}};
+    am_backend_selection_t policy = {sizeof(policy), 2, candidates, 1, 3000, NULL};
+    uint64_t selection_id = 0;
+    code = amv_model_load_selected(ctx, &desc, &policy, &model, &selection_id);
+#else
+    code = amv_model_load(ctx, &desc, &model);
+#endif
+    if (code != AM_OK) goto cleanup;
     memset(rgb, 17, sizeof(rgb));
     frame.struct_size = sizeof(frame); frame.width = 2; frame.height = 2;
     frame.format = AM_PF_RGB8; frame.plane_count = 1; frame.planes[0] = rgb;
@@ -38,7 +47,8 @@ static int run_utf8(int argc, char** argv) {
     params.struct_size = sizeof(params); params.raw_preprocess = &prep; params.confidence_threshold = 0.25f;
     code = amv_infer_image_sync(model, &input, &params, &result, &request);
     if (code != AM_OK) goto cleanup;
-    if (result->raw_output_count != 1 || result->raw_outputs[0].data_size != 48) { code = 1; goto cleanup; }
+    if (result->execution.actual != AM_BACKEND_CPU ||
+        result->raw_output_count != 1 || result->raw_outputs[0].data_size != 48) { code = 1; goto cleanup; }
     {
         float values[12]; size_t i;
         memcpy(values, result->raw_outputs[0].data, sizeof(values));

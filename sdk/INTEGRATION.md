@@ -2,7 +2,7 @@
 
 ### RK3588 · development builds / 开发版
 
-Development builds support native RK3588 inference. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux RK3588 is untested. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. / 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux RK3588 尚未实测。Windows DLL 不支持 RKNN。运行库待授权，未随包。
+Development builds include the RKNN backend. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux ARM64 passed stub tests only. Linux RK3588 hardware remains unverified. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. / 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux ARM64 仅通过 RKNN 替身测试，Linux RK3588 实机待验。Windows DLL 不支持 RKNN。运行库待授权，未随包。
 
 Use the matching [Rockchip Toolkit2](https://github.com/airockchip/rknn-toolkit2) to convert a trusted model for RK3588. Supply a directory containing `librknnrt.so` in `runtime_dirs_utf8`, then request `AM_BACKEND_RKNN` with `strict=1` and pass the RKNN file or bytes. No ORT is needed in a native-only directory. Use float32 tensors, NCHW for images. Check `execution.actual` and probe hardware after loading. A backend list cannot convert RKNN bytes to ONNX.
 
