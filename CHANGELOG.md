@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #104 Windows 可按固定材料分别生成 FFmpeg 解码、编码和 ORT CPU 本地测试包并复验。尚未开放运行库分发，C ABI 不变。
+
 - #107 正式版附件回验可按版本核对双 DLL、源码、Windows SDK 和两种 Linux 架构的 SDK 与运行库。清单为空或重复列名时拒绝通过。SDK 与 C ABI 未变。
 
 ## [0.11.0] - 2026-12-18
