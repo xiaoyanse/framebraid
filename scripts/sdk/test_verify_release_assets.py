@@ -45,8 +45,10 @@ def digest_of(data):
 
 
 class VerifyReleaseAssets(unittest.TestCase):
-    def run_verify(self, release, download, manifest=None, json_output=None):
+    def run_verify(self, release, download, manifest=None, json_output=None, version=None):
         argv = ["--release-dir", str(release), "--download-dir", str(download)]
+        if version is not None:
+            argv += ["--formal-version", version]
         if manifest is not None:
             argv += ["--manifest", str(manifest)]
         if json_output is not None:
@@ -71,6 +73,45 @@ class VerifyReleaseAssets(unittest.TestCase):
         if extra_download:
             populate(download, extra_download)
         return release, download
+
+    def test_formal_set(self):
+        names = list(BASE_FILES) + ["FrameBraid-SDK-source-0.12.0.zip",
+                                   "FrameBraid-SDK-windows-x64-0.12.0.zip"]
+        for arch in ("x64", "arm64"):
+            for kind in ("SDK", "Runtime-ffmpeg-decode", "Runtime-ffmpeg-encode",
+                         "Runtime-onnxruntime-cpu"):
+                names.append(f"FrameBraid-{kind}-linux-{arch}-0.12.0.tar.gz")
+        with temp_dir() as tmp:
+            root = Path(tmp)
+            a, b = root / "release", root / "download"
+            files = {n: n.encode() for n in names}
+            files["SHA256SUMS.txt"] = "".join(
+                f"{digest_of(files[n])}  {n}\n" for n in names[:2]).encode()
+            populate(a, files)
+            populate(b, files)
+            lines = [f"{digest_of(data)}  {name}" for name, data in files.items()]
+
+            def run(rows, version="0.12.0"):
+                return self.run_verify(a, b, write_manifest(root / "all", rows), version=version)[0]
+
+            self.assertEqual(run(lines), 0)
+            self.assertEqual(run(lines, "0.12.0-rc1"), 2)
+            self.assertEqual(self.run_verify(a, b, version="0.12.0")[0], 2)
+            self.assertEqual(self.run_verify(a, a, root / "all", version="0.12.0")[0], 2)
+            self.assertEqual(run(lines, "0.11.0"), 1)
+            for rows in ([], lines[:2], lines + [lines[0]], lines[1:]):
+                self.assertEqual(run(rows), 1)
+            for folder in (a, b):
+                populate(folder, {"extra.zip": b"x"})
+            self.assertEqual(run(lines + [f"{digest_of(b'x')}  extra.zip"]), 1)
+            for folder in (a, b):
+                (folder / "extra.zip").unlink()
+                (folder / "SHA256SUMS.txt").write_bytes(b"")
+            self.assertEqual(run(lines[:-1] + [f"{digest_of(b'')}  SHA256SUMS.txt"]), 1)
+            for folder in (a, b):
+                populate(folder, files)
+                (folder / names[-1]).unlink()
+            self.assertEqual(run([line for line in lines if not line.endswith(names[-1])]), 1)
 
     def test_identical_directories_exit_zero_with_all_ok(self):
         with temp_dir() as tmp:
