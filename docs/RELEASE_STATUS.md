@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+- 2026-12-18 #86 #87 · [Windows Release 对照](verification/vision-preprocess-20261218.md)，CPU 姿态与 Python DLL 回归通过，未测 CUDA、未发布。
+
 - 2026-12-18 #85 · Windows 双槽用例修复前 DeadlineExceeded，修复后首租约未归还时第二票已获租。am-vision 172、am-vision-ffi 94 通过（分别忽略 26、23）。DLL 独立调度在入队及释放时通知，无同类票据路径。格式、Clippy、生成、冻结及边界检查通过。未发布。
 
 - 2026-12-18 #83 · Windows 本地。am-camera 130、am-camera-ffi 166 通过（常规分别忽略 28、41）。显式 FFmpeg 回环 8 项及独立夹具 1 项通过，C ABI 鉴权守卫 16 项通过，含换代恢复、403、停流。并行首轮 MJPEG 重连超时，双线程全套与单项另跑三次通过，原因未定。DLL 抓图按原生返回码分类，无需文本兜底。无 ABI、绑定、接入或支持范围变化。未做现场验收，未发布。
