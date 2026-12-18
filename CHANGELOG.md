@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #85 执行池在仍有可用槽时唤醒等待者。FairExecutor wakes eligible waiters before evicting the old session.
+
 - #83 RTSP 会话优先采用原生错误，通道路径不再触发鉴权停试。RTSP sessions preserve native errors and ignore channel numbers when classifying authentication failures.
 
 - **修复（Rust 内部，C ABI 不变）**：HTTP Digest 复用同一 nonce 时请求计数（nc）不再写死 `00000001`——抓图快路径、抓图 401 重试与 MJPEG 建连三条授权路径共用一个在缓存锁内原子分配的计数入口：同一 nonce 严格递增（八位十六进制、饱和不回绕、取号后未发出的请求允许跳号），换 nonce 从 `00000001` 起重计，摘要与头部一致使用实际 nc。对同一 nonce 要求递增 nc 的服务器（RFC 7616 qop=auth），第二次起的抓图不再被 401 拒收。行为不变项：每拍至多 2 个 HTTP 事务、401/403 仍映射认证错误、无 qop 挑战与 `-sess` 算法语义保持、challenge 缓存仍按 origin 且不存凭据。验证读数见[验证记录](docs/verification/digest-nonce-count-2026-12-09.md)。（Refs #69）实现提交 `e38e547`。

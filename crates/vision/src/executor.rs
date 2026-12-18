@@ -311,7 +311,13 @@ impl<S: FairSlot> FairExecutor<S> {
                 };
                 let slot = p.slots.entry(key.to_owned()).or_insert_with(make).clone();
                 slot.set_busy(true);
+                // A release may have woken only waiters that saw this ticket
+                // ahead of them. Hand off before potentially slow eviction.
+                let handoff = !p.waiting.is_empty() && next(&p).is_some();
                 drop(p);
+                if handoff {
+                    self.inner.cv.notify_all();
+                }
                 if let Some(old) = evicted {
                     old.evict();
                 }

@@ -325,3 +325,43 @@ fn lease_drop_clears_busy_when_pool_lock_poisoned() {
         "锁中毒回退路径应刷新使用时刻"
     );
 }
+
+#[test]
+fn acquiring_one_free_slot_wakes_the_next_ticket_before_release() {
+    let pool = executor(2, 4, 16);
+    // Model the queue under the pool lock. The background waiter sleeps
+    // while both slots are busy. No release notification can rescue it.
+    {
+        let mut p = pool.inner.state.lock().unwrap();
+        for key in ["a", "b"] {
+            let slot = Dummy::new();
+            slot.set_busy(true);
+            p.slots.insert(key.into(), slot);
+        }
+    }
+    let other = pool.clone();
+    let waiter = std::thread::spawn(move || {
+        other.acquire("d", soon(3000), RequestClass::Background, 1, Dummy::new)
+    });
+    let limit = soon(2000);
+    loop {
+        let p = pool.inner.state.lock().unwrap();
+        if !p.waiting.is_empty() {
+            for slot in p.slots.values() {
+                slot.set_busy(false);
+            }
+            break;
+        }
+        drop(p);
+        assert!(Instant::now() < limit);
+        std::thread::yield_now();
+    }
+    // Interactive wins turn zero, leaving another available slot.
+    let first = pool
+        .acquire("c", soon(2000), RequestClass::Interactive, 1, Dummy::new)
+        .unwrap();
+    let second = waiter.join().unwrap().unwrap();
+    assert_eq!(pool.inner.state.lock().unwrap().usage, 2);
+    drop((first, second));
+    assert_eq!(pool.inner.state.lock().unwrap().usage, 0);
+}
