@@ -18,6 +18,21 @@ pub struct ThreadBudget {
     pub total: u32,
     pub slots: u64,
 }
+impl ThreadBudget {
+    fn default_parallel(total: u32) -> u32 {
+        total.saturating_sub(1).clamp(1, 4)
+    }
+
+    /// Leave one slot for a result notification thread when possible.
+    /// Intra-op includes the calling worker, so two consumes one extra slot.
+    pub fn default_intra(self) -> u32 {
+        if self.total.saturating_sub(self.parallel) >= 2 {
+            2
+        } else {
+            1
+        }
+    }
+}
 pub use crate::services::CloseHooks;
 pub struct Context {
     pub limits: Mutex<am_limits_t>,
@@ -167,7 +182,9 @@ pub unsafe fn initialize_vision(
         p.total_thread_budget
     };
     let parallel = if p.infer_threads == 0 {
-        existing.map(|b| b.parallel).unwrap_or(total.min(4))
+        existing
+            .map(|b| b.parallel)
+            .unwrap_or_else(|| ThreadBudget::default_parallel(total))
     } else {
         p.infer_threads
     };
@@ -276,6 +293,28 @@ mod tests {
             AM_ERR_SDK_INVALID_ARGUMENT
         );
     }
+    #[test]
+    fn defaults_reserve_a_callback_without_oversubscription() {
+        for (total, parallel, intra) in [
+            (1, 1, 1),
+            (2, 1, 1),
+            (3, 2, 1),
+            (4, 3, 1),
+            (5, 4, 1),
+            (6, 4, 2),
+            (8, 4, 2),
+            (16, 4, 2),
+        ] {
+            let budget = ThreadBudget {
+                total,
+                parallel: ThreadBudget::default_parallel(total),
+                slots: 1,
+            };
+            assert_eq!((budget.parallel, budget.default_intra()), (parallel, intra));
+            assert!(parallel + intra - 1 + u32::from(total > 1) <= total);
+        }
+    }
+
     #[test]
     fn vision_configuration_is_singleton_and_must_not_silently_change() {
         let domain = Domain::new(true);

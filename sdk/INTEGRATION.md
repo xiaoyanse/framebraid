@@ -4,6 +4,10 @@
 
 Python Model.notifications/C# TryTakeNotification每模型最多保留256条提示，满时丢旧。notifications_dropped/NotificationsDropped只计语言缓冲丢失；通知不保证完整，请保留提交ID并查询/fetch/ack结果。注销保留已入队提示，原生屏障完成前固定回调拥有者。
 
+自动线程预算（#80）  首次初始化默认并行度为 max(1,min(总预算−1,4))，后续 0 继承；默认 intra_threads 在剩余预算至少 2 时为 2，否则为 1。单个默认 CPU 模型在预算 2～5 时可容纳一个通知线程。单线程、显式占满及多模型或后端额外开销仍受总预算限制。
+
+Automatic thread sizing (#80) uses max(1,min(total−1,4)) workers on first initialization. Later zero values inherit the executor. Default intra-op threads are two if at least two slots remain, otherwise one. A single default CPU model leaves room for one notification thread at budgets of two or more. Explicit settings and additional models or providers remain subject to the total cap.
+
 绑定参数对齐（v0.3.2）：Python 与 C# 绑定统一透传 init 线程参数（`infer_threads`/`total_thread_budget`/`domain_infer_slots`/`feature_flags`，0/缺省=SDK 自适应）、模型加载 `intra_threads`（0=SDK 默认，从 total_thread_budget 记账）、推理 `confidence` 阈值、抓图 `deadline_ms`（0=SDK 默认）、帧订阅 PULL 队列参数（`queue_max_items`/`queue_max_bytes`；PUSH 待回调封装开放，当前绑定层拒绝）、`open_source` 的 `stream`（`"main"`/`"sub"` 子码流，缺省按协议取默认）；C# `abi_version` 与像素视图 magic 引用生成常量 `AbiConstants`（随 `generate-csharp-types.py` 同步，勿手改）。
 
 Rust辅助`am_camera::media::h264::session::H264Hub`未发布调整：每实例16个当前源，超过返回`DenyReason::TooManySources`；穷举match需补分支。停止但未退出时继续NotReady且不新开线程，旧订阅Drop绑定原Core。此辅助公开Rust API与C ABI额度分开，不自动合并多个Hub或强杀用户resolver，见[验证](../docs/verification/sdk-r3-rust-hub-20261027.md)。
