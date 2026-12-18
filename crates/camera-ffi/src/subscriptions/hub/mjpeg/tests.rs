@@ -2,7 +2,7 @@ use super::*;
 use crate::{domain, frames::Frame, sources::api::amc_source_open};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
-use std::sync::Barrier;
+use std::sync::{mpsc, Barrier};
 
 /// 不设 FB_AI_PHOTOS 时纯色合成（无夹具环境可跑）；设置后读 AI 夹具
 /// raw/face2-1.png 经 image crate 缩放至请求尺寸内存转 JPEG——解码帧尺寸
@@ -27,8 +27,7 @@ fn sample_jpeg(width: u32, height: u32) -> Vec<u8> {
 /// 吐固定两帧的最小 multipart 服务器；Barrier 保证写响应晚于订阅登记；
 /// 不写 close 分隔符并保持连接（断连会清空未取走帧，属合同语义）；
 /// 测试收帧并关源后放行再退出。
-fn multipart_server(port: u16, jpeg: Vec<u8>, ready: Arc<Barrier>, done: Arc<Barrier>) {
-    let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+fn multipart_server(listener: TcpListener, jpeg: Vec<u8>, ready: Arc<Barrier>, done: Arc<Barrier>) {
     let (mut stream, _) = listener.accept().unwrap();
     stream
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -58,19 +57,15 @@ fn multipart_server(port: u16, jpeg: Vec<u8>, ready: Arc<Barrier>, done: Arc<Bar
 #[test]
 fn mjpeg_stream_source_subscribes_frames_and_closes_cleanly() {
     let jpeg = sample_jpeg(4, 3);
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    drop(TcpListener::bind(format!("127.0.0.1:{port}")));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
     let ready = Arc::new(Barrier::new(2));
     let done = Arc::new(Barrier::new(2));
     let server_ready = ready.clone();
     let server_done = done.clone();
     let server_jpeg = jpeg.clone();
     let server = std::thread::spawn(move || {
-        multipart_server(port, server_jpeg, server_ready, server_done);
+        multipart_server(listener, server_jpeg, server_ready, server_done);
     });
     let params = amc_init_params_t {
         abi_version: AM_ABI_VERSION,
@@ -165,8 +160,13 @@ fn multipart_response(jpeg: &[u8], frame_count: usize) -> Vec<u8> {
 
 /// 连接 1 送两帧后硬断（无 close 分隔符=断流）；连接 2 续供帧并保持到 done；
 /// ready 保证首拍响应晚于订阅登记。
-fn reconnect_server(port: u16, jpeg: Vec<u8>, ready: Arc<Barrier>, done: Arc<Barrier>) {
-    let listener = TcpListener::bind(format!("127.0.0.1:{port}")).unwrap();
+fn reconnect_server(
+    listener: TcpListener,
+    consumed: mpsc::Receiver<()>,
+    jpeg: Vec<u8>,
+    ready: Arc<Barrier>,
+    done: Arc<Barrier>,
+) {
     let read_headers = |socket: &mut TcpStream| {
         socket
             .set_read_timeout(Some(Duration::from_secs(2)))
@@ -184,6 +184,8 @@ fn reconnect_server(port: u16, jpeg: Vec<u8>, ready: Arc<Barrier>, done: Arc<Bar
         read_headers(&mut socket);
         ready.wait();
         socket.write_all(&multipart_response(&jpeg, 2)).unwrap();
+        // Disconnect discards unread frames. Wait until the first was consumed.
+        consumed.recv_timeout(Duration::from_secs(5)).unwrap();
     }
     {
         let (mut socket, _) = listener.accept().unwrap();
@@ -196,19 +198,16 @@ fn reconnect_server(port: u16, jpeg: Vec<u8>, ready: Arc<Barrier>, done: Arc<Bar
 #[test]
 fn mjpeg_stream_reconnects_after_connection_drop() {
     let jpeg = sample_jpeg(4, 3);
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    drop(TcpListener::bind(format!("127.0.0.1:{port}")));
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
     let ready = Arc::new(Barrier::new(2));
     let done = Arc::new(Barrier::new(2));
     let server_ready = ready.clone();
     let server_done = done.clone();
     let server_jpeg = jpeg.clone();
+    let (drop_stream, consumed) = mpsc::sync_channel(1);
     let server = std::thread::spawn(move || {
-        reconnect_server(port, server_jpeg, server_ready, server_done);
+        reconnect_server(listener, consumed, server_jpeg, server_ready, server_done);
     });
     let params = amc_init_params_t {
         abi_version: AM_ABI_VERSION,
@@ -264,29 +263,31 @@ fn mjpeg_stream_reconnects_after_connection_drop() {
     ready.wait();
     // 断流前仅首帧可交付：末帧数据无后续分隔符随断连丢弃（流式分帧合同），
     // 后两帧来自重连后的连接；generation 递增为重连实证。
-    for _ in 0..3 {
+    let mut reconnected = None;
+    for index in 0..3 {
         let mut frame = std::ptr::null_mut();
-        // 重连退避阶梯（1s/2s/4s…）累计可超单次 pull 截止；队列 wait_deadline_ms
-        // 默认 5000 且合同只可收紧，故按耐心消费者模型在截止超时上重试（3×5s 包络）
-        let mut rc = -1;
-        for _ in 0..3 {
-            rc = unsafe { crate::subscriptions::amc_frame_pull(sub, 5000, &mut frame) };
-            if rc != AM_ERR_SDK_DEADLINE_EXCEEDED {
-                break;
-            }
-        }
-        assert_eq!(rc, 0);
+        assert_eq!(
+            unsafe { crate::subscriptions::amc_frame_pull(sub, 5000, &mut frame) },
+            AM_OK as i32,
+            "frame {index}"
+        );
         let stored = domain().buffers.get(frame as usize).unwrap();
-        let view = stored
-            .as_any()
-            .downcast_ref::<Frame>()
-            .unwrap()
-            .view
-            .as_ref();
+        let delivered = stored.as_any().downcast_ref::<Frame>().unwrap();
+        let generation = delivered.meta.source_generation;
+        if index == 0 {
+            assert_eq!(generation, before_drop.generation);
+        } else {
+            assert!(generation > before_drop.generation);
+            assert_eq!(*reconnected.get_or_insert(generation), generation);
+        }
+        let view = delivered.view.as_ref();
         assert_eq!((view.width, view.height), (4, 3));
         assert_eq!(view.format, AM_PF_RGBA8 as u32);
         assert_eq!(view.plane_size_bytes[0], 48);
         assert_eq!(unsafe { crate::frames::amc_frame_release(frame) }, 0);
+        if index == 0 {
+            drop_stream.send(()).unwrap();
+        }
     }
     let mut status = am_source_status_t::default();
     assert_eq!(

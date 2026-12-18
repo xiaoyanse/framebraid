@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- MJPEG 重连等待期间释放策略锁，修复达到次数上限后设置策略可能阻塞的问题。断流仍清空未消费帧。[验证](docs/verification/mjpeg-reconnect-20261218.md)。
+- MJPEG retry waits no longer hold the reconnect policy lock. Disconnects still discard unread frames.
+
 - Linux ARM64 ORT CPU 候选由 1.24.1 升至 1.27.0，按平台锁定版本，修复部分核离线时旧库的装载问题。其他平台不变。见[设备复验](docs/verification/ort-arm64-20261218.md)（Refs #77，1b772af）。
 - Linux ARM64 ORT CPU candidate 1.27.0 replaces 1.24.1 to address the offline-core initialization failure. Other platforms retain their versions. See [device checks](docs/verification/ort-arm64-20261218.md).
 

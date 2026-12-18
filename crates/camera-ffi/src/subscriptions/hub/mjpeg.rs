@@ -125,8 +125,11 @@ pub(super) fn run(hub: &Arc<Hub>) {
         );
         attempts = attempts.saturating_add(1);
         source.reconnect_attempts.store(attempts, Ordering::Release);
-        let Ok(policy) = lock(&source.reconnect) else {
-            break;
+        // Snapshot before waiting. A retry-limit wait can last until the next
+        // revision and must never block amc_source_set_reconnect_policy.
+        let policy = match lock(&source.reconnect) {
+            Ok(policy) => *policy,
+            Err(_) => break,
         };
         if policy.max_attempts != 0 && attempts >= policy.max_attempts {
             while !source.stop.load(Ordering::Acquire)
