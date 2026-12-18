@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-19 · #123 Digest 定向测试 15 项通过，包含独立计算的四组 PUT 向量。另以 Windows FFmpeg 解码档运行 #122 的 7 项回环 RTSP 测试，覆盖 Digest 首帧、认证拒绝、过期挑战和提前断开。两项均不修改 C ABI、语言绑定或公开交付范围，双 DLL 接入示例和中英文快速入口沿用原版。
+
 2026-12-19 · #122 Rust RTSP 定向回归通过，覆盖预停机、阻塞期间取消、探测名额和持续跳包的 5 秒截止。am-camera 单元测试 136 项通过、28 项忽略。未对原生分配失败逐点注入。仅涉及参考源码，C ABI、绑定、DLL 接入步骤和示例不变。
 
 2026-12-18 · [v0.12.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.12.0) · C ABI 2.2 · [验证与放行范围](verification/v0120-release-20261218.md)。Windows、Linux x64 解码基线超限，本版暂停复验。

@@ -1,5 +1,7 @@
 # Support boundaries / 支持边界
 
+开发版 Rust 参考源码提供 `am_camera::media::sdk_io::digest_authorization(method, uri, &secret, challenge, nc, cnonce)`，返回 `Result<String, IoError>`。使用 `am_camera::credentials::Secret`、实际 HTTP 方法、含查询串的请求目标和单条 Digest 挑战。支持 MD5、MD5-sess、SHA-256、SHA-256-sess，qop 为 auth 或缺省，不支持仅 auth-int。调用者按 nonce 从 1 递增 nc，传入随机 ASCII 令牌作为 cnonce。返回值只发给对应来源，不记录日志。函数不联网、不缓存、不重试。此接口供维护源码副本时参考，不新增 Rust 依赖兼容承诺。
+
 开发版 Rust 参考实现的 RTSP 远程预连接最多 32 个并发探测，DNS 和 TCP 合计 5 秒。调用方每 50 ms 内检查一次停止标志，已进入系统调用的线程在退出前继续占用名额。读包等待在取得非空目标视频包后才开启新窗口。该限制不改变 C 接口的独立超时配置。
 
 开发版 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。本次仅封装拉取模式和编码图像批次，C# 仍覆盖部分 C 接口。

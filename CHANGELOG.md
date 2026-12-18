@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #123 Rust 参考源码新增 `media::sdk_io::digest_authorization`，按指定方法和请求目标计算 Digest Authorization 字段值。抓图和 MJPEG 的 nonce 缓存保持原行为。
+
 - #122 Rust RTSP 打开失败自动回收原生资源。DNS 与 TCP 预探测共享 5 秒，支持停机取消，最多 32 个在途探测。连续非视频包不再延长读包和首帧等待。
 
 ## [0.12.0] - 2026-12-18
