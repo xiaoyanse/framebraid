@@ -5,6 +5,7 @@
 - #112 已选加速后端时，模型加载先检查进程域冲突，避免另一后端缺失掩盖冲突并意外回退 CPU。沿用现有错误码和 C ABI。#113 补全 Windows 共享帧能力测试。
 
 - #108 C# 新增 SdkVersion.Camera() 和 SdkVersion.Vision()，读取双库版本、目标与运行库说明，沿用 C ABI 2.2。
+- #108 开发版 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。
 - #104 Windows 可按固定材料分别生成 FFmpeg 解码、编码和 ORT CPU 本地测试包并复验。尚未开放运行库分发，C ABI 不变。
 
 - #107 正式版附件回验可按版本核对双 DLL、源码、Windows SDK 和两种 Linux 架构的 SDK 与运行库。清单为空或重复列名时拒绝通过。SDK 与 C ABI 未变。

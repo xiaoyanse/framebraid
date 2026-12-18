@@ -2,12 +2,14 @@
 import argparse
 import ast
 import ctypes as c
+import importlib.util
 import json
 import os
 import shutil
 from pathlib import Path
 import subprocess
 import sys
+import threading
 from local_paths import local_path
 sys.dont_write_bytecode = True
 ROOT = Path(__file__).resolve().parents[2]
@@ -23,6 +25,24 @@ def invoke(command, env=None):
         label = command if isinstance(command, str) else command[0]
         raise RuntimeError("Command failed (%d): %s\n%s" % (process.returncode, label, process.stdout+process.stderr))
     return process.stdout
+
+
+def capture_batch(exe, runtime, model, env):
+    spec = importlib.util.spec_from_file_location("capture", Path(__file__).with_name("test-camera-capture.py"))
+    fixture = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(fixture)
+    with fixture.ThreadingHTTPServer(("127.0.0.1", 0), fixture.Fixture) as server:
+        worker = threading.Thread(target=server.serve_forever, daemon=True)
+        worker.start()
+        try:
+            jpeg = exe.parent / "sample.jpg"
+            jpeg.write_bytes(fixture.Fixture.image)
+            url = f"http://127.0.0.1:{server.server_port}/ISAPI/Streaming/channels/101/picture"
+            return subprocess.run([str(exe), str(runtime), str(model), url, str(jpeg)], env=env,
+                                  timeout=45, check=True, stdout=subprocess.PIPE, text=True).stdout.strip()
+        finally:
+            server.shutdown()
+            worker.join()
 
 
 def main():
@@ -77,6 +97,9 @@ def main():
     invoke(options+["/out:"+str(inference_exe), *map(str, sources), str(SDK / "examples/Inference.cs")])
     selection_exe = output / "Selection.exe"
     version_exe = output / "VersionCheck.exe"
+    batch_exe = output / "CaptureBatchCheck.exe"
+    invoke(options+["/out:"+str(batch_exe), *map(str, sources),
+                    str(Path(__file__).with_name("csharp-capture-batch.cs"))])
     invoke(options+["/out:"+str(version_exe), *map(str, sources),
                     str(Path(__file__).with_name("csharp-version-check.cs"))])
     invoke(options+["/out:"+str(selection_exe), *map(str, sources), str(SDK / "examples/Selection.cs")])
@@ -110,6 +133,8 @@ def main():
         env = os.environ.copy()
         env["PATH"] = str(args.dll_dir.resolve()) + os.pathsep + env.get("PATH", "")
         summary["csharpVersion"] = invoke([str(version_exe)], env).strip()
+        summary["csharpCaptureBatch"] = capture_batch(
+            batch_exe, args.runtime_dir.resolve(), args.model.resolve(), env)
         summary["python"] = invoke([sys.executable, str(SDK / "examples/inference.py"), "--dll-dir", str(args.dll_dir.resolve()),
                                     "--runtime-dir", str(args.runtime_dir.resolve()), "--model", str(args.model.resolve())], env).strip()
         summary["csharp"] = invoke([str(inference_exe), str(args.runtime_dir.resolve()), str(args.model.resolve())], env).strip()

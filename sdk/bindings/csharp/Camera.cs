@@ -11,7 +11,7 @@ namespace AmrtSdk {
             return value;
         }
     }
-    public sealed class CameraContext : OwnedResource {
+    public sealed partial class CameraContext : OwnedResource {
         public const uint AmSrcFile = 4;
         private void RequireWorkerBudget(Arena arena) {
             HardwareReports.RequireApi();
@@ -83,7 +83,7 @@ namespace AmrtSdk {
             }
         }
     }
-    public sealed class CameraSource : OwnedResource {
+    public sealed partial class CameraSource : OwnedResource {
         public double Seek(double targetMs, SeekMode mode) { lock (Gate) { double position; Diagnostics.Check(Native.amc_source_seek(Raw, targetMs, (uint)mode, out position), "seek source", Raw, false); return position; } }
         public double DurationMs { get { lock (Gate) { double duration; Diagnostics.Check(Native.amc_source_get_duration(Raw, out duration), "get source duration", Raw, false); return duration; } } }
         public void SetRate(double rate) { lock (Gate) { Diagnostics.Check(Native.amc_source_set_rate(Raw, rate), "set source rate", Raw, false); } }

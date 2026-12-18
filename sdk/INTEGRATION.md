@@ -1,5 +1,7 @@
 # FrameBraid 双 SDK 接入说明
 
+开发版 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。先释放订阅再关闭源。对批次逐项检查 RequestId，非零项逐个取回并确认，零值项读取 RejectCode。
+
 ### C# 版本查询（开发版绑定）
 
 初始化前分别调用 `SdkVersion.Camera()` 和 `SdkVersion.Vision()`。返回值中的 `PackageVersion`、`AbiMajor`、`AbiMinor`、`BuildTarget`、`RuntimeNotes` 是托管快照，无需释放。装载失败捕获 `SdkLoadException`，检查 `LibraryName` 和 `InnerException`。原生状态失败捕获 `SdkException`。版本相同仍需核对能力、依赖和制品哈希。
