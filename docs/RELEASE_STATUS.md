@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-18 · #108 开发版 C# 绑定新增两项版本查询，配 Windows x64 v0.11.0 两库分别读取到 ABI 2.2、相同包版本和目标。48 个结构及 328 个字段布局核对通过，CPU Identity 与共享帧通过。见[版本查询合同](design/dual-dll-abi-csharp.md)。
+
 [v0.11.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.11.0) · 2026-12-18 · [Verification / 验证](verification/v0110-release-20261218.md) · C ABI 2.2 · [Release notes / 发布说明](../sdk/RELEASE-NOTES.md).
 
 当前公开版本为 **v0.11.0**。14 件附件两轮回下载一致。Windows 和 Linux 双库已发布，Android 仅本地验证。以下按各次验证时点记录。

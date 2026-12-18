@@ -3,6 +3,39 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 namespace AmrtSdk {
+    public sealed class SdkVersion {
+        public uint AbiMajor { get; private set; }
+        public uint AbiMinor { get; private set; }
+        public string PackageVersion { get; private set; }
+        public string BuildTarget { get; private set; }
+        public string RuntimeNotes { get; private set; }
+
+        private SdkVersion(am_version_info_t info) {
+            AbiMajor = info.abi_major;
+            AbiMinor = info.abi_minor;
+            PackageVersion = Diagnostics.Utf8(info.package_version_utf8);
+            BuildTarget = Diagnostics.Utf8(info.build_target_utf8);
+            RuntimeNotes = Diagnostics.Utf8(info.runtime_notes_utf8);
+        }
+
+        public static SdkVersion Camera() { return Read(false); }
+        public static SdkVersion Vision() { return Read(true); }
+
+        private static SdkVersion Read(bool vision) {
+            string library = LibraryNames.FileName(vision ? LibraryNames.Vision : LibraryNames.Camera);
+            try {
+                using (Arena arena = new Arena()) {
+                    IntPtr output = arena.Struct(Arena.Sized<am_version_info_t>());
+                    int code = vision ? Native.amv_get_version_info(output) : Native.amc_get_version_info(output);
+                    SdkException.Check(code, vision ? "amv_get_version_info" : "amc_get_version_info");
+                    return new SdkVersion(Arena.Read<am_version_info_t>(output));
+                }
+            } catch (DllNotFoundException error) { throw new SdkLoadException(library, error); }
+              catch (BadImageFormatException error) { throw new SdkLoadException(library, error); }
+              catch (EntryPointNotFoundException error) { throw new SdkLoadException(library, error); }
+        }
+    }
+
     public sealed class SdkLoadException : Exception {
         public string LibraryName { get; private set; }
         internal SdkLoadException(string library, Exception original)

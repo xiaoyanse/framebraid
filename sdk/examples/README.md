@@ -1,5 +1,13 @@
 # 外部语言示例
 
+开发版 C# 绑定可在初始化前分别查询双库。示例中两个调用各自只装载所查询的库。
+
+```csharp
+foreach (var info in new[] { AmrtSdk.SdkVersion.Camera(), AmrtSdk.SdkVersion.Vision() })
+    System.Console.WriteLine("{0} ABI {1}.{2} {3}", info.PackageVersion,
+        info.AbiMajor, info.AbiMinor, info.BuildTarget);
+```
+
 当前 FrameBraid 源码的完整接入见 [INTEGRATION.md](../INTEGRATION.md)，英文用户先读 [Getting started](../../docs/GETTING_STARTED.md)。当前仓库的 `include/bindings/examples` 均在 `sdk/` 下；旧平铺包是另一种布局。尚未公开发布 FrameBraid Windows 包。
 
 本页令 `$SDK_ROOT` 指向含 `include/bindings/examples` 的那层。以下按仓库根目录及已构建的 DLL 演示，运行库目录由调用方准备。SDK 不附权重，inference 示例使用固定 `1×3×2×2` FLOAT Identity 模型，不能直接换成 YOLO；业务模型的真实图像入口见接入说明。

@@ -3,6 +3,16 @@ using System;
 using System.Runtime.InteropServices;
 namespace AmrtSdk {
     [StructLayout(LayoutKind.Sequential)]
+    public struct am_version_info_t {
+        public uint @struct_size;
+        public uint @abi_major;
+        public uint @abi_minor;
+        public IntPtr @package_version_utf8;
+        public IntPtr @build_target_utf8;
+        public IntPtr @runtime_notes_utf8;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct amc_init_params_t {
         public uint @struct_size;
         public uint @abi_version;

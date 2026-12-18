@@ -1,5 +1,9 @@
 # FrameBraid 双 SDK 接入说明
 
+### C# 版本查询（开发版绑定）
+
+初始化前分别调用 `SdkVersion.Camera()` 和 `SdkVersion.Vision()`。返回值中的 `PackageVersion`、`AbiMajor`、`AbiMinor`、`BuildTarget`、`RuntimeNotes` 是托管快照，无需释放。装载失败捕获 `SdkLoadException`，检查 `LibraryName` 和 `InnerException`。原生状态失败捕获 `SdkException`。版本相同仍需核对能力、依赖和制品哈希。
+
 ### RK3588 · development builds / 开发版
 
 Development builds include the RKNN backend. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux ARM64 passed stub tests only. Linux RK3588 hardware remains unverified. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. / 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux ARM64 仅通过 RKNN 替身测试，Linux RK3588 实机待验。Windows DLL 不支持 RKNN。运行库待授权，未随包。

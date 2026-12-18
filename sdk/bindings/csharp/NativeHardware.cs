@@ -34,5 +34,9 @@ namespace AmrtSdk {
         internal static extern int amv_get_model_selection_report(IntPtr arg0, IntPtr arg1, ulong arg2, IntPtr arg3);
         [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
         internal static extern int amv_get_selection_attempt_report(IntPtr arg0, ulong arg1, IntPtr arg2, ulong arg3, IntPtr arg4);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_get_version_info(IntPtr arg0);
+        [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amv_get_version_info(IntPtr arg0);
     }
 }

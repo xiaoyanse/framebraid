@@ -76,6 +76,9 @@ def main():
             fields += 1
     invoke(options+["/out:"+str(inference_exe), *map(str, sources), str(SDK / "examples/Inference.cs")])
     selection_exe = output / "Selection.exe"
+    version_exe = output / "VersionCheck.exe"
+    invoke(options+["/out:"+str(version_exe), *map(str, sources),
+                    str(Path(__file__).with_name("csharp-version-check.cs"))])
     invoke(options+["/out:"+str(selection_exe), *map(str, sources), str(SDK / "examples/Selection.cs")])
     summary = {"pythonParsed": len(python_files), "csharpStructures": len(names), "csharpFields": fields,
                "pythonOwnershipTests": 10, "csharpCompile": "passed", "runtime": "not requested"}
@@ -106,6 +109,7 @@ def main():
     if args.run:
         env = os.environ.copy()
         env["PATH"] = str(args.dll_dir.resolve()) + os.pathsep + env.get("PATH", "")
+        summary["csharpVersion"] = invoke([str(version_exe)], env).strip()
         summary["python"] = invoke([sys.executable, str(SDK / "examples/inference.py"), "--dll-dir", str(args.dll_dir.resolve()),
                                     "--runtime-dir", str(args.runtime_dir.resolve()), "--model", str(args.model.resolve())], env).strip()
         summary["csharp"] = invoke([str(inference_exe), str(args.runtime_dir.resolve()), str(args.model.resolve())], env).strip()
