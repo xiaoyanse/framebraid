@@ -126,14 +126,14 @@
     {
       "path": "crates/am-camera/src/media/h264/codec_probe.rs",
       "previousSha256": "e99211213a5743e53a1b437216b62fe3ea8c1d7458310907db449a23b9935ff6",
-      "sha256": "408bd7a49078808ab7851dfd4440ad14ba15735b3d556e0a2877b0bc32853238",
-      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：探测失败分类改按 OpenCategory 的 open_outcome 结构化映射，AUTH_MARKERS 文本路径保留并标注过渡。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 c7a961840da79fe16035465db872b0587129b7d1af44d6be29c60873848bc295"
+      "sha256": "7af5d4d3c7c760100c7c786eaf0dc6eb342375a9e922158390d25e8a9384dcde",
+      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：探测失败分类改按 OpenCategory 的 open_outcome 结构化映射，AUTH_MARKERS 文本路径保留并标注过渡。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 c7a961840da79fe16035465db872b0587129b7d1af44d6be29c60873848bc295；2026-12-18 #83 原生错误优先，仅明确状态判定 RTSP 拒绝，复用探测分类并覆盖路径误报，Prior approved SHA-256 408bd7a49078808ab7851dfd4440ad14ba15735b3d556e0a2877b0bc32853238"
     },
     {
       "path": "crates/am-camera/src/media/h264/codec_probe_tests.rs",
       "previousSha256": "75e5b9af10fe151d4f223b4e3d2435745ebdc64a9b3c542d88562e7b4a1c6fc9",
-      "sha256": "543c11c84889d15661d6458440ca6c2e36c7238b393eaf657f8be86484454367",
-      "reason": "FFmpeg门槛测试标注为环境跳过（CI无运行库），适配CI上线"
+      "sha256": "d44d48da6a6fd63dded3d65a81528e22d6f7c7f0cbae1309e780021ab5768b33",
+      "reason": "FFmpeg门槛测试标注为环境跳过（CI无运行库），适配CI上线；2026-12-18 #83 原生错误优先，仅明确状态判定 RTSP 拒绝，复用探测分类并覆盖路径误报，Prior approved SHA-256 543c11c84889d15661d6458440ca6c2e36c7238b393eaf657f8be86484454367"
     },
     {
       "path": "crates/am-camera/src/media/h264/fanout.rs",
@@ -1572,8 +1572,8 @@
     {
       "path": "crates/vision/src/executor.rs",
       "previousSha256": "cacc684d33a56c5463c4fd581f63bfa4cf581944bcdb7d870dcb38da7740807d",
-      "sha256": "002b6279cf8415411284243aeb7f683e4ed0c3c635aa1a87afbb34c166993fe3",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green; lost-wakeup fix (2026-12-02, mainline df8b772, maintenance release v0.8.5 cherry-pick cfe9504): Lease::drop clears the busy flag, marks usage and retires the slot inside the pool lock, notify_all after unlock; regression test guard_first_release_never_strands_head_waiter added (red 5/5 before, green 7/7 after); no public API/ABI/layout/generated-artifact change; record docs/verification/sdk-executor-lost-wakeup-20261202.md; 2026-12-02 follow-up: inline test module moved verbatim to executor/tests.rs (rustfmt reflowed one match head), implementation lines unchanged and zero behavior change; fingerprint re-registered"
+      "sha256": "a076ae55dca7b6e2c1d063453c41e3a862768af0d297a93105be21801ced14b5",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green; lost-wakeup fix (2026-12-02, mainline df8b772, maintenance release v0.8.5 cherry-pick cfe9504): Lease::drop clears the busy flag, marks usage and retires the slot inside the pool lock, notify_all after unlock; regression test guard_first_release_never_strands_head_waiter added (red 5/5 before, green 7/7 after); no public API/ABI/layout/generated-artifact change; record docs/verification/sdk-executor-lost-wakeup-20261202.md; 2026-12-02 follow-up: inline test module moved verbatim to executor/tests.rs (rustfmt reflowed one match head), implementation lines unchanged and zero behavior change; fingerprint re-registered；2026-12-18 #85 获租后唤醒可用槽等待票据，锁外回收前通知；双槽并发回归，Prior approved SHA-256 002b6279cf8415411284243aeb7f683e4ed0c3c635aa1a87afbb34c166993fe3"
     },
     {
       "path": "crates/vision/src/gpu/bgra_letterbox.ptx",
@@ -1914,8 +1914,8 @@
     {
       "path": "crates/vision/src/executor/tests.rs",
       "previousSha256": null,
-      "sha256": "8d13415c9ea9a40410b5cf7176b93716a97248aaf751ae3ae229e693d3733029",
-      "reason": "补登记（2026-12-02）：executor/tests.rs 为执行池测试拆分新建的测试源文件——原 executor.rs 内联测试模块原样迁出，另含三条 Lease::drop 回归用例（退役槽归还后摘除并重建、同键替换槽不被误摘、池锁中毒时的锁外回退）；测试专用（cfg(test)），不进任何发布制品"
+      "sha256": "bf3babf275820203da861e829e51e528d2e8e03b7edece47555172b518ccf5ac",
+      "reason": "补登记（2026-12-02）：executor/tests.rs 为执行池测试拆分新建的测试源文件——原 executor.rs 内联测试模块原样迁出，另含三条 Lease::drop 回归用例（退役槽归还后摘除并重建、同键替换槽不被误摘、池锁中毒时的锁外回退）；测试专用（cfg(test)），不进任何发布制品；2026-12-18 #85 获租后唤醒可用槽等待票据，锁外回收前通知；双槽并发回归，Prior approved SHA-256 8d13415c9ea9a40410b5cf7176b93716a97248aaf751ae3ae229e693d3733029"
     },
     {
       "path": "crates/camera-ffi/build.rs",
@@ -1956,8 +1956,8 @@
     {
       "path": "crates/am-camera/src/media/rtsp_error.rs",
       "previousSha256": null,
-      "sha256": "18ff104b40e59e9229c07c8b1fbe84b9ad5a2caf759242efa39e75b018ac4d97",
-      "reason": "；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：新增文件——Rust 侧结构化打开错误 OpenError/OpenCategory（AuthRejected/AuthForbidden 与 Timeout/Network/Cancelled/Unsupported/Invalid 分立，Display 保留既有文案，is_auth_terminal）。OpenSpec change managed-rtsp-auth-guard"
+      "sha256": "5ef1f811bafc4493701056fb58c09238093cc1e7e27f961497d282cfc49a979f",
+      "reason": "；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：新增文件——Rust 侧结构化打开错误 OpenError/OpenCategory（AuthRejected/AuthForbidden 与 Timeout/Network/Cancelled/Unsupported/Invalid 分立，Display 保留既有文案，is_auth_terminal）。OpenSpec change managed-rtsp-auth-guard；2026-12-18 #83 原生错误优先，仅明确状态判定 RTSP 拒绝，复用探测分类并覆盖路径误报，Prior approved SHA-256 18ff104b40e59e9229c07c8b1fbe84b9ad5a2caf759242efa39e75b018ac4d97"
     },
     {
       "path": "crates/camera-ffi/src/sources/auth_guard.rs",
