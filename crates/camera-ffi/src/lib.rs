@@ -267,9 +267,17 @@ mod capability_tests {
             cfg!(target_os = "linux"),
             cfg!(target_os = "android"),
         );
+        let mut state = 0;
+        assert_eq!(unsafe { amc_shutdown(ctx as _, 100, &mut state) }, 0);
+        assert_eq!(amc_object_destroy(ctx as _), 0);
+        let shared = if cfg!(feature = "shared-frames") && am_sdk_support::SHARED_IMPLEMENTED {
+            AMC_CAP_SHARED_FRAME_POOL as u32
+        } else {
+            0
+        };
         assert_eq!(
-            caps.feature_bits & !(AMC_CAP_WORKER_BUDGET as u32),
-            feature_bits
+            caps.feature_bits,
+            feature_bits | AMC_CAP_WORKER_BUDGET as u32 | shared
         );
         assert_eq!(caps.pixel_formats, pixel_formats);
     }

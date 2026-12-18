@@ -124,6 +124,12 @@ pub fn initialize(path: &Path) -> Result<()> {
     INITIALIZED.store(true, Ordering::Release);
     Ok(())
 }
+pub(super) fn check_backend(backend: u32) -> Result<()> {
+    BACKENDS
+        .lock()
+        .map_err(|_| Error("sdk.internalError".into()))?
+        .check(backend)
+}
 pub(super) fn claim_backend(backend: u32) -> Result<()> {
     let mut state = BACKENDS
         .lock()
@@ -131,14 +137,18 @@ pub(super) fn claim_backend(backend: u32) -> Result<()> {
     state.claim(backend)
 }
 impl Backends {
-    fn claim(&mut self, backend: u32) -> Result<()> {
+    fn check(&self, backend: u32) -> Result<()> {
         if backend > 3 {
             return Err(Error("sdk.invalidArgument".into()));
         }
+        if backend != 0 && self.chosen.is_some_and(|b| b != backend) {
+            return Err(Error("vision.backendConflict".into()));
+        }
+        Ok(())
+    }
+    fn claim(&mut self, backend: u32) -> Result<()> {
+        self.check(backend)?;
         if backend != 0 {
-            if self.chosen.is_some_and(|b| b != backend) {
-                return Err(Error("vision.backendConflict".into()));
-            }
             // 注册失败仍可能留下已加载的provider；只允许同后端重试或CPU。
             self.chosen = Some(backend);
         }
@@ -557,6 +567,27 @@ mod backend_tests {
         drop(guard);
         thread.join().unwrap();
         assert!(result.is_ok(), "查询不应等待原生初始化路径锁");
+    }
+    #[test]
+    fn preflight_does_not_reserve_and_claim_rechecks_after_a_race() {
+        for backend in 1..=3 {
+            let mut state = Backends::default();
+            state.check(backend).unwrap();
+            assert_eq!(state.chosen, None);
+            let other = backend % 3 + 1;
+            state.claim(other).unwrap();
+            assert_eq!(
+                state.check(backend).unwrap_err().0,
+                "vision.backendConflict"
+            );
+            assert_eq!(
+                state.claim(backend).unwrap_err().0,
+                "vision.backendConflict"
+            );
+            state.check(0).unwrap();
+            state.check(other).unwrap();
+            assert_eq!(state.chosen, Some(other));
+        }
     }
     #[test]
     fn partial_registration_keeps_domain_but_does_not_cache_failure_for_same_backend() {
