@@ -10,7 +10,9 @@ SDK = ROOT / "sdk" if (ROOT / "sdk").is_dir() else ROOT
 sys.path.insert(0, str(SDK / "bindings/python"))
 import amrt_sdk as a
 
-SELECTED = ["am_version_info_t", "amc_init_params_t", "amv_init_params_t", "am_model_desc_t",
+SELECTED = ["am_capture_continuous_desc_t", "am_capture_stats_t", "am_batch_item_t",
+            "am_batch_options_t", "am_batch_receipt_t", "am_limits_t", "am_stats_t",
+            "am_version_info_t", "amc_init_params_t", "amv_init_params_t", "am_model_desc_t",
             "am_backend_policy_t", "am_image_input_t", "am_infer_params_t",
             "am_raw_preprocess_t", "am_tensor_out_t", "amv_result_t",
             "am_pose_detection_t", "am_keypoint_t", "am_detect_box_t", "am_classify_entry_t",
@@ -77,6 +79,11 @@ def library_names():
 def hardware_functions():
     names = ["amc_query_capability", "amc_set_worker_budget", "amc_get_worker_budget", "amc_get_abi_version", "amc_probe_decode_hardware", "amc_get_decode_hardware_report", "amc_source_set_decode_policy", "amv_get_abi_version", "amv_query_capability", "amv_probe_inference_hardware", "amv_get_inference_hardware_report", "amv_model_load_selected", "amv_model_load_memory_selected", "amv_get_model_selection_report", "amv_get_selection_attempt_report"]
     names.extend(("amc_get_version_info", "amv_get_version_info"))
+    names.extend(("amc_capture_continuous_start", "amc_capture_continuous_stop",
+                  "amc_capture_sub_pull", "amc_capture_sub_get_stats",
+                  "amv_infer_batch", "amv_receipt_release"))
+    for prefix in ("amc_", "amv_"):
+        names.extend(prefix + suffix for suffix in ("get_limits", "get_stats", "stats_release"))
     primitive = {c.c_uint32: "uint", c.c_uint64: "ulong", c.c_int32: "int"}
     lines = ["// Generated from the public ctypes ABI; do not edit.",
              "using System;", "using System.Runtime.InteropServices;",
@@ -84,7 +91,13 @@ def hardware_functions():
     lines.append("        internal const uint WorkerBudgetCapability = " + str(a.AMC_CAP_WORKER_BUDGET) + "U;")
     for name in names:
         result, args = a.FUNCTIONS[name]
-        parameters = ", ".join(primitive.get(kind, "IntPtr") + " arg" + str(i) for i, kind in enumerate(args))
+        out_type = {"amc_capture_continuous_stop": "out uint",
+                    "amc_capture_continuous_start": "out IntPtr", "amc_capture_sub_pull": "out IntPtr",
+                    "amc_get_stats": "out IntPtr", "amv_get_stats": "out IntPtr"}.get(name)
+        types = [primitive.get(kind, "IntPtr") for kind in args]
+        if out_type:
+            types[-1] = out_type
+        parameters = ", ".join(t + " arg" + str(i) for i, t in enumerate(types))
         constant = "LibraryNames.Camera" if name.startswith("amc_") else "LibraryNames.Vision"
         lines.append("        [DllImport(" + constant + ", CallingConvention=CallingConvention.Cdecl)]")
         lines.append("        internal static extern " + primitive[result] + " " + name + "(" + parameters + ");")

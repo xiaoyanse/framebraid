@@ -1,5 +1,7 @@
 # FrameBraid SDK
 
+Development C# bindings add continuous JPEG pulls, encoded image batches, statistics and limits. See [examples](sdk/examples/README.md).
+
 Development C# bindings expose `SdkVersion.Camera()` and `SdkVersion.Vision()` before initialization. See [integration](sdk/INTEGRATION.md). These helpers are absent from the v0.11.0 binding package.
 
 [v0.11.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.11.0) · 2026-12-18 · [Verification / 验证](docs/verification/v0110-release-20261218.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).

@@ -1,5 +1,7 @@
 # Support boundaries / 支持边界
 
+开发版 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。本次仅封装拉取模式和编码图像批次，C# 仍覆盖部分 C 接口。
+
 Development C# version queries were tested with Windows x64 v0.11.0 binaries. / 开发版 C# 双库版本读取已配 Windows x64 v0.11.0 双 DLL 实测。其他平台的托管调用未验，C ABI 未变。
 
 Development builds include the RKNN backend. Android arm64 `libam_vision.so` passed synthetic FP16 and INT8 cases. Linux ARM64 passed stub tests only. Linux RK3588 hardware remains unverified. Windows DLLs do not support RKNN. Supply the runtime separately pending distribution clearance. / 开发版已接通 RK3588 原生推理。Android arm64 的 `libam_vision.so` 已验证 FP16、INT8 合成模型，Linux ARM64 仅通过 RKNN 替身测试，Linux RK3588 实机待验。Windows DLL 不支持 RKNN。运行库待授权，未随包。[验证记录](verification/rknn-20261218.md)。

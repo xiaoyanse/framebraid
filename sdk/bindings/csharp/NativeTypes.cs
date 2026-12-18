@@ -3,6 +3,123 @@ using System;
 using System.Runtime.InteropServices;
 namespace AmrtSdk {
     [StructLayout(LayoutKind.Sequential)]
+    public struct am_capture_continuous_desc_t {
+        public uint @struct_size;
+        public uint @target_interval_ms;
+        public uint @max_inflight;
+        public uint @request_timeout_ms;
+        public uint @output_kind;
+        public uint @mode;
+        public uint @queue_max_items;
+        public ulong @queue_max_bytes;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 4)]
+        public uint[] @reserved;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct am_capture_stats_t {
+        public uint @struct_size;
+        public double @actual_fps;
+        public long @last_received_at_ms;
+        public uint @consecutive_failures;
+        public long @newest_age_ms;
+        public ulong @skipped_beats;
+        public ulong @shared_consumers;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct am_batch_item_t {
+        public uint @struct_size;
+        public IntPtr @image;
+        public uint @tensor_count;
+        public IntPtr @tensors;
+        public ulong @slot_key;
+        public IntPtr @raw_preprocess;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct am_batch_options_t {
+        public uint @struct_size;
+        public uint @batch_mode;
+        public uint @wait_deadline_ms;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct am_batch_receipt_t {
+        public uint @struct_size;
+        public uint @accepted_count;
+        public IntPtr @request_ids;
+        public IntPtr @rejects;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct am_limits_t {
+        public uint @struct_size;
+        public uint @max_sources;
+        public uint @max_subscribers_per_source;
+        public uint @max_decoders;
+        public uint @max_capture_continuous;
+        public ulong @frame_budget_bytes;
+        public uint @external_hold_max_frames;
+        public ulong @external_hold_max_bytes;
+        public uint @max_models;
+        public uint @infer_parallelism;
+        public uint @realtime_max_inflight;
+        public ulong @result_budget_bytes;
+        public uint @result_max_items;
+        public uint @control_max_items;
+        public ulong @preprocess_budget_bytes;
+        public uint @shared_pool_max_slots;
+        public uint @shared_pool_max_frame_bytes;
+        public ulong @shared_pool_max_total_bytes;
+        public uint @shared_pool_max_consumers;
+        public uint @shared_pool_max_outstanding_borrows;
+        public uint @shared_pool_max_pools;
+        public ulong @shared_pool_metadata_bytes;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 8)]
+        public uint[] @reserved;
+        public ulong @device_resident_budget_bytes;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct am_stats_t {
+        public uint @struct_size;
+        public IntPtr @scope_utf8;
+        public ulong @queue_items;
+        public ulong @queue_bytes;
+        public ulong @external_held_items;
+        public ulong @external_held_bytes;
+        public ulong @accepted;
+        public ulong @rejected_backpressure;
+        public ulong @replaced;
+        public ulong @expired;
+        public ulong @dropped;
+        public ulong @frames_decoded;
+        public ulong @frames_dropped;
+        public long @newest_frame_age_ms;
+        public ulong @reconnect_count;
+        public ulong @resync_count;
+        public ulong @infer_executed;
+        public ulong @infer_failed;
+        public long @infer_queue_wait_avg_ms;
+        public long @infer_exec_avg_ms;
+        public double @actual_capture_fps;
+        public ulong @native_rss_estimate_bytes;
+        public uint @threads_active;
+        public uint @threads_peak;
+        public ulong @shared_mapped_bytes;
+        public ulong @shared_metadata_bytes;
+        public uint @shared_pool_count;
+        public uint @shared_outstanding_borrows;
+        [MarshalAs(UnmanagedType.ByValArray, SizeConst = 6)]
+        public uint[] @reserved;
+        public ulong @gpu_inputs;
+        public ulong @gpu_copies_per_frame;
+        public ulong @device_resident_bytes;
+        public ulong @device_resident_peak_bytes;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     public struct am_version_info_t {
         public uint @struct_size;
         public uint @abi_major;

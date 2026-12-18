@@ -38,5 +38,29 @@ namespace AmrtSdk {
         internal static extern int amc_get_version_info(IntPtr arg0);
         [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
         internal static extern int amv_get_version_info(IntPtr arg0);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_capture_continuous_start(IntPtr arg0, IntPtr arg1, out IntPtr arg2);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_capture_continuous_stop(IntPtr arg0, uint arg1, out uint arg2);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_capture_sub_pull(IntPtr arg0, uint arg1, out IntPtr arg2);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_capture_sub_get_stats(IntPtr arg0, IntPtr arg1);
+        [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amv_infer_batch(IntPtr arg0, uint arg1, IntPtr arg2, IntPtr arg3, IntPtr arg4);
+        [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amv_receipt_release(IntPtr arg0);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_get_limits(IntPtr arg0, IntPtr arg1);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_get_stats(IntPtr arg0, IntPtr arg1, out IntPtr arg2);
+        [DllImport(LibraryNames.Camera, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amc_stats_release(IntPtr arg0);
+        [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amv_get_limits(IntPtr arg0, IntPtr arg1);
+        [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amv_get_stats(IntPtr arg0, IntPtr arg1, out IntPtr arg2);
+        [DllImport(LibraryNames.Vision, CallingConvention=CallingConvention.Cdecl)]
+        internal static extern int amv_stats_release(IntPtr arg0);
     }
 }

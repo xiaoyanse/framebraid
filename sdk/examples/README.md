@@ -1,5 +1,18 @@
 # 外部语言示例
 
+开发版 C# 支持 `ContinuousJpeg` 拉取连续快照、`SubmitEncodedBatch` 提交 JPEG/PNG 批次，以及双库 `GetStats()` 和 `GetLimits()`。
+
+```csharp
+using (var sub = source.ContinuousJpeg(40))
+using (var frame = sub.Pull(5000)) {
+    var jpeg = frame.CopyJpeg();
+    var items = model.SubmitEncodedBatch(new[] { jpeg }, false, prep, BatchMode.Split);
+    // 对成功项取回并确认结果，失败项检查 RejectCode。
+}
+```
+
+完整生命周期见仓库 `scripts/sdk/csharp-capture-batch.cs`。
+
 开发版 C# 绑定可在初始化前分别查询双库。示例中两个调用各自只装载所查询的库。
 
 ```csharp
