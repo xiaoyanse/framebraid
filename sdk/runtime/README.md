@@ -6,6 +6,8 @@
 
 ## Windows 独立运行库测试包（#104）
 
+本轮编码档使用从锁定源码构建的 x264 164。按[重建说明](../third-party/windows-encode-build.md)构建，打包与复验时均须添加 `--x264-source <x264-c24e06c2…tar.gz>`，并将编码档指向新构建的 runtime 目录。工具核对[六件二进制及构建配方](../third-party/windows-encode-source.json)，随包提供两份源码、构建脚本及声明。省略参数仅适用于旧 x264 165 验证档。新档未改变已发布版本或自动启用公共分发。
+
 仅用于本地复测。运行 `python -B scripts/sdk/package-windows-runtimes.py --ffmpeg-decode <minimal-20261026的DLL目录> --ffmpeg-encode <编码档DLL目录> --onnxruntime-cpu <CPU目录> --materials <原始工件与texts目录> --output <仓内.local/tests下的新绝对路径>`，再以相同参数追加 `--verify` 从材料锁重新核对。输出三个 ZIP，各自解压到独立目录。向 SDK 传对应的 `runtime` 子目录，两个 FFmpeg 档不能混放。验证时使用匹配版本的双库与头文件。
 
 解码档取 minimal-20261026，编码档按默认材料锁固定 DLL，额外核对 GPLv2 和 x264 文本。旧 LGPL 配方不适用于编码档。ORT CPU 只取锁定的 onnxruntime.dll，不带其他执行提供程序。ZIP 内的 runtime.json 和 SHA256SUMS.txt 仅供本地识别及校验，未授权对外分发。

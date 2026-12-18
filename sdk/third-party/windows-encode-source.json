@@ -1,0 +1,168 @@
+{
+  "sourceCommit": "303510f9d1",
+  "sourceSha256": "5a1063443078be230709462c289f10b6695dfc88e7fb7009d5a1c58885562f2a",
+  "profile": "ffmpeg-sdk-encode-win-x64",
+  "license": "GPL-2.0-or-later",
+  "compiler": "gcc.exe (Rev9, Built by MSYS2 project) 15.2.0",
+  "compilerPackages": [
+    "mingw-w64-x86_64-gcc-15.2.0-9",
+    "mingw-w64-x86_64-gcc-libs-15.2.0-9"
+  ],
+  "mingwRuntimePackages": [
+    "mingw-w64-x86_64-crt-13.0.0.r411.gea5ddeff2-1"
+  ],
+  "makeVariables": {
+    "EXTRALIBS": "-Wl,-Bstatic -lwinpthread -Wl,-Bdynamic"
+  },
+  "configure": [
+    "--prefix=/framebraid",
+    "--target-os=mingw32",
+    "--arch=x86_64",
+    "--enable-shared",
+    "--disable-static",
+    "--disable-autodetect",
+    "--enable-gpl",
+    "--disable-nonfree",
+    "--disable-version3",
+    "--disable-programs",
+    "--disable-doc",
+    "--disable-avdevice",
+    "--disable-avfilter",
+    "--disable-debug",
+    "--enable-w32threads",
+    "--disable-pthreads",
+    "--extra-ldflags=-static-libgcc",
+    "--disable-everything",
+    "--enable-avcodec",
+    "--enable-avformat",
+    "--enable-avutil",
+    "--enable-swscale",
+    "--enable-swresample",
+    "--enable-network",
+    "--enable-libx264",
+    "--enable-decoder=h264,hevc,mjpeg",
+    "--enable-parser=h264,hevc,mjpeg",
+    "--enable-encoder=libx264,aac",
+    "--enable-muxer=mp4,mov,flv,rtmp",
+    "--enable-demuxer=h264,hevc,mjpeg,rtsp,rtp,sdp,mov,matroska,mpegts",
+    "--enable-protocol=file,tcp,udp,rtp,http,rtmp",
+    "--enable-bsf=h264_mp4toannexb,hevc_mp4toannexb,extract_extradata,filter_units",
+    "--enable-d3d11va",
+    "--enable-dxva2",
+    "--enable-hwaccel=h264_d3d11va,h264_d3d11va2,hevc_d3d11va,hevc_d3d11va2,h264_dxva2,hevc_dxva2"
+  ],
+  "tools": [
+    {
+      "file": "nasm.zip",
+      "url": "https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/win64/nasm-2.16.03-win64.zip",
+      "sha256": "3ee4782247bcb874378d02f7eab4e294a84d3d15f3f6ee2de2f47a46aa7226e6"
+    },
+    {
+      "file": "make-4.4.1-3-x86_64.pkg.tar.zst",
+      "url": "https://repo.msys2.org/msys/x86_64/make-4.4.1-3-x86_64.pkg.tar.zst",
+      "sha256": "af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d"
+    },
+    {
+      "file": "diffutils-3.12-1-x86_64.pkg.tar.zst",
+      "url": "https://repo.msys2.org/msys/x86_64/diffutils-3.12-1-x86_64.pkg.tar.zst",
+      "sha256": "7902c8ce3d4dd69a0f5e98dc9d5c83c17b23314ba486169db57ef6e2835ce3b6"
+    }
+  ],
+  "decoderHardwareConfigs": {
+    "h264": [
+      {
+        "pixelFormat": 51,
+        "methods": 11,
+        "deviceType": 4
+      },
+      {
+        "pixelFormat": 116,
+        "methods": 8,
+        "deviceType": 0
+      },
+      {
+        "pixelFormat": 171,
+        "methods": 3,
+        "deviceType": 7
+      }
+    ],
+    "hevc": [
+      {
+        "pixelFormat": 51,
+        "methods": 11,
+        "deviceType": 4
+      },
+      {
+        "pixelFormat": 116,
+        "methods": 8,
+        "deviceType": 0
+      },
+      {
+        "pixelFormat": 171,
+        "methods": 3,
+        "deviceType": 7
+      }
+    ]
+  },
+  "x264Sha256": "090d730e867fc63631782a1287974635d1237d0fa7c6fd1d09fd543620a56689",
+  "x264Commit": "c24e06c2e184345ceb33eb20a15d1024d9fd3497",
+  "x264Build": 164,
+  "recipes": {
+    "build-ffmpeg-runtime.py": "a9f871a65b3c0fc14d2db0b4b1e09152cb907c94c29c0dbf5181d89ae458197b",
+    "ffmpeg_unix_profiles.py": "702fac8f49c346cd2adcb501ce9cebe0ca90bbb7efe1ca9c272a2208ac81f900"
+  },
+  "binaries": {
+    "avutil-61.dll": {
+      "sha256": "1dc01f6929eb6f1daa01bc6455a623747891e8f66bd7d1fc7fd2407cdc9e57b0",
+      "imports": [
+        "bcrypt.dll",
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "USER32.dll"
+      ]
+    },
+    "swresample-7.dll": {
+      "sha256": "8e492ecbfb32958e5f36ffb9a432d198a698b3736ea49163a0484be45251b40d",
+      "imports": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "avutil-61.dll"
+      ]
+    },
+    "swscale-10.dll": {
+      "sha256": "b7e190b4fbced5782d8623965404a3763a609fc28ca1206751911a2cc3d0064a",
+      "imports": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "avutil-61.dll"
+      ]
+    },
+    "avcodec-63.dll": {
+      "sha256": "168571b1063c9baf8feb26ff6e42beaf42f3907c44cbc92a8423851551905e3e",
+      "imports": [
+        "libx264-164.dll",
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "ole32.dll",
+        "avutil-61.dll"
+      ]
+    },
+    "avformat-63.dll": {
+      "sha256": "3f0dde30d5850525db4755501c299b9006777faf625382d23649327fad0d59db",
+      "imports": [
+        "KERNEL32.dll",
+        "msvcrt.dll",
+        "WS2_32.dll",
+        "avcodec-63.dll",
+        "avutil-61.dll"
+      ]
+    },
+    "libx264-164.dll": {
+      "sha256": "793a6469bbb5c321575b98a904bec28693b6638fbe5d741f16f1d197268c2151",
+      "imports": [
+        "KERNEL32.dll",
+        "msvcrt.dll"
+      ]
+    }
+  }
+}

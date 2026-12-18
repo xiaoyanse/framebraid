@@ -8,6 +8,7 @@ import tempfile
 import zipfile
 
 from local_paths import ROOT, is_junction, local_path
+from ffmpeg_unix_profiles import X264_BUILD, X264_COMMIT, X264_SHA256
 
 MATERIALS = ROOT / "sdk/third-party"
 KINDS = ("ffmpeg-decode", "ffmpeg-encode", "onnxruntime-cpu")
@@ -25,7 +26,45 @@ def pinned(base, name, expected):
     return data
 
 
-def members(kind, binaries, sources):
+def source_encode(binaries, sources, x264):
+    """Only the reviewed build is accepted. Keep historical MSYS2 packages separate."""
+    profile = "windows-encode-source.json"
+    raw = (MATERIALS / profile).read_bytes()
+    lock = json.loads(raw)
+    base = json.loads((MATERIALS / "profiles/minimal-20261026.json").read_bytes())
+    archive = next(entry for entry in base["artifacts"] if entry["id"] == "ffmpeg-source")
+    if lock["sourceSha256"] != archive["sha256"] or lock["x264Sha256"] != X264_SHA256:
+        raise ValueError("source pin mismatch")
+    xname = f"libx264-{X264_BUILD}.dll"
+    names = {row["file"] for row in base["binaries"] if row["group"] == "ffmpeg"} | {xname}
+    if set(lock["binaries"]) != names or xname not in lock["binaries"]["avcodec-63.dll"]["imports"]:
+        raise ValueError("incomplete encoder dependency set")
+    files = {"runtime/" + name: pinned(binaries, name, item["sha256"])
+             for name, item in lock["binaries"].items()}
+    files["sources/" + archive["file"]] = pinned(sources, archive["file"], archive["sha256"])
+    files[f"sources/x264-{X264_COMMIT}.tar.gz"] = pinned(x264.parent, x264.name, X264_SHA256)
+    files["sources/" + profile] = raw
+    for name in ("build-ffmpeg-runtime.py", "ffmpeg_unix_profiles.py"):
+        data = Path(__file__).with_name(name).read_bytes().replace(b"\r\n", b"\n")
+        if hashlib.sha256(data).hexdigest() != lock["recipes"][name]:
+            raise ValueError(f"recipe mismatch: {name}")
+        files["sources/" + name] = data
+    for item in base["texts"]:
+        if item["path"].startswith(("toolchain/", "ffmpeg/")):
+            files["licenses/" + item["path"]] = pinned(MATERIALS, item["path"], item["sha256"])
+    licenses = json.loads((MATERIALS / "unix-runtime-materials.json").read_bytes())
+    for name, digest in licenses["ffmpeg"]["encodeAdditionalLicenseFiles"].items():
+        files["licenses/" + name] = pinned(MATERIALS, name, digest)
+    files["sources/BUILD.md"] = (MATERIALS / "windows-encode-build.md").read_bytes()
+    return finish(files, {"kind": "ffmpeg-encode", "platform": "windows-x64",
+                          "scope": "local-test-only", "distributionApproved": False,
+                          "materials": profile, "materialsSha256": hashlib.sha256(raw).hexdigest(),
+                          "sourceClosure": "pinned-sources-and-recipes"})
+
+
+def members(kind, binaries, sources, x264=None):
+    if kind == "ffmpeg-encode" and x264 is not None:
+        return source_encode(binaries, sources, x264)
     cpu = kind == "onnxruntime-cpu"
     encode = kind == "ffmpeg-encode"
     profile = "materials-lock.json" if encode else "profiles/minimal-20261026.json"
@@ -66,6 +105,10 @@ def members(kind, binaries, sources):
               "distributionApproved": False, "materials": profile,
               "materialsSha256": hashlib.sha256(raw).hexdigest(), "artifacts": artifacts,
               "sourceClosure": None if cpu else lock["sourceClosure"]["ffmpegStaticDependencies"]}
+    return finish(files, record)
+
+
+def finish(files, record):
     files["runtime.json"] = (json.dumps(record, indent=2, sort_keys=True) + "\n").encode()
     files["SHA256SUMS.txt"] = "".join(
         f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in sorted(files.items())
@@ -90,7 +133,7 @@ def run(args):
         if not args.verify:
             stage.mkdir()
         for kind in KINDS:
-            expected = members(kind, getattr(args, kind.replace("-", "_")), args.materials)
+            expected = members(kind, getattr(args, kind.replace("-", "_")), args.materials, args.x264_source)
             path = (target if args.verify else stage) / f"{kind}-windows-x64-local.zip"
             if args.verify:
                 local_path(path, "tests")
@@ -109,6 +152,7 @@ if __name__ == "__main__":
     for option in (*KINDS, "materials", "output"):
         parser.add_argument("--" + option, type=Path, required=True)
     parser.add_argument("--verify", action="store_true")
+    parser.add_argument("--x264-source", type=Path, help="Select the source-built encoding profile")
     try:
         run(parser.parse_args())
     except (ValueError, OSError, zipfile.BadZipFile) as error:
