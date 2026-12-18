@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+v0.11.0 · C ABI 2.2 · [Release notes / 发布说明](../sdk/RELEASE-NOTES.md).
+
 2026-12-18 · #39 帧预算原子操作与合并后 Windows 双 DLL 已复测，计时有波动，未发布。[验证记录](verification/frame-budget-20261218.md)。
 
 2026-12-18 · #31 / #97 MJPEG 断线取帧时序与策略锁复验通过，Windows Release 双 DLL 定向通过，未发布。[复现及读数](verification/mjpeg-reconnect-20261218.md)。

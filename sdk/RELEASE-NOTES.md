@@ -1,5 +1,13 @@
 # FrameBraid release notes / FrameBraid 发布说明
 
+## v0.11.0 (2026-12-18) · C ABI 2.2 (131074)
+
+Windows x64, Linux x64 and Linux ARM64. Match both libraries, headers and bindings from this version. The ABI is unchanged. This release fixes HTTP Digest request counting, MJPEG reconnect policy blocking and RTSP authentication classification. It also updates Linux ARM64 CPU ONNX Runtime to 1.27.0 and improves inference scheduling. The RKNN backend requires a separately supplied licensed runtime. Linux RK3588 hardware remains unverified. No RKNN runtime is distributed.
+
+Windows x64、Linux x64、Linux ARM64 双库与绑定须同版配套。修复 HTTP Digest 计数、MJPEG 重连策略阻塞与 RTSP 鉴权判定，改进推理调度。Linux ARM64 CPU 请同步换用 1.27.0 运行库。RKNN 运行库未随包，Linux RK3588 实机未验证。既有明文输入边界不变。
+
+验证画像沿用 1–4 路，ISAPI HTTP Digest 抓图、RTSP H.264/H.265 和 MJPEG，720p–2160p。采样按订阅配置，含 5、10、30 fps。本地合成与回环验证不保证现场吞吐。旧版说明仅对应各自版本。
+
 ## v0.10.0 (2026-12-09) — mainline release: managed RTSP authentication guard (C ABI 2.1 → 2.2), credential-race fix, Rust structured open errors and subscription terminal reads
 
 **Published 2026-12-09 (release page: https://github.com/xiaoyanse/framebraid/releases/tag/v0.10.0 ).** **Mainline release after v0.9.0 (published 2026-12-08).** **C ABI moves 2.1 → 2.2 as a compatible addition (`AM_ABI_VERSION` 131073 → 131074)**: the managed RTSP authentication guard against camera lock-outs — a `uint64_t auth_guard` tail-appended to `am_source_desc_s` (64 → 72 bytes) and `am_probe_request_s` (32 → 40 bytes). **Callers declaring the old struct sizes are always treated as guard-off and need no change, and callers not using the guard behave exactly as on 2.1**; to use the new field, recompile against the new headers and declare the new struct sizes (72 / 40). The guard is opt-in and off by default (STRICT terminal-state latching, `AM_EVENT_AUTH_REJECTED`, recovery by explicit new credential generations; see the [migration guide](../docs/MIGRATION.md)). Also in this release: a fix to a pre-existing race where a late authentication-failure report could swallow freshly re-submitted credentials (present in every released version including v0.9.0), and two Rust convenience-layer additions that do not touch the C ABI — structured open errors (401/403 separate) and a typed subscription terminal-state accessor. This version ships **Windows x64, Linux x86_64 and Linux ARM64** binaries; **Android arm64 does not ship in this version**; the RK3588 NPU inference runtime stays unbundled (contract and sources only — the distribution gate is not open; stated as-is in these notes).
