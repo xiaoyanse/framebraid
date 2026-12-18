@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+- 2026-12-18 #84 · Windows 执行池 14 项通过。仅新键在获租前比较剩余时间，不足返回 DeadlineExceeded，退票退账且不推进轮次。原 acquire 采用零下限。已核对 DLL 显式加载模型，提交推理不按键淘汰，不新增回调或 ABI。未发布。
+
 - 2026-12-18 #86 #87 · [Windows Release 对照](verification/vision-preprocess-20261218.md)，CPU 姿态与 Python DLL 回归通过，未测 CUDA、未发布。
 
 - 2026-12-18 #85 · Windows 双槽用例修复前 DeadlineExceeded，修复后首租约未归还时第二票已获租。am-vision 172、am-vision-ffi 94 通过（分别忽略 26、23）。DLL 独立调度在入队及释放时通知，无同类票据路径。格式、Clippy、生成、冻结及边界检查通过。未发布。

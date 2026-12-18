@@ -365,3 +365,93 @@ fn acquiring_one_free_slot_wakes_the_next_ticket_before_release() {
     drop((first, second));
     assert_eq!(pool.inner.state.lock().unwrap().usage, 0);
 }
+
+#[test]
+fn cold_rejection_refunds_usage_without_consuming_turns_or_evicting() {
+    let pool = executor(2, 2, 2);
+    let class = RequestClass::Interactive;
+    let (a, ga) = pool.acquire("a", soon(2000), class, 1, Dummy::new).unwrap();
+    let (b, gb) = pool.acquire("b", soon(2000), class, 1, Dummy::new).unwrap();
+    let warm = a.slot.clone();
+    let busy = b.slot.clone();
+    drop((a, ga));
+    let turn = pool.inner.state.lock().unwrap().turn;
+    for _ in 0..8 {
+        assert_eq!(
+            pool.acquire_with_cold_budget(
+                "c",
+                soon(1000),
+                class,
+                1,
+                Duration::from_secs(5),
+                || panic!("cold factory")
+            )
+            .unwrap_err(),
+            AcquireError::DeadlineExceeded
+        );
+        let p = pool.inner.state.lock().unwrap();
+        assert_eq!(p.usage, 1);
+        assert!(p.waiting.is_empty());
+        assert_eq!(p.turn, turn);
+        assert!(!p.version_turns.contains_key("c"));
+        assert!(!warm.is_retired());
+    }
+    let hot = pool
+        .acquire_with_cold_budget("a", soon(1000), class, 1, Duration::MAX, || {
+            panic!("warm factory")
+        })
+        .unwrap();
+    assert!(Arc::ptr_eq(&warm, &hot.0.slot));
+    drop(hot);
+    *busy.last_used.lock().unwrap() = Instant::now() - Duration::from_secs(30);
+    let replacement = pool
+        .acquire_with_cold_budget(
+            "c",
+            soon(2000),
+            class,
+            1,
+            Duration::from_millis(1),
+            Dummy::new,
+        )
+        .unwrap();
+    assert!(warm.is_retired());
+    assert!(!busy.is_retired());
+    drop((replacement, b, gb));
+    *busy.last_used.lock().unwrap() = Instant::now() - Duration::from_secs(30);
+    let _last = pool.acquire("d", soon(2000), class, 2, Dummy::new).unwrap();
+    assert!(busy.is_retired());
+}
+
+#[test]
+fn queued_cold_ticket_rechecks_time_after_waiting() {
+    let pool = executor(1, 2, 2);
+    let class = RequestClass::Background;
+    let active = pool.acquire("a", soon(1000), class, 1, Dummy::new).unwrap();
+    let original = active.0.slot.clone();
+    let other = pool.clone();
+    let deadline = soon(3000);
+    let worker = std::thread::spawn(move || {
+        other.acquire_with_cold_budget(
+            "b",
+            deadline,
+            class,
+            1,
+            Duration::from_millis(2800),
+            Dummy::new,
+        )
+    });
+    while pool.inner.state.lock().unwrap().waiting.is_empty() {
+        assert!(Instant::now() < deadline);
+        std::thread::yield_now();
+    }
+    std::thread::sleep(Duration::from_millis(220));
+    drop(active);
+    assert_eq!(
+        worker.join().unwrap().unwrap_err(),
+        AcquireError::DeadlineExceeded
+    );
+    assert!(!original.is_retired());
+    let p = pool.inner.state.lock().unwrap();
+    assert_eq!(p.usage, 0);
+    assert!(p.waiting.is_empty());
+}

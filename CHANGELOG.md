@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #84 参考执行池新增可选冷启动预算，优先替换最久闲置会话。FairExecutor checks an optional cold-start reserve before replacing the longest-idle session.
+
 - #86 #87 姿态参考实现按行缩放并复用输入，视觉 DLL 解码复用 RGB 缓冲。Pose uses row-wise Triangle filtering and a session-local input. Vision DLL avoids a redundant RGB copy and decoder setup. [Verification](docs/verification/vision-preprocess-20261218.md)
 
 - #85 执行池在仍有可用槽时唤醒等待者。FairExecutor wakes eligible waiters before evicting the old session.
