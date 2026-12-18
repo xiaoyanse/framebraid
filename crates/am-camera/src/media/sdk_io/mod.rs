@@ -15,6 +15,7 @@ mod rtsp;
 #[cfg(test)]
 mod tests;
 
+pub use digest::digest_authorization;
 pub use http::{capture, decode_image};
 pub use rtsp::{Packet, Reader, StreamInfo};
 

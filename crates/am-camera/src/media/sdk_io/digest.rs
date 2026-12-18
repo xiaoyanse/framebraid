@@ -78,6 +78,51 @@ pub(super) fn authorization(
     uri: &str,
     nc: u32,
 ) -> Result<String, IoError> {
+    let cnonce = uuid::Uuid::new_v4().simple().to_string();
+    compute("GET", uri, secret, challenge, nc, &cnonce)
+}
+
+/// Builds an HTTP Digest Authorization field value without I/O or shared state.
+///
+/// Pass the exact method and request target (including query), a single Digest
+/// challenge, a positive per-nonce counter and a fresh random ASCII token.
+/// The caller owns nonce tracking and must only send the result to the intended
+/// origin. Do not log the returned value. Supports auth or absent qop, not auth-int.
+pub fn digest_authorization(
+    method: &str,
+    uri: &str,
+    secret: &Secret,
+    challenge: &str,
+    nc: u32,
+    cnonce: &str,
+) -> Result<String, IoError> {
+    let token = |s: &str| {
+        !s.is_empty()
+            && s.bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b"!#$%&'*+-.^_`|~".contains(&b))
+    };
+    if !token(method)
+        || !token(cnonce)
+        || nc == 0
+        || uri.is_empty()
+        || !uri
+            .bytes()
+            .all(|b| b.is_ascii_graphic() && !matches!(b, b'"' | b'\\' | b'#'))
+        || challenge.chars().any(char::is_control)
+    {
+        return Err(IoError::Invalid);
+    }
+    compute(method, uri, secret, challenge, nc, cnonce)
+}
+
+fn compute(
+    method: &str,
+    uri: &str,
+    secret: &Secret,
+    challenge: &str,
+    nc: u32,
+    cnonce: &str,
+) -> Result<String, IoError> {
     let fields = parse_challenge(challenge)?;
     if secret
         .username
@@ -111,12 +156,11 @@ pub(super) fn authorization(
             format!("{:x}", md5::compute(s))
         }
     };
-    let cnonce = uuid::Uuid::new_v4().simple().to_string();
     let mut ha1 = hash(&format!("{}:{realm}:{}", secret.username, secret.password));
     if session {
         ha1 = hash(&format!("{ha1}:{nonce}:{cnonce}"));
     }
-    let ha2 = hash(&format!("GET:{uri}"));
+    let ha2 = hash(&format!("{method}:{uri}"));
     let nc = format!("{nc:08x}");
     let response = if qop.is_some() {
         hash(&format!("{ha1}:{nonce}:{nc}:{cnonce}:auth:{ha2}"))
@@ -155,6 +199,54 @@ mod tests {
             .unwrap()
             .0
             .to_owned()
+    }
+
+    #[test]
+    fn put_vectors_and_deterministic_nonce() {
+        // Independent hashlib vectors for the synthetic credentials in secret().
+        for (algorithm, expected) in [
+            ("MD5", "278ee8981b120a7c0dc23d695d78c971"),
+            ("MD5-sess", "d2043dd21cd1a65cedfd2c2236d28990"),
+            (
+                "SHA-256",
+                "03d2e70c4e1b5682644b7516e6a49e932682942abde56d7900699df1dae29252",
+            ),
+            (
+                "SHA-256-sess",
+                "05b7fee6defd959d5a5d90cc875178edcb3b8f6c6a346d61460e1c2eaf8528ab",
+            ),
+        ] {
+            let challenge =
+                format!("Digest realm=\"r\", nonce=\"n\", qop=\"auth\", algorithm={algorithm}");
+            let build = |method| {
+                digest_authorization(method, "/a?b=1", &secret(), &challenge, 10, "abc").unwrap()
+            };
+            let value = build("PUT");
+            assert_eq!(between(&value, "response=\"", "\""), expected);
+            assert_eq!(value, build("PUT"));
+            assert_ne!(value, build("GET"));
+            assert!(value.contains("nc=0000000a"));
+        }
+    }
+
+    #[test]
+    fn pure_api_rejects_invalid_header_inputs() {
+        let challenge = "Digest realm=\"r\",nonce=\"n\"";
+        for (method, uri, nc, client) in [
+            ("G ET", "/", 1, "abc"),
+            ("GET", "/\r\n", 1, "abc"),
+            ("GET", "/", 0, "abc"),
+            ("GET", "/", 1, "a\"b"),
+        ] {
+            assert_eq!(
+                digest_authorization(method, uri, &secret(), challenge, nc, client),
+                Err(IoError::Invalid)
+            );
+        }
+        assert_eq!(
+            digest_authorization("GET", "/", &secret(), &format!("{challenge}\r\n"), 1, "abc"),
+            Err(IoError::Invalid)
+        );
     }
 
     #[test]
