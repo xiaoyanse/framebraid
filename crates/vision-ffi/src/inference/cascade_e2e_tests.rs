@@ -6,11 +6,8 @@ use crate::domain;
 use am_sdk_support::{abi::*, context};
 use std::ffi::CString;
 
-const RUNTIME_DIR: &str = "E:\\projects\\framebraid\\.local\\runtimes\\ort-gpu-131-final";
-const FIXTURES: &str = "E:\\projects\\framebraid\\.local\\tests\\cascade-e2e";
-
 fn init_ctx() -> usize {
-    let names: Vec<CString> = vec![CString::new(RUNTIME_DIR).unwrap()];
+    let names: Vec<CString> = vec![CString::new(super::test_ort_dir()).unwrap()];
     let pointers: Vec<*const std::ffi::c_char> = names.iter().map(|d| d.as_ptr()).collect();
     let params = amv_init_params_t {
         abi_version: AM_ABI_VERSION,
@@ -84,11 +81,11 @@ fn cascade_e2e_static_dynamic_confidence_full_flow() {
         models: Vec::new(),
     };
     let ctx = guard.ctx;
-    let primary = load_model(ctx, &format!("{FIXTURES}\\primary.onnx"));
+    let primary = load_model(ctx, &super::test_fixture("cascade-e2e", "primary.onnx"));
     guard.track(primary);
-    let secondary = load_model(ctx, &format!("{FIXTURES}\\secondary.onnx"));
+    let secondary = load_model(ctx, &super::test_fixture("cascade-e2e", "secondary.onnx"));
     guard.track(secondary);
-    let png = std::fs::read(format!("{FIXTURES}\\input.png")).expect("fixture png");
+    let png = std::fs::read(super::test_fixture("cascade-e2e", "input.png")).expect("fixture png");
     let input = am_image_input_t {
         kind: AM_IMG_PNG,
         encoded: png.as_ptr(),

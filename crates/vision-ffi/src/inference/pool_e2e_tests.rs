@@ -18,8 +18,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-const RUNTIME_DIR: &str = "E:\\projects\\framebraid\\.local\\runtimes\\ort-gpu-131-final";
-const FIXTURES: &str = "E:\\projects\\framebraid\\.local\\tests\\batch-image";
 const WORLD: &str = "E:\\projects\\framebraid\\.local\\tests\\yolo-world";
 const BATCHD: &str = "E:\\projects\\framebraid\\.local\\tests\\yolo-world-batchd";
 const CLIP_BOS: i64 = 49406;
@@ -27,7 +25,7 @@ const CLIP_EOS: i64 = 49407;
 const TOKEN_COLS: usize = 77;
 
 fn init_ctx() -> usize {
-    let names: Vec<CString> = vec![CString::new(RUNTIME_DIR).unwrap()];
+    let names: Vec<CString> = vec![CString::new(super::test_ort_dir()).unwrap()];
     let pointers: Vec<*const c_char> = names.iter().map(|d| d.as_ptr()).collect();
     let params = amv_init_params_t {
         abi_version: AM_ABI_VERSION,
@@ -178,7 +176,8 @@ fn load_profile_model(
 }
 
 fn submit_png(model: usize, name: &str) -> u64 {
-    let png = std::fs::read(format!("{FIXTURES}\\{name}.png")).expect("fixture png");
+    let png = std::fs::read(super::test_fixture("batch-image", &format!("{name}.png")))
+        .expect("fixture png");
     let input = am_image_input_t {
         kind: AM_IMG_PNG,
         encoded: png.as_ptr(),
@@ -248,7 +247,7 @@ fn pool_e2e_cpu_pixel_batch2_sharded_flow() {
         models: Vec::new(),
     };
     let ctx = guard.ctx;
-    let cpath = CString::new(format!("{FIXTURES}\\image-dynamic.onnx")).unwrap();
+    let cpath = CString::new(super::test_fixture("batch-image", "image-dynamic.onnx")).unwrap();
     let model_desc = am_model_desc_t {
         struct_size: size_of::<am_model_desc_t>() as u32,
         path_utf8: cpath.as_ptr(),

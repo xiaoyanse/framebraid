@@ -10,11 +10,8 @@ use am_sdk_support::{abi::*, context};
 use std::ffi::{c_char, CString};
 use std::time::{Duration, Instant};
 
-const RUNTIME_DIR: &str = "E:\\projects\\framebraid\\.local\\runtimes\\ort-gpu-131-final";
-const FIXTURES: &str = "E:\\projects\\framebraid\\.local\\tests\\batch-image";
-
 fn init_ctx() -> usize {
-    let names: Vec<CString> = vec![CString::new(RUNTIME_DIR).unwrap()];
+    let names: Vec<CString> = vec![CString::new(super::test_ort_dir()).unwrap()];
     let pointers: Vec<*const c_char> = names.iter().map(|d| d.as_ptr()).collect();
     let params = amv_init_params_t {
         abi_version: AM_ABI_VERSION,
@@ -51,7 +48,7 @@ impl Drop for CtxGuard {
 }
 
 fn load_raw(ctx: usize) -> usize {
-    let cpath = CString::new(format!("{FIXTURES}\\image-dynamic.onnx")).unwrap();
+    let cpath = CString::new(super::test_fixture("batch-image", "image-dynamic.onnx")).unwrap();
     let desc = am_model_desc_t {
         struct_size: std::mem::size_of::<am_model_desc_t>() as u32,
         path_utf8: cpath.as_ptr(),
@@ -106,7 +103,8 @@ fn png_input(
     am_raw_preprocess_t,
     am_infer_params_t,
 ) {
-    let png = std::fs::read(format!("{FIXTURES}\\{name}.png")).expect("fixture png");
+    let png = std::fs::read(super::test_fixture("batch-image", &format!("{name}.png")))
+        .expect("fixture png");
     let input = am_image_input_t {
         kind: AM_IMG_PNG,
         encoded: png.as_ptr(),

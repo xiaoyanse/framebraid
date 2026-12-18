@@ -1182,8 +1182,8 @@
     {
       "path": "crates/vision-ffi/src/inference/batch_e2e_tests.rs",
       "previousSha256": null,
-      "sha256": "d423329dc1dc2294c9bff00bb0b8a9766226dc52a662e8c60e80948653abe9af",
-      "reason": "Audit 2026-11-16 F13 (sdk-fixf): batching gates assert max_batch_size==4 (single physical batch) via internal registry snapshot; ABI unchanged"
+      "sha256": "70d3ba5c9c71900a7abdee5108df2488701b02e6d472c13e1bc08c05be95527c",
+      "reason": "Audit 2026-11-16 F13 (sdk-fixf): batching gates assert max_batch_size==4 (single physical batch) via internal registry snapshot; ABI unchanged；Refs #77 portable test-only ORT and fixture paths for ARM64 C ABI verification，Prior approved SHA-256 d423329dc1dc2294c9bff00bb0b8a9766226dc52a662e8c60e80948653abe9af"
     },
     {
       "path": "crates/vision-ffi/src/inference/batch_exports.rs",
@@ -1206,8 +1206,8 @@
     {
       "path": "crates/vision-ffi/src/inference/cascade_e2e_tests.rs",
       "previousSha256": null,
-      "sha256": "054bd480a447d88b8e0da320b6fa8cbb8bfb2beb277ccf23d4dc7a80e176b8f1",
-      "reason": "test-debt cleanup cb72418 (ctx-guard RAII in e2e gates / poison-recovery lock acquire) and hotfix 314d2f8 exec_stage ordering fix — chain entries stale after those commits"
+      "sha256": "982030a7d629083f2f82d79353dd752a116b3f4b893e8559b390b19e347c8eaa",
+      "reason": "test-debt cleanup cb72418 (ctx-guard RAII in e2e gates / poison-recovery lock acquire) and hotfix 314d2f8 exec_stage ordering fix — chain entries stale after those commits；Refs #77 portable test-only ORT and fixture paths for ARM64 C ABI verification，Prior approved SHA-256 054bd480a447d88b8e0da320b6fa8cbb8bfb2beb277ccf23d4dc7a80e176b8f1"
     },
     {
       "path": "crates/vision-ffi/src/inference/exports.rs",
@@ -1242,8 +1242,8 @@
     {
       "path": "crates/vision-ffi/src/inference/mod.rs",
       "previousSha256": "22fd81aaaaee437f5839aa03437fa4fdddf9ab56d277836e78c5cd63e7b508de",
-      "sha256": "e4ab9973180a48104082a2f7fdf086e07194bedfcced11b35a0d85e947744c93",
-      "reason": "sdk-v08 V8.5: register device_selector_e2e_tests module (DML device-selector e2e gate, test-only; C ABI unchanged; interim states 8469a96f GPU cascade / e9cc953c cascade hardening；interim 3d2c477b4bbc46a5e63c6f65c338151b5e9a961ca7c031ee81ed05c2474406e9)；sdk-intel-direct I-B: ov_remote_e2e_tests module declaration (test-only); 2026-12-02 registration: changed on main by 2fd836e, 4b8fcc3 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): 登记 GPU 能力位平台门测试模块声明（gpu_platform_gate_tests，仅测试代码）（prior 9852ed97e5e877b66ba8fa9164adfb02885a3ba1a9b32f3ea62f752a91515190）"
+      "sha256": "148b9b6fa9b49ac19b6a5a3629acc969af106d4b7e0c443cfbffe252ac14ff33",
+      "reason": "sdk-v08 V8.5: register device_selector_e2e_tests module (DML device-selector e2e gate, test-only; C ABI unchanged; interim states 8469a96f GPU cascade / e9cc953c cascade hardening；interim 3d2c477b4bbc46a5e63c6f65c338151b5e9a961ca7c031ee81ed05c2474406e9)；sdk-intel-direct I-B: ov_remote_e2e_tests module declaration (test-only); 2026-12-02 registration: changed on main by 2fd836e, 4b8fcc3 (v0.8.4 series and AI-gate batches) and left unregistered at the time; fingerprint registered after check-boundary surfaced the omission; 2026-12-07 (OpenSpec change enable-jetson-cuda-inference): 登记 GPU 能力位平台门测试模块声明（gpu_platform_gate_tests，仅测试代码）（prior 9852ed97e5e877b66ba8fa9164adfb02885a3ba1a9b32f3ea62f752a91515190）；Refs #77 portable test-only ORT and fixture paths for ARM64 C ABI verification，Prior approved SHA-256 e4ab9973180a48104082a2f7fdf086e07194bedfcced11b35a0d85e947744c93"
     },
     {
       "path": "crates/vision-ffi/src/inference/models.rs",
@@ -1290,8 +1290,8 @@
     {
       "path": "crates/vision-ffi/src/inference/pool_e2e_tests.rs",
       "previousSha256": null,
-      "sha256": "55e9aa9d6ef2f081cf7c0f4aee3f7a1520ee51e2736cb8dab8c13447c638415f",
-      "reason": "sdk-abi19 P1 测试载体修正：upload_nv12_slice 装载替代 CUDA 写 UV 平面（不可写），门阈值按登记域差重定"
+      "sha256": "e1c527de3de76bbcbfb5e18332364c5ec38539b02eca2e28f09d489a510acd80",
+      "reason": "sdk-abi19 P1 测试载体修正：upload_nv12_slice 装载替代 CUDA 写 UV 平面（不可写），门阈值按登记域差重定；Refs #77 portable test-only ORT and fixture paths for ARM64 C ABI verification，Prior approved SHA-256 55e9aa9d6ef2f081cf7c0f4aee3f7a1520ee51e2736cb8dab8c13447c638415f"
     },
     {
       "path": "crates/vision-ffi/src/inference/pool_tests.rs",
@@ -1440,8 +1440,8 @@
     {
       "path": "crates/vision-ffi/src/inference/swap_tests.rs",
       "previousSha256": null,
-      "sha256": "ebe540eca228bb0a1e1cb32725e793ace07e424a6cad0479e6daae4074af9ab9",
-      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers；sdk-fixb audit F03: stub handle initializer gains the cuda_ordinal mirror field (prior SHA-256: 9ea00b594cdcd42b3dff00c73fdb41bc9bbead0f80bf15f49007936f5ce87911)"
+      "sha256": "14ef0be2c67faed88f003204541bda4000304689fb446a986bebb20eabcd1d1f",
+      "reason": "P1.3 inference pool implementation: three exports (create/lane_model/close), borrowed-handle close guard via ModelHandle.pool marker, atomic rollback, registry-cascade lifecycle; includes batching.rs two-phase-lock TOCTOU fix (single-lock upsert) — pre-existing production race the pool contract provably triggers；sdk-fixb audit F03: stub handle initializer gains the cuda_ordinal mirror field (prior SHA-256: 9ea00b594cdcd42b3dff00c73fdb41bc9bbead0f80bf15f49007936f5ce87911)；Refs #77 portable test-only ORT and fixture paths for ARM64 C ABI verification，Prior approved SHA-256 ebe540eca228bb0a1e1cb32725e793ace07e424a6cad0479e6daae4074af9ab9"
     },
     {
       "path": "crates/vision-ffi/src/inference/telemetry.rs",
