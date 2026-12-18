@@ -13,16 +13,27 @@ static USED: AtomicUsize = AtomicUsize::new(0);
 static REJECTS: AtomicU64 = AtomicU64::new(0);
 #[derive(Debug)]
 pub struct EncodedBudget(usize);
+// AtomicUsize::try_update requires Rust 1.95. Keep the workspace 1.90 floor.
+fn try_reserve(counter: &AtomicUsize, bytes: usize) -> bool {
+    let mut used = counter.load(Ordering::Acquire);
+    loop {
+        let Some(next) = used.checked_add(bytes).filter(|sum| *sum <= LIMIT) else {
+            return false;
+        };
+        match counter.compare_exchange_weak(used, next, Ordering::AcqRel, Ordering::Acquire) {
+            Ok(_) => return true,
+            Err(current) => used = current,
+        }
+    }
+}
+
 impl EncodedBudget {
     pub fn reserve(bytes: usize) -> Result<Self> {
-        USED.fetch_update(Ordering::AcqRel, Ordering::Acquire, |used| {
-            used.checked_add(bytes).filter(|sum| *sum <= LIMIT)
-        })
-        .map(|_| Self(bytes))
-        .map_err(|_| {
-            REJECTS.fetch_add(1, Ordering::AcqRel);
-            Error::Invalid("model.encodedCapacityExceeded".into())
-        })
+        if try_reserve(&USED, bytes) {
+            return Ok(Self(bytes));
+        }
+        REJECTS.fetch_add(1, Ordering::AcqRel);
+        Err(Error::Invalid("model.encodedCapacityExceeded".into()))
     }
     pub fn shrink(&mut self, bytes: usize) {
         if bytes < self.0 {
@@ -92,6 +103,32 @@ impl AsRef<[u8]> for EncodedImage {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn last_byte_has_one_owner_and_overflow_never_changes_usage() {
+        let counter = AtomicUsize::new(LIMIT - 1);
+        let start = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            let workers: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        try_reserve(&counter, 1)
+                    })
+                })
+                .collect();
+            let wins = workers
+                .into_iter()
+                .map(|w| w.join().unwrap())
+                .filter(|ok| *ok)
+                .count();
+            assert_eq!(wins, 1);
+        });
+        assert!(try_reserve(&counter, 0));
+        assert!(!try_reserve(&counter, 1));
+        assert!(!try_reserve(&counter, usize::MAX));
+        assert_eq!(counter.load(Ordering::Acquire), LIMIT);
+    }
+
     #[test]
     fn payload_clone_cannot_escape_budget_after_frame_owner_drops() {
         let payload = EncodedImage::copy(&[7; 16]).unwrap();

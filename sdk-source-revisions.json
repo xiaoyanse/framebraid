@@ -24,8 +24,8 @@
     {
       "path": "crates/am-camera/src/frame_budget.rs",
       "previousSha256": "b729ce5ae29ede66c1616403062b7863051966c90aa6c99dd899221010d74706",
-      "sha256": "b729ce5ae29ede66c1616403062b7863051966c90aa6c99dd899221010d74706",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green"
+      "sha256": "5168679a9344d6841e813c1cc832f4b82484ecd9fef930debbc544efc3983768",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green; #39 MSRV-compatible checked frame budget CAS with unchanged AcqRel/Acquire ordering and concurrent last-byte test, Prior approved SHA-256 b729ce5ae29ede66c1616403062b7863051966c90aa6c99dd899221010d74706"
     },
     {
       "path": "crates/am-camera/src/frame_export.rs",
