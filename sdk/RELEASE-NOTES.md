@@ -1,5 +1,18 @@
 # FrameBraid release notes / FrameBraid 发布说明
 
+## v0.12.0 candidate · C ABI 2.2 (131074) · #119
+
+Local evaluation only. Use matching libraries, headers and bindings. The C# wrapper adds version queries, JPEG pulls, encoded batches, statistics and limits. Windows encoding requires the complete new runtime with x264 build 164. Keep the previous set intact for rollback. Android remains a validation target. No CUDA or RKNN vendor runtime is bundled.
+
+本地候选，尚未发布。两库、头文件与绑定整组更换，失败时整组回退。C# 封装范围见下表。Windows 编码档从 x264 165 切换到源码构建的 164，禁止单换 DLL。Linux ARM64 CPU 沿用 ORT 1.27.0。跨加速域冲突优先报告，RTSP 回归按实际选中的后端核对。Linux RK3588 实机仍未验证。
+
+| C# 范围 | extern 声明 / C 导出 | 生命周期与限制 |
+| --- | --- | --- |
+| Camera | 37 / 104 | 连续 JPEG 拉取，先关闭订阅再关源，单帧独立释放。回调线程和原生队列仍按 C 合同处理。 |
+| Vision | 39 / 67 | JPEG/PNG 批次逐项取回、释放、确认。未封装的原生缓冲区、设备句柄仍由 C 调用者管理。 |
+
+双库支持同步版本、统计和限制查询。声明数只用于核对覆盖范围。沿用上一版回归画像，1–4 路，5/10/30 fps，ISAPI HTTP Digest 合成抓图、RTSP H.264/H.265 与 MJPEG，720p–2160p。画像描述目标范围，各平台实测以 #119 登记为准。
+
 ## v0.11.0 (2026-12-18) · C ABI 2.2 (131074)
 
 [Published / 已发布](https://github.com/xiaoyanse/framebraid/releases/tag/v0.11.0) · [Verification / 验证](../docs/verification/v0110-release-20261218.md)
