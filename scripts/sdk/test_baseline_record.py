@@ -21,6 +21,26 @@ def make_temp_dir(test):
     return Path(tmp.name)
 
 
+class DecodeTimingTests(unittest.TestCase):
+    def test_faster_is_diagnostic_not_failure(self):
+        self.assertEqual(baseline_record.decode_timing(18.49, 27.18), "faster")
+        self.assertEqual(baseline_record.decode_timing(7.5, 10), "within")
+        self.assertEqual(baseline_record.decode_timing(12.5, 10), "within")
+
+    def test_regression_keeps_relative_and_absolute_limits(self):
+        self.assertEqual(baseline_record.decode_timing(12.501, 10), "slower")
+        self.assertEqual(baseline_record.decode_timing(6, 4), "within")
+        self.assertEqual(baseline_record.decode_timing(6.001, 4), "slower")
+        self.assertEqual(baseline_record.decode_timing(11.1, 10, 10, 0), "slower")
+
+    def test_invalid_timings_cannot_pass_as_speedups(self):
+        for value in (0, -1, float("inf"), float("nan")):
+            with self.assertRaises(ValueError):
+                baseline_record.decode_timing(value, 10)
+            with self.assertRaises(ValueError):
+                baseline_record.decode_timing(10, value)
+
+
 class PlatformKeyTests(unittest.TestCase):
     def test_windows_amd64_normalizes_to_x64(self):
         self.assertEqual(baseline_record.platform_key("win32", "AMD64"), "windows-x64")
