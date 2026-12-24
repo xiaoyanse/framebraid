@@ -1674,8 +1674,14 @@
     {
       "path": "crates/vision/src/preprocess.rs",
       "previousSha256": "862780607e9ac840fd83934450c78107e4aa69238bb5308fdf0cc929c213796f",
-      "sha256": "ea3e14cc61c785e7917a76cea6c5269ed8a8cfed9c7e49807d0809c1b4b50e17",
-      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green；2026-12-18 #86 #87 逐行 Triangle 与会话独占输入，DLL 编码图解码复用 RGB，保持原采样、方向与上限；对照基线 cb06048，Prior approved SHA-256 862780607e9ac840fd83934450c78107e4aa69238bb5308fdf0cc929c213796f；2026-12-18 #87 追加真实 CUDA 逐帧对照，断言实际后端以排除 CPU 回退，Prior approved SHA-256 a14b607acab2b693effe0778bfd59d1dbe6cd6c591efc5abb384ddb494daf597"
+      "sha256": "ce1eaa8697dc1f5a24506d7254850a86e39885cd8f103556a10ad3d7dd364628",
+      "reason": "vocab A1/A2 batch (issue#9 second): contract (bind API + structures + TEXT_ENCODER=7 + err 1033) + engine (validate/encode/injection) + amv_vocab_bind export + run_ref; rebased onto seek-merged main, workspace green, gates green；2026-12-18 #86 #87 逐行 Triangle 与会话独占输入，DLL 编码图解码复用 RGB，保持原采样、方向与上限；对照基线 cb06048，Prior approved SHA-256 862780607e9ac840fd83934450c78107e4aa69238bb5308fdf0cc929c213796f；2026-12-18 #87 追加真实 CUDA 逐帧对照，断言实际后端以排除 CPU 回退，Prior approved SHA-256 a14b607acab2b693effe0778bfd59d1dbe6cd6c591efc5abb384ddb494daf597；2026-12-25 #128 Triangle 权重生成后剔除每个输出点两端恰为零的抽头（start 与 range 只覆盖首个到末个非零权重），跳过乘 0 抽头不改变非负有限项的累加结果，输出逐位一致，保留取整转换；对拍与基准见 src/preprocess/parity_tests.rs，Prior approved SHA-256 ea3e14cc61c785e7917a76cea6c5269ed8a8cfed9c7e49807d0809c1b4b50e17"
+    },
+    {
+      "path": "crates/vision/src/preprocess/parity_tests.rs",
+      "previousSha256": null,
+      "sha256": "1505a86a47400839c4719bcb5e436b08168461a744a554f36a36c7dd79ba13fa",
+      "reason": "2026-12-25 #128 新增测试源码：改动前实现的逐位对拍（19 组固定尺寸 + 40 组固定种子随机尺寸）与新旧交错配对基准（1920x1080、1280x720，8 组 x 64 次，取中位）；仅 #[cfg(test)] 生效，不进入运行时产物"
     },
     {
       "path": "crates/vision/src/profiles/geometry.rs",
