@@ -133,6 +133,9 @@ class am_backend_candidate_t(Structure):
 class am_device_selector_t(Structure):
     pass
 
+class amv_load_options_t(Structure):
+    pass
+
 class am_backend_selection_t(Structure):
     pass
 
@@ -692,6 +695,12 @@ amv_capability_t._fields_ = [
 am_backend_candidate_t._fields_ = [
     ("backend", c_uint32),
     ("device_id", c_uint32),
+]
+
+amv_load_options_t._fields_ = [
+    ("struct_size", c_uint32),
+    ("cpu_idle_stop", c_uint32),
+    ("reserved", c_uint32),
 ]
 
 am_backend_policy_t._fields_ = [
@@ -1356,6 +1365,7 @@ am_backend_selection_t._fields_ = [
     ("allow_fallback", c_uint32),
     ("budget_ms", c_uint32),
     ("device", POINTER(am_device_selector_t)),
+    ("options", POINTER(amv_load_options_t)),
 ]
 
 am_image_input_t._fields_ = [
@@ -1479,7 +1489,7 @@ am_model_info_t._fields_ = [
     ("execution", am_backend_actual_t),
 ]
 
-AM_ABI_VERSION = 131074
+AM_ABI_VERSION = 131075
 AM_BACKEND_STRICT_CUDA_FP32 = 2
 AM_OK = 0
 AM_CODEC_H264 = 1

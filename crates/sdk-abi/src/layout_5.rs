@@ -1,6 +1,56 @@
 // 由scripts/sdk/generate-rust-abi.mjs生成；与公开C头文件同源，勿手改。
 use crate::*;
 #[test]
+fn am_encoder_config_t_matches_c() {
+    assert_eq!(core::mem::size_of::<am_encoder_config_t>(), 36);
+    assert_eq!(core::mem::align_of::<am_encoder_config_t>(), 4);
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, struct_size),
+        0,
+        "am_encoder_config_t.struct_size"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, width),
+        4,
+        "am_encoder_config_t.width"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, height),
+        8,
+        "am_encoder_config_t.height"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, bitrate_kbps),
+        12,
+        "am_encoder_config_t.bitrate_kbps"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, gop_size),
+        16,
+        "am_encoder_config_t.gop_size"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, fps_num),
+        20,
+        "am_encoder_config_t.fps_num"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, fps_den),
+        24,
+        "am_encoder_config_t.fps_den"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, queue_max_items),
+        28,
+        "am_encoder_config_t.queue_max_items"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_encoder_config_t, queue_max_bytes),
+        32,
+        "am_encoder_config_t.queue_max_bytes"
+    );
+}
+#[test]
 fn am_model_swap_desc_t_matches_c() {
     assert_eq!(core::mem::size_of::<am_model_swap_desc_t>(), 24);
     assert_eq!(core::mem::align_of::<am_model_swap_desc_t>(), 8);
@@ -353,50 +403,5 @@ fn am_gpu_frame_ref_t_matches_c() {
         core::mem::offset_of!(am_gpu_frame_ref_t, assoc),
         48,
         "am_gpu_frame_ref_t.assoc"
-    );
-}
-#[test]
-fn am_image_input_t_matches_c() {
-    assert_eq!(core::mem::size_of::<am_image_input_t>(), 56);
-    assert_eq!(core::mem::align_of::<am_image_input_t>(), 8);
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, struct_size),
-        0,
-        "am_image_input_t.struct_size"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, kind),
-        4,
-        "am_image_input_t.kind"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, encoded),
-        8,
-        "am_image_input_t.encoded"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, encoded_size),
-        16,
-        "am_image_input_t.encoded_size"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, view),
-        24,
-        "am_image_input_t.view"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, assoc),
-        32,
-        "am_image_input_t.assoc"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, flags),
-        40,
-        "am_image_input_t.flags"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_image_input_t, gpu),
-        48,
-        "am_image_input_t.gpu"
     );
 }

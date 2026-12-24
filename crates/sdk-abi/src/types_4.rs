@@ -54,6 +54,22 @@ impl Default for am_device_selector_t {
 }
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct amv_load_options_t {
+    pub struct_size: u32,
+    pub cpu_idle_stop: u32,
+    pub reserved: u32,
+}
+impl Default for amv_load_options_t {
+    fn default() -> Self {
+        Self {
+            struct_size: core::mem::size_of::<Self>() as u32,
+            cpu_idle_stop: Default::default(),
+            reserved: Default::default(),
+        }
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct am_backend_selection_t {
     pub struct_size: u32,
     pub candidate_count: u32,
@@ -61,6 +77,7 @@ pub struct am_backend_selection_t {
     pub allow_fallback: u32,
     pub budget_ms: u32,
     pub device: *const am_device_selector_t,
+    pub options: *const amv_load_options_t,
 }
 impl Default for am_backend_selection_t {
     fn default() -> Self {
@@ -71,6 +88,7 @@ impl Default for am_backend_selection_t {
             allow_fallback: Default::default(),
             budget_ms: Default::default(),
             device: Default::default(),
+            options: Default::default(),
         }
     }
 }
@@ -161,34 +179,6 @@ impl Default for am_model_memory_desc_t {
             load_mode: Default::default(),
             profile_id: Default::default(),
             backend: Default::default(),
-        }
-    }
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct am_encoder_config_t {
-    pub struct_size: u32,
-    pub width: u32,
-    pub height: u32,
-    pub bitrate_kbps: u32,
-    pub gop_size: u32,
-    pub fps_num: u32,
-    pub fps_den: u32,
-    pub queue_max_items: u32,
-    pub queue_max_bytes: u32,
-}
-impl Default for am_encoder_config_t {
-    fn default() -> Self {
-        Self {
-            struct_size: core::mem::size_of::<Self>() as u32,
-            width: Default::default(),
-            height: Default::default(),
-            bitrate_kbps: Default::default(),
-            gop_size: Default::default(),
-            fps_num: Default::default(),
-            fps_den: Default::default(),
-            queue_max_items: Default::default(),
-            queue_max_bytes: Default::default(),
         }
     }
 }

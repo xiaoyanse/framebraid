@@ -1,5 +1,45 @@
 // 由scripts/sdk/generate-rust-abi.mjs生成；与公开C头文件同源，勿手改。
 use super::*;
+impl AbiLayout for am_encoder_config_t {
+    const FIELDS: &'static [(usize, usize)] = &[
+        (
+            core::mem::offset_of!(am_encoder_config_t, struct_size),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, width),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, height),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, bitrate_kbps),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, gop_size),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, fps_num),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, fps_den),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, queue_max_items),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_encoder_config_t, queue_max_bytes),
+            core::mem::size_of::<u32>(),
+        ),
+    ];
+}
 impl AbiLayout for am_model_swap_desc_t {
     const FIELDS: &'static [(usize, usize)] = &[
         (
@@ -369,42 +409,6 @@ impl AbiLayout for am_gpu_frame_ref_t {
         (
             core::mem::offset_of!(am_gpu_frame_ref_t, assoc),
             core::mem::size_of::<*const am_frame_assoc_t>(),
-        ),
-    ];
-}
-impl AbiLayout for am_image_input_t {
-    const FIELDS: &'static [(usize, usize)] = &[
-        (
-            core::mem::offset_of!(am_image_input_t, struct_size),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_image_input_t, kind),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_image_input_t, encoded),
-            core::mem::size_of::<*const u8>(),
-        ),
-        (
-            core::mem::offset_of!(am_image_input_t, encoded_size),
-            core::mem::size_of::<u64>(),
-        ),
-        (
-            core::mem::offset_of!(am_image_input_t, view),
-            core::mem::size_of::<*const am_pixel_view_t>(),
-        ),
-        (
-            core::mem::offset_of!(am_image_input_t, assoc),
-            core::mem::size_of::<*const am_frame_assoc_t>(),
-        ),
-        (
-            core::mem::offset_of!(am_image_input_t, flags),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_image_input_t, gpu),
-            core::mem::size_of::<*const am_gpu_frame_ref_t>(),
         ),
     ];
 }

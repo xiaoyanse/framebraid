@@ -1,6 +1,26 @@
 // 由scripts/sdk/generate-rust-abi.mjs生成；与公开C头文件同源，勿手改。
 use super::*;
 #[repr(C)]
+#[derive(Clone, Copy)]
+pub struct am_track_params_t {
+    pub struct_size: u32,
+    pub iou_threshold: f32,
+    pub ttl_frames: u32,
+    pub confirm_hits: u32,
+    pub max_tracks: u32,
+}
+impl Default for am_track_params_t {
+    fn default() -> Self {
+        Self {
+            struct_size: core::mem::size_of::<Self>() as u32,
+            iou_threshold: Default::default(),
+            ttl_frames: Default::default(),
+            confirm_hits: Default::default(),
+            max_tracks: Default::default(),
+        }
+    }
+}
+#[repr(C)]
 #[derive(Clone, Copy, Default)]
 pub struct am_tracked_box_t {
     pub bounds: [f32; 4],
@@ -93,10 +113,4 @@ pub struct am_segment_instance_t {
     pub mask_stride_bytes: u32,
     pub mask_bits: *const u8,
     pub roi_map: am_roi_map_t,
-}
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-pub struct am_segment_result_t {
-    pub count: u32,
-    pub instances: *const am_segment_instance_t,
 }

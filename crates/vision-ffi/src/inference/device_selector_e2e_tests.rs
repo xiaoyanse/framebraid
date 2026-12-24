@@ -99,6 +99,7 @@ fn load_selected(ctx: usize, path: &CString, backend: u32, needle: Option<&CStri
         allow_fallback: 0,
         budget_ms: 1500,
         device: selector.as_ref().map_or(ptr::null(), |s| s as *const _),
+        options: ptr::null(),
     };
     let desc = am_model_desc_t {
         struct_size: std::mem::size_of::<am_model_desc_t>() as u32,

@@ -1,6 +1,31 @@
 // 由scripts/sdk/generate-rust-abi.mjs生成；与公开C头文件同源，勿手改。
 use crate::*;
 #[test]
+fn am_batch_receipt_t_matches_c() {
+    assert_eq!(core::mem::size_of::<am_batch_receipt_t>(), 24);
+    assert_eq!(core::mem::align_of::<am_batch_receipt_t>(), 8);
+    assert_eq!(
+        core::mem::offset_of!(am_batch_receipt_t, struct_size),
+        0,
+        "am_batch_receipt_t.struct_size"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_batch_receipt_t, accepted_count),
+        4,
+        "am_batch_receipt_t.accepted_count"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_batch_receipt_t, request_ids),
+        8,
+        "am_batch_receipt_t.request_ids"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_batch_receipt_t, rejects),
+        16,
+        "am_batch_receipt_t.rejects"
+    );
+}
+#[test]
 fn am_batching_options_t_matches_c() {
     assert_eq!(core::mem::size_of::<am_batching_options_t>(), 20);
     assert_eq!(core::mem::align_of::<am_batching_options_t>(), 4);
@@ -293,35 +318,5 @@ fn am_detect_box_t_matches_c() {
         core::mem::offset_of!(am_detect_box_t, class_name_utf8),
         24,
         "am_detect_box_t.class_name_utf8"
-    );
-}
-#[test]
-fn am_track_params_t_matches_c() {
-    assert_eq!(core::mem::size_of::<am_track_params_t>(), 20);
-    assert_eq!(core::mem::align_of::<am_track_params_t>(), 4);
-    assert_eq!(
-        core::mem::offset_of!(am_track_params_t, struct_size),
-        0,
-        "am_track_params_t.struct_size"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_track_params_t, iou_threshold),
-        4,
-        "am_track_params_t.iou_threshold"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_track_params_t, ttl_frames),
-        8,
-        "am_track_params_t.ttl_frames"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_track_params_t, confirm_hits),
-        12,
-        "am_track_params_t.confirm_hits"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_track_params_t, max_tracks),
-        16,
-        "am_track_params_t.max_tracks"
     );
 }

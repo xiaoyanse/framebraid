@@ -1,7 +1,7 @@
 {
-  "id": "am-sdk-cabi-2.2-thread-defaults-r23",
-  "previousFreezeSha256": "2bceb13f5506b7aa766a50734adfc6a04ec884e5e20a83d84166e456fb9df07a",
-  "abiVersion": 131074,
+  "id": "am-sdk-cabi-2.3-load-options-r24",
+  "previousFreezeSha256": "4741805a5f7d911bc5506b9ff854ab5f83d817fe636b1aaf9141d19d5c932510",
+  "abiVersion": 131075,
   "designFrozen": true,
   "runtimeAcceptance": "pending",
   "files": [
@@ -17,12 +17,12 @@
     },
     {
       "path": "sdk/include/am_sdk_types.h",
-      "sha256": "6d63184a44cad70f7d842c855096cf301618eb7434582e9f609569bf79c18ddf",
-      "bytes": 94239
+      "sha256": "656be72936b59b2749badb66bd6d232f029b9b732c040a0ceb6ef57a04f4c801",
+      "bytes": 95412
     },
     {
       "path": "sdk/abi/constants.json",
-      "sha256": "b7058711d2e2b1ae764a5a2e3cc2a87abde5bc7a615eb944230161e9b15f0388",
+      "sha256": "f1d7337ec0dc7a894b4ee52b0accf282f62acf14938547bce43f1701378ce3e2",
       "bytes": 2344
     },
     {
@@ -32,8 +32,8 @@
     },
     {
       "path": "sdk/abi/layout-win-x64.json",
-      "sha256": "2824665c6280a8e4458a8d5656d39b1fed77a610d945ae85adfa01afbc6e3bb3",
-      "bytes": 52325
+      "sha256": "98a494d3cb9d3df2c0f95f78d1c7aa47f57fd552e597893676bd52f96d90fb5a",
+      "bytes": 52684
     },
     {
       "path": "sdk/abi/decode-hardware-report-v1.schema.json",

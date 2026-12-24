@@ -24,6 +24,7 @@ fn newest_start_wins_and_model_cache_is_independent_and_bounded() {
             allow_fallback: false,
             budget_ms: 1500,
             device: None,
+            cpu_idle_stop: false,
         };
         let older = Attempt::begin(ctx as usize, &policy).unwrap();
         let newer = Attempt::begin(ctx as usize, &policy).unwrap();
@@ -113,6 +114,7 @@ fn candidate_validation_rejects_ambiguous_or_unbounded_policies() {
         allow_fallback: 0,
         budget_ms: 1500,
         device: ptr::null(),
+        options: ptr::null(),
     };
     assert!(unsafe { policy(&p) }.is_err());
     p.candidate_count = 4;
@@ -144,6 +146,7 @@ fn device_selector_parsing_covers_the_full_contract_domain() {
             allow_fallback: 0,
             budget_ms: 1500,
             device: selector,
+            options: ptr::null(),
         };
         unsafe { policy(&p) }
     };
@@ -188,4 +191,107 @@ fn device_selector_parsing_covers_the_full_contract_domain() {
         parse(&short).map(|_| ()).unwrap_err(),
         AM_ERR_SDK_STRUCT_SIZE_INVALID
     );
+}
+
+#[test]
+fn load_options_old_prefix_null_and_zero_equal_default() {
+    let candidates = [am_backend_candidate_t {
+        backend: 0,
+        device_id: 0,
+    }];
+    let current = size_of::<am_backend_selection_t>() as u32;
+    let selection = |struct_size: u32, options: *const amv_load_options_t| am_backend_selection_t {
+        struct_size,
+        candidate_count: 1,
+        candidates: candidates.as_ptr(),
+        allow_fallback: 0,
+        budget_ms: 1500,
+        device: ptr::null(),
+        options,
+    };
+    let options = amv_load_options_t {
+        struct_size: size_of::<amv_load_options_t>() as u32,
+        cpu_idle_stop: 0,
+        reserved: 0,
+    };
+    unsafe {
+        // ABI 2.2 旧前缀（32 字节）照常加载；旧大小之外的 options 残影按未提供处理。
+        assert!(policy(&selection(32, &options)).is_ok());
+        // NULL 等同全默认。
+        assert!(policy(&selection(current, ptr::null())).is_ok());
+        // cpu_idle_stop=0（默认自旋）等同 NULL。
+        assert!(policy(&selection(current, &options)).is_ok());
+    }
+}
+
+#[test]
+fn load_options_invalid_values_rejected() {
+    let candidates = [am_backend_candidate_t {
+        backend: 0,
+        device_id: 0,
+    }];
+    let selection = |options: *const amv_load_options_t| am_backend_selection_t {
+        struct_size: size_of::<am_backend_selection_t>() as u32,
+        candidate_count: 1,
+        candidates: candidates.as_ptr(),
+        allow_fallback: 0,
+        budget_ms: 1500,
+        device: ptr::null(),
+        options,
+    };
+    let reserved = amv_load_options_t {
+        struct_size: 12,
+        cpu_idle_stop: 0,
+        reserved: 1,
+    };
+    let out_of_range = amv_load_options_t {
+        struct_size: 12,
+        cpu_idle_stop: 2,
+        reserved: 0,
+    };
+    let short = amv_load_options_t {
+        struct_size: 8,
+        cpu_idle_stop: 1,
+        reserved: 0,
+    };
+    unsafe {
+        assert_eq!(
+            policy(&selection(&reserved)).map(|_| ()),
+            Err(AM_ERR_SDK_INVALID_ARGUMENT)
+        );
+        assert_eq!(
+            policy(&selection(&out_of_range)).map(|_| ()),
+            Err(AM_ERR_SDK_INVALID_ARGUMENT)
+        );
+        assert_eq!(
+            policy(&selection(&short)).map(|_| ()),
+            Err(AM_ERR_SDK_STRUCT_SIZE_INVALID)
+        );
+    }
+}
+
+#[test]
+fn load_options_cpu_idle_stop_propagates_to_policy() {
+    let candidates = [am_backend_candidate_t {
+        backend: 0,
+        device_id: 0,
+    }];
+    let selection = |options: *const amv_load_options_t| am_backend_selection_t {
+        struct_size: size_of::<am_backend_selection_t>() as u32,
+        candidate_count: 1,
+        candidates: candidates.as_ptr(),
+        allow_fallback: 0,
+        budget_ms: 1500,
+        device: ptr::null(),
+        options,
+    };
+    let enabled = amv_load_options_t {
+        struct_size: 12,
+        cpu_idle_stop: 1,
+        reserved: 0,
+    };
+    unsafe {
+        assert!(!policy(&selection(ptr::null())).unwrap().cpu_idle_stop);
+        assert!(policy(&selection(&enabled)).unwrap().cpu_idle_stop);
+    }
 }

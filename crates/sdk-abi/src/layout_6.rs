@@ -1,6 +1,51 @@
 // 由scripts/sdk/generate-rust-abi.mjs生成；与公开C头文件同源，勿手改。
 use crate::*;
 #[test]
+fn am_image_input_t_matches_c() {
+    assert_eq!(core::mem::size_of::<am_image_input_t>(), 56);
+    assert_eq!(core::mem::align_of::<am_image_input_t>(), 8);
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, struct_size),
+        0,
+        "am_image_input_t.struct_size"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, kind),
+        4,
+        "am_image_input_t.kind"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, encoded),
+        8,
+        "am_image_input_t.encoded"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, encoded_size),
+        16,
+        "am_image_input_t.encoded_size"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, view),
+        24,
+        "am_image_input_t.view"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, assoc),
+        32,
+        "am_image_input_t.assoc"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, flags),
+        40,
+        "am_image_input_t.flags"
+    );
+    assert_eq!(
+        core::mem::offset_of!(am_image_input_t, gpu),
+        48,
+        "am_image_input_t.gpu"
+    );
+}
+#[test]
 fn am_cascade_rule_t_matches_c() {
     assert_eq!(core::mem::size_of::<am_cascade_rule_t>(), 16);
     assert_eq!(core::mem::align_of::<am_cascade_rule_t>(), 4);
@@ -278,30 +323,5 @@ fn am_batch_options_t_matches_c() {
         core::mem::offset_of!(am_batch_options_t, wait_deadline_ms),
         8,
         "am_batch_options_t.wait_deadline_ms"
-    );
-}
-#[test]
-fn am_batch_receipt_t_matches_c() {
-    assert_eq!(core::mem::size_of::<am_batch_receipt_t>(), 24);
-    assert_eq!(core::mem::align_of::<am_batch_receipt_t>(), 8);
-    assert_eq!(
-        core::mem::offset_of!(am_batch_receipt_t, struct_size),
-        0,
-        "am_batch_receipt_t.struct_size"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_batch_receipt_t, accepted_count),
-        4,
-        "am_batch_receipt_t.accepted_count"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_batch_receipt_t, request_ids),
-        8,
-        "am_batch_receipt_t.request_ids"
-    );
-    assert_eq!(
-        core::mem::offset_of!(am_batch_receipt_t, rejects),
-        16,
-        "am_batch_receipt_t.rejects"
     );
 }

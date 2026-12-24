@@ -2,6 +2,34 @@
 use super::*;
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct am_encoder_config_t {
+    pub struct_size: u32,
+    pub width: u32,
+    pub height: u32,
+    pub bitrate_kbps: u32,
+    pub gop_size: u32,
+    pub fps_num: u32,
+    pub fps_den: u32,
+    pub queue_max_items: u32,
+    pub queue_max_bytes: u32,
+}
+impl Default for am_encoder_config_t {
+    fn default() -> Self {
+        Self {
+            struct_size: core::mem::size_of::<Self>() as u32,
+            width: Default::default(),
+            height: Default::default(),
+            bitrate_kbps: Default::default(),
+            gop_size: Default::default(),
+            fps_num: Default::default(),
+            fps_den: Default::default(),
+            queue_max_items: Default::default(),
+            queue_max_bytes: Default::default(),
+        }
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct am_model_swap_desc_t {
     pub struct_size: u32,
     pub slot_key: u64,
@@ -192,32 +220,6 @@ impl Default for am_gpu_frame_ref_t {
             flags: Default::default(),
             reserved: Default::default(),
             assoc: Default::default(),
-        }
-    }
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct am_image_input_t {
-    pub struct_size: u32,
-    pub kind: u32,
-    pub encoded: *const u8,
-    pub encoded_size: u64,
-    pub view: *const am_pixel_view_t,
-    pub assoc: *const am_frame_assoc_t,
-    pub flags: u32,
-    pub gpu: *const am_gpu_frame_ref_t,
-}
-impl Default for am_image_input_t {
-    fn default() -> Self {
-        Self {
-            struct_size: core::mem::size_of::<Self>() as u32,
-            kind: Default::default(),
-            encoded: Default::default(),
-            encoded_size: Default::default(),
-            view: Default::default(),
-            assoc: Default::default(),
-            flags: Default::default(),
-            gpu: Default::default(),
         }
     }
 }

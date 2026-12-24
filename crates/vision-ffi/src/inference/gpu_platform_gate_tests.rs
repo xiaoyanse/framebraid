@@ -125,6 +125,7 @@ mod gpu_platform_gate {
             allow_fallback: 0,
             budget_ms: 5000,
             device: std::ptr::null(),
+            options: std::ptr::null(),
         };
         let desc = am_model_desc_t {
             struct_size: size_of::<am_model_desc_t>() as u32,

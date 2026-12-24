@@ -75,7 +75,11 @@ unsafe fn device_selector(p: *const am_device_selector_t) -> Result<Option<Devic
 }
 
 pub(super) unsafe fn policy(p: *const am_backend_selection_t) -> Result<BackendSelectionPolicy> {
-    let p = unsafe { args::read(p, std::mem::size_of::<am_backend_selection_t>()) }?;
+    // ABI 2.2 已发布大小：options 尾追其外，旧大小调用方按未提供 options 处理。
+    const BACKEND_SELECTION_V2_2_BYTES: usize = 32;
+    const _: () =
+        assert!(std::mem::size_of::<am_backend_selection_t>() == BACKEND_SELECTION_V2_2_BYTES + 8);
+    let p = unsafe { args::read_versioned(p, BACKEND_SELECTION_V2_2_BYTES) }?;
     if p.candidate_count == 0 || p.candidate_count > 3 || p.allow_fallback > 1 {
         return Err(AM_ERR_SDK_INVALID_ARGUMENT);
     }
@@ -88,11 +92,22 @@ pub(super) unsafe fn policy(p: *const am_backend_selection_t) -> Result<BackendS
         })
         .collect();
     let device = unsafe { device_selector(p.device) }?;
+    // ABI 2.3：options 非空才校验；struct_size/reserved/cpu_idle_stop 错误在候选尝试前同步返回。
+    let cpu_idle_stop = if p.options.is_null() {
+        false
+    } else {
+        let options = unsafe { args::read(p.options, std::mem::size_of::<amv_load_options_t>()) }?;
+        if options.reserved != 0 || options.cpu_idle_stop > 1 {
+            return Err(AM_ERR_SDK_INVALID_ARGUMENT);
+        }
+        options.cpu_idle_stop == 1
+    };
     let result = BackendSelectionPolicy {
         priority,
         allow_fallback: p.allow_fallback != 0,
         budget_ms: p.budget_ms,
         device,
+        cpu_idle_stop,
     };
     result.validate().map_err(super::error)?;
     Ok(result)

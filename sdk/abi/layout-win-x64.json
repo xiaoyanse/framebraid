@@ -1001,8 +1001,22 @@
         "reserved": "u32"
       }
     },
+    "amv_load_options_t": {
+      "size": 12,
+      "align": 4,
+      "offsets": {
+        "struct_size": 0,
+        "cpu_idle_stop": 4,
+        "reserved": 8
+      },
+      "types": {
+        "struct_size": "u32",
+        "cpu_idle_stop": "u32",
+        "reserved": "u32"
+      }
+    },
     "am_backend_selection_t": {
-      "size": 32,
+      "size": 40,
       "align": 8,
       "offsets": {
         "struct_size": 0,
@@ -1010,7 +1024,8 @@
         "candidates": 8,
         "allow_fallback": 16,
         "budget_ms": 20,
-        "device": 24
+        "device": 24,
+        "options": 32
       },
       "types": {
         "struct_size": "u32",
@@ -1018,7 +1033,8 @@
         "candidates": "*const am_backend_candidate_t",
         "allow_fallback": "u32",
         "budget_ms": "u32",
-        "device": "*const am_device_selector_t"
+        "device": "*const am_device_selector_t",
+        "options": "*const amv_load_options_t"
       }
     },
     "am_backend_policy_t": {

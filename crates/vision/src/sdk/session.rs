@@ -12,6 +12,7 @@ pub(super) fn create(
     threads: usize,
     cuda_fp32: bool,
     ov_gpu: bool,
+    cpu_idle_stop: bool,
 ) -> std::result::Result<Session, AttemptError> {
     if !super::runtime::initialized() {
         return Err(AttemptError::key("vision.runtimeMissing", "runtime"));
@@ -44,6 +45,10 @@ pub(super) fn create(
         .and_then(|b| Ok(b.with_parallel_execution(false)?))
         .and_then(|b| Ok(b.with_independent_thread_pool()?))
         .and_then(|b| Ok(b.with_no_environment_execution_providers()?))
+        .and_then(|b| match idle_stop_config(target, cpu_idle_stop) {
+            Some((key, value)) => Ok(b.with_config_entry(key, value)?),
+            None => Ok(b),
+        })
         .map_err(|e| AttemptError::native(e, "vision.modelLoadFailed", "session_options"))?;
     let provider = match target.backend {
         0 => ort::ep::CPU::default().build().error_on_failure(),
@@ -111,4 +116,39 @@ pub(super) fn create(
     })?;
     super::runtime::loaded(target.backend);
     Ok(session)
+}
+
+/// 仅最终建成的 ORT CPU 会话带收尾停转键（ABI 2.3）：非 CPU 目标不接触该键、不报错；
+/// RKNN 与原生 OpenVINO 引擎不经本装配点。回退到 CPU 的候选在 choose 循环内按同一
+/// 目标判定自然命中。
+fn idle_stop_config(
+    target: BackendTarget,
+    cpu_idle_stop: bool,
+) -> Option<(&'static str, &'static str)> {
+    (cpu_idle_stop && target.backend == 0).then_some(("session.force_spinning_stop", "1"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::selection::BackendTarget;
+    use super::*;
+
+    #[test]
+    fn idle_stop_config_applies_only_to_cpu_targets_when_enabled() {
+        let target = |backend: u32| BackendTarget {
+            backend,
+            device_id: 0,
+        };
+        assert_eq!(
+            idle_stop_config(target(0), true),
+            Some(("session.force_spinning_stop", "1"))
+        );
+        // 默认（未启用）与非 CPU 目标（含 RKNN、原生 OpenVINO、OpenVINO EP、CUDA、DML）不接触该键。
+        assert_eq!(idle_stop_config(target(0), false), None);
+        assert_eq!(idle_stop_config(target(1), true), None);
+        assert_eq!(idle_stop_config(target(2), true), None);
+        assert_eq!(idle_stop_config(target(3), true), None);
+        assert_eq!(idle_stop_config(target(4), true), None);
+        assert_eq!(idle_stop_config(target(5), true), None);
+    }
 }

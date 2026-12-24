@@ -18,6 +18,8 @@ mod gpu_cascade_e2e_tests;
 #[cfg(test)]
 mod gpu_platform_gate_tests;
 mod hardware;
+#[cfg(test)]
+mod idle_stop_e2e_tests;
 mod input;
 mod models;
 mod notify;

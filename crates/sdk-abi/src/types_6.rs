@@ -2,6 +2,32 @@
 use super::*;
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct am_image_input_t {
+    pub struct_size: u32,
+    pub kind: u32,
+    pub encoded: *const u8,
+    pub encoded_size: u64,
+    pub view: *const am_pixel_view_t,
+    pub assoc: *const am_frame_assoc_t,
+    pub flags: u32,
+    pub gpu: *const am_gpu_frame_ref_t,
+}
+impl Default for am_image_input_t {
+    fn default() -> Self {
+        Self {
+            struct_size: core::mem::size_of::<Self>() as u32,
+            kind: Default::default(),
+            encoded: Default::default(),
+            encoded_size: Default::default(),
+            view: Default::default(),
+            assoc: Default::default(),
+            flags: Default::default(),
+            gpu: Default::default(),
+        }
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct am_cascade_rule_t {
     pub struct_size: u32,
     pub source_class_id: i32,
@@ -150,24 +176,6 @@ impl Default for am_batch_options_t {
             struct_size: core::mem::size_of::<Self>() as u32,
             batch_mode: Default::default(),
             wait_deadline_ms: Default::default(),
-        }
-    }
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct am_batch_receipt_t {
-    pub struct_size: u32,
-    pub accepted_count: u32,
-    pub request_ids: *mut u64,
-    pub rejects: *const am_status_t,
-}
-impl Default for am_batch_receipt_t {
-    fn default() -> Self {
-        Self {
-            struct_size: core::mem::size_of::<Self>() as u32,
-            accepted_count: Default::default(),
-            request_ids: Default::default(),
-            rejects: Default::default(),
         }
     }
 }

@@ -1327,6 +1327,7 @@ mod tests {
             allow_fallback: true,
             budget_ms: 1500,
             device: Some(crate::sdk::device::DeviceSelector::new(needle, 0)),
+            cpu_idle_stop: false,
         }
     }
 

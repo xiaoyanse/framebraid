@@ -2,6 +2,24 @@
 use super::*;
 #[repr(C)]
 #[derive(Clone, Copy)]
+pub struct am_batch_receipt_t {
+    pub struct_size: u32,
+    pub accepted_count: u32,
+    pub request_ids: *mut u64,
+    pub rejects: *const am_status_t,
+}
+impl Default for am_batch_receipt_t {
+    fn default() -> Self {
+        Self {
+            struct_size: core::mem::size_of::<Self>() as u32,
+            accepted_count: Default::default(),
+            request_ids: Default::default(),
+            rejects: Default::default(),
+        }
+    }
+}
+#[repr(C)]
+#[derive(Clone, Copy)]
 pub struct am_batching_options_t {
     pub struct_size: u32,
     pub abi_minor: u32,
@@ -139,24 +157,4 @@ pub struct am_detect_box_t {
     pub confidence: f32,
     pub class_id: i32,
     pub class_name_utf8: *const c_char,
-}
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct am_track_params_t {
-    pub struct_size: u32,
-    pub iou_threshold: f32,
-    pub ttl_frames: u32,
-    pub confirm_hits: u32,
-    pub max_tracks: u32,
-}
-impl Default for am_track_params_t {
-    fn default() -> Self {
-        Self {
-            struct_size: core::mem::size_of::<Self>() as u32,
-            iou_threshold: Default::default(),
-            ttl_frames: Default::default(),
-            confirm_hits: Default::default(),
-            max_tracks: Default::default(),
-        }
-    }
 }

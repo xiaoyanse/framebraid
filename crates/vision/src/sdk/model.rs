@@ -322,6 +322,7 @@ impl Model {
             allow_fallback: !strict,
             budget_ms: 1500,
             device: None,
+            cpu_idle_stop: false,
         };
         Self::load_selected_inner(
             source,
@@ -578,7 +579,13 @@ impl Model {
                         ModelEngine::Rknn(Box::new(engine))
                     }
                     _ => ModelEngine::Ort(super::session::create(
-                        source, &bytes, target, threads, cuda_fp32, ov_gpu,
+                        source,
+                        &bytes,
+                        target,
+                        threads,
+                        cuda_fp32,
+                        ov_gpu,
+                        policy.cpu_idle_stop,
                     )?),
                 })
             })?;
@@ -1167,6 +1174,7 @@ mod rknn_gate_tests {
             allow_fallback,
             budget_ms: 1500,
             device: None,
+            cpu_idle_stop: false,
         }
     }
     #[test]

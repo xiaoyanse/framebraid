@@ -2,6 +2,12 @@
 use super::*;
 #[repr(C)]
 #[derive(Clone, Copy, Default)]
+pub struct am_segment_result_t {
+    pub count: u32,
+    pub instances: *const am_segment_instance_t,
+}
+#[repr(C)]
+#[derive(Clone, Copy, Default)]
 pub struct am_obb_instance_t {
     pub vertices_xy: [f32; 8],
     pub center_x: f32,
