@@ -15,9 +15,14 @@ pub use super::fake_rtsp_auth::{DEFAULT_PASSWORD, DEFAULT_USERNAME, NONCE_PRIMAR
 
 const SESSION_ID: &str = "amfake-session-01";
 const DATA_CHANNEL: u8 = 0;
+const AUDIO_CHANNEL: u8 = 2;
 const PAYLOAD_TYPE: u8 = 96;
+const AUDIO_PAYLOAD_TYPE: u8 = 8;
 const READ_POLL: Duration = Duration::from_millis(20);
 const SEND_PACING: Duration = Duration::from_millis(20);
+/// UndecodableVideo 探测期真实访问单元个数：find_stream_info 对 H264 需
+/// 20 个包的 fps 分析（timebase 恒不可靠）与 7 个解码帧，喂满即干净收口。
+const UNDECODABLE_PROBE_AUS: usize = 20;
 const CONNECTION_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// 场景脚本（design §8 用例服务端形态；错误密码复用 HappyPath，由口令校验拒绝）。
@@ -38,6 +43,10 @@ pub enum Script {
     /// 首连接按 HappyPath 放行出帧，发出 60 个访问单元（约 1.2 秒，须盖过
     /// ffmpeg 打开期探测读）后断连；后续连接恒 401。
     ExpireAfterPlay,
+    /// PLAY 后持续发送非空视频包但只有参数集、无切片，永不解出完整帧。
+    UndecodableVideo,
+    /// SDP 带第二条音频媒体流，PLAY 后只在音频交错通道发包，视频流零包。
+    OnlyNonVideoPackets,
 }
 
 /// 服务端计数：只有布尔与条数，无任何认证材料。
@@ -151,7 +160,7 @@ impl FakeRtspCamera {
         let log = RequestLog::default();
         let stop = Arc::new(AtomicBool::new(false));
         let base_url = format!("rtsp://{addr}/");
-        let sdp = build_sdp(&source);
+        let sdp = build_sdp(&source, script);
         let shared = Shared {
             stop: Arc::clone(&stop),
             counts: Arc::clone(&counts),
@@ -209,12 +218,16 @@ impl Drop for FakeRtspCamera {
     }
 }
 
-fn build_sdp(source: &SampleSource) -> String {
-    format!(
+fn build_sdp(source: &SampleSource, script: Script) -> String {
+    let mut sdp = format!(
         "v=0\r\no=- 20261208 1 IN IP4 127.0.0.1\r\ns=AM Fake Camera\r\nc=IN IP4 127.0.0.1\r\nt=0 0\r\nm=video 0 RTP/AVP 96\r\na=control:streamid=0\r\na=rtpmap:96 H264/90000\r\na=fmtp:96 packetization-mode=1;profile-level-id={};sprop-parameter-sets={}\r\n",
         source.profile_level_id,
         source.sprop_parameter_sets()
-    )
+    );
+    if script == Script::OnlyNonVideoPackets {
+        sdp.push_str("m=audio 0 RTP/AVP 8\r\na=control:streamid=1\r\na=rtpmap:8 PCMA/8000\r\n");
+    }
+    sdp
 }
 
 fn serve(shared: Shared, listener: TcpListener) {
@@ -287,10 +300,37 @@ fn handle_connection(shared: Shared, mut stream: TcpStream, ordinal: usize) {
             break;
         }
         if playing && Instant::now() >= next_send {
-            let nalus = shared.source.access_unit_with_parameter_sets(stream_index);
-            stream_index = (stream_index + 1) % shared.source.len();
-            for packet in packer.pack_access_unit(&nalus) {
-                let wire = interleaved_frame(DATA_CHANNEL, &packet);
+            let (channel, packets) = match shared.script {
+                Script::OnlyNonVideoPackets => {
+                    let mut audio_packer = RtpPacker::new(AUDIO_PAYLOAD_TYPE);
+                    (
+                        AUDIO_CHANNEL,
+                        audio_packer.pack_access_unit(&[vec![0xD5u8; 160]]),
+                    )
+                }
+                Script::UndecodableVideo => {
+                    // 探测期（前 UNDECODABLE_PROBE_AUS 个访问单元）发真实 IDR 帧
+                    // 喂饱 find_stream_info；此后只发纯参数集访问单元——解包器
+                    // 只投递切片包，此场景收敛由既有读包窗口保证（回归钉）。
+                    let nalus = if aus_local < UNDECODABLE_PROBE_AUS {
+                        shared.source.access_unit_with_parameter_sets(stream_index)
+                    } else {
+                        vec![
+                            shared.source.parameter_sets.sps.clone(),
+                            shared.source.parameter_sets.pps.clone(),
+                        ]
+                    };
+                    stream_index = (stream_index + 1) % shared.source.len();
+                    (DATA_CHANNEL, packer.pack_access_unit(&nalus))
+                }
+                _ => {
+                    let nalus = shared.source.access_unit_with_parameter_sets(stream_index);
+                    stream_index = (stream_index + 1) % shared.source.len();
+                    (DATA_CHANNEL, packer.pack_access_unit(&nalus))
+                }
+            };
+            for packet in packets {
+                let wire = interleaved_frame(channel, &packet);
                 if stream.write_all(&wire).is_err() {
                     return;
                 }
@@ -387,7 +427,12 @@ fn respond(
         },
         Script::NtlmOnly => reject(cseq, 401, ntlm_challenge()),
         Script::Forbidden => reject(cseq, 403, String::new()),
-        Script::HappyPath | Script::StaleOnce | Script::StaleAlways | Script::ExpireAfterPlay => {
+        Script::HappyPath
+        | Script::StaleOnce
+        | Script::StaleAlways
+        | Script::ExpireAfterPlay
+        | Script::UndecodableVideo
+        | Script::OnlyNonVideoPackets => {
             let verified = auth_value
                 .map(|value| verify_digest(value, method_text, &shared.auth))
                 .unwrap_or(false)

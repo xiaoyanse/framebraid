@@ -69,6 +69,9 @@ pub fn apply_low_latency(lib: &FfmpegApi, ctx: *mut AVCodecContext) -> Result<()
 /// 单段 IO（握手/探测/读帧）最长等待：超时经 interrupt 回调中断。
 const IO_DEADLINE: Duration = Duration::from_secs(5);
 
+/// 首帧解码独立总预算：持续收包却解不出完整帧时兜底（3×IO_DEADLINE）。
+pub(crate) const FIRST_FRAME_BUDGET: Duration = Duration::from_secs(3 * IO_DEADLINE.as_secs());
+
 /// 中断状态：deadline 限单段等待；stop 由租约释放触发立即中断阻塞 IO。
 /// 存 Box（内容地址稳定），opaque 指针在 InputGuard 移动后仍有效。
 pub(crate) struct InterruptState {
@@ -546,18 +549,26 @@ impl InputGuard {
 
     /// 读下一个视频包；非视频流包跳过返回 None；EOF/网络错误返回 Err。
     pub fn read_video_packet(&mut self, stream_index: i32) -> Result<Option<RawPacket>, String> {
-        self.read_typed(stream_index).map_err(|e| e.to_string())
+        self.read_typed(stream_index, None)
+            .map_err(|e| e.to_string())
     }
 
-    fn begin_video_read(&mut self, now: Instant) -> Result<(), OpenError> {
-        let deadline = *self.video_deadline.get_or_insert_with(|| now + IO_DEADLINE);
+    /// 设定本次读包截止：单次读窗口与首帧总预算（budget）取更早者。
+    /// budget 为 None 时保持常驻读包既有语义（只看窗口）。
+    fn begin_video_read(&mut self, now: Instant, budget: Option<Instant>) -> Result<(), OpenError> {
+        let window = *self.video_deadline.get_or_insert_with(|| now + IO_DEADLINE);
+        let deadline = budget.map_or(window, |budget| window.min(budget));
         self.interrupt.deadline.set(deadline);
         check_video_wait(&self.interrupt, now)
     }
 
-    fn read_typed(&mut self, stream_index: i32) -> Result<Option<RawPacket>, OpenError> {
+    fn read_typed(
+        &mut self,
+        stream_index: i32,
+        budget: Option<Instant>,
+    ) -> Result<Option<RawPacket>, OpenError> {
         let lib = api().map_err(|c| OpenError::other(c.to_string()))?;
-        self.begin_video_read(Instant::now())?;
+        self.begin_video_read(Instant::now(), budget)?;
         // SAFETY：fmt/pkt 有效。
         let rc = unsafe { (lib.av_read_frame)(self.fmt, self.pkt) };
         if let Err(e) = check_video_wait(&self.interrupt, Instant::now()) {
@@ -683,9 +694,10 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, OpenError> {
     if pkt.0.is_null() {
         return Err(OpenError::resource("av_packet_alloc 失败"));
     }
-    // 读包循环：直到解出首帧
+    // 读包循环：直到解出首帧；总预算兜底持续收包却解不出帧的无限占用
+    let first_frame_deadline = Instant::now() + FIRST_FRAME_BUDGET;
     loop {
-        let raw = match input.read_typed(video.stream_index)? {
+        let raw = match input.read_typed(video.stream_index, Some(first_frame_deadline))? {
             Some(raw) => raw,
             None => continue,
         };
@@ -765,6 +777,9 @@ pub fn decode_first_frame(url: &str) -> Result<RgbaFrame, OpenError> {
                 "sws_scale 仅转换 {scaled}/{h} 行"
             )));
         }
+        if Instant::now() >= first_frame_deadline {
+            return Err(OpenError::new(OpenCategory::Timeout, "首帧解码总预算超时"));
+        }
         return Ok(RgbaFrame {
             width: w,
             height: h,
@@ -784,10 +799,9 @@ fn check_video_wait(state: &InterruptState, now: Instant) -> Result<(), OpenErro
 #[cfg(test)]
 mod deadline_tests {
     use super::*;
-    #[test]
-    fn skipped_packets_never_extend_video_deadline() {
-        let start = Instant::now();
-        let mut input = InputGuard {
+
+    fn guard(start: Instant) -> InputGuard {
+        InputGuard {
             fmt: std::ptr::null_mut(),
             pkt: std::ptr::null_mut(),
             opened: false,
@@ -796,19 +810,67 @@ mod deadline_tests {
                 stop: std::ptr::null(),
                 deadline: std::cell::Cell::new(start),
             }),
-        };
+        }
+    }
+
+    #[test]
+    fn skipped_packets_never_extend_video_deadline() {
+        let start = Instant::now();
+        let mut input = guard(start);
         for step in 0..100 {
             input
-                .begin_video_read(start + Duration::from_millis(50 * step))
+                .begin_video_read(start + Duration::from_millis(50 * step), None)
                 .unwrap();
             assert_eq!(input.interrupt.deadline.get(), start + IO_DEADLINE);
         }
         assert_eq!(
             input
-                .begin_video_read(start + IO_DEADLINE)
+                .begin_video_read(start + IO_DEADLINE, None)
                 .unwrap_err()
                 .category(),
             OpenCategory::Timeout
         );
+    }
+
+    #[test]
+    fn budget_takes_earlier_of_window_and_budget() {
+        let start = Instant::now();
+        let budget = start + FIRST_FRAME_BUDGET;
+        let mut input = guard(start);
+        // 预算未到时沿用单次读窗口（更早者）
+        input.begin_video_read(start, Some(budget)).unwrap();
+        assert_eq!(input.interrupt.deadline.get(), start + IO_DEADLINE);
+        // 预算先到时以预算为截止
+        input.video_deadline = None;
+        input
+            .begin_video_read(budget - Duration::from_secs(2), Some(budget))
+            .unwrap();
+        assert_eq!(input.interrupt.deadline.get(), budget);
+    }
+
+    #[test]
+    fn budget_expiration_returns_timeout() {
+        let start = Instant::now();
+        let budget = start + FIRST_FRAME_BUDGET;
+        let mut input = guard(start);
+        let error = input.begin_video_read(budget, Some(budget)).unwrap_err();
+        assert_eq!(error.category(), OpenCategory::Timeout);
+    }
+
+    /// 场景一病根的机制等价：每轮收到非空视频包都会重置窗口（EAGAIN 继续），
+    /// 但截止永远不越过总预算——窗口任意续期也逃不出预算。
+    #[test]
+    fn window_resets_never_extend_past_budget() {
+        let start = Instant::now();
+        let budget = start + FIRST_FRAME_BUDGET;
+        let mut input = guard(start);
+        for step in 0..5u32 {
+            input.video_deadline = None;
+            let now = start + Duration::from_secs(3) * step;
+            input.begin_video_read(now, Some(budget)).unwrap();
+            let expected = (now + IO_DEADLINE).min(budget);
+            assert_eq!(input.interrupt.deadline.get(), expected);
+            assert!(input.interrupt.deadline.get() <= budget);
+        }
     }
 }

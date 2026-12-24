@@ -10,7 +10,7 @@ use std::time::Duration;
 use super::fake_rtsp::{FakeRtspCamera, Script, DEFAULT_PASSWORD, DEFAULT_USERNAME};
 use super::fake_rtsp_stream::SampleSource;
 use super::h264::session::{DenyReason, H264Hub, H264Message, GOP_CACHE_MAX_BYTES};
-use super::rtsp::{decode_first_frame, open_input, OpenCategory};
+use super::rtsp::{decode_first_frame, open_input, OpenCategory, FIRST_FRAME_BUDGET};
 use super::testkit::wait_until;
 
 fn sample_path() -> std::path::PathBuf {
@@ -218,6 +218,64 @@ fn smoke_early_disconnect_maps_to_non_auth_category() {
         "提前断连应归网络/超时/其他，实测 {category:?}"
     );
     print_readings(&camera, "提前断连");
+    camera.stop();
+}
+
+/// 首帧收敛（#127 回归钉）：探测期喂真实流使其干净收口，此后持续发送
+/// 只有参数集、无切片的视频包——永不解出完整帧，应按 Timeout 收敛而非悬挂。
+/// 注：解包器只投递切片包，此场景的 E2E 收敛由既有读包窗口保证；预算语义的
+/// 取更早/不延长闭环在 rtsp.rs deadline_tests 单元测试。
+#[test]
+#[ignore = "需要显式FFmpeg运行库（AM_RT_FFMPEG_DIR）"]
+fn smoke_undecodable_video_packets_return_timeout_within_budget() {
+    assert!(sample_available(), "样本缺失（冒烟不静默跳过）");
+    let camera =
+        FakeRtspCamera::start(Script::UndecodableVideo, sample_source()).expect("假相机应可启动");
+    let started = std::time::Instant::now();
+    let error = match decode_first_frame(&camera.url(DEFAULT_USERNAME, DEFAULT_PASSWORD)) {
+        Ok(_) => panic!("只有参数集的流不应解出首帧"),
+        Err(error) => error,
+    };
+    let elapsed = started.elapsed();
+    let limit = FIRST_FRAME_BUDGET + Duration::from_secs(15);
+    eprintln!(
+        "[issue127] 持续无切片流 实测类别: {:?} 文案: {error} 耗时: {elapsed:?}（上限 {limit:?}）",
+        error.category()
+    );
+    assert_eq!(error.category(), OpenCategory::Timeout);
+    assert!(
+        elapsed < limit,
+        "应在中断预算内返回，实测 {elapsed:?}（上限 {limit:?}）"
+    );
+    print_readings(&camera, "无切片流");
+    camera.stop();
+}
+
+/// 首帧总预算（#127）回归：SDP 第二条音频流持续发包、视频流零包；
+/// 单次读窗口本已对它设界（约 5s），此用例钉住其仍按 Timeout 返回且不劣化。
+#[test]
+#[ignore = "需要显式FFmpeg运行库（AM_RT_FFMPEG_DIR）"]
+fn smoke_only_non_video_packets_return_timeout_within_budget() {
+    assert!(sample_available(), "样本缺失（冒烟不静默跳过）");
+    let camera = FakeRtspCamera::start(Script::OnlyNonVideoPackets, sample_source())
+        .expect("假相机应可启动");
+    let started = std::time::Instant::now();
+    let error = match decode_first_frame(&camera.url(DEFAULT_USERNAME, DEFAULT_PASSWORD)) {
+        Ok(_) => panic!("视频流零包不应解出首帧"),
+        Err(error) => error,
+    };
+    let elapsed = started.elapsed();
+    let limit = FIRST_FRAME_BUDGET + Duration::from_secs(15);
+    eprintln!(
+        "[issue127] 仅非视频流包 实测类别: {:?} 文案: {error} 耗时: {elapsed:?}（上限 {limit:?}）",
+        error.category()
+    );
+    assert_eq!(error.category(), OpenCategory::Timeout);
+    assert!(
+        elapsed < limit,
+        "应在中断预算内返回，实测 {elapsed:?}（上限 {limit:?}）"
+    );
+    print_readings(&camera, "仅非视频流包");
     camera.stop();
 }
 

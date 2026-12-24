@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-25 · #127 Rust RTSP 首帧解码新增独立总预算 15 秒（读包窗口与预算取更早、EAGAIN 不延长、像素转换后复核期限）。am-camera 库内 141 项单测通过（新增预算期限语义 4 项：窗口/预算取更早、预算到期 Timeout、窗口重置不越过预算）；回环假相机 9 项冒烟通过（新增 2 项：持续收包解不出完整帧按 Timeout 收敛、仅非视频流包在窗口内 Timeout 回归）。仅参考源码行为变化，C ABI、语言绑定、DLL 接入步骤与支持范围不变；已知边界：回环假相机的 RTP 解包器只投递切片包，「持续收包且恒 EAGAIN」的端到端形态在该夹具上不可构造，预算语义由 read_typed 边界单元测试闭环（见议题 #127）。
+
 2026-12-19 · [v0.12.1](https://github.com/xiaoyanse/framebraid/releases/tag/v0.12.1) · C ABI 2.2。纳入 #122 和 #123。沿用上版分发范围，[定向验证记录](https://github.com/xiaoyanse/framebraid/issues/125)。按负责人决定继续暂停 Windows 和 Linux x64 解码性能复验，不更新基线或判为通过。
 
 2026-12-19 · #123 Digest 定向测试 15 项通过，包含独立计算的四组 PUT 向量。另以 Windows FFmpeg 解码档运行 #122 的 7 项回环 RTSP 测试，覆盖 Digest 首帧、认证拒绝、过期挑战和提前断开。两项均不修改 C ABI、语言绑定或公开交付范围，双 DLL 接入示例和中英文快速入口沿用原版。
