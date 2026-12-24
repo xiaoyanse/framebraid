@@ -12,53 +12,76 @@ use std::{
     ffi::{c_char, CStr, CString},
     ptr,
     sync::Mutex,
-    time::Duration,
 };
 
-/// 启用档逐轮空窗 CPU 增量上限（秒）。依据：#129 取证（report-129-evidence.md 十一）
-/// 2 线程启用档逐轮全 0.000、默认档约 0.31——两档间留判别裕量。
-const IDLE_STOP_BUDGET_SECONDS: f64 = 0.05;
-/// 阳性对照下限（秒）：默认会话逐轮最大读数必须超过此值，否则本环境无法证明
-/// （默认会话本来就不自旋时禁止冒充验证通过）。
-const IDLE_SPIN_FLOOR_SECONDS: f64 = 0.05;
-/// 空窗时长（探针同款）。
-const IDLE_WINDOW: Duration = Duration::from_secs(3);
-/// 每轮推理段次数（探针同款：10 次连续 Run 触发收尾自旋）。
-const RUNS_PER_ROUND: usize = 10;
-const ROUNDS: usize = 3;
 const INPUT_SHAPE: [i64; 4] = [1, 3, 640, 640];
 
 static GATE: Mutex<()> = Mutex::new(());
 
-#[link(name = "kernel32")]
-extern "system" {
-    fn GetCurrentProcess() -> isize;
-    fn GetProcessTimes(
-        process: isize,
-        creation: *mut [u32; 2],
-        exit: *mut [u32; 2],
-        kernel: *mut [u32; 2],
-        user: *mut [u32; 2],
-    ) -> i32;
-}
+/// 空窗 CPU 测量组：仅 `#[cfg(windows)]` 测试使用（Win32 进程时间计量），整组
+/// 按平台门控，非 Windows 目标不编译。
+#[cfg(windows)]
+mod idle_clock {
+    use std::{ffi::CStr, time::Duration};
 
-fn process_cpu_seconds() -> f64 {
-    unsafe {
-        let (mut creation, mut exit, mut kernel, mut user) =
-            ([0u32; 2], [0u32; 2], [0u32; 2], [0u32; 2]);
-        assert_ne!(
-            GetProcessTimes(
-                GetCurrentProcess(),
-                &mut creation,
-                &mut exit,
-                &mut kernel,
-                &mut user
-            ),
-            0
-        );
-        let ticks = ((kernel[1] as u64) << 32 | kernel[0] as u64)
-            + ((user[1] as u64) << 32 | user[0] as u64);
-        ticks as f64 / 1e7
+    /// 启用档逐轮空窗 CPU 增量上限（秒）。依据：#129 取证（report-129-evidence.md 十一）
+    /// 2 线程启用档逐轮全 0.000、默认档约 0.31——两档间留判别裕量。
+    pub(super) const IDLE_STOP_BUDGET_SECONDS: f64 = 0.05;
+    /// 阳性对照下限（秒）：默认会话逐轮最大读数必须超过此值，否则本环境无法证明
+    /// （默认会话本来就不自旋时禁止冒充验证通过）。
+    pub(super) const IDLE_SPIN_FLOOR_SECONDS: f64 = 0.05;
+    /// 空窗时长（探针同款）。
+    const IDLE_WINDOW: Duration = Duration::from_secs(3);
+    /// 每轮推理段次数（探针同款：10 次连续 Run 触发收尾自旋）。
+    const RUNS_PER_ROUND: usize = 10;
+    pub(super) const ROUNDS: usize = 3;
+
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentProcess() -> isize;
+        fn GetProcessTimes(
+            process: isize,
+            creation: *mut [u32; 2],
+            exit: *mut [u32; 2],
+            kernel: *mut [u32; 2],
+            user: *mut [u32; 2],
+        ) -> i32;
+    }
+
+    fn process_cpu_seconds() -> f64 {
+        unsafe {
+            let (mut creation, mut exit, mut kernel, mut user) =
+                ([0u32; 2], [0u32; 2], [0u32; 2], [0u32; 2]);
+            assert_ne!(
+                GetProcessTimes(
+                    GetCurrentProcess(),
+                    &mut creation,
+                    &mut exit,
+                    &mut kernel,
+                    &mut user
+                ),
+                0
+            );
+            let ticks = ((kernel[1] as u64) << 32 | kernel[0] as u64)
+                + ((user[1] as u64) << 32 | user[0] as u64);
+            ticks as f64 / 1e7
+        }
+    }
+
+    pub(super) fn idle_rounds(model: usize, input_name: &CStr, rounds: usize) -> Vec<f64> {
+        let mut readings = Vec::with_capacity(rounds);
+        for round in 0..rounds {
+            for step in 0..RUNS_PER_ROUND {
+                let seed = (round * RUNS_PER_ROUND + step) as u64 + 1;
+                let _ = super::run_and_snapshot(model, input_name, seed);
+            }
+            let before = process_cpu_seconds();
+            std::thread::sleep(IDLE_WINDOW);
+            let delta = process_cpu_seconds() - before;
+            readings.push(delta);
+            eprintln!("IDLE_STOP_ROUND {round}: {delta:.3}");
+        }
+        readings
     }
 }
 
@@ -199,23 +222,6 @@ fn env_var(name: &str) -> String {
     std::env::var(name).unwrap_or_else(|_| panic!("缺少环境变量 {name}"))
 }
 
-#[cfg(windows)]
-fn idle_rounds(model: usize, input_name: &CStr, rounds: usize) -> Vec<f64> {
-    let mut readings = Vec::with_capacity(rounds);
-    for round in 0..rounds {
-        for step in 0..RUNS_PER_ROUND {
-            let seed = (round * RUNS_PER_ROUND + step) as u64 + 1;
-            let _ = run_and_snapshot(model, input_name, seed);
-        }
-        let before = process_cpu_seconds();
-        std::thread::sleep(IDLE_WINDOW);
-        let delta = process_cpu_seconds() - before;
-        readings.push(delta);
-        eprintln!("IDLE_STOP_ROUND {round}: {delta:.3}");
-    }
-    readings
-}
-
 /// 逐轮空窗 CPU：启用档逐轮低于预算；同测试带阳性对照（默认档必须明显自旋，
 /// 否则判本环境无法证明）。输出逐位相同：≥16 组合成输入两会话 raw_outputs 全等。
 #[test]
@@ -264,18 +270,20 @@ fn cpu_idle_stop_zeroes_idle_window_with_positive_control() {
         assert_eq!(baseline, stopped, "seed={seed} 输出逐位不同");
     }
 
-    let default_rounds = idle_rounds(default_model, &input_name, ROUNDS);
-    let stopped_rounds = idle_rounds(stopped_model, &input_name, ROUNDS);
+    let default_rounds = idle_clock::idle_rounds(default_model, &input_name, idle_clock::ROUNDS);
+    let stopped_rounds = idle_clock::idle_rounds(stopped_model, &input_name, idle_clock::ROUNDS);
     let default_peak = default_rounds.iter().cloned().fold(0.0, f64::max);
     assert!(
-        default_peak > IDLE_SPIN_FLOOR_SECONDS,
+        default_peak > idle_clock::IDLE_SPIN_FLOOR_SECONDS,
         "阳性对照失败：默认会话逐轮最大空窗 CPU {default_peak:.3}s 未超过 \
-         {IDLE_SPIN_FLOOR_SECONDS}s——本环境无法证明（默认会话不自旋）"
+         {}s——本环境无法证明（默认会话不自旋）",
+        idle_clock::IDLE_SPIN_FLOOR_SECONDS
     );
     for (round, reading) in stopped_rounds.iter().enumerate() {
         assert!(
-            reading < &IDLE_STOP_BUDGET_SECONDS,
-            "启用档第 {round} 轮空窗 CPU {reading:.3}s 超预算 {IDLE_STOP_BUDGET_SECONDS}s"
+            reading < &idle_clock::IDLE_STOP_BUDGET_SECONDS,
+            "启用档第 {round} 轮空窗 CPU {reading:.3}s 超预算 {}s",
+            idle_clock::IDLE_STOP_BUDGET_SECONDS
         );
     }
 }
@@ -404,10 +412,10 @@ fn fallback_to_cpu_session_applies_idle_stop() {
         "最终建成会话必须落在 CPU（首项 CUDA 缺失回退）"
     );
     let input_name = model_input_name(model);
-    let readings = idle_rounds(model, &input_name, 2);
+    let readings = idle_clock::idle_rounds(model, &input_name, 2);
     for (round, reading) in readings.iter().enumerate() {
         assert!(
-            reading < &IDLE_STOP_BUDGET_SECONDS,
+            reading < &idle_clock::IDLE_STOP_BUDGET_SECONDS,
             "回退 CPU 会话第 {round} 轮空窗 CPU {reading:.3}s 超预算"
         );
     }

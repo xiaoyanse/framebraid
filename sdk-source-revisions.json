@@ -2040,7 +2040,7 @@
     {
       "path": "crates/vision-ffi/src/inference/idle_stop_e2e_tests.rs",
       "previousSha256": null,
-      "sha256": "29d5ddbf9de5593849bc49b079dcf542216e54baed1493ad83309e6f33cc4d35",
+      "sha256": "d8bd8bd143b089e48872ce068bff1dc91ea51925ae23c2a7a8f69a4ae71270ee",
       "reason": "#129 CPU 会话收尾停转选项：新增真装配集成门测试源码（#[ignore] 环境门控），C ABI 不变"
     }
   ]
