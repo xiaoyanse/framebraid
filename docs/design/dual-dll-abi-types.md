@@ -653,6 +653,14 @@ typedef struct am_device_selector_s {
   uint32_t instance;         /* 同子串第 N 个匹配（0 起=首个匹配），多实例消歧 */ /* zero=default */
   uint32_t reserved;         /* 必须 0 */ /* zero=invalid */
 } am_device_selector_t;
+/* ABI 2.3（兼容新增）：模型加载选项——可演进结构按指针引用（候选是固定布局叶子，
+   后续新增参数经外层指针结构演进，H5 r9 口径）。 */
+typedef struct amv_load_options_s {
+  uint32_t struct_size;      /* 显式初始化（sizeof），不可 0 */ /* explicit */
+  uint32_t cpu_idle_stop;    /* 1=CPU 会话在最后一次 Run 返回时停转（session.force_spinning_stop）；
+                                0=默认自旋（现状行为零变化） */ /* zero=default */
+  uint32_t reserved;         /* 必须 0 */ /* zero=invalid */
+} amv_load_options_t;
 typedef struct am_backend_selection_s {
   uint32_t struct_size;
   uint32_t candidate_count;              /* 1..3；禁止重复同backend/device */
@@ -664,6 +672,11 @@ typedef struct am_backend_selection_s {
                                             同给时 selector 优先）；对 DML/OPENVINO(_NATIVE)=
                                             匹配 DXGI 适配器；对 CPU 候选忽略。旧消费者按
                                             struct_size 不传，行为零变化 */
+  const amv_load_options_t* options;     /* ABI 2.3 尾追加：NULL=全默认；CPU 会话收尾停转选项
+                                            （session.force_spinning_stop）。仅对最终建成的 ORT
+                                            CPU 会话生效（含回退到 CPU）；非 CPU 候选、RKNN 与
+                                            原生 OpenVINO 忽略不报错。旧消费者按 struct_size
+                                            不传，行为零变化 */
 } am_backend_selection_t;
 
 typedef struct am_backend_policy_s {

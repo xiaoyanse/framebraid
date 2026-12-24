@@ -115,6 +115,30 @@ if (rc != AM_OK) { /* rc=3 sdk.invalidArgument：零命中/越界=配置错误�
 
 验证状态（诚实边界）：定向实现经真机端到端验证——Intel Arc 140T 核显上 DML 定向推理（4 路）与 D3D11VA 定向硬解（4 路）并发表跑 10 分钟稳定，零命中同步拒绝双侧实证；OV 原生 GPU 定向（selector "arc"→OV GPU 编译+真实推理+同进程 GPU/CPU 统计对拍，与 CUDA 线 ORT 同进程共存无互斥——OV 原生不经 ORT 进程域）已验；不可达定向（DXGI 命中独显而 OV GPU 域仅核显）按候选失败回退、strict 拒绝，已验。性能分列、互斥实证与采样口径见[交付状态](../docs/RELEASE_STATUS.md)。未测边界如实登记：真实模型（YOLO 级）核显/独显算力分列未测；4 解码器并发创建个别 rc8 未定位（多路并解语义不受影响）；OV 原生 GPU 数值与 CPU 存在隐式 FP16 级漂移（插件官方默认行为，详见交付状态）。
 
+## CPU 会话收尾停转选项（ABI 2.3）/ CPU idle-spin stop option
+
+间歇负载场景下，CPU 会话线程池在每段推理（最后一个 Run 返回）后有一段有界收尾自旋。`am_backend_selection_t.options`（ABI 2.3 尾部追加，`amv_load_options_t`：`struct_size`/`cpu_idle_stop`/`reserved`）为选中加载两入口提供按会话的停转选项：`cpu_idle_stop=1` 时最终建成的 ONNX Runtime CPU 会话设置 `session.force_spinning_stop=1`——最后一个 Run 返回即停转内部线程池，含从其它候选回退到 CPU 的情形；非 CPU 候选（OpenVINO EP/CUDA/DirectML）、RKNN 与原生 OpenVINO 引擎忽略该选项且不报错。默认（`options=NULL` 或 `cpu_idle_stop=0`）与旧结构大小（32 字节）调用方行为零变化。校验在候选尝试前同步完成：`reserved` 非 0 或 `cpu_idle_stop` 非 0/1 返回 `sdk.invalidArgument`，`options.struct_size` 低于 12 返回 `sdk.structSizeInvalid`，且不产生尝试记录。运行库适用性：不做版本探测，按上游引入版本声明——该会话配置键自上游 ONNX Runtime 1.12 起提供，本仓装载预检要求 1.24 线及以上，受支持运行库均不低于引入版本，选项全部生效。
+
+With intermittent workloads the CPU session thread pools spin briefly after each inference segment (post last-Run). `am_backend_selection_t.options` (ABI 2.3 tail append; `amv_load_options_t`: `struct_size`/`cpu_idle_stop`/`reserved`) gives the two selected-load entries a per-session stop: `cpu_idle_stop=1` makes the finally-built ONNX Runtime CPU session set `session.force_spinning_stop=1` — pools stop spinning when the last Run returns, including fallback-to-CPU outcomes; non-CPU candidates, RKNN and the native OpenVINO engine ignore it without error. Defaults (`options=NULL` or `cpu_idle_stop=0`) and old-struct-size (32-byte) callers behave exactly as before. Validation completes synchronously before any candidate attempt. Runtime applicability: no version probing — the session config key exists since upstream ONNX Runtime 1.12 and the load precheck requires the 1.24 line or newer, so it is effective on every supported runtime.
+
+```c
+amv_load_options_t opts; memset(&opts, 0, sizeof opts);
+opts.struct_size   = sizeof opts;   /* 12 */
+opts.cpu_idle_stop = 1;             /* 最后一次 Run 返回时停转；0=默认自旋 */
+
+am_backend_candidate_t cands[2] = { { AM_BACKEND_CUDA, 0 }, { AM_BACKEND_CPU, 0 } };
+am_backend_selection_t sel_cfg; memset(&sel_cfg, 0, sizeof sel_cfg);
+sel_cfg.struct_size     = sizeof sel_cfg;   /* 40；ABI 2.2 的 32 照常可用 */
+sel_cfg.candidate_count = 2;
+sel_cfg.candidates      = cands;
+sel_cfg.allow_fallback  = 1;
+sel_cfg.budget_ms       = 1500;   /* 1..5000，单次加载尝试的软预算 */
+sel_cfg.options         = &opts;    /* NULL=全默认（现状行为） */
+
+amv_model_t* m = NULL; uint64_t attempt = 0;
+int rc = amv_model_load_selected(ctx, &md, &sel_cfg, &m, &attempt);
+```
+
 ## GPU 帧直传部署侧启用（CUDA 输入路径）
 
 图像推理支持 GPU 帧直传输入（合同 [§3.3a](../docs/design/dual-dll-abi.md)）：`am_image_input_t.kind=AM_IMG_GPU_FRAME` + 尾部 `am_gpu_frame_ref_t`，帧保持 D3D11 纹理形态直达推理会话——NV12 采样→resize/letterbox/normalize 的预处理在 GPU 完成（CUDA kernel），经 IOBinding 直达 CUDA EP 输入张量，全程零 CPU 回读。前处理语义与像素路径同档案同规则（detect 系 letterbox；classify 档案短边缩放+center crop，非方形输入与像素路径采同一中心窗口）；直传管线（上下文/纹理注册/输入张量分配）随会话定向的 CUDA 设备 ordinal 建立（多 GPU 并发路径已接线、未经双卡实测，单卡 ordinal 0 全链验证）。

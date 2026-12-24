@@ -216,3 +216,21 @@ No migration is needed to stay put (default off). To adopt STRICT: (1) verify `a
 **不迁会怎样 / If you don't migrate**：与 2.1 行为完全一致——守卫不用即无感，401 仍走既有 AUTH_WAITING 事件序列；相机锁号防线仍在宿主侧兜底（文本匹配或自行计数），SDK 不做终态锁存与零新增发送保证；旧结构大小的调用方与新库在次版本兼容规则内互不破坏。
 
 Identical to 2.1 behavior — the unused guard is invisible and 401s keep following the existing AUTH_WAITING event sequence; the camera lock-out defense stays on the host side (text matching or own accounting) with no SDK terminal latch or zero-additional-send guarantee; old-struct-size callers and new libraries stay compatible under the minor-version rules.
+
+## ABI 2.2 → 2.3（未发布；`AM_ABI_VERSION` 131074→131075；兼容新增）
+
+**变了什么 / What changed**：vision 侧 CPU 会话收尾自旋可选停转（OpenSpec `cpu-session-idle-stop`，Refs #129）——`am_backend_selection_t` 尾部追加 `const amv_load_options_t* options`（偏移 32、旧 32 字节→新 40），新增可演进结构 `amv_load_options_t`（`struct_size`/`cpu_idle_stop`/`reserved`，12 字节）。`cpu_idle_stop=1` 时最终建成的 ONNX Runtime CPU 会话设置 `session.force_spinning_stop=1`（最后一个 Run 返回时停转内部线程池），含从其它候选回退到 CPU 的情形；非 CPU 候选（OpenVINO EP/CUDA/DirectML）、RKNN 与原生 OpenVINO 引擎忽略该选项且不报错。校验在候选尝试前同步完成：`reserved` 非 0 或 `cpu_idle_stop` 非 0/1 返回 `sdk.invalidArgument`，`options.struct_size` 低于 12 返回 `sdk.structSizeInvalid`，且不产生尝试记录。既有语义零变更：数值错误码不新增、`amc_*`/`amv_*` 导出面零新增、运行库相关合同零改动。
+
+CPU-session idle-spin opt-out on the vision side (OpenSpec `cpu-session-idle-stop`, #129): a tail-appended `const amv_load_options_t* options` on `am_backend_selection_t` (offset 32, old 32 bytes → new 40) plus the new evolvable `amv_load_options_t` (`struct_size`/`cpu_idle_stop`/`reserved`, 12 bytes). With `cpu_idle_stop=1`, the finally-built ONNX Runtime CPU session sets `session.force_spinning_stop=1` (internal thread pools stop spinning when the last Run returns), including fallback-to-CPU outcomes; non-CPU candidates (OpenVINO EP/CUDA/DirectML), RKNN and the native OpenVINO engine ignore the option without error. Validation completes synchronously before any candidate attempt: a non-zero `reserved` or `cpu_idle_stop` outside 0/1 returns `sdk.invalidArgument`, an `options.struct_size` below 12 returns `sdk.structSizeInvalid`, and no attempt record is produced. Existing semantics are unchanged: no new numeric error codes, no new exports, no runtime-related contract change.
+
+**谁受影响 / Who is affected**：不提供选项的调用方零影响——`options=NULL`、全零选项与按旧版结构大小（32 字节）声明的调用方行为与 2.2 完全一致，新库不得因未提供该字段而拒绝，旧结构大小不必改。2.2 的 init 请求被 2.3 DLL 正常接受。
+
+Callers who do not provide the option are unaffected — `options=NULL`, all-zero options and callers declaring the old struct size (32 bytes) behave exactly as on 2.2, and the new library must not reject them for omitting the field, so old struct sizes need no change. 2.2 init requests are accepted by 2.3 libraries.
+
+**怎么迁 / How to migrate**：不需要迁移即保持现状。采用停转：①核对 `amv_get_abi_version` 报告 2.3；②`amv_load_options_t` 清零后填 `struct_size=12`，需要停转置 `cpu_idle_stop=1`（默认自旋保持 0）；③`am_backend_selection_t` 清零填 `struct_size=40` 并把 `options` 指向该结构；④线程数参数、候选顺序与回退策略不变，选项只影响最终为 CPU 的 ORT 会话。运行库适用性：不做版本探测，按上游引入版本声明——`session.force_spinning_stop` 自上游 ONNX Runtime 1.12 起提供，本仓装载预检要求运行库 1.24 线及以上，受支持运行库均不低于上游引入版本，选项在全部受支持运行库上生效。
+
+No migration is needed to stay put. To adopt the stop: (1) verify `amv_get_abi_version` reports 2.3; (2) zero-fill `amv_load_options_t` with `struct_size=12` and set `cpu_idle_stop=1` (keep 0 for the default spinning); (3) zero-fill `am_backend_selection_t` with `struct_size=40` and point `options` at that structure; (4) thread counts, candidate order and fallback policy are unchanged — the option only affects ORT sessions finally built for CPU. Runtime applicability: no version probing; applicability is declared from the upstream introduction — `session.force_spinning_stop` exists since upstream ONNX Runtime 1.12, this repository's load precheck requires the 1.24 line or newer, every supported runtime is at or above the upstream introduction version, and the option is effective on all supported runtimes.
+
+**不迁会怎样 / If you don't migrate**：与 2.2 行为完全一致——选项不用即无感，CPU 会话保持默认自旋；旧结构大小的调用方与新库在次版本兼容规则内互不破坏。
+
+Identical to 2.2 behavior — the unused option is invisible and CPU sessions keep the default spinning; old-struct-size callers and new libraries stay compatible under the minor-version rules.

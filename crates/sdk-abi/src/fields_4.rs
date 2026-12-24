@@ -80,6 +80,22 @@ impl AbiLayout for am_device_selector_t {
         ),
     ];
 }
+impl AbiLayout for amv_load_options_t {
+    const FIELDS: &'static [(usize, usize)] = &[
+        (
+            core::mem::offset_of!(amv_load_options_t, struct_size),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(amv_load_options_t, cpu_idle_stop),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(amv_load_options_t, reserved),
+            core::mem::size_of::<u32>(),
+        ),
+    ];
+}
 impl AbiLayout for am_backend_selection_t {
     const FIELDS: &'static [(usize, usize)] = &[
         (
@@ -105,6 +121,10 @@ impl AbiLayout for am_backend_selection_t {
         (
             core::mem::offset_of!(am_backend_selection_t, device),
             core::mem::size_of::<*const am_device_selector_t>(),
+        ),
+        (
+            core::mem::offset_of!(am_backend_selection_t, options),
+            core::mem::size_of::<*const amv_load_options_t>(),
         ),
     ];
 }
@@ -221,46 +241,6 @@ impl AbiLayout for am_model_memory_desc_t {
         (
             core::mem::offset_of!(am_model_memory_desc_t, backend),
             core::mem::size_of::<*const am_backend_policy_t>(),
-        ),
-    ];
-}
-impl AbiLayout for am_encoder_config_t {
-    const FIELDS: &'static [(usize, usize)] = &[
-        (
-            core::mem::offset_of!(am_encoder_config_t, struct_size),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, width),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, height),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, bitrate_kbps),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, gop_size),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, fps_num),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, fps_den),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, queue_max_items),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_encoder_config_t, queue_max_bytes),
-            core::mem::size_of::<u32>(),
         ),
     ];
 }

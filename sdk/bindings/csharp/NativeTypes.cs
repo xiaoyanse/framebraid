@@ -604,6 +604,7 @@ namespace AmrtSdk {
         public uint @allow_fallback;
         public uint @budget_ms;
         public IntPtr @device;
+        public IntPtr @options;
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -662,6 +663,13 @@ namespace AmrtSdk {
         public uint @shared_pool_state;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    public struct amv_load_options_t {
+        public uint @struct_size;
+        public uint @cpu_idle_stop;
+        public uint @reserved;
+    }
+
     public enum am_probe_status_e : int {
         AM_PROBE_OK = 0,
         AM_PROBE_TIMEOUT = 1,
@@ -672,7 +680,7 @@ namespace AmrtSdk {
     }
 
     public static class AbiConstants {
-        public const uint AbiVersion = 131074U;
+        public const uint AbiVersion = 131075U;
         public const uint PixelViewMagic = 1095585880U;
         public const uint SubscriptionPull = 1U;
     }

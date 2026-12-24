@@ -1,5 +1,29 @@
 // 由scripts/sdk/generate-rust-abi.mjs生成；与公开C头文件同源，勿手改。
 use super::*;
+impl AbiLayout for am_track_params_t {
+    const FIELDS: &'static [(usize, usize)] = &[
+        (
+            core::mem::offset_of!(am_track_params_t, struct_size),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_track_params_t, iou_threshold),
+            core::mem::size_of::<f32>(),
+        ),
+        (
+            core::mem::offset_of!(am_track_params_t, ttl_frames),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_track_params_t, confirm_hits),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_track_params_t, max_tracks),
+            core::mem::size_of::<u32>(),
+        ),
+    ];
+}
 impl AbiLayout for am_tracked_box_t {
     const FIELDS: &'static [(usize, usize)] = &[
         (
@@ -206,18 +230,6 @@ impl AbiLayout for am_segment_instance_t {
             core::mem::offset_of!(am_segment_instance_t, roi_map)
                 + core::mem::offset_of!(am_roi_map_t, valid),
             core::mem::size_of::<u32>(),
-        ),
-    ];
-}
-impl AbiLayout for am_segment_result_t {
-    const FIELDS: &'static [(usize, usize)] = &[
-        (
-            core::mem::offset_of!(am_segment_result_t, count),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_segment_result_t, instances),
-            core::mem::size_of::<*const am_segment_instance_t>(),
         ),
     ];
 }

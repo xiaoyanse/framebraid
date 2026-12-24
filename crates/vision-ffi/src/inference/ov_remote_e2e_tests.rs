@@ -278,6 +278,7 @@ fn load_ov_gpu(ctx: usize, path: &Path, profile: &CString) -> usize {
         allow_fallback: 0,
         budget_ms: 1500,
         device: &selector,
+        options: ptr::null(),
     };
     let desc = am_model_desc_t {
         struct_size: std::mem::size_of::<am_model_desc_t>() as u32,

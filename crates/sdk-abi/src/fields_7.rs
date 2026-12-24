@@ -1,5 +1,25 @@
 // 由scripts/sdk/generate-rust-abi.mjs生成；与公开C头文件同源，勿手改。
 use super::*;
+impl AbiLayout for am_batch_receipt_t {
+    const FIELDS: &'static [(usize, usize)] = &[
+        (
+            core::mem::offset_of!(am_batch_receipt_t, struct_size),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_batch_receipt_t, accepted_count),
+            core::mem::size_of::<u32>(),
+        ),
+        (
+            core::mem::offset_of!(am_batch_receipt_t, request_ids),
+            core::mem::size_of::<*mut u64>(),
+        ),
+        (
+            core::mem::offset_of!(am_batch_receipt_t, rejects),
+            core::mem::size_of::<*const am_status_t>(),
+        ),
+    ];
+}
 impl AbiLayout for am_batching_options_t {
     const FIELDS: &'static [(usize, usize)] = &[
         (
@@ -233,30 +253,6 @@ impl AbiLayout for am_detect_box_t {
         (
             core::mem::offset_of!(am_detect_box_t, class_name_utf8),
             core::mem::size_of::<*const c_char>(),
-        ),
-    ];
-}
-impl AbiLayout for am_track_params_t {
-    const FIELDS: &'static [(usize, usize)] = &[
-        (
-            core::mem::offset_of!(am_track_params_t, struct_size),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_track_params_t, iou_threshold),
-            core::mem::size_of::<f32>(),
-        ),
-        (
-            core::mem::offset_of!(am_track_params_t, ttl_frames),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_track_params_t, confirm_hits),
-            core::mem::size_of::<u32>(),
-        ),
-        (
-            core::mem::offset_of!(am_track_params_t, max_tracks),
-            core::mem::size_of::<u32>(),
         ),
     ];
 }

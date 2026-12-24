@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- #129 CPU 会话收尾自旋可选停转（C ABI 2.3，`AM_ABI_VERSION` 131074→131075）：`am_backend_selection_t` 尾部追加 `options` 指针并新增可演进结构 `amv_load_options_t`；`cpu_idle_stop=1` 时最终建成的 ONNX Runtime CPU 会话在最后一次 Run 返回时停转内部线程池（`session.force_spinning_stop`），含回退到 CPU 的情形；非 CPU 候选、RKNN 与原生 OpenVINO 引擎忽略不报错。默认（不提供选项或 `cpu_idle_stop=0`）行为零变化，旧消费者按 `struct_size` 不传即不受影响。选项在全部受支持运行库上生效（运行库下限 1.24 线高于上游引入版本 1.12）。无迁移需求，见[迁移指南](docs/MIGRATION.md)。
 - #127 Rust RTSP 打开的首帧解码新增独立总预算 15 秒（单次读包窗口的 3 倍）：持续收包却始终解不出完整帧时，首帧探测在预算内按超时（Timeout 类别）返回，不再无限占用。这是从「无界」到「有界」的行为变化；单次读包窗口时长与常驻读包（`read_video_packet`）语义不变，C ABI 不变。
 
 ## [0.12.1] - 2026-12-19

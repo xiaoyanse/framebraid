@@ -20,6 +20,7 @@ fn native_success_is_observed_when_output_budget_rejects_delivery() {
         allow_fallback: false,
         budget_ms: 5000,
         device: None,
+        cpu_idle_stop: false,
     };
     let mut model = Model::load_selected(ModelSource::Path(&path), None, &policy, 1).unwrap();
     assert_eq!(model.inputs.len(), 1);
@@ -79,6 +80,7 @@ fn cuda_gpu_package_session_self_check_on_device() {
         allow_fallback: false,
         budget_ms: 5000,
         device: None,
+        cpu_idle_stop: false,
     };
     let model = Model::load_selected(ModelSource::Path(&path), None, &policy, 1).unwrap();
     assert_eq!(model.actual_backend, 2, "严格 CUDA 定向必须真落在 CUDA EP");
@@ -99,6 +101,7 @@ fn native_run_failure_is_reported_once_without_automatic_replay_or_model_switch(
         allow_fallback: false,
         budget_ms: 5000,
         device: None,
+        cpu_idle_stop: false,
     };
     let mut model = Model::load_selected(ModelSource::Path(&path), None, &policy, 1).unwrap();
     let input = TensorData::new(
@@ -146,6 +149,7 @@ fn selected_models_prove_cpu_fallback_strict_and_execution_not_public_fields() {
         allow_fallback: true,
         budget_ms: 5000,
         device: None,
+        cpu_idle_stop: false,
     };
     let mut model = Model::load_selected(ModelSource::Path(&path), None, &policy, 1).unwrap();
     assert_eq!(model.selection_report().selected, Some(cpu));
@@ -225,6 +229,7 @@ fn selection_single_cpu_preserves_bytes_and_quantifies_load_and_run_overhead() {
         allow_fallback: false,
         budget_ms: 5000,
         device: None,
+        cpu_idle_stop: false,
     };
     for round in 0..3 {
         let order = if round % 2 == 0 {
@@ -335,6 +340,7 @@ fn directml_registration_failure_surfaces_instead_of_silent_cpu_session() {
             device_id: ghost,
         },
         2,
+        false,
         false,
         false,
     )
