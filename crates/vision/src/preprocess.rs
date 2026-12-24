@@ -100,6 +100,9 @@ fn render(image: &RgbImage, tensor: &mut Vec<f32>) -> Result<Mapping> {
     })
 }
 
+#[cfg(test)]
+mod parity_tests;
+
 // Preserve image 0.25.10 Triangle's pixel centers, f32 normalization,
 // vertical-first accumulation and final u8 rounding. Only one RGB row is live.
 struct Tap {
@@ -130,9 +133,17 @@ fn triangle(src: usize, dst: usize) -> Axis {
         for weight in &mut weights[base..] {
             *weight /= total;
         }
+        // image 0.25.10 skips exactly-zero taps; dropping them keeps every sum bitwise
+        // identical because all weights and pixels are non-negative and finite.
+        let head = weights[base..].iter().take_while(|&&w| w == 0.0).count();
+        let tail = weights[base + head..]
+            .iter()
+            .rev()
+            .take_while(|&&w| w == 0.0)
+            .count();
         taps.push(Tap {
-            start,
-            range: base..weights.len(),
+            start: start + head,
+            range: base + head..weights.len() - tail,
         });
     }
     Axis { taps, weights }
