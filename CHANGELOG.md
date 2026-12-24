@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- #127 Rust RTSP 打开的首帧解码新增独立总预算 15 秒（单次读包窗口的 3 倍）：持续收包却始终解不出完整帧时，首帧探测在预算内按超时（Timeout 类别）返回，不再无限占用。这是从「无界」到「有界」的行为变化；单次读包窗口时长与常驻读包（`read_video_packet`）语义不变，C ABI 不变。
+
 ## [0.12.1] - 2026-12-19
 
 - #123 Rust 参考源码新增 `media::sdk_io::digest_authorization`，按指定方法和请求目标计算 Digest Authorization 字段值。抓图和 MJPEG 的 nonce 缓存保持原行为。（ba486c0）

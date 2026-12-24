@@ -228,8 +228,8 @@
     {
       "path": "crates/am-camera/src/media/rtsp.rs",
       "previousSha256": "610f0fc2def67f708d706af1447f7c32788671674b2437fa8013e3ec917ef21f",
-      "sha256": "40de77737f221748d42353151bd3c142050597ccb47072964cfcb4ba8d94d0e4",
-      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge；v0.3.1 audit fix applied; issue #37: local FILE source no longer applies the six RTSP low-latency open options in media::rtsp::open_input; RTSP list values and order unchanged, FILE source reuses the sdk_io open_options single source; per-source open verification added；2026-12-07 remove-encrypted-input：移除相机传输加密——open_input 入口方案段守卫只接受 rtsp:// 与本地文件路径（加密/HTTP 形态在装载运行库前拒绝），probe_tcp_reachable 与 is_rtsp_url 去 rtsps 形态、默认端口只留 554，OpenSpec change remove-encrypted-input，Prior approved SHA-256 abc936ca1faa6d01abcd7dacb2b9ee7450a1e101ba3d070c751ba3087f1098ee；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：open_input 一族与打开路径改用结构化 OpenError（类别枚举 401/403 分立，Display 保留原文案），TCP 预连接与打开选项校验同步换装。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 6f51e2dd4407711282814e56b05201b5381269367c0e572c5ccd8181fdebebdd; #122 bounded cancellable preflight, video progress deadline and native ownership"
+      "sha256": "e28b6b31367424e3ee4f3aff3c02d7bd52d0aa6dc8d9f96aa8da79b68501a152",
+      "reason": "rs-probe merge batch: bounded RTSP probe + fair overlay delivery (fanout 14 directed tests); verified on codex branch, PM-audited merge；v0.3.1 audit fix applied; issue #37: local FILE source no longer applies the six RTSP low-latency open options in media::rtsp::open_input; RTSP list values and order unchanged, FILE source reuses the sdk_io open_options single source; per-source open verification added；2026-12-07 remove-encrypted-input：移除相机传输加密——open_input 入口方案段守卫只接受 rtsp:// 与本地文件路径（加密/HTTP 形态在装载运行库前拒绝），probe_tcp_reachable 与 is_rtsp_url 去 rtsps 形态、默认端口只留 554，OpenSpec change remove-encrypted-input，Prior approved SHA-256 abc936ca1faa6d01abcd7dacb2b9ee7450a1e101ba3d070c751ba3087f1098ee；2026-12-08 managed-rtsp-auth-guard 错误分类批（批 2a，RTSP 401/403 返回码分立与 Rust 侧结构化打开错误，文案不变）：open_input 一族与打开路径改用结构化 OpenError（类别枚举 401/403 分立，Display 保留原文案），TCP 预连接与打开选项校验同步换装。OpenSpec change managed-rtsp-auth-guard，Prior approved SHA-256 6f51e2dd4407711282814e56b05201b5381269367c0e572c5ccd8181fdebebdd; #122 bounded cancellable preflight, video progress deadline and native ownership；#127 首帧解码总预算 15s（读包窗口与预算取更早，EAGAIN 不延长）"
     },
     {
       "path": "crates/am-camera/src/media/rtsp_tests.rs",
@@ -1974,8 +1974,8 @@
     {
       "path": "crates/am-camera/src/media/fake_rtsp.rs",
       "previousSha256": null,
-      "sha256": "3d1c62a80d8c4f415956c2ad2641cbff61d1e7d6535e15f38eeca8d88862a9af",
-      "reason": "managed-rtsp-auth-guard 批 3a：测试专用 RTSP 假相机（摘要认证、脚本化应答、带凭据请求计数），第二段新增 ExpireAfterPlay 会话失效脚本供用例 8 承载；整文件 test/testkit 门控，不进产品代码"
+      "sha256": "79077ae188b9273698f314c7032139bf869e9225f17055f32c4552d629111c0b",
+      "reason": "managed-rtsp-auth-guard 批 3a：测试专用 RTSP 假相机（摘要认证、脚本化应答、带凭据请求计数），第二段新增 ExpireAfterPlay 会话失效脚本供用例 8 承载；整文件 test/testkit 门控，不进产品代码；#127 UndecodableVideo/OnlyNonVideoPackets 场景与第二条媒体流 SDP"
     },
     {
       "path": "crates/am-camera/src/media/fake_rtsp_auth.rs",
@@ -1992,8 +1992,8 @@
     {
       "path": "crates/am-camera/src/media/fake_rtsp_tests.rs",
       "previousSha256": null,
-      "sha256": "6d3a46a5a8c061a175e23c8b6066ea7b77ea2acdd48484d42ec872824c66725e",
-      "reason": "managed-rtsp-auth-guard 批 3a 第一段：假相机冒烟与单元用例，test 门控；2026-12-09 H264 订阅终态读数批：并入 H264Hub 订阅认证终态端到端用例（ExpireAfterPlay 首连放行断连后重连恒 401，在订队列收到 Closed(1008, media.sourceAuthFailed) 后 terminal() 为 Some(AuthFailed)），#[ignore] 口径与既有假相机用例一致。Prior approved SHA-256 01249f13224a571e500a3c04ab448fe06e59b8dd3dbe5e9c0d6c08e9054cbade"
+      "sha256": "158a44ecb630f60550d7bb38700c0aff7dfc10b46fba1ae92c7035ada52478d5",
+      "reason": "managed-rtsp-auth-guard 批 3a 第一段：假相机冒烟与单元用例，test 门控；2026-12-09 H264 订阅终态读数批：并入 H264Hub 订阅认证终态端到端用例（ExpireAfterPlay 首连放行断连后重连恒 401，在订队列收到 Closed(1008, media.sourceAuthFailed) 后 terminal() 为 Some(AuthFailed)），#[ignore] 口径与既有假相机用例一致。Prior approved SHA-256 01249f13224a571e500a3c04ab448fe06e59b8dd3dbe5e9c0d6c08e9054cbade；#127 首帧收敛两用例（无切片流/仅非视频流包）"
     },
     {
       "path": "crates/am-camera/src/media/h264/session/terminal.rs",
