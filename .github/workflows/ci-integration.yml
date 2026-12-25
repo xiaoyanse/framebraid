@@ -1,7 +1,8 @@
 name: CI integration
 
 # 集成检查（openspec migrate-tests-to-ci 第一批：推理侧第一档 10 条与相机侧
-# 解码档 42 条/编码档 7 条被忽略用例）。本工作流当前不是合入前必过项；按
+# 解码档 42 条/编码档 7 条被忽略用例；第二批起含推理侧第二/三档、Python 集成
+# 脚本门）。本工作流当前不是合入前必过项；按
 # design.md §3 升格判据，连续 5 次定时运行零偶发失败后才升为必需检查。
 # 运行库只在检查机临时下载，不进仓不随包分发；GPL 档仅测试、禁入库
 # （登记见 docs/RUNTIME-LICENSING.md；本机等价跑法见 scripts/sdk/ci-gates/README.md）。
@@ -94,6 +95,36 @@ jobs:
             --timeout 1800 > "$RUNNER_TEMP/gate-run-tier2.log" 2>&1
           code=$?
           cat "$RUNNER_TEMP/gate-run-tier2.log"
+          exit $code
+      # 第三档（议题 #130）：OpenVINO 公开轮子（Apache-2.0）只进检查环境临时目录，
+      # 不随产品分发（登记见 docs/RUNTIME-LICENSING.md）。合成模型经
+      # AM_SDK_PARITY_MODEL 注入，检出现场生成，不落仓不触碰仓内既有文件。
+      - name: Fetch OpenVINO CPU runtime
+        shell: bash
+        run: |
+          python -B scripts/sdk/fetch-ci-runtime-openvino.py \
+            --target-dir "$RUNNER_TEMP/ov-cpu" \
+            --paths-file "$RUNNER_TEMP/ov-paths.env"
+          cat "$RUNNER_TEMP/ov-paths.env" >> "$GITHUB_ENV"
+      - name: Generate tier-3 fixtures
+        shell: bash
+        run: |
+          python -B scripts/sdk/ci-gates/prepare-tier3-fixtures.py \
+            --output "$RUNNER_TEMP/tier3-fixtures" \
+            --ov-dir "$OV_DIR" \
+            --ort-dir "$ORT_DIR" \
+            --recipe-file "$RUNNER_TEMP/tier3-recipe.env"
+          cat "$RUNNER_TEMP/tier3-recipe.env" >> "$GITHUB_ENV"
+      - name: Run tier-3 gate manifest
+        shell: bash
+        run: |
+          set +e
+          python -B scripts/sdk/run-ci-gates.py \
+            scripts/sdk/ci-gates/vision-tier3.txt \
+            --platform "$(printf '%s' "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" \
+            --timeout 1800 > "$RUNNER_TEMP/gate-run-tier3.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/gate-run-tier3.log"
           exit $code
       # 相机侧：LGPL 与 GPL 两档取到同一目标目录，各自 paths-file 落盘；
       # env 文件同时带 FFMPEG_*、AM_RT_FFMPEG_DIR/AM_SDK_FFMPEG_DIR 与
