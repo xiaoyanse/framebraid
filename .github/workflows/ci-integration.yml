@@ -139,6 +139,15 @@ jobs:
           python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py \
             "$RUNNER_TEMP/ffmpeg" --flavor gpl \
             --paths-file "$RUNNER_TEMP/ffmpeg-gpl.env"
+      # MediaMTX 供 python-tier1 回环流媒体段（探测预算、断流恢复、重配）；
+      # 钉版与双平台哈希登记见 docs/RUNTIME-LICENSING.md；路径只落 paths-file，
+      # 不并入 GITHUB_ENV。
+      - name: Fetch MediaMTX runtime
+        shell: bash
+        run: |
+          python -B scripts/sdk/fetch-ci-runtime-mediamtx.py \
+            "$RUNNER_TEMP/mediamtx" \
+            --paths-file "$RUNNER_TEMP/mediamtx-paths.env"
       - name: Generate camera samples
         shell: bash
         run: |
@@ -183,8 +192,8 @@ jobs:
           exit $code
       # 第二批（议题 #130）：集成作业加跑 DLL 级 Python 集成脚本门。检查内
       # 按发布口径出双动态库（干净检出现场构建、锁定依赖、共享帧特性），装配
-      # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 49 条，
-      # Linux 跑 g-language 与五个集成段共 44 条（语言工具链段需要 .NET
+      # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 52 条，
+      # Linux 跑 g-language 与六个集成段共 47 条（语言工具链段需要 .NET
       # Framework csc，仅 Windows 段）；
       # 版本门脚本要求检出 HEAD＝动态库构建提交，检查内构建自洽。
       - name: Build release DLLs for Python gates (Windows)
@@ -220,12 +229,14 @@ jobs:
           set -a; source "$RUNNER_TEMP/ffmpeg-lgpl.env"; set +a
           LGPL_RT_DIR="$FFMPEG_RT_DIR"
           set -a; source "$RUNNER_TEMP/ffmpeg-gpl.env"; set +a
+          source "$RUNNER_TEMP/mediamtx-paths.env"
           python -B scripts/sdk/ci-gates/prepare-python-fixtures.py \
             --ort-dir "$ORT_DIR" \
             --ffmpeg-lgpl-dir "$LGPL_RT_DIR" \
             --ffmpeg-gpl-dir "$FFMPEG_RT_DIR" \
             --ffmpeg-bin "$FFMPEG_BIN" \
             --dll-dir "$DLL_DIR" \
+            --mediamtx "$MEDIAMTX_BIN" \
             --recipe-file "$RUNNER_TEMP/py-gate-recipe.env"
           cat "$RUNNER_TEMP/py-gate-recipe.env"
       - name: Run Python gate manifest (Windows)
@@ -278,12 +289,14 @@ jobs:
           set -a; source "$RUNNER_TEMP/ffmpeg-lgpl.env"; set +a
           LGPL_RT_DIR="$FFMPEG_RT_DIR"
           set -a; source "$RUNNER_TEMP/ffmpeg-gpl.env"; set +a
+          source "$RUNNER_TEMP/mediamtx-paths.env"
           python -B scripts/sdk/ci-gates/prepare-python-fixtures.py \
             --ort-dir "$ORT_DIR" \
             --ffmpeg-lgpl-dir "$LGPL_RT_DIR" \
             --ffmpeg-gpl-dir "$FFMPEG_RT_DIR" \
             --ffmpeg-bin "$FFMPEG_BIN" \
             --dll-dir "$DLL_DIR" \
+            --mediamtx "$MEDIAMTX_BIN" \
             --recipe-file "$RUNNER_TEMP/py-gate-recipe.env"
           cat "$RUNNER_TEMP/py-gate-recipe.env"
       - name: Run Python gate manifest (Linux)

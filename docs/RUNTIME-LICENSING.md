@@ -110,4 +110,22 @@ Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-
 
 登记日期：2026-12-26。换源或换版须重核哈希并更新本节。
 
+### MediaMTX（自动检查用）
+
+回环流媒体检查门（`scripts/sdk/ci-gates/python-tier1.txt` 的回环流媒体段（探测预算、断流恢复、重配；推拉流等后续批次接入），取件脚本
+`scripts/sdk/fetch-ci-runtime-mediamtx.py`：下载→sha256 核对→发布页 `checksums.sha256` 二次对账→解包→`--version` 自检）
+按需下载 bluenviron/mediamtx 官方发布，版本与哈希取自发布页
+`https://github.com/bluenviron/mediamtx/releases/tag/v1.23.0`：
+
+| 项 | 值 |
+| --- | --- |
+| 名称 / 版本 | MediaMTX / v1.23.0（官方最新稳定发布；仓内测试配置所用配置键自 v1.21.3 起可用（已实测），四份测试配置写手的 `rtspTransports`/`moq`/`authMethod: internal` 等键均接受） |
+| Windows x64 资产 | `mediamtx_v1.23.0_windows_amd64.zip`，sha256 `4bd2a2d5347c9644faa1479aacfb6bd7d376870f4b27a60de829ac8d3c5a1534` |
+| Linux x86_64 资产 | `mediamtx_v1.23.0_linux_amd64.tar.gz`，sha256 `cd82c51ba450f2a495a54e3a2780c63cfe06fc2686ef453171b71759f1c30bbc` |
+| 许可证 | MIT（发布归档内 `LICENSE` 原文核实） |
+| 用途 | 仅用于自动检查，不随产品分发 |
+| 版本依据 | 流媒体服务只进自动检查环境（不进仓、不进候选包）；取官方最新稳定发布，仓内测试配置所用配置键自 v1.21.3 起可用（已实测） |
+
+登记日期：2026-12-26。换源或换版须重核哈希并更新本节。
+
 相关入口：[第三方材料](../sdk/third-party/README.md) · [接入说明](../sdk/INTEGRATION.md) · [交付状态](RELEASE_STATUS.md)

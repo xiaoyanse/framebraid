@@ -31,6 +31,7 @@
 #   batch_dir       generate-batch-samples.py 产物
 #   batch_image_dir prepare-tier1-fixtures.py 的 224 批处理夹具（image-dynamic.onnx+四色 PNG）
 #   codec_samples   generate-camera-samples.py 产物＋清单附加样本（frame*.h264/h265、multi-h265.mp4）
+#   mediamtx_bin    MediaMTX 服务可执行文件（fetch-ci-runtime-mediamtx.py 取件）
 #   work / evidence 本轮输出根（仓内 .local/tests 与 .local/evidence 之下，逐轮新建，多条目要求输出目录尚不存在）
 #
 # 环境变量：脚本一律经参数显式传目录，无需 AM_*/FB_* 环境变量；运行器会把
@@ -41,8 +42,9 @@
 #
 # 未纳入条目与原因（范围真相源：openspec migrate-tests-to-ci 与逐用例归类盘点
 # 记录，内部工作记录不入仓）：
-#   b 类 7 条（需 MediaMTX/推流编排：camera-recovery、camera-transport、probe-budget、
-#     rtsp-fault-matrix、rtsp-reconfigure、stream、reader-reservations）；
+#   b 类 4 条（需推流编排：camera-recovery、camera-transport、stream、
+#     reader-reservations；probe-budget、rtsp-fault-matrix、rtsp-reconfigure
+#     三条已入 camera-loopback 段）；
 #   c 类 7 条（需真实 YOLO ONNX/参考图：batch 默认档、camera-inference、inference、
 #     notification-budget、pose-independent-ort、result-pose real 段、tensors profiles 段）；
 #   d 类 2 条（accelerated-backends、decoder-h24-matrix：真硬解/加速后端断言）；
@@ -56,7 +58,7 @@
 # 内按当前检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
 # test-module-lifecycle 的子进程硬上界 180 秒（脚本内定），故显式降轮数
 # （--reload-cycles 30 --warmup-cycles 6）保真卸载/重载结构断言完整跑完。
-# Linux 作业：跑 g-language 与五个集成段共 44 条；windows-static、
+# Linux 作业：跑 g-language 与六个集成段共 47 条；windows-static、
 # windows-lang-run、windows-vision-host、windows-version-info 四段仅 Windows
 # （.NET Framework csc 链接、Windows 专属初始化旗标/worker 探测/版本断言）。
 # 库文件名差异由装载辅助按平台拼。
@@ -156,3 +158,11 @@ test-encoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --output {evidenc
 test-encoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/encoder-unsupported --expect-unsupported
 test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --read-runtime-dir {ffmpeg_lgpl} --output {evidence}/archive --work {work}/archive
 test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/archive-unsupported --work {work}/archive-unsupported --expect-unsupported
+
+# segment: camera-loopback
+# platform: windows,linux
+# timeout: 300
+# note: 回环流媒体（MediaMTX＋LGPL 解码档；脚本自起服务、随机回环端口、只清自己进程）
+test-probe-budget.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/probe-budget
+test-rtsp-fault-matrix.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-fault-matrix --output {evidence}/rtsp-fault-matrix
+test-rtsp-reconfigure.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-reconfigure --output {evidence}/rtsp-reconfigure

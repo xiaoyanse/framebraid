@@ -96,6 +96,8 @@ def main() -> None:
                         help="ffmpeg/ffprobe 命令行目录（绝对路径，GPL 档 bin）")
     parser.add_argument("--dll-dir", required=True, type=Path,
                         help="双 DLL 来源目录（绝对路径；其中 DLL 会被复制进夹具目录）")
+    parser.add_argument("--mediamtx", required=True, type=Path,
+                        help="MediaMTX 服务可执行文件路径（绝对路径）")
     parser.add_argument("--output", type=Path, default=None,
                         help="夹具根目录（绝对路径；默认 <仓根>/.local/tests/gates-python-<时间戳>，"
                              "须在仓内 .local/tests 之下，目录必须尚不存在）")
@@ -105,11 +107,14 @@ def main() -> None:
 
     inputs = {"--ort-dir": args.ort_dir, "--ffmpeg-lgpl-dir": args.ffmpeg_lgpl_dir,
               "--ffmpeg-gpl-dir": args.ffmpeg_gpl_dir, "--ffmpeg-bin": args.ffmpeg_bin,
-              "--dll-dir": args.dll_dir}
+              "--dll-dir": args.dll_dir, "--mediamtx": args.mediamtx}
     for flag, path in inputs.items():
         if not path.is_absolute():
             fail(f"{flag} 必须是绝对路径: {path}")
-        if flag != "--ffmpeg-bin" and not path.is_dir():
+        if flag == "--mediamtx":
+            if not path.is_file():
+                fail(f"{flag} 文件不存在: {path}")
+        elif flag != "--ffmpeg-bin" and not path.is_dir():
             fail(f"{flag} 目录不存在: {path}")
     ffmpeg_cli = args.ffmpeg_bin / ("ffmpeg.exe" if sys.platform == "win32" else "ffmpeg")
     if not ffmpeg_cli.is_file():
@@ -163,6 +168,7 @@ def main() -> None:
         "dll_dir": dlls,
         "mjpeg_dll": mjpeg,
         "mjpeg_lib": mjpeg / CAMERA_LIB_NAME,
+        "mediamtx_bin": args.mediamtx,
         "ort_dir": args.ort_dir,
         "ffmpeg_lgpl": args.ffmpeg_lgpl_dir,
         "ffmpeg_gpl": args.ffmpeg_gpl_dir,
