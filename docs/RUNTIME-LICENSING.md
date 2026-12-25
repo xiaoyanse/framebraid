@@ -57,7 +57,7 @@ Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-
 
 ## 自动检查环境构件登记 / CI verification builds
 
-2026-12-25 起，自动检查（议题 #130 第一批）按需下载 BtbN/FFmpeg-Builds 快照标签 `autobuild-2026-12-24-14-01` 的四件共享构建，取件脚本 `scripts/sdk/fetch-ci-runtime-ffmpeg.py` 按下表哈希逐件核对，并与同标签发布页的 `checksums.sha256` 二次对账：
+2026-12-25 起，自动检查（议题 #130 第一批）按需下载 BtbN/FFmpeg-Builds 快照标签 `autobuild-2026-12-24-14-01` 的四件共享构建（2026-12-26 为第三批 ARM64 检查机补 Linux ARM64 两档），取件脚本 `scripts/sdk/fetch-ci-runtime-ffmpeg.py` 按下表哈希逐件核对，并与同标签发布页的 `checksums.sha256` 二次对账：
 
 | 制品 | 平台/档位 | sha256 | 许可 | 用途 |
 | --- | --- | --- | --- | --- |
@@ -65,10 +65,13 @@ Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-
 | `ffmpeg-n9.1-58-gdc3fa0e87b-linux64-lgpl-shared-9.1.tar.xz` | linux64 解码档 | `6b9b289c6f19180f04b43c3cc73293ba212da8b749a4323896787751f32811a8` | LGPL-2.1-or-later | 仅用于自动检查，不随产品分发 |
 | `ffmpeg-n9.1-58-gdc3fa0e87b-win64-gpl-shared-9.1.zip` | win64 编码档（libx264） | `590a5ed3a7ce224f96afeb0732ceff800e0e2f5beb889d912efb1756d44fe94f` | GPL-2.0-or-later（FFmpeg + x264） | 仅用于自动检查，不随产品分发 |
 | `ffmpeg-n9.1-58-gdc3fa0e87b-linux64-gpl-shared-9.1.tar.xz` | linux64 编码档（libx264 静态链入） | `14dccd23067a8741dd55aa105cf884560477e462d65115a599bdcb519fcd5060` | GPL-2.0-or-later（FFmpeg + x264） | 仅用于自动检查，不随产品分发 |
+| `ffmpeg-n9.1-58-gdc3fa0e87b-linuxarm64-lgpl-shared-9.1.tar.xz` | linux-arm64 解码档 | `0c7701225925dcc1b27932bb256711a5dc400fbbeeba61f216a3bde46b776db0` | LGPL-2.1-or-later | 仅用于自动检查，不随产品分发 |
+| `ffmpeg-n9.1-58-gdc3fa0e87b-linuxarm64-gpl-shared-9.1.tar.xz` | linux-arm64 编码档（libx264） | `8fd5ffa6b056838407ff9d71a3736ff4dbfac1a459e05d14756d2002d6492c78` | GPL-2.0-or-later（FFmpeg + x264） | 仅用于自动检查，不随产品分发 |
 
 - LGPL 档（LGPL-2.1-or-later）覆盖解码/转换类用例；GPL 档（GPL-2.0-or-later）用于需要真实 libx264 的用例——编码六条与封装上下文创建一条（封装创建用到 H.264 编码器，LGPL 档返回 `media.ffmpegEncoderMissing`；清单 `scripts/sdk/ci-gates/camera-encode.txt`）。
 - **GPL 档禁止入库、禁止进候选包**：仅存在于检查环境的临时目录，不提交、不随任何制品分发；其分发义务条款在本仓不触发，因为不分发。
 - 运行库目录不进仓；构件缓存目录由检查工作流管理与回收。
+- Linux ARM64 两档（2026-12-26 补登记，议题 #130 第三批）供 GitHub 托管的 `ubuntu-24.04-arm` 检查机取件，来源同为快照标签 `autobuild-2026-12-24-14-01`；归档内运行库 glibc 需求最高 2.28（检查机 Ubuntu 24.04 为 glibc 2.39，可装载），真装载自检在检查机首跑验证。
 
 ### ONNX Runtime CPU（自动检查用）
 
