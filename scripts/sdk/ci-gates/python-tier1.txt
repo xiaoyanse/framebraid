@@ -166,3 +166,12 @@ test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {eviden
 test-probe-budget.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/probe-budget
 test-rtsp-fault-matrix.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-fault-matrix --output {evidence}/rtsp-fault-matrix
 test-rtsp-reconfigure.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-reconfigure --output {evidence}/rtsp-reconfigure
+test-reader-reservations.py --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/reader-reservations
+
+# segment: camera-recovery
+# platform: windows
+# timeout: 300
+# note: 断流/认证恢复＋会话生命周期＋重连退避窗（脚本经 WinDLL kernel32 仅
+# note: Windows）；参数自默认 20/100/5 下调为定向回归口径——断流与认证各
+# note: 2 轮、生命周期 4 计量轮＋2 预热轮，检查机单次约 1 分钟。
+test-camera-recovery.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/camera-recovery --fault-rounds 4 --cycles 4 --warmup 2
