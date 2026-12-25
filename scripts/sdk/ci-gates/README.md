@@ -11,8 +11,8 @@
 
 第二批第一份清单（DLL 级 Python 集成脚本，两平台）：
 
-- `python-tier1.txt`：Windows 49 条（无待定段；`# platform: pending` 机制保留备用）；
-  Linux 作业跑其中 44 条（g-language 与五个集成段），四个仅 Windows 段
+- `python-tier1.txt`：Windows 52 条（无待定段；`# platform: pending` 机制保留备用）；
+  Linux 作业跑其中 47 条（g-language 与六个集成段），四个仅 Windows 段
   （语言工具链与 Windows 专属初始化语义）不跑。由 `run-python-gates.py`
   按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py`
   一条命令生成（按当前平台拼库文件名）。
@@ -29,7 +29,9 @@
    [docs/RUNTIME-LICENSING.md](../../../docs/RUNTIME-LICENSING.md)「自动检查环境构件登记」一节）：
    - ONNX Runtime CPU 1.24.4（PyPI 官方轮子，哈希钉死）——推理侧用；
    - OpenVINO CPU 2026.5.1（PyPI 官方轮子，哈希钉死，Apache-2.0）——推理侧第三档用；
-   - FFmpeg 共享构建（BtbN 快照标签，LGPL 与 GPL 两档）——相机侧用。
+   - FFmpeg 共享构建（BtbN 快照标签，LGPL 与 GPL 两档）——相机侧用；
+   - MediaMTX v1.23.0（bluenviron/mediamtx 官方发布，哈希钉死，MIT）——
+     python-tier1 回环流媒体段（探测预算、断流恢复、重配）用。
 2. 现场生成合成夹具/样本（模型、纯色 PNG、H.264/H.265/MP4 样本；不落仓不提交）。
    推理侧第二档的合成模型由 `prepare-tier2-fixtures.py` 现场生成；第三档由
    `prepare-tier3-fixtures.py` 生成到夹具目录并经 `AM_SDK_PARITY_MODEL` 注入
@@ -213,6 +215,7 @@ PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$F
 | `ffmpeg_bin` | GPL 档 ffmpeg/ffprobe CLI 目录（配方含 `PATH+=` 行，供现场参考解码） |
 | `tensor_dir` / `batch_dir` / `batch_image_dir` | 合成模型目录（`prepare-tier1-fixtures.py` 与 `generate-tensor-samples.py`/`generate-batch-samples.py` 产物） |
 | `codec_samples` | 合成相机样本目录（`generate-camera-samples.py` 产物＋清单附加样本 frame*.h264/h265、multi-h265.mp4） |
+| `mediamtx_bin` | MediaMTX 服务可执行文件（`fetch-ci-runtime-mediamtx.py` 取件，回环流媒体段用） |
 | `work` / `evidence` | 本轮输出根（仓内 `.local/tests` 与 `.local/evidence` 之下，逐轮新建） |
 
 批量轴模型（dynamic/fixed4/unproved 等）统一取 `batch_dir`
@@ -228,11 +231,12 @@ RT=<统一临时根目录>; mkdir -p "$RT"
 python -B scripts/sdk/fetch-ci-runtime-ort.py --target-dir "$RT/ort-cpu" --paths-file "$RT/ort-paths.env"
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor lgpl --paths-file "$RT/ffmpeg-lgpl.env"
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor gpl --paths-file "$RT/ffmpeg-gpl.env"
-source "$RT/ort-paths.env"; source "$RT/ffmpeg-gpl.env"   # 取 ORT_DIR 与 GPL 档目录
+python -B scripts/sdk/fetch-ci-runtime-mediamtx.py "$RT/mediamtx" --paths-file "$RT/mediamtx-paths.env"
+source "$RT/ort-paths.env"; source "$RT/ffmpeg-gpl.env"; source "$RT/mediamtx-paths.env"   # 取 ORT_DIR、GPL 档目录与 MEDIAMTX_BIN
 python -B scripts/sdk/ci-gates/prepare-python-fixtures.py \
   --ort-dir "$ORT_DIR" --ffmpeg-lgpl-dir "$(grep -oP '(?<=FFMPEG_RT_DIR=).*' "$RT/ffmpeg-lgpl.env" | head -1)" \
   --ffmpeg-gpl-dir "$FFMPEG_RT_DIR" --ffmpeg-bin "$FFMPEG_BIN" \
-  --dll-dir <发布版双DLL目录> --recipe-file "$RT/gates-recipe.env"
+  --dll-dir <发布版双DLL目录> --mediamtx "$MEDIAMTX_BIN" --recipe-file "$RT/gates-recipe.env"
 python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt \
   --set-file "$RT/gates-recipe.env" --platform windows --log-dir "$RT/logs"
 ```
@@ -255,7 +259,7 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
 ## 集成检查工作流里的接法（第二批）
 
 `.github/workflows/ci-integration.yml` 末尾各有三步（Windows 与 Linux 对称，
-步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 44 条，仅 Windows 段
+步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 47 条，仅 Windows 段
 ——语言工具链与 Windows 专属初始化语义——不跑）：
 
 1. **Build release DLLs / libraries for Python gates**：先 `cargo fetch
@@ -269,8 +273,9 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
    （`build_record_platforms.output_subdir`：Windows＝CARGO_TARGET_DIR 下的
    `release/`，Linux＝`x86_64-unknown-linux-gnu/release/`），并逐件核对构建
    记录里的库确实在该目录；运行库目录从相机侧两份路径文件
-   （`ffmpeg-lgpl.env`/`ffmpeg-gpl.env` 的 `FFMPEG_RT_DIR`、`FFMPEG_BIN`）与
-   第一批导出的 `ORT_DIR` 取，不手拼；随后 `prepare-python-fixtures.py` 出
+   （`ffmpeg-lgpl.env`/`ffmpeg-gpl.env` 的 `FFMPEG_RT_DIR`、`FFMPEG_BIN`）、
+   第一批导出的 `ORT_DIR` 与 `mediamtx-paths.env` 的 `MEDIAMTX_BIN`（回环流
+   媒体段服务可执行文件）取，不手拼；随后 `prepare-python-fixtures.py` 出
    夹具与配方文件（按当前平台拼库文件名）。
 3. **Run Python gate manifest**：`run-python-gates.py … --set-file …
    --platform windows|linux --log-dir $RUNNER_TEMP/py-gates`，对账表原样进
@@ -396,3 +401,7 @@ python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
   shared-frames 特性上报 enabled 与脚本期望相驳，不改被测脚本。清单其余段
   按平台标记分段；`check-mjpeg-reconnect` 的装载库名经配方 `mjpeg_lib` 按
   平台给出（Windows `am_camera.dll` / Linux `libam_camera.so`）。
+- camera-loopback 回环流媒体段 3 条（2026-12-26 加入，Windows+Linux 同跑）：
+  三条脚本无平台分叉（ctypes＋随机回环端口＋自起自清 MediaMTX，运行库与样本
+  路径经参数传入），段 `# timeout: 300`；并入后 Windows 全量 52 条、Linux
+  六个集成段 47 条（两平台干跑实读），以检查机首次实跑为准。
