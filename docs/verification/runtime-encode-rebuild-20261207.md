@@ -103,8 +103,8 @@ node scripts/sdk/package-delivery.mjs --dll-dir <工作树>/.local/build/current
 | `sdk/runtime/ffmpeg-build/README.md`（输入行） | 删「重出前仍含…」句，改为重出事实与构建记录引用 |
 | `docs/RELEASE_STATUS.md`（请求一验证登记段末「重出与登记在另一批进行」） | **不改写**：该句是请求一合并当时（`5b78fb6`）的验证登记原文，属历史记录；重出完成状态由本批新增「运行库重出登记」段承接 |
 | `docs/verification/sdk-dll-version-info-20261202.md` | **不改写**：历史验证记录按原字节原则保留 |
-| `openspec/changes/remove-encrypted-input/design.md` | **不改写**：记录请求一当时的交付拆分决策（「本批不重出」与事实一致），重出完成状态由 tasks.md 第 6 节登记 |
-| `openspec/changes/remove-encrypted-input/specs/camera-address-schemes/spec.md` | **不改写**：条件性需求条款（「重出前 SHALL 在合同与交付说明中写明」），条件已消失且需求已满足；改写规格文本超出本批范围，留主线程在归档时定夺 |
+| `openspec/changes/archive/2026-12-25-remove-encrypted-input/design.md` | **不改写**：记录请求一当时的交付拆分决策（「本批不重出」与事实一致），重出完成状态由 tasks.md 第 6 节登记 |
+| `openspec/changes/archive/2026-12-25-remove-encrypted-input/specs/camera-address-schemes/spec.md` | **不改写**：条件性需求条款（「重出前 SHALL 在合同与交付说明中写明」），条件已消失且需求已满足；改写规格文本超出本批范围，留主线程在归档时定夺 |
 
 ## 8. 未验项与范围边界
 
