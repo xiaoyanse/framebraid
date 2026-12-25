@@ -7,8 +7,14 @@
 - `camera-decode.txt`：相机解码/封装档，42 条（crate `am-camera` 23 + `am-camera-ffi` 19），LGPL 运行库档。
 - `camera-encode.txt`：相机编码档，7 条（需真实 libx264），GPL 运行库档。
 
-范围真相源分别是盘点清单 `.local/pm/ci-inventory-vision.md` 与
-`.local/pm/ci-inventory-camera.md`（及同名 CSV），本目录与之对账。
+第二批第一份清单（DLL 级 Python 集成脚本，Windows 侧）：
+
+- `python-tier1.txt`：7 段 47 条（另有 2 条待定段），由 `run-python-gates.py`
+  按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py` 一条命令
+  生成。
+
+范围真相源是 openspec `changes/migrate-tests-to-ci`（proposal/design/tasks）与
+逐用例归类盘点记录（内部工作记录，不入仓），本目录各清单与之对账。
 
 ## 这个检查是什么
 
@@ -138,14 +144,113 @@ PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$F
 `--dry-run`（只解析清单打印将执行命令，不调用 cargo）。清单用例名不含库名
 前缀（lib 单元测试 `--list` 实测），按精确名 `--ignored --exact` 运行。
 
+## python-tier1.txt（第二批，DLL 级 Python 集成脚本）
+
+| --set 占位符（配方文件全部给出） | 指向 |
+| --- | --- |
+| `dll_dir` | 双 DLL 目录（目录名必须是构建 profile 名 `release`：`test-version-info` 断言 `notes.profile==DLL_DIR.name`） |
+| `mjpeg_dll` | `am_camera.dll` 与 FFmpeg LGPL 五个运行库同目录的装载目录（`check-mjpeg-reconnect.py` 无 `--dll-dir` 参数，按 DLL 文件路径装载） |
+| `ort_dir` | ONNX Runtime CPU 目录 |
+| `ffmpeg_lgpl` / `ffmpeg_gpl` | FFmpeg 两档运行库目录（解码/编码） |
+| `ffmpeg_bin` | GPL 档 ffmpeg/ffprobe CLI 目录（配方含 `PATH+=` 行，供现场参考解码） |
+| `tensor_dir` / `batch_dir` / `batch_image_dir` | 合成模型目录（`prepare-tier1-fixtures.py` 与 `generate-tensor-samples.py`/`generate-batch-samples.py` 产物） |
+| `codec_samples` | 合成相机样本目录（`generate-camera-samples.py` 产物＋清单附加样本 frame*.h264/h265、multi-h265.mp4） |
+| `work` / `evidence` | 本轮输出根（仓内 `.local/tests` 与 `.local/evidence` 之下，逐轮新建） |
+
+批量轴模型（dynamic/fixed4/unproved 等）统一取 `batch_dir`
+（`generate-batch-samples.py`，带 `am.sdk.batch_axis` 声明）；`tensor_dir` 只出
+普通张量模型（image/matmul/numeric 等）。两者产物文件名部分重叠、语义不同，
+不可互换。
+
+### 本机等价复现（Windows，Git Bash）
+
+```bash
+cd <仓根>
+RT=<统一临时根目录>; mkdir -p "$RT"
+python -B scripts/sdk/fetch-ci-runtime-ort.py --target-dir "$RT/ort-cpu" --paths-file "$RT/ort-paths.env"
+python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor lgpl --paths-file "$RT/ffmpeg-lgpl.env"
+python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor gpl --paths-file "$RT/ffmpeg-gpl.env"
+source "$RT/ort-paths.env"; source "$RT/ffmpeg-gpl.env"   # 取 ORT_DIR 与 GPL 档目录
+python -B scripts/sdk/ci-gates/prepare-python-fixtures.py \
+  --ort-dir "$ORT_DIR" --ffmpeg-lgpl-dir "$(grep -oP '(?<=FFMPEG_RT_DIR=).*' "$RT/ffmpeg-lgpl.env" | head -1)" \
+  --ffmpeg-gpl-dir "$FFMPEG_RT_DIR" --ffmpeg-bin "$FFMPEG_BIN" \
+  --dll-dir <发布版双DLL目录> --recipe-file "$RT/gates-recipe.env"
+python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt \
+  --set-file "$RT/gates-recipe.env" --platform windows --log-dir "$RT/logs"
+```
+
+说明：
+
+- 运行器把子进程继承的 `AM_SDK_*`/`AM_RT_*`/`FB_*` 全部剥除，只保留配方文件
+  显式给出的值与 `PATH+=` 目录；宿主残留环境变量不影响结果。
+- 每条独立 `python -B` 子进程、cwd 为仓根、真实退出码直取；对账口径与
+  `run-ci-gates.py` 相同：实跑数＝清单条数、零失败才退出 0。
+- 段元数据 `# platform:` 支持 `windows`/`linux` 逗号列表与 `pending`（待定段，
+  两平台过滤都不选中）；`# timeout:` 覆盖该段单条超时（默认 600 秒）。
+- `test-version-info` 断言 DLL 内嵌构建提交＝检出 HEAD——检查工作流内按当前
+  检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
+- `test-module-lifecycle` 子进程硬上界 180 秒（脚本内定），清单显式降轮数
+  （`--reload-cycles 30 --warmup-cycles 6`）保真卸载/重载断言完整跑完。
+- C# 编译器取默认 .NET Framework csc 路径；`test-native-diagnostics` 的 MSVC
+  fixture 由脚本经 vswhere 自找 cl.exe。
+
+## 集成检查工作流里的接法（第二批）
+
+`.github/workflows/ci-integration.yml` 末尾新增三步，均带步骤级条件
+`if: runner.os == 'Windows'`（Linux 作业本批不跑：python-tier1 的 Linux 段只有
+4 条纯语言侧脚本，价值很小，留后续批一起接）：
+
+1. **Build release DLLs for Python gates**：先 `cargo fetch --locked`，再
+   `build-local-release.py --platform windows --record
+   $GITHUB_WORKSPACE/.local/evidence/ci-gates/release-record.json`（干净检出现
+   场按发布口径构建双 DLL，锁定依赖、共享帧特性；构建记录与日志落仓内忽略的
+   `.local/evidence`，脚本要求绝对路径与干净检出）。日志落文件后原样打印，
+   以真实退出码退出。
+2. **Prepare Python gate fixtures**：DLL 目录取与构建脚本同一口径
+   （`build_record_platforms.output_subdir('windows')`＝CARGO_TARGET_DIR 下的
+   `release/`），并逐件核对构建记录里的 DLL 确实在该目录；运行库目录从相机侧
+   两份路径文件（`ffmpeg-lgpl.env`/`ffmpeg-gpl.env` 的 `FFMPEG_RT_DIR`、
+   `FFMPEG_BIN`）与第一批导出的 `ORT_DIR` 取，不手拼；随后
+   `prepare-python-fixtures.py` 出夹具与配方文件。
+3. **Run Python gate manifest**：`run-python-gates.py … --set-file …
+   --platform windows --log-dir $RUNNER_TEMP/py-gates`，对账表原样进日志，
+   失败打印后以真实退出码退出。
+
+重跑注意：每次重跑清单前必须重新执行 `prepare-python-fixtures.py` 生成新的
+输出目录（新夹具根与配方）——沿用同一份配方重跑会约 11 条红：写证据与工作
+目录的脚本要求输出目录尚不存在，在已有输出上撞位（如 inference-recovery-
+ownership、notification-storage、capture-cache、capture-storage、decoder-
+metadata、decoder-retained、media-workers、encoder、archive 等）。检查机每次
+是全新环境，不受影响；本机复现时逐轮新建即可。
+
+### 本机等价复现（含检查内出 DLL，Windows，Git Bash）
+
+```bash
+cd <仓根>
+# 要求干净提交检出（构建脚本拒绝脏树）；运行库取法同上节
+cargo fetch --locked
+python -B scripts/sdk/build-local-release.py --platform windows \
+  --record <仓根绝对路径>/.local/evidence/ci-gates/release-record.json
+# DLL 目录＝<仓根>/.local/build/current/release（与构建脚本 output_subdir 同口径）
+python -B scripts/sdk/ci-gates/prepare-python-fixtures.py \
+  --ort-dir "$ORT_DIR" --ffmpeg-lgpl-dir <LGPL 运行库目录> \
+  --ffmpeg-gpl-dir <GPL 运行库目录> --ffmpeg-bin <GPL bin> \
+  --dll-dir <仓根>/.local/build/current/release --recipe-file "$RT/py-gate-recipe.env"
+python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt \
+  --set-file "$RT/py-gate-recipe.env" --platform windows --log-dir "$RT/logs"
+```
+
+注意：`build-local-release.py` 的记录文件要求绝对路径且检出全程干净（含未跟
+踪文件），本机复现时先把手头未提交文件移出或备份再构建、构建后还原。
+
 ## 哪些用例不在这批里
 
 - 推理侧第一档只收「装配即跑」的 10 条（清单与范围真相源见 `vision-tier1.txt`
-  头注与 `.local/pm/ci-inventory-vision.md`）。需要真实模型的用例、DML/CUDA
+  头注；逐用例归类盘点为内部工作记录，不入仓）。需要真实模型的用例、DML/CUDA
   设备线、越界 Gather 模型（如 `selection_tests.rs` 的 `native_run_failure_*`）、
   写死 Windows 路径的 world 池用例（`pool_e2e_tests.rs` 的 `WORLD`/`BATCHD`
   常量组）均不在本档，按 change 的批次规划另批处理。
-- 相机侧未纳入 23 条（详见盘点清单第四节）：
+- 相机侧未纳入 23 条（详见逐用例归类盘点记录，内部工作记录不入仓）：
   - **d 类 11 条（留设备）**：硬性断言真实硬件——Intel 核显定向（vendor
     0x8086/Arc）、D3D11VA/NVIDIA GPU 纹理路、真实硬解故障注入与 HEVC Rext
     硬解错误触发；其中 2 条另带长稳/压力性质（V8.5 浸泡、Q1 并发竞态诊断）。
