@@ -86,4 +86,25 @@ Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-
 
 登记日期：2026-12-25。换源或换版须重核哈希并更新本节。
 
+### OpenVINO CPU（自动检查用）
+
+推理侧第三档检查门（`scripts/sdk/ci-gates/vision-tier3.txt`，取件脚本
+`scripts/sdk/fetch-ci-runtime-openvino.py`：下载→sha256 核对→解包 `openvino/libs/*`→
+装载自检取 buildNumber）按需下载 PyPI 官方轮子，版本与哈希取自 PyPI 公开元数据
+`https://pypi.org/pypi/openvino/2026.5.1/json`：
+
+| 项 | 值 |
+| --- | --- |
+| 名称 / 版本 | OpenVINO Runtime CPU（含 openvino_c、CPU 插件、ONNX 前端）/ 2026.5.1 |
+| Windows x64 轮子 | `openvino-2026.5.1-23908-cp313-cp313-win_amd64.whl`，sha256 `1640e3b5c5c9b43c74ad75b6bd04da657b1302f3bab6cdb46372b3a362bb6b6d` |
+| Linux x86_64 轮子 | `openvino-2026.5.1-23908-cp313-cp313-manylinux_2_28_x86_64.whl`，sha256 `8a237a208e312063189f97240c7f706382c6e5044ea5d30a0fc1c0ffe7df2d06` |
+| Linux ARM64 轮子 | `openvino-2026.5.1-23908-cp313-cp313-manylinux_2_35_aarch64.whl`，sha256 `0d64efef1ce27dc08f43b2bdbb10f6a667876dc60f11d9697c55ce6e9405be4b` |
+| 许可证 | Apache-2.0（PyPI 元数据 `license_expression`） |
+| 用途 | 仅用于自动检查，不随产品分发 |
+| 版本依据 | 本仓 `ov_sys` C 绑定按 2025.0.0/2025.1.0/2025.3.0/2026.1.0 四线核对符号集（见 `crates/vision/src/engine/ov_sys.rs` 头注，期望版本线 2025.x/2026.x）；GPU 插件虽在轮子内但不进检查用例，GPU 真机门留设备渠道 |
+
+注意：检查环境用的版本（2026.5.1）与本机开发验证件 `.local/runtimes/ov-cpu-only-124`（2025.0.0，ORT OpenVINO EP 形态的旧档）不同；两份运行库各自的行为以各自环境实跑为准，检查门结论以检查机为准。
+
+登记日期：2026-12-26。换源或换版须重核哈希并更新本节。
+
 相关入口：[第三方材料](../sdk/third-party/README.md) · [接入说明](../sdk/INTEGRATION.md) · [交付状态](RELEASE_STATUS.md)
