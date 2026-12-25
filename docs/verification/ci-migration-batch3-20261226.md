@@ -30,7 +30,12 @@
 | camera-encode | 4 | 全绿 |
 | camera-loopback | 3 | 全绿 |
 
+## 首轮检查与修正
+
+- 首轮集成检查：Ubuntu 作业 47 条全过（MediaMTX 的 Linux 装载与三条脚本 Linux 侧运行就此实证）；Windows 作业 52 条 51 绿，唯一红是 `test-rtsp-reconfigure.py`——托管 Windows 检查机的显示适配器是虚拟的（Microsoft Basic Render Driver），无真实硬解，原判定「实际后端＝选中后端」在「硬解选中后运行期失败、恢复 CPU 且保留失败详情」的合法路径上误红。
+- 修正：`check_backend` 收紧语义——`verified` 态仍必须真实硬解出帧（实际后端＝选中后端）；`recovered_cpu` 态必须是 `ffmpeg-cpu` 且 `last_failure` 非空；其余状态报错。托管检查机上该条实证的是恢复 CPU 路径；硬解真实出帧归有 GPU 的本地渠道（本机实跑通过）。修正后随本请求重跑。
+
 ## 未验项
 
-- 检查机两平台首次实跑（本批随请求的集成检查运行为准）。
-- MediaMTX 的 Linux 装载与三条脚本 Linux 侧运行归检查机首次实跑核验。
+- 硬解真实出帧路径在托管检查机上不可实证（无真实硬解设备），以有 GPU 的本地渠道实跑为准。
+
