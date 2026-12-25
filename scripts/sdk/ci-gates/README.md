@@ -11,10 +11,9 @@
 
 第二批第一份清单（DLL 级 Python 集成脚本，两平台）：
 
-- `python-tier1.txt`：Windows 52 条（无待定段；`# platform: pending` 机制保留备用）；
-  Linux 作业跑其中 47 条（g-language 与六个集成段），四个仅 Windows 段
-  （语言工具链与 Windows 专属初始化语义）不跑。由 `run-python-gates.py`
-  按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py`
+- `python-tier1.txt`：Windows 57 条（无待定段；`# platform: pending` 机制保留备用）；
+  Linux 作业跑其中 51 条（g-language 与八个集成段），五个仅 Windows 段
+  （语言工具链、Windows 专属初始化语义与恢复门）不跑。由 `run-python-gates.py`  按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py`
   一条命令生成（按当前平台拼库文件名）。
 
 范围真相源是 openspec `changes/migrate-tests-to-ci`（proposal/design/tasks）与
@@ -31,7 +30,7 @@
    - OpenVINO CPU 2026.5.1（PyPI 官方轮子，哈希钉死，Apache-2.0）——推理侧第三档用；
    - FFmpeg 共享构建（BtbN 快照标签，LGPL 与 GPL 两档）——相机侧用；
    - MediaMTX v1.23.0（bluenviron/mediamtx 官方发布，哈希钉死，MIT）——
-     python-tier1 回环流媒体段（探测预算、断流恢复、重配）用。
+     python-tier1 回环流媒体段（探测预算、断流恢复、重配、读包预留、恢复门）用。
 2. 现场生成合成夹具/样本（模型、纯色 PNG、H.264/H.265/MP4 样本；不落仓不提交）。
    推理侧第二档的合成模型由 `prepare-tier2-fixtures.py` 现场生成；第三档由
    `prepare-tier3-fixtures.py` 生成到夹具目录并经 `AM_SDK_PARITY_MODEL` 注入
@@ -259,9 +258,8 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
 ## 集成检查工作流里的接法（第二批）
 
 `.github/workflows/ci-integration.yml` 末尾各有三步（Windows 与 Linux 对称，
-步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 47 条，仅 Windows 段
-——语言工具链与 Windows 专属初始化语义——不跑）：
-
+步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 51 条，仅 Windows 段
+（语言工具链、Windows 专属初始化语义与恢复门）不跑）：
 1. **Build release DLLs / libraries for Python gates**：先 `cargo fetch
    --locked`，再 `build-local-release.py --platform windows|linux-x64 --record
    $GITHUB_WORKSPACE/.local/evidence/ci-gates/release-record.json`（Linux 另带
@@ -401,16 +399,29 @@ python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
   shared-frames 特性上报 enabled 与脚本期望相驳，不改被测脚本。清单其余段
   按平台标记分段；`check-mjpeg-reconnect` 的装载库名经配方 `mjpeg_lib` 按
   平台给出（Windows `am_camera.dll` / Linux `libam_camera.so`）。
-- camera-loopback 回环流媒体段 3 条（2026-12-26 加入，Windows+Linux 同跑）：
-  三条脚本无平台分叉（ctypes＋随机回环端口＋自起自清 MediaMTX，运行库与样本
-  路径经参数传入），段 `# timeout: 300`；并入后 Windows 全量 52 条、Linux
-  六个集成段 47 条（两平台干跑实读），以检查机首次实跑为准。
+- camera-loopback 回环流媒体段 5 条（2026-12-26 加入，Windows+Linux 同跑）：
+  五条脚本无平台分叉（ctypes＋随机回环端口＋自起自清 MediaMTX，运行库与样本
+  路径经参数传入；camera-transport 另需 PATH 上 GPL 档 ffmpeg/ffprobe
+  命令行推流与探测，`--require-hardware` 不入清单），段 `# timeout: 300`；
+- stream-loopback 推流回环段 2 条（2026-12-26 加入，Windows+Linux 同跑）：
+  正向 GPL 编码档 SDK 自编码推流（RTMP 推→RTSP 收回环，含断线重启服务端
+  一臂），负臂 LGPL 解码档 `--expect-unsupported` 期望不支持、无需服务端，
+  段 `# timeout: 300`；并入后 Windows 全量 57 条、Linux 八个集成段 51 条
+  （两平台干跑实读），以检查机首次实跑为准。
+- camera-recovery 恢复门段 1 条（2026-12-26 加入，仅 Windows）：脚本经 WinDLL
+  枚举 worker 仅 Windows 可跑，段 `# platform: windows`、`# timeout: 300`；
+  参数自默认 20/100/5 下调为 `--fault-rounds 4 --cycles 4 --warmup 2` 定向
+  回归口径——断流与认证各 2 轮、生命周期 4 计量轮＋2 预热轮，本机单次约
+  50 秒；脚本内重连退避窗断言（下界 −15ms）不随参数缩减，共享检查机负载
+  抖动下有偶发红的风险，以重跑为准。reader-reservations 条目会调
+  `cargo test --all-features`（脚本内子进程 90 秒上限），工作流在 Python 门
+  前加同目标/特性/档位的 `--no-run` 预编译步保暖。
 - Linux ARM64 条目（ubuntu-24.04-arm，2026-12-26 起）：矩阵第三台检查机。
   跑：五份 Rust 门清单全量（72 条，清单无平台标记、全平台选中）、ORT/OpenVINO
   取件（两脚本均有 linux-arm64 制品与 aarch64 识别）、FFmpeg 取件（取件脚本
   已补 linux-arm64 两档）、tier1/2/3 与相机夹具生成。不跑：Python 门 Linux
-  对称三步与 MediaMTX 取件（构建步骤硬编码 linux-x64，MediaMTX 取件脚本暂
-  只有 win64/linux64 制品；均按架构限定跳过，Python 门上 ARM64 为紧随的
-  第二小步）。五清单 4 核线程预算判定沿用既有处置（swap 已移出），ARM64
-  单核性能差异致超时余量变化以首跑实测为准。原生构建的 ARM64 库 GLIBC
-  基线高于发版承诺，只作检查内载体、不作发布件。
+  四步（构建、预编译、夹具、运行）与 MediaMTX 取件（构建步骤硬编码 linux-x64，
+  MediaMTX 取件脚本暂只有 win64/linux64 制品；均按架构限定跳过，Python 门上
+  ARM64 为紧随的第二小步）。五清单 4 核线程预算判定沿用既有处置（swap 已
+  移出），ARM64 单核性能差异致超时余量变化以首跑实测为准。原生构建的 ARM64
+  库 GLIBC 基线高于发版承诺，只作检查内载体、不作发布件。
