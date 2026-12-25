@@ -37,6 +37,10 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # test-previous-binding 用 git show 读 v0.6.5 标签里的旧绑定源码，
+          # 浅克隆取不到，需要完整历史（含标签）。
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.97.1"
@@ -46,7 +50,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install fixture generator dependencies
-        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0
       - name: Fetch ONNX Runtime CPU
         shell: bash
         run: |

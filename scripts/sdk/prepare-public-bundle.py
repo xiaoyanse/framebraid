@@ -39,10 +39,14 @@ def inventory(directory):
 
 
 def extract_source(archive, target):
+    # target 必须同样经过 resolve 再参与比较：Windows 检查机的临时目录常带 8.3
+    # 短名或 junction，未归一化的 target 与 realpath 后的 members 永远对不上，
+    # 会把合法包误判为逃逸。
+    resolved_target = target.resolve()
     with zipfile.ZipFile(archive) as bundle:
         for info in bundle.infolist():
-            path = target / info.filename
-            if "\\" in info.filename or path.resolve() == target or target not in path.resolve().parents:
+            path = (target / info.filename).resolve()
+            if "\\" in info.filename or path == resolved_target or resolved_target not in path.parents:
                 raise ValueError("Archive path escapes output")
             if (info.external_attr >> 16) & 0o170000 == 0o120000:
                 raise ValueError("Refuse archived link")
