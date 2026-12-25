@@ -217,7 +217,7 @@ No migration is needed to stay put (default off). To adopt STRICT: (1) verify `a
 
 Identical to 2.1 behavior — the unused guard is invisible and 401s keep following the existing AUTH_WAITING event sequence; the camera lock-out defense stays on the host side (text matching or own accounting) with no SDK terminal latch or zero-additional-send guarantee; old-struct-size callers and new libraries stay compatible under the minor-version rules.
 
-## ABI 2.2 → 2.3（未发布；`AM_ABI_VERSION` 131074→131075；兼容新增）
+## ABI 2.2 → 2.3（`AM_ABI_VERSION` 131074→131075；兼容新增）
 
 **变了什么 / What changed**：vision 侧 CPU 会话收尾自旋可选停转（OpenSpec `cpu-session-idle-stop`，Refs #129）——`am_backend_selection_t` 尾部追加 `const amv_load_options_t* options`（偏移 32、旧 32 字节→新 40），新增可演进结构 `amv_load_options_t`（`struct_size`/`cpu_idle_stop`/`reserved`，12 字节）。`cpu_idle_stop=1` 时最终建成的 ONNX Runtime CPU 会话设置 `session.force_spinning_stop=1`（最后一个 Run 返回时停转内部线程池），含从其它候选回退到 CPU 的情形；非 CPU 候选（OpenVINO EP/CUDA/DirectML）、RKNN 与原生 OpenVINO 引擎忽略该选项且不报错。校验在候选尝试前同步完成：`reserved` 非 0 或 `cpu_idle_stop` 非 0/1 返回 `sdk.invalidArgument`，`options.struct_size` 低于 12 返回 `sdk.structSizeInvalid`，且不产生尝试记录。既有语义零变更：数值错误码不新增、`amc_*`/`amv_*` 导出面零新增、运行库相关合同零改动。
 

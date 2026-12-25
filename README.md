@@ -1,6 +1,6 @@
 # FrameBraid SDK
 
-[v0.12.1](https://github.com/xiaoyanse/framebraid/releases/tag/v0.12.1) · 2026-12-19 · [Verification / 验证](docs/RELEASE_STATUS.md) · C ABI 2.2 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
+[v0.13.0](https://github.com/xiaoyanse/framebraid/releases/tag/v0.13.0) · 2026-12-25 · [Verification / 验证](docs/RELEASE_STATUS.md) · C ABI 2.3 · [Release notes / 发布说明](sdk/RELEASE-NOTES.md).
 
 v0.12.0 C# bindings add continuous JPEG pulls, encoded image batches, statistics and limits. See [examples](sdk/examples/README.md).
 
