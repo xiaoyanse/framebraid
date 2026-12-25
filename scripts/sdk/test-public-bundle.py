@@ -2,6 +2,7 @@
 
 import importlib.util
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 import zipfile
@@ -33,7 +34,8 @@ class BundleBoundaries(unittest.TestCase):
     def test_archive_traversal_and_links(self):
         with tempfile.TemporaryDirectory(prefix="framebraid-bundle-") as root:
             root = Path(root)
-            for name, linked in [("../escaped.txt", False), ("linked", True)]:
+            for name, linked in [("../escaped.txt", False), ("sub/../../escaped.txt", False),
+                                 ("linked", True)]:
                 archive = root / "bad.zip"
                 with zipfile.ZipFile(archive, "w") as stream:
                     info = zipfile.ZipInfo(name)
@@ -43,6 +45,29 @@ class BundleBoundaries(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     bundle.extract_source(archive, root / "stage")
                 self.assertFalse((root / "escaped.txt").exists())
+
+    @unittest.skipUnless(sys.platform == "win32", "需要 NTFS junction 构造路径别名")
+    def test_alias_target_is_not_misjudged_as_escape(self):
+        # 检查机 TEMP 常带 8.3 短名/junction：target 的既有前缀与 realpath 归一化
+        # 结果不同，不能因此把合法包误判为逃逸；真正的逃逸仍须被拒。
+        import subprocess
+        with tempfile.TemporaryDirectory(prefix="framebraid-bundle-") as root:
+            root = Path(root)
+            alias = root / "alias-link"
+            subprocess.run(["cmd", "/c", "mklink", "/J", str(alias), str(root)],
+                           check=True, capture_output=True)
+            try:
+                with zipfile.ZipFile(root / "source.zip", "w") as stream:
+                    stream.writestr("licenses/LICENSE", b"data")
+                bundle.extract_source(root / "source.zip", alias / "stage")
+                self.assertTrue((root / "stage/licenses/LICENSE").is_file())
+                with zipfile.ZipFile(root / "bad.zip", "w") as stream:
+                    stream.writestr("../escaped.txt", b"unexpected")
+                with self.assertRaises(ValueError):
+                    bundle.extract_source(root / "bad.zip", alias / "stage2")
+                self.assertFalse((root / "escaped.txt").exists())
+            finally:
+                subprocess.run(["cmd", "/c", "rmdir", str(alias)], check=True, capture_output=True)
 
     def test_valid_source_is_copied_exactly(self):
         with tempfile.TemporaryDirectory(prefix="framebraid-bundle-") as root:

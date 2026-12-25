@@ -1,0 +1,148 @@
+# python-tier1 —— 议题 #130 第二批第一份清单（DLL 级 Python 集成脚本，Windows 侧）
+#
+# 清单格式（解析见 scripts/sdk/run-python-gates.py）：
+#   # segment: <名称>  起段
+#   # platform: windows[,linux]  限定段平台（缺省全平台；段已有条目后再出现也视为起段）；
+#   # platform: pending  表示待定段（--platform windows/linux 均不选中，只在不带
+#   #   --platform 的干跑里可见；收口定性后改回真实平台或移出清单）
+#   # timeout: <秒>  覆盖该段单条超时（缺省取运行器 --timeout，默认 600 秒）
+#   # note: <任意注释>
+#   非注释行 = 「脚本＋参数模板」一次运行；脚本相对 scripts/sdk/ 解析；
+#   占位符 {名称} 由 --set NAME=VALUE / --set-file 展开；引号可包住含空格的值。
+#
+# 装配与复现命令见 ci-gates/README.md「python-tier1.txt」节。一行概括：
+#   python -B scripts/sdk/ci-gates/prepare-python-fixtures.py --ort-dir <ORT> \
+#     --ffmpeg-lgpl-dir <LGPL> --ffmpeg-gpl-dir <GPL> --ffmpeg-bin <GPL/bin> \
+#     --dll-dir <发布版双DLL目录> --recipe-file <配方>
+#   python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt \
+#     --set-file <配方> --platform windows --log-dir <日志目录>
+#
+# --set 占位符（prepare-python-fixtures.py 的配方文件全部给出）：
+#   dll_dir         双 DLL 目录（目录名必须是构建 profile 名 release：test-version-info 断言 notes.profile==DLL_DIR.name）
+#   mjpeg_dll       am_camera.dll 与 FFmpeg LGPL 五个运行库同目录的装载目录（check-mjpeg-reconnect.py 无 --dll-dir 参数，按 DLL 文件路径装载）
+#   ort_dir         ONNX Runtime CPU 运行库目录
+#   ffmpeg_lgpl     FFmpeg LGPL 档运行库目录（解码）
+#   ffmpeg_gpl      FFmpeg GPL 档运行库目录（真实 libx264/libx265 编码）
+#   ffmpeg_bin      GPL 档 ffmpeg/ffprobe 命令行目录（配方另含 PATH+= 行，供现场参考解码）
+#   tensor_dir      generate-tensor-samples.py 产物（image/matmul/dynamic/fixed4/unproved/wrong-axis/bad-output.onnx）
+#   batch_dir       generate-batch-samples.py 产物
+#   batch_image_dir prepare-tier1-fixtures.py 的 224 批处理夹具（image-dynamic.onnx+四色 PNG）
+#   codec_samples   generate-camera-samples.py 产物＋清单附加样本（frame*.h264/h265、multi-h265.mp4）
+#   work / evidence 本轮输出根（仓内 .local/tests 与 .local/evidence 之下，逐轮新建，多条目要求输出目录尚不存在）
+#
+# 环境变量：脚本一律经参数显式传目录，无需 AM_*/FB_* 环境变量；运行器会把
+# 继承的 AM_SDK_*/AM_RT_*/FB_* 剥除，只保留配方文件显式给出的值。
+# C# 编译器 csc 取默认 .NET Framework 路径；test-native-diagnostics 的 MSVC
+# fixture 由脚本经 vswhere 自找 cl.exe（找不到时 symbols/version 两 case 降级为
+# skipped 记录，不算失败）。
+#
+# 未纳入条目与原因（范围真相源：openspec migrate-tests-to-ci 与逐用例归类盘点
+# 记录，内部工作记录不入仓）：
+#   b 类 7 条（需 MediaMTX/推流编排：camera-recovery、camera-transport、probe-budget、
+#     rtsp-fault-matrix、rtsp-reconfigure、stream、reader-reservations）；
+#   c 类 7 条（需真实 YOLO ONNX/参考图：batch 默认档、camera-inference、inference、
+#     notification-budget、pose-independent-ort、result-pose real 段、tensors profiles 段）；
+#   d 类 2 条（accelerated-backends、decoder-h24-matrix：真硬解/加速后端断言）；
+#   e 类 2 条（camera-pressure、capture-beat：真实节拍计时）；
+#   f 类 3 条（safe-bindings、library-names、sdk-load-diagnostics --python-only：已在 ci.yml）；
+#   test-profile-configuration 的 --benchmark 段（计时取证）不进清单；
+#   test-decoder-hardware 不带 --software 的 prefer-hw 档、test-hardware-report 的
+#   --require-hardware 档留设备。
+#
+# 已知平台前提：test-version-info 断言 DLL 内嵌构建提交＝检出 HEAD——检查工作流
+# 内按当前检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
+# test-module-lifecycle 的子进程硬上界 180 秒（脚本内定），故显式降轮数
+# （--reload-cycles 30 --warmup-cycles 6）保真卸载/重载结构断言完整跑完。
+
+# segment: g-language
+# platform: windows,linux
+# note: 纯语言侧/静态门，不加载 DLL
+test-local-paths.py
+test-public-bundle.py
+test-result-structured.py
+check-hardware-report-schema.py
+
+# segment: windows-static
+# platform: windows
+# note: 语言封装静态门；需要 csc；输出在 {work}
+test-language-bindings.py --output {work}/lang-bindings
+
+# segment: vision-core
+# platform: windows
+# note: ORT CPU 档推理门；需要 dll_dir/ort_dir/tensor_dir/batch_dir/batch_image_dir/work
+test-backends.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/backends
+test-batch-metadata.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {batch_dir}
+test-batching-live.py --dll-dir {dll_dir} --runtime {ort_dir} --models {batch_dir} --output {work}/batching-live
+test-inference-budget-isolation.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/inf-budget-isolation
+test-inference-hardware.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/inf-hardware
+test-inference-record-storage.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
+test-inference-recovery-ownership.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --tensor-dir {tensor_dir} --batch-dir {batch_dir} --output {evidence}/inf-recovery
+test-load-options.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/load-options
+test-notification-buffers.py --output {work}/notif-buffers --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
+test-notification-storage.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --tensor-dir {tensor_dir} --output {evidence}/notif-storage
+test-notify-stats.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir}
+test-owned-pixels.py --output {evidence}/owned-pixels --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
+test-scheduler.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {batch_dir} --image-model {tensor_dir}/image.onnx
+
+# segment: vision-extra
+# platform: windows
+# note: 选择准入/旧绑定/语言封装真跑段/图谱系三模式（test-inference-selection 待定段见文末）
+test-selection-admission.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/sel-admission
+test-previous-binding.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {batch_image_dir}/image-dynamic.onnx
+test-language-bindings.py --output {work}/lang-bindings-run --run --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
+test-profile-configuration.py --fixtures {work}/profile-functional --generate --dll-dir {dll_dir} --runtime-dir {ort_dir}
+test-profile-configuration.py --fixtures {work}/profile-edges --generate --dll-dir {dll_dir} --runtime-dir {ort_dir} --edges
+test-profile-configuration.py --fixtures {work}/profile-fallback --generate --dll-dir {dll_dir} --runtime-dir {ort_dir} --native-fallback
+
+# segment: camera-decode
+# platform: windows
+# note: FFmpeg LGPL 解码档；PATH 由配方 PATH+=（GPL CLI）提供现场参考解码
+test-camera-capture.py --dll-dir {dll_dir}
+test-camera-capture-cache.py --dll-dir {dll_dir} --output {evidence}/capture-cache --require-complete
+test-camera-probe.py --dll-dir {dll_dir}
+test-capture-storage.py --dll-dir {dll_dir} --output {evidence}/capture-storage
+test-camera-pixels.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --samples-dir {codec_samples}
+test-camera-queue-stats.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --sample {codec_samples}/one.h264 --require-admission-stats
+test-decoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --samples-dir {codec_samples}
+test-decoder-metadata.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --sample {codec_samples}/one.h264 --output {evidence}/decoder-metadata
+test-decoder-retained.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --sample {codec_samples}/one.h264 --output {evidence}/decoder-retained
+test-decoder-hardware.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --samples-dir {codec_samples} --software
+test-hardware-report.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --samples-dir {codec_samples}
+test-media-workers.py --dll-dir {dll_dir} --output {evidence}/media-workers
+
+# segment: camera-structure
+# platform: windows
+# note: 结构/生命周期/装载诊断；module-lifecycle 降轮数（脚本子进程硬上界 180 秒）
+test-ffi-lifecycle.py --dll-dir {dll_dir}
+test-shared-frames.py --dll-dir {dll_dir}
+test-source-alias-budget.py --dll-dir {dll_dir}
+check-mjpeg-reconnect.py {mjpeg_dll}/am_camera.dll
+test-native-diagnostics.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl}
+test-module-lifecycle.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --ffmpeg-dir {ffmpeg_lgpl} --codec-sample-dir {codec_samples} --reload-cycles 30 --warmup-cycles 6
+test-version-info.py --dll-dir {dll_dir} --work-dir {work}/version-info
+
+# segment: camera-encode
+# platform: windows
+# note: GPL 编码档正向 + 解码档 expect-unsupported 反向，各两条
+test-encoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --output {evidence}/encoder
+test-encoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/encoder-unsupported --expect-unsupported
+test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --read-runtime-dir {ffmpeg_lgpl} --output {evidence}/archive --work {work}/archive
+test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/archive-unsupported --work {work}/archive-unsupported --expect-unsupported
+
+# segment: pending-vision-selection
+# platform: pending
+# note: 待定（本机 2026-12-26 对 v0.13.0 发布版 DLL 实测首红，非装配问题）：
+# note: test-inference-selection.py 第 146-148 行断言畸形候选列表（重复/未知 backend/越界
+# note: device）返回 AM_ERR_SDK_INVALID_ARGUMENT(3)，当前 DLL 实际返回
+# note: AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE(1025)——候选校验语义已漂移，脚本与
+# note: DLL 有一侧需要修，收口前不进检查（进了也红）。定性记录见任务报告。
+test-inference-selection.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/inf-selection
+
+# segment: pending-capture-tables
+# platform: pending
+# note: 待定（本机 2026-12-26 对 v0.13.0 发布版 DLL 实测首红，非装配问题）：
+# note: test-capture-tables.py 头注自述 SUBMIT_MINIMUM=96 是「本机私有布局实测值」
+# note: （源槽 16＋请求槽 80），对当前 DLL 已过期：控制额度 96/97 档提交被拒
+# note: （RESOURCE_EXHAUSTED=8），104 档起成功——最小成功额度已上移到 98~104 区间。
+# note: 私有布局常量须在仓内按当前构建重测后更新脚本，收口前不进检查。
+test-capture-tables.py --dll-dir {dll_dir} --output {evidence}/capture-tables

@@ -37,6 +37,10 @@ jobs:
         os: [windows-latest, ubuntu-latest]
     steps:
       - uses: actions/checkout@v4
+        with:
+          # test-previous-binding 用 git show 读 v0.6.5 标签里的旧绑定源码，
+          # 浅克隆取不到，需要完整历史（含标签）。
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: "1.97.1"
@@ -46,7 +50,7 @@ jobs:
         with:
           python-version: '3.13'
       - name: Install fixture generator dependencies
-        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0
       - name: Fetch ONNX Runtime CPU
         shell: bash
         run: |
@@ -146,3 +150,63 @@ jobs:
           code=$?
           cat "$RUNNER_TEMP/camera-encode.log"
           exit $code
+      # 第二批（议题 #130）：Windows 作业加跑 DLL 级 Python 集成脚本门。检查内
+      # 按发布口径出双 DLL（干净检出现场构建、锁定依赖、共享帧特性），装配
+      # 合成夹具后按清单逐条独立子进程运行并与清单对账。Linux 作业本批不跑
+      # （python-tier1 的 Linux 段只有 4 条纯语言侧脚本，价值很小，留后续批
+      # 一起接）；版本门脚本要求检出 HEAD＝DLL 构建提交，检查内构建自洽。
+      - name: Build release DLLs for Python gates (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set +e
+          cargo fetch --locked
+          fetch_code=$?
+          if [ "$fetch_code" -ne 0 ]; then
+            echo "cargo fetch --locked failed: exit=$fetch_code"
+            exit "$fetch_code"
+          fi
+          python -B scripts/sdk/build-local-release.py \
+            --platform windows \
+            --record "$GITHUB_WORKSPACE/.local/evidence/ci-gates/release-record.json" \
+            > "$RUNNER_TEMP/build-release.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/build-release.log"
+          exit "$code"
+      - name: Prepare Python gate fixtures (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set -e
+          # DLL 目录与构建脚本同一口径（build_record_platforms.output_subdir），
+          # 逐件核对构建记录里的 DLL 确实在该目录，不猜路径。
+          DLL_DIR="$(python -c "import os, sys; from pathlib import Path; sys.path.insert(0, 'scripts/sdk'); from build_record_platforms import output_subdir; target = Path(os.environ.get('CARGO_TARGET_DIR') or Path.cwd() / '.local' / 'build' / 'current'); print((target / output_subdir('windows')).resolve().as_posix())")"
+          for name in $(python -c "import json; print(' '.join(item['file'] for item in json.load(open('.local/evidence/ci-gates/release-record.json', encoding='utf-8'))['binaries']))"); do
+            [ -f "$DLL_DIR/$name" ] || { echo "DLL 缺件: $DLL_DIR/$name"; exit 1; }
+          done
+          echo "DLL 目录核对通过: $DLL_DIR"
+          set -a; source "$RUNNER_TEMP/ffmpeg-lgpl.env"; set +a
+          LGPL_RT_DIR="$FFMPEG_RT_DIR"
+          set -a; source "$RUNNER_TEMP/ffmpeg-gpl.env"; set +a
+          python -B scripts/sdk/ci-gates/prepare-python-fixtures.py \
+            --ort-dir "$ORT_DIR" \
+            --ffmpeg-lgpl-dir "$LGPL_RT_DIR" \
+            --ffmpeg-gpl-dir "$FFMPEG_RT_DIR" \
+            --ffmpeg-bin "$FFMPEG_BIN" \
+            --dll-dir "$DLL_DIR" \
+            --recipe-file "$RUNNER_TEMP/py-gate-recipe.env"
+          cat "$RUNNER_TEMP/py-gate-recipe.env"
+      - name: Run Python gate manifest (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set +e
+          python -B scripts/sdk/run-python-gates.py \
+            scripts/sdk/ci-gates/python-tier1.txt \
+            --set-file "$RUNNER_TEMP/py-gate-recipe.env" \
+            --platform windows \
+            --log-dir "$RUNNER_TEMP/py-gates" \
+            > "$RUNNER_TEMP/py-gates.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/py-gates.log"
+          exit "$code"
