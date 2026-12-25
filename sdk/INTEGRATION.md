@@ -98,6 +98,7 @@ sel_cfg.struct_size     = sizeof sel_cfg;
 sel_cfg.candidate_count = 1;
 sel_cfg.candidates      = cands;
 sel_cfg.allow_fallback  = 0;      /* strict；回退链与定向正交（见上） */
+sel_cfg.budget_ms       = 1500;   /* 1..5000，单次加载尝试的软预算 */
 sel_cfg.device          = &sel;   /* 不定向=NULL，行为与旧版一致 */
 
 amv_model_t* m = NULL; uint64_t attempt = 0;
