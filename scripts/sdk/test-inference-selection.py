@@ -143,9 +143,16 @@ def main(args):
             assert result.contents.execution.device_utf8 == b"CPU"
             assert result.contents.execution.fallback_reason_utf8
             check(lib.amv_result_release(result))
-        for candidates in ([], [(0, 0), (0, 0)], [(0, 1)], [(3, 0)], [(2, 0x80000000)]):
+        for candidates in ([], [(0, 0), (0, 0)], [(0, 1)], [(2, 0x80000000)], [(9, 0)]):
             _, attempt = load(lib, ctx, path, candidates, expected=a.AM_ERR_SDK_INVALID_ARGUMENT)
             assert attempt == 0
+        # (3,0)=DirectML 自 42a638c（2026-10-28，validate 值域上限 2→3，合同
+        # dual-dll-abi.md H5「先例 DIRECTML」）起是合法候选，脚本写于上限为 2 的
+        # 时期仍期望 invalidArgument 已过期：无 DirectML EP 的环境（检查机 ORT
+        # CPU 档）它是「合法但不可用」，严格选择按合同回 backendStrictUnavailable。
+        _, attempt = load(lib, ctx, path, [(3, 0)], False,
+                          expected=a.AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE)
+        assert attempt
         model, attempt = load(lib, ctx, path, [(0, 0)])
         models.append(model)
         check(lib.amv_probe_inference_hardware(ctx, 1500))

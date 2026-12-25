@@ -10,7 +10,7 @@
 
 第二批第一份清单（DLL 级 Python 集成脚本，Windows 侧）：
 
-- `python-tier1.txt`：7 段 47 条（另有 2 条待定段），由 `run-python-gates.py`
+- `python-tier1.txt`：7 段 49 条（无待定段；`# platform: pending` 机制保留备用），由 `run-python-gates.py`
   按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py` 一条命令
   生成。
 
@@ -282,10 +282,12 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
   非超时；本机复跑通过）。定性：`amv_model_swap` 经 `load_for_swap` 走装载准入
   `scheduler::reserve_model`，拒绝条件为 `extra + parallel > total`——默认预算
   `total` = 机器逻辑核数（GitHub runner 为 4），`parallel` = 请求的推理线程数
-  （本用例 `intra_threads=2`），`extra` = 在持模型的 `intra_threads-1` 之和
-  （许可随模型生命周期持有，close 才释放）；本用例非 DETACH 连续换模同时持有
-  k1/k2/k3 三个旧模型，第 4 次装载时 `extra=3`、`parallel=2`、`total=4`，
-  `3+2=5 > 4` 在会话创建之前即被准入拒绝，与模型快慢无关（合成 pose 替身仅
+  （本用例 `intra_threads=2`），`extra` 含在持模型与新模型各自的
+  `intra_threads-1`（许可随模型生命周期持有，close 才释放）；本用例非 DETACH
+  连续换模，失败断言在 `swap_tests.rs:274`，对应第 273 行那次换模，即第 3 次
+  装载（第二次换模）时在持两个旧模型、加新模型自身，`extra=3`、`parallel=2`、
+  `total=4`，`3+2=5 > 4` 在会话创建之前即被 `scheduler.rs:110` 的
+  `reserve_model` 准入拒绝，与模型快慢无关（合成 pose 替身仅
   796 字节；错误码非 TRY_AGAIN，不涉关闭屏障等待）。原因：检查机只有 4 个
   逻辑核，默认线程预算按核数计，用例非 DETACH 连续换模同时持有多个模型；
   与模型是否真实无关，合成替身可用。归「留本地（核数不足）」：需要更多逻辑核，

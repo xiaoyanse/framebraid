@@ -11,7 +11,9 @@
 # ——检查机（Windows/Ubuntu 两侧一致）第三次换模确定性返回 8（sdk.resourceExhausted，
 # 非超时；定性见同目录 README.md），本机通过。
 # 原因：检查机只有 4 个逻辑核，默认线程预算按核数计，用例非 DETACH 连续换模
-# 同时持有多个模型，第四次装载在会话创建前被准入拒绝（sdk.resourceExhausted）；
+# 同时持有多个模型，第 3 次装载（第二次换模，swap_tests.rs:274 对应第 273 行
+# 那次换模）在会话创建前被准入拒绝（sdk.resourceExhausted，
+# scheduler.rs:110 reserve_model：extra+parallel>total）；
 # 与模型是否真实无关，合成替身可用。归「留本地（核数不足）」：需要更多逻辑核，
 # 或由用例显式设定线程预算——是否调整属用例设计决策，待另行立项核实，本批
 # 不动用例。
