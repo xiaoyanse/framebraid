@@ -1,4 +1,7 @@
-"""有序选择C ABI、Python封装、真实CPU Run及失败/缓存/拥有权；不连接设备。"""
+"""有序选择C ABI、Python封装、真实CPU Run及失败/缓存/拥有权；不连接设备。
+上下文显式设定线程预算（THREAD_BUDGET），使全部断言与机器核数无关：默认预算
+按核数计，少核机器上 OpenVINO 候选的额外线程双计会在准入处被拒（8），拿不到
+合同规定的严格不可用（1025）。"""
 import argparse
 import ctypes as c
 import hashlib
@@ -23,6 +26,24 @@ spec.loader.exec_module(t)
 
 def check(code, expected=0):
     assert code == expected, (code, expected)
+
+
+# 显式线程预算：脚本内最坏占位为「在持 1 模型(extra 1) + OpenVINO 候选装载
+# (extra 3，双计) + parallel 2」= 6，16 留足余量且与机器核数解耦；infer_threads
+# 保持与 inference_shared 同款的 2。
+THREAD_BUDGET = 16
+
+
+def initialize(lib, runtime_dir, budget=THREAD_BUDGET):
+    p = sized(a.amv_init_params_t)
+    p.abi_version = a.AM_ABI_VERSION
+    p.infer_threads = 2
+    p.total_thread_budget = budget
+    dirs = (c.c_char_p * 1)(str(Path(runtime_dir).resolve()).encode())
+    p.runtime_dirs_utf8, p.runtime_dir_count = dirs, 1
+    ctx = c.POINTER(a.amv_context_t)()
+    check(lib.amv_init(c.byref(p), c.byref(ctx)))
+    return ctx
 
 
 def report(lib, owner, attempt=None):
@@ -78,7 +99,7 @@ def main(args):
     path = args.sample_dir.resolve() / "image.onnx"
     lib = c.CDLL(str(dll))
     a.bind(lib, "amv_", require_all=True)
-    ctx = t.base.initialize(lib, args.runtime_dir)
+    ctx = initialize(lib, args.runtime_dir)
     models = []
     comparisons, snapshots = [], []
     try:
@@ -181,7 +202,7 @@ def main(args):
         check(lib.amv_shutdown(ctx, 1000, c.byref(c.c_uint32())))
         assert report(lib, ctx, 1)["state"] == "closed"
         check(lib.amv_object_destroy(ctx))
-    with VisionContext(dll, [args.runtime_dir]) as safe:
+    with VisionContext(dll, [args.runtime_dir], total_thread_budget=THREAD_BUDGET) as safe:
         with safe.load_model_selected(path, [(0, 0)]) as model:
             assert model.get_selection_report()["state"] == "ready"
             assert safe.get_selection_attempt_report(model.selection_attempt_id)["state"] == "ready"
@@ -192,7 +213,7 @@ def main(args):
             raise AssertionError("strict load unexpectedly succeeded")
         except SdkError as error:
             assert error.attempt_id and safe.get_selection_attempt_report(error.attempt_id)["state"] == "failed"
-    small = t.base.initialize(lib, args.runtime_dir)
+    small = initialize(lib, args.runtime_dir)
     try:
         low = sized(a.am_queue_policy_t)
         check(lib.amv_get_queue_policy(small, a.AM_Q_CONTROL, c.byref(low)))
@@ -211,7 +232,7 @@ def main(args):
                "query_three_calls_p95_ms": sorted(timings)[94],
                "functional": "passed", "accelerated_positive_execution": "not tested"}
     if args.pose_model and args.pose_image:
-        with VisionContext(dll, [args.runtime_dir]) as safe:
+        with VisionContext(dll, [args.runtime_dir], total_thread_budget=THREAD_BUDGET) as safe:
             with safe.load_model_selected(args.pose_model, [(0, 0)],
                                           profile="pose-yolo26-e2e-coco17-v1", budget_ms=5000) as model:
                 responses, concurrent_reads = [], []
