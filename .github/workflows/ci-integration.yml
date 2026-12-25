@@ -346,3 +346,28 @@ jobs:
           code=$?
           cat "$RUNNER_TEMP/py-gates-linux.log"
           exit "$code"
+
+  # 安卓目标编译检查（议题 #130 第三批，check 级）：只证明该目标下类型检查与
+  # 编译单元通过、只查默认特性；不引 NDK、不链接，不证明设备端可装载可运行。
+  # 交叉编译不需要 ARM 主机，x64 检查机即可。
+  android-check:
+    name: Android target check (aarch64-linux-android)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+      - name: Add Android target
+        run: rustup target add aarch64-linux-android
+      - uses: Swatinem/rust-cache@v2
+      - name: Cargo check (default features)
+        shell: bash
+        run: |
+          set +e
+          cargo check --workspace --target aarch64-linux-android --locked \
+            > "$RUNNER_TEMP/android-check.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/android-check.log"
+          exit "$code"
