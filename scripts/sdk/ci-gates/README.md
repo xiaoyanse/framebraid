@@ -9,11 +9,13 @@
 - `camera-decode.txt`：相机解码/封装档，42 条（crate `am-camera` 23 + `am-camera-ffi` 19），LGPL 运行库档。
 - `camera-encode.txt`：相机编码档，7 条（需真实 libx264），GPL 运行库档。
 
-第二批第一份清单（DLL 级 Python 集成脚本，Windows 侧）：
+第二批第一份清单（DLL 级 Python 集成脚本，两平台）：
 
-- `python-tier1.txt`：7 段 47 条（另有 2 条待定段），由 `run-python-gates.py`
-  按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py` 一条命令
-  生成。
+- `python-tier1.txt`：Windows 47 条（另有 2 条待定段）；Linux 作业跑其中
+  42 条（g-language 与五个集成段），四个仅 Windows 段（语言工具链与
+  Windows 专属初始化语义）不跑。由 `run-python-gates.py` 按清单逐条独立
+  子进程运行；夹具与配方由 `prepare-python-fixtures.py` 一条命令生成
+  （按当前平台拼库文件名）。
 
 范围真相源是 openspec `changes/migrate-tests-to-ci`（proposal/design/tasks）与
 逐用例归类盘点记录（内部工作记录，不入仓），本目录各清单与之对账。
@@ -204,8 +206,8 @@ PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$F
 
 | --set 占位符（配方文件全部给出） | 指向 |
 | --- | --- |
-| `dll_dir` | 双 DLL 目录（目录名必须是构建 profile 名 `release`：`test-version-info` 断言 `notes.profile==DLL_DIR.name`） |
-| `mjpeg_dll` | `am_camera.dll` 与 FFmpeg LGPL 五个运行库同目录的装载目录（`check-mjpeg-reconnect.py` 无 `--dll-dir` 参数，按 DLL 文件路径装载） |
+| `dll_dir` | 双动态库目录（目录名必须是构建 profile 名 `release`：`test-version-info` 断言 `notes.profile==DLL_DIR.name`） |
+| `mjpeg_dll` / `mjpeg_lib` | camera 库与 FFmpeg LGPL 五个运行库同目录的装载目录；`mjpeg_lib` 是 `check-mjpeg-reconnect.py` 按文件路径装载的库（Windows `am_camera.dll` / Linux `libam_camera.so`），目录即 `mjpeg_dll` |
 | `ort_dir` | ONNX Runtime CPU 目录 |
 | `ffmpeg_lgpl` / `ffmpeg_gpl` | FFmpeg 两档运行库目录（解码/编码） |
 | `ffmpeg_bin` | GPL 档 ffmpeg/ffprobe CLI 目录（配方含 `PATH+=` 行，供现场参考解码） |
@@ -252,25 +254,29 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
 
 ## 集成检查工作流里的接法（第二批）
 
-`.github/workflows/ci-integration.yml` 末尾新增三步，均带步骤级条件
-`if: runner.os == 'Windows'`（Linux 作业本批不跑：python-tier1 的 Linux 段只有
-4 条纯语言侧脚本，价值很小，留后续批一起接）：
+`.github/workflows/ci-integration.yml` 末尾各有三步（Windows 与 Linux 对称，
+步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 42 条，仅 Windows 段
+——语言工具链与 Windows 专属初始化语义——不跑）：
 
-1. **Build release DLLs for Python gates**：先 `cargo fetch --locked`，再
-   `build-local-release.py --platform windows --record
-   $GITHUB_WORKSPACE/.local/evidence/ci-gates/release-record.json`（干净检出现
-   场按发布口径构建双 DLL，锁定依赖、共享帧特性；构建记录与日志落仓内忽略的
+1. **Build release DLLs / libraries for Python gates**：先 `cargo fetch
+   --locked`，再 `build-local-release.py --platform windows|linux-x64 --record
+   $GITHUB_WORKSPACE/.local/evidence/ci-gates/release-record.json`（Linux 另带
+   `--target-libc /lib/x86_64-linux-gnu/libc.so.6`；干净检出现场按发布口径构建
+   双动态库，锁定依赖、共享帧特性；构建记录与日志落仓内忽略的
    `.local/evidence`，脚本要求绝对路径与干净检出）。日志落文件后原样打印，
    以真实退出码退出。
-2. **Prepare Python gate fixtures**：DLL 目录取与构建脚本同一口径
-   （`build_record_platforms.output_subdir('windows')`＝CARGO_TARGET_DIR 下的
-   `release/`），并逐件核对构建记录里的 DLL 确实在该目录；运行库目录从相机侧
-   两份路径文件（`ffmpeg-lgpl.env`/`ffmpeg-gpl.env` 的 `FFMPEG_RT_DIR`、
-   `FFMPEG_BIN`）与第一批导出的 `ORT_DIR` 取，不手拼；随后
-   `prepare-python-fixtures.py` 出夹具与配方文件。
+2. **Prepare Python gate fixtures**：动态库目录取与构建脚本同一口径
+   （`build_record_platforms.output_subdir`：Windows＝CARGO_TARGET_DIR 下的
+   `release/`，Linux＝`x86_64-unknown-linux-gnu/release/`），并逐件核对构建
+   记录里的库确实在该目录；运行库目录从相机侧两份路径文件
+   （`ffmpeg-lgpl.env`/`ffmpeg-gpl.env` 的 `FFMPEG_RT_DIR`、`FFMPEG_BIN`）与
+   第一批导出的 `ORT_DIR` 取，不手拼；随后 `prepare-python-fixtures.py` 出
+   夹具与配方文件（按当前平台拼库文件名）。
 3. **Run Python gate manifest**：`run-python-gates.py … --set-file …
-   --platform windows --log-dir $RUNNER_TEMP/py-gates`，对账表原样进日志，
-   失败打印后以真实退出码退出。
+   --platform windows|linux --log-dir $RUNNER_TEMP/py-gates`，对账表原样进
+   日志，失败打印后以真实退出码退出。Linux 运行步骤把两档 FFmpeg 与 ORT
+   目录并入 `LD_LIBRARY_PATH` 后再起运行器（子进程 `.so` 传递依赖靠它解析），
+   只作用于该步骤，不并入 `GITHUB_ENV`。
 
 重跑注意：每次重跑清单前必须重新执行 `prepare-python-fixtures.py` 生成新的
 输出目录（新夹具根与配方）——沿用同一份配方重跑会约 11 条红：写证据与工作
@@ -298,6 +304,30 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
 
 注意：`build-local-release.py` 的记录文件要求绝对路径且检出全程干净（含未跟
 踪文件），本机复现时先把手头未提交文件移出或备份再构建、构建后还原。
+
+### 本机等价复现（Linux，x86_64 容器）
+
+Windows 主机上可在一台 Linux x64 容器里复现 Linux 作业：另建一棵干净分离
+检出（`git worktree add --detach <路径> <提交>`；构建脚本拒绝脏检出，改动中
+的工作树不能直接构建），容器里 `bash` 执行：
+
+```bash
+export PATH="/usr/local/cargo/bin:$PATH" CARGO_BUILD_JOBS=4
+cd <挂载为 /src 的干净检出>
+cargo fetch --locked --target x86_64-unknown-linux-gnu
+python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
+  --target-libc /lib/x86_64-linux-gnu/libc.so.6 \
+  --record <仓根绝对路径>/.local/evidence/ci-gates/release-record.json
+# 动态库目录＝<仓根>/.local/build/current/x86_64-unknown-linux-gnu/release
+# 运行库取件、夹具生成与清单运行与「本机等价复现（Windows，Git Bash）」同构，
+# 把命令换成 python3、--platform linux，并先把两档 FFmpeg 与 ORT 目录并入
+# LD_LIBRARY_PATH。
+```
+
+容器注意（镜像 Python 为 3.11 时）：`Path.is_junction`（3.12+）等仅新解释器
+具备的接口会让个别纯语言侧脚本在容器里红，检查机 3.13 不受影响；tarfile 的
+`filter=` 参数（3.12+）同理影响 `fetch-ci-runtime-ffmpeg.py` 解包步，容器里
+可等价手工下载解包替代，CI 无此问题。
 
 ## 哪些用例不在这批里
 
@@ -354,3 +384,12 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
   无需平台分段；运行库目录形态差异（win64 `bin` / linux64 `lib`）由装载代码
   按平台解析（`crates/am-camera/src/media/ffmpeg_lib.rs`），环境变量值由取件
   脚本按当前平台输出。
+- python-tier1 集成段 44 条（2026-12-26，Linux x64 容器实测＋读码）：41 条在
+  Linux x64 容器实测通过（发布口径双 `.so`＋ORT/FFmpeg 三档运行库＋合成夹具，
+  对账表见集成记录）；3 条为 Windows 专属语义移回仅 Windows——
+  `test-inference-hardware`/`test-inference-recovery-ownership`/`test-version-info`
+  依赖 `host_platform.SHARED_FRAMES_IMPLEMENTED`（恒 Windows-x64）派生的初始化
+  旗标懒装载分支、kernel32 worker 探测与 shared-frames 断言，Linux 构建按
+  shared-frames 特性上报 enabled 与脚本期望相驳，不改被测脚本。清单其余段
+  按平台标记分段；`check-mjpeg-reconnect` 的装载库名经配方 `mjpeg_lib` 按
+  平台给出（Windows `am_camera.dll` / Linux `libam_camera.so`）。
