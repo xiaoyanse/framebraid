@@ -386,9 +386,10 @@ python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
   无需平台分段；运行库目录形态差异（win64 `bin` / linux64 `lib`）由装载代码
   按平台解析（`crates/am-camera/src/media/ffmpeg_lib.rs`），环境变量值由取件
   脚本按当前平台输出。
-- python-tier1 集成段 44 条（2026-12-26，Linux x64 容器实测＋读码）：41 条在
-  Linux x64 容器实测通过（发布口径双 `.so`＋ORT/FFmpeg 三档运行库＋合成夹具，
-  对账表见集成记录）；3 条为 Windows 专属语义移回仅 Windows——
+- python-tier1 集成段 44 条（并入主干后口径，2026-12-26）：容器实测跑的是改版
+  前 42 条内容（41 条通过＋1 条容器 Python 3.11 缺 `Path.is_junction` 的环境
+  差异）；并入主干后的 44 条以检查机首次实跑为准（43 条通过＋通知统计脚本缺
+  运行库参数一条，已修）。3 条为 Windows 专属语义移回仅 Windows——
   `test-inference-hardware`/`test-inference-recovery-ownership`/`test-version-info`
   依赖 `host_platform.SHARED_FRAMES_IMPLEMENTED`（恒 Windows-x64）派生的初始化
   旗标懒装载分支、kernel32 worker 探测与 shared-frames 断言，Linux 构建按

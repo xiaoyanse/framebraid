@@ -85,7 +85,7 @@ test-inference-record-storage.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --m
 test-load-options.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/load-options
 test-notification-buffers.py --output {work}/notif-buffers --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
 test-notification-storage.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --tensor-dir {tensor_dir} --output {evidence}/notif-storage
-test-notify-stats.py --dll-dir {dll_dir} --sample-dir {tensor_dir}
+test-notify-stats.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir}
 test-owned-pixels.py --output {evidence}/owned-pixels --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
 test-scheduler.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {batch_dir} --image-model {tensor_dir}/image.onnx
 
