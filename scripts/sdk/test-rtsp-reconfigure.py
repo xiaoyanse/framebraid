@@ -20,6 +20,24 @@ a = h.a
 from library_names import library_path, add_dll_directory
 
 
+def check_backend(current, software):
+    if software or sys.platform != "win32":
+        assert current["actual_backend"] == "ffmpeg-cpu", current
+        return
+    selected = current["selection"]["selected"]["backend"]
+    assert selected in ("d3d11va", "dxva2"), current
+    if current["state"] == "verified":
+        assert current["actual_backend"] == "ffmpeg-" + selected, current
+        return
+    # 托管检查机的显示适配器是虚拟的（如 Basic Render Driver）：选择阶段可选中
+    # 原生后端，运行期失败后按合同恢复 CPU，恢复态必须带 last_failure 才算合法。
+    if current["state"] == "recovered_cpu":
+        assert current["actual_backend"] == "ffmpeg-cpu", current
+        assert current["last_failure"], current
+        return
+    raise AssertionError(current)
+
+
 def exercise(lib, runtime, url, codec, software):
     dirs = (c.c_char_p * 1)(str(runtime).encode())
     init = h.sized(a.amc_init_params_t)
@@ -69,12 +87,7 @@ def exercise(lib, runtime, url, codec, software):
                                  config_generation=meta.config_generation, frame_id=meta.frame_id))
                 current = h.report(lib, source)
                 assert current["stream_verified"]
-                if software or sys.platform != "win32":
-                    assert current["actual_backend"] == "ffmpeg-cpu", current
-                else:
-                    selected = current["selection"]["selected"]["backend"]
-                    assert selected in ("d3d11va", "dxva2"), current
-                    assert current["actual_backend"] == "ffmpeg-" + selected, current
+                check_backend(current, software)
                 if initial is None:
                     initial = current
                     h.checked(lib.amc_frame_retain(frame))
