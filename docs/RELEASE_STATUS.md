@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-25 · [v0.13.0](https://github.com/xiaoyanse/framebraid/issues/139) · C ABI 2.3（`AM_ABI_VERSION` 131075）。纳入 #127（RTSP 首帧解码独立总预算）、#128（Triangle 缩放零权重抽头剔除）和 #129（CPU 会话收尾自旋可选停转，新增 `amv_load_options_t` 与选择结构尾追 `options`，默认行为零变化）。分发范围沿用 v0.12.1：双 DLL、C 头文件、Python/C# 绑定与校验清单共 14 件（Windows x64 六件、Linux x64 与 Linux ARM64 各四件），安卓不随版，运行库配方未变。按负责人 2026-12-25 决定，Windows 和 Linux x64 解码性能复验本版继续暂停；此为单次决定，不更新阈值与基线记录，不顺延到后续版本。
+
 2026-12-25 · #130 测试迁入自动检查第一批已合入（#137）：独立集成检查工作流首跑通过，Windows 与 Ubuntu 两台检查机各实跑 59 条（推理 10、相机解码 42、编码 7），被忽略用例账目对齐；本批尚未升格为合入前必过（升格条件：连续 5 次每晚定时运行零偶发失败），详见[验证记录](verification/ci-migration-batch1-20261225.md)。
 
 2026-12-25 · #129 CPU 会话收尾自旋可选停转（C ABI 2.3，`AM_ABI_VERSION` 131074→131075，未发布）：`am_backend_selection_t` 尾追 `options`（新增 `amv_load_options_t`），`cpu_idle_stop=1` 只对最终建成的 ORT CPU 会话生效（含回退到 CPU），默认行为零变化。四生成器与十项一致性检查、`check-boundary`、冻结链 r24 登记、`cargo fmt`/`clippy`/工作区测试/发布构建全部通过（退出码见[验证记录](verification/idle-stop-20261225.md)）。真装配集成门（CPU 档运行库＋姿态模型）：启用档逐轮空窗 CPU 0.000/0.000/0.000 秒，默认档阳性对照 0.344/0.344/0.359 秒；≥16 组合成输入输出逐位相同；旧结构 32 字节前缀照常加载；三项非法值同步拒绝且尝试 ID 保持 0；回退到 CPU 档 0.031/0.000 秒；DirectML 与 CUDA 两档非 CPU 臂带选项加载成功（选项忽略）。Python/C# 绑定经生成绑定真加载覆盖新结构与旧前缀路径。

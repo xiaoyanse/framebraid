@@ -1,5 +1,13 @@
 # FrameBraid release notes / FrameBraid 发布说明
 
+## v0.13.0 · C ABI 2.3 (131075) · #139
+
+RTSP open gains a bounded 15-second first-frame decode budget (#127); Triangle scaling in the Pose pre-processing skips zero-weight taps with bit-identical outputs, reference-sources only (#128); CPU session teardown spinning becomes optional via the new load options — C ABI 2.2 → 2.3 as a compatible addition, `AM_ABI_VERSION` 131074 → 131075 (#129). Replace both libraries together. Same platform and runtime scope as v0.12.1. Windows and Linux x64 decode timing retests remain suspended.
+
+Rust RTSP 打开的首帧解码新增独立总预算 15 秒，持续收包解不出完整帧按超时返回，不再无限占用（#127）。Triangle 缩放剔除每个输出点两端恰为零的抽头，输出张量逐位一致，仅 Rust 参考源码路径，DLL 线不经过（#128）。CPU 会话收尾自旋可选停转：`am_backend_selection_t` 尾部追加 `options` 指针并新增可演进结构 `amv_load_options_t`，`cpu_idle_stop=1` 只对最终建成的 ONNX Runtime CPU 会话生效（含回退到 CPU），非 CPU 候选忽略不报错；默认（不提供选项或 `cpu_idle_stop=0`）行为零变化，旧结构大小的调用方不受影响（#129）。
+
+兼容与迁移：无需迁移即保持现状；采用停转选项的调用方按新头文件声明新结构大小，见 [MIGRATION](../docs/MIGRATION.md) 的「ABI 2.2 → 2.3」一节。分发范围沿用 v0.12.1：Windows x64 与 Linux x64/ARM64，双 DLL、C 头文件、Python/C# 绑定与校验清单共 14 件，安卓不随版，运行库配方未变，双库整组升级或回退。Windows 和 Linux x64 解码性能复验本版继续暂停（2026-12-25 单次决定，不更新阈值与基线记录，不顺延到后续版本）。Linux RK3588 实机未验证。
+
 ## v0.12.1 · C ABI 2.2 (131074) · #125
 
 RTSP cleanup, cancellable DNS/TCP preflight and video progress deadlines (#122). Rust reference sources expose a stateless HTTP Digest helper (#123). Replace both libraries together. Same platform and runtime scope as v0.12.0. Windows and Linux x64 decode timing retests remain suspended.
