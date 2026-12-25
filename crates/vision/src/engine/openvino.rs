@@ -1159,7 +1159,12 @@ mod tests {
         let _env = env_lock();
         restore_ov_dir();
         ensure_ort_ready();
-        let source = ModelSource::Path(Path::new(PARITY_MODEL));
+        // 模型路径经 AM_SDK_PARITY_MODEL 注入（检查环境用合成 [1,3,640,640] 模型），
+        // 未设时回落仓内 .local/tests 既有真实模型；只改取路径处，断言零改动。
+        let parity_path: PathBuf = std::env::var_os("AM_SDK_PARITY_MODEL")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(PARITY_MODEL));
+        let source = ModelSource::Path(parity_path.as_path());
         let missing =
             std::env::temp_dir().join(format!("am-vision-e17-missing-{}", std::process::id()));
 
