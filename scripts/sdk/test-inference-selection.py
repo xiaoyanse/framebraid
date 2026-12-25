@@ -1,4 +1,12 @@
-"""有序选择C ABI、Python封装、真实CPU Run及失败/缓存/拥有权；不连接设备。"""
+"""有序选择C ABI、Python封装、真实CPU Run及失败/缓存/拥有权；不连接设备。
+全脚本统一 infer_threads=1、预算用默认（机器核数）：OpenVINO 候选的额外线程
+按双份 intra 计（models.rs 特判），infer_threads=2 时装载占位 3+2=5 超过 4 核
+预算，会在准入处被拒（8）而非合同规定的严格不可用（1025）；infer_threads=1
+下占位 3+1=4，4 核检查机可走到严格不可用路径。文件路径分支的模型 intra 保持
+2：selection admission 脚本复用本文件的 load 助手并断言 OV 档在准入处被拒，
+intra 归零会改写该路径；内存回退分支用 intra=1——回退模型常驻期间再做单候选
+OpenVINO 装载，常驻 extra + 双计 3 + parallel 1 须 ≤ 4 核预算。本脚本验证的
+选择语义与线程数无关。"""
 import argparse
 import ctypes as c
 import hashlib
@@ -23,6 +31,21 @@ spec.loader.exec_module(t)
 
 def check(code, expected=0):
     assert code == expected, (code, expected)
+
+
+# 显式线程预算不可行：total_thread_budget 合法区间是 1..=机器逻辑核数
+# （context.rs:195-200，超出报 limitOutOfRange=23），预算上限受核数封顶，
+# 无法靠调大预算避开准入拒绝；改用 infer_threads=1 把 parallel 压到 1，
+# 使 OV 双计占位（extra 3 + parallel 1 = 4）在 4 核预算内放行。
+def initialize(lib, runtime_dir):
+    p = sized(a.amv_init_params_t)
+    p.abi_version = a.AM_ABI_VERSION
+    p.infer_threads = 1
+    dirs = (c.c_char_p * 1)(str(Path(runtime_dir).resolve()).encode())
+    p.runtime_dirs_utf8, p.runtime_dir_count = dirs, 1
+    ctx = c.POINTER(a.amv_context_t)()
+    check(lib.amv_init(c.byref(p), c.byref(ctx)))
+    return ctx
 
 
 def report(lib, owner, attempt=None):
@@ -55,7 +78,7 @@ def load(lib, ctx, path, candidates, fallback=True, memory=False, expected=0):
         payload = path.read_bytes()
         storage = (c.c_ubyte * len(payload)).from_buffer_copy(payload)
         desc.bytes, desc.size = storage, len(storage)
-        code = lib.amv_model_load_memory_selected(ctx, c.byref(desc), c.byref(policy), 2, c.byref(model), c.byref(attempt))
+        code = lib.amv_model_load_memory_selected(ctx, c.byref(desc), c.byref(policy), 1, c.byref(model), c.byref(attempt))
         c.memset(storage, 0, len(storage))
     else:
         desc.path_utf8, desc.intra_threads = str(path.resolve()).encode(), 2
@@ -78,7 +101,7 @@ def main(args):
     path = args.sample_dir.resolve() / "image.onnx"
     lib = c.CDLL(str(dll))
     a.bind(lib, "amv_", require_all=True)
-    ctx = t.base.initialize(lib, args.runtime_dir)
+    ctx = initialize(lib, args.runtime_dir)
     models = []
     comparisons, snapshots = [], []
     try:
@@ -143,9 +166,16 @@ def main(args):
             assert result.contents.execution.device_utf8 == b"CPU"
             assert result.contents.execution.fallback_reason_utf8
             check(lib.amv_result_release(result))
-        for candidates in ([], [(0, 0), (0, 0)], [(0, 1)], [(3, 0)], [(2, 0x80000000)]):
+        for candidates in ([], [(0, 0), (0, 0)], [(0, 1)], [(2, 0x80000000)], [(9, 0)]):
             _, attempt = load(lib, ctx, path, candidates, expected=a.AM_ERR_SDK_INVALID_ARGUMENT)
             assert attempt == 0
+        # (3,0)=DirectML 自 42a638c（2026-10-28，validate 值域上限 2→3，合同
+        # dual-dll-abi.md H5「先例 DIRECTML」）起是合法候选，脚本写于上限为 2 的
+        # 时期仍期望 invalidArgument 已过期：无 DirectML EP 的环境（检查机 ORT
+        # CPU 档）它是「合法但不可用」，严格选择按合同回 backendStrictUnavailable。
+        _, attempt = load(lib, ctx, path, [(3, 0)], False,
+                          expected=a.AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE)
+        assert attempt
         model, attempt = load(lib, ctx, path, [(0, 0)])
         models.append(model)
         check(lib.amv_probe_inference_hardware(ctx, 1500))
@@ -174,7 +204,7 @@ def main(args):
         check(lib.amv_shutdown(ctx, 1000, c.byref(c.c_uint32())))
         assert report(lib, ctx, 1)["state"] == "closed"
         check(lib.amv_object_destroy(ctx))
-    with VisionContext(dll, [args.runtime_dir]) as safe:
+    with VisionContext(dll, [args.runtime_dir], infer_threads=1) as safe:
         with safe.load_model_selected(path, [(0, 0)]) as model:
             assert model.get_selection_report()["state"] == "ready"
             assert safe.get_selection_attempt_report(model.selection_attempt_id)["state"] == "ready"
@@ -185,7 +215,7 @@ def main(args):
             raise AssertionError("strict load unexpectedly succeeded")
         except SdkError as error:
             assert error.attempt_id and safe.get_selection_attempt_report(error.attempt_id)["state"] == "failed"
-    small = t.base.initialize(lib, args.runtime_dir)
+    small = initialize(lib, args.runtime_dir)
     try:
         low = sized(a.am_queue_policy_t)
         check(lib.amv_get_queue_policy(small, a.AM_Q_CONTROL, c.byref(low)))
@@ -204,7 +234,7 @@ def main(args):
                "query_three_calls_p95_ms": sorted(timings)[94],
                "functional": "passed", "accelerated_positive_execution": "not tested"}
     if args.pose_model and args.pose_image:
-        with VisionContext(dll, [args.runtime_dir]) as safe:
+        with VisionContext(dll, [args.runtime_dir], infer_threads=1) as safe:
             with safe.load_model_selected(args.pose_model, [(0, 0)],
                                           profile="pose-yolo26-e2e-coco17-v1", budget_ms=5000) as model:
                 responses, concurrent_reads = [], []

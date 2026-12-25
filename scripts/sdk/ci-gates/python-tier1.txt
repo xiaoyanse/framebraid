@@ -5,7 +5,7 @@
 #   # segment: <名称>  起段
 #   # platform: windows[,linux]  限定段平台（缺省全平台；段已有条目后再出现也视为起段）；
 #   # platform: pending  表示待定段（--platform windows/linux 均不选中，只在不带
-#   #   --platform 的干跑里可见；收口定性后改回真实平台或移出清单）
+#   #   --platform 的干跑里可见；当前清单无待定段，机制保留备用）
 #   # timeout: <秒>  覆盖该段单条超时（缺省取运行器 --timeout，默认 600 秒）
 #   # note: <任意注释>
 #   非注释行 = 「脚本＋参数模板」一次运行；脚本相对 scripts/sdk/ 解析；
@@ -56,7 +56,7 @@
 # 内按当前检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
 # test-module-lifecycle 的子进程硬上界 180 秒（脚本内定），故显式降轮数
 # （--reload-cycles 30 --warmup-cycles 6）保真卸载/重载结构断言完整跑完。
-# Linux 作业：跑 g-language 与五个集成段共 42 条；windows-static、
+# Linux 作业：跑 g-language 与五个集成段共 44 条；windows-static、
 # windows-lang-run、windows-vision-host、windows-version-info 四段仅 Windows
 # （.NET Framework csc 链接、Windows 专属初始化旗标/worker 探测/版本断言）。
 # 库文件名差异由装载辅助按平台拼。
@@ -85,7 +85,7 @@ test-inference-record-storage.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --m
 test-load-options.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/load-options
 test-notification-buffers.py --output {work}/notif-buffers --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
 test-notification-storage.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --tensor-dir {tensor_dir} --output {evidence}/notif-storage
-test-notify-stats.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir}
+test-notify-stats.py --dll-dir {dll_dir} --sample-dir {tensor_dir}
 test-owned-pixels.py --output {evidence}/owned-pixels --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {tensor_dir}/image.onnx
 test-scheduler.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {batch_dir} --image-model {tensor_dir}/image.onnx
 
@@ -101,8 +101,9 @@ test-inference-recovery-ownership.py --dll-dir {dll_dir} --runtime-dir {ort_dir}
 
 # segment: vision-extra
 # platform: windows,linux
-# note: 选择准入/旧绑定/图谱系三模式（test-inference-selection 待定段见文末）
+# note: 选择准入/候选校验/旧绑定/图谱系三模式
 test-selection-admission.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/sel-admission
+test-inference-selection.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/inf-selection
 test-previous-binding.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --model {batch_image_dir}/image-dynamic.onnx
 test-profile-configuration.py --fixtures {work}/profile-functional --generate --dll-dir {dll_dir} --runtime-dir {ort_dir}
 test-profile-configuration.py --fixtures {work}/profile-edges --generate --dll-dir {dll_dir} --runtime-dir {ort_dir} --edges
@@ -120,6 +121,7 @@ test-camera-capture.py --dll-dir {dll_dir}
 test-camera-capture-cache.py --dll-dir {dll_dir} --output {evidence}/capture-cache --require-complete
 test-camera-probe.py --dll-dir {dll_dir}
 test-capture-storage.py --dll-dir {dll_dir} --output {evidence}/capture-storage
+test-capture-tables.py --dll-dir {dll_dir} --output {evidence}/capture-tables
 test-camera-pixels.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --samples-dir {codec_samples}
 test-camera-queue-stats.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --sample {codec_samples}/one.h264 --require-admission-stats
 test-decoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --samples-dir {codec_samples}
@@ -154,21 +156,3 @@ test-encoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --output {evidenc
 test-encoder.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/encoder-unsupported --expect-unsupported
 test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --read-runtime-dir {ffmpeg_lgpl} --output {evidence}/archive --work {work}/archive
 test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/archive-unsupported --work {work}/archive-unsupported --expect-unsupported
-
-# segment: pending-vision-selection
-# platform: pending
-# note: 待定（本机 2026-12-26 对 v0.13.0 发布版 DLL 实测首红，非装配问题）：
-# note: test-inference-selection.py 第 146-148 行断言畸形候选列表（重复/未知 backend/越界
-# note: device）返回 AM_ERR_SDK_INVALID_ARGUMENT(3)，当前 DLL 实际返回
-# note: AM_ERR_VISION_BACKEND_STRICT_UNAVAILABLE(1025)——候选校验语义已漂移，脚本与
-# note: DLL 有一侧需要修，收口前不进检查（进了也红）。定性记录见任务报告。
-test-inference-selection.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --output {work}/inf-selection
-
-# segment: pending-capture-tables
-# platform: pending
-# note: 待定（本机 2026-12-26 对 v0.13.0 发布版 DLL 实测首红，非装配问题）：
-# note: test-capture-tables.py 头注自述 SUBMIT_MINIMUM=96 是「本机私有布局实测值」
-# note: （源槽 16＋请求槽 80），对当前 DLL 已过期：控制额度 96/97 档提交被拒
-# note: （RESOURCE_EXHAUSTED=8），104 档起成功——最小成功额度已上移到 98~104 区间。
-# note: 私有布局常量须在仓内按当前构建重测后更新脚本，收口前不进检查。
-test-capture-tables.py --dll-dir {dll_dir} --output {evidence}/capture-tables

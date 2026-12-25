@@ -1,8 +1,11 @@
 """真实Media DLL索引预算/合并失败恢复；仅本机Digest合成图服务。
 
-提交记账含两笔本机私有布局（非公开ABI常量）：源句柄表常驻首槽+抓拍请求槽；
-自fa063f8源句柄表上账起，提交能成功的最小控制额度是两笔之和（SUBMIT_MINIMUM），
-低于它的额度在提交处即被拒，"提交成功、取图失败"档位相应右移。
+提交记账含两笔本机私有布局（非公开ABI常量）：源句柄表常驻首槽（16 字节）+
+抓拍请求表首行。请求表行字节随内部 Record 布局演进（tables.rs 按
+容量×size_of::<(u64,Record)> 计费；Record 增加 fault_class 的 dd6fca8 使行
+80→88、最小额度 96→104），因此最小提交额度不做写死常量，启动时对当前 DLL
+做有界现测推导（SUBMIT_MINIMUM）；低于它的额度在提交处即被拒，
+"提交成功、取图失败"档位相应右移。
 """
 import argparse
 import ctypes as c
@@ -22,8 +25,6 @@ a, size, check = t.a, t.size, t.check
 from library_names import library_path
 
 SOURCE_SLOT_BYTES = 16
-REQUEST_SLOT_BYTES = 80
-SUBMIT_MINIMUM = SOURCE_SLOT_BYTES + REQUEST_SLOT_BYTES
 # 以下为本机私有布局实测值（主干构建与 v0.8.6 读数一致），非公开 ABI 常量。
 SUBSCRIPTION_META_BYTES = 1240      # continuous.rs metadata_bytes(1)：Subscription 本体+队列槽16+120×8 节拍窗
 CONSUMER_TABLE_SLOT_BYTES = 24      # consumers 表首格 ((u64,u32),usize)
@@ -79,9 +80,31 @@ def request(lib, source):
     return lib.amc_capture_async(source, c.byref(req), c.byref(rid)), rid.value
 
 
+def find_submit_minimum(lib, port):
+    # 最小提交额度运行时现测：从源槽 16 字节起按 8 字节步进上探（表准入按
+    # 16 字节粒度取整），提交成功即得；512 字节封顶。私有布局演进时不再过期。
+    budget = SOURCE_SLOT_BYTES
+    while budget <= 512:
+        ctx = context(lib)
+        source = None
+        try:
+            source = t.open_source(lib, ctx, port)
+            control(lib, ctx, budget)
+            code, _ = request(lib, source)
+            if code == 0:
+                return budget
+        finally:
+            if source:
+                t.close_object(lib, source)
+            t.shared.close(lib, ctx, True)
+        budget += 8
+    raise AssertionError("最小提交额度上探超过 512 字节，布局假设失效")
+
+
 def request_budgets(lib, port):
+    submit_minimum = find_submit_minimum(lib, port)
     rows = []
-    for budget in (72, SUBMIT_MINIMUM-1, SUBMIT_MINIMUM, 65536):
+    for budget in (72, submit_minimum-1, submit_minimum, 65536):
         ctx = context(lib)
         source = None
         try:
@@ -94,12 +117,12 @@ def request_budgets(lib, port):
             control(lib, ctx, budget)
             before = t.Fixture.requests
             code, rid = request(lib, source)
-            rejected = budget < SUBMIT_MINIMUM
+            rejected = budget < submit_minimum
             check(code, a.AM_ERR_SDK_RESOURCE_EXHAUSTED if rejected else 0)
             assert bool(rid) != rejected
             if rid:
                 assert rid & 0xffffffffffff == 1
-                fetch(lib, ctx, rid, a.AM_ERR_SDK_RESOURCE_EXHAUSTED if budget == SUBMIT_MINIMUM else 0)
+                fetch(lib, ctx, rid, a.AM_ERR_SDK_RESOURCE_EXHAUSTED if budget == submit_minimum else 0)
             after = t.Fixture.requests
             if budget < 65536:
                 assert after == before, (budget, before, after)
@@ -110,7 +133,7 @@ def request_budgets(lib, port):
                 fetch(lib, ctx, second)
             rows.append(dict(control_bytes=budget, submit_status=code, request_id=rid,
                              physical_http=after-before,
-                             terminal_status=(8 if budget==SUBMIT_MINIMUM else 0) if rid else None,
+                             terminal_status=(8 if budget==submit_minimum else 0) if rid else None,
                              existing_source_survives_new_source_limit=(budget==65536)))
         finally:
             if source:
@@ -209,12 +232,6 @@ def closed_handles(lib, port):
 def main(args):
     out = local_path(args.output.resolve(), "evidence", fresh=True)
     out.mkdir(parents=True)
-    control_bytes = [72, SUBMIT_MINIMUM-1, SUBMIT_MINIMUM, 65536]
-    target = dict(metric="MET-2 M-RECOVER/S5", control_bytes=control_bytes,
-                  healthy_control_bytes=HEALTHY_CONTROL_BYTES,
-                  starved_control_bytes=STARVED_CONTROL_BYTES,
-                  scope="Windows x64 measured private layouts; encoded JPEG, no FFmpeg runtime; not public ABI size constants")
-    (out/"target-card.json").write_bytes((json.dumps(target,indent=2)+"\n").encode())
     dll = library_path(args.dll_dir.resolve(), "camera")
     lib = c.CDLL(str(dll))
     a.bind(lib,"amc_",require_all=True)
@@ -223,6 +240,13 @@ def main(args):
     thread = threading.Thread(target=server.serve_forever,daemon=True)
     thread.start()
     try:
+        submit_minimum = find_submit_minimum(lib, server.server_address[1])
+        control_bytes = [72, submit_minimum-1, submit_minimum, 65536]
+        target = dict(metric="MET-2 M-RECOVER/S5", control_bytes=control_bytes,
+                      healthy_control_bytes=HEALTHY_CONTROL_BYTES,
+                      starved_control_bytes=STARVED_CONTROL_BYTES,
+                      scope="Windows x64 measured private layouts; encoded JPEG, no FFmpeg runtime; not public ABI size constants")
+        (out/"target-card.json").write_bytes((json.dumps(target,indent=2)+"\n").encode())
         result = dict(dll_sha256=hashlib.sha256(dll.read_bytes()).hexdigest(),
                       budgets=request_budgets(lib,server.server_address[1]))
         result["starved_ticks"] = starved_ticks(lib,server.server_address[1])
