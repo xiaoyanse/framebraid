@@ -184,7 +184,8 @@ jobs:
       # 第二批（议题 #130）：集成作业加跑 DLL 级 Python 集成脚本门。检查内
       # 按发布口径出双动态库（干净检出现场构建、锁定依赖、共享帧特性），装配
       # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 47 条，
-      # Linux 跑 45 条（语言工具链段需要 .NET Framework csc，仅 Windows 段）；
+      # Linux 跑 g-language 与五个集成段共 42 条（语言工具链段需要 .NET
+      # Framework csc，仅 Windows 段）；
       # 版本门脚本要求检出 HEAD＝动态库构建提交，检查内构建自洽。
       - name: Build release DLLs for Python gates (Windows)
         if: runner.os == 'Windows'
