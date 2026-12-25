@@ -121,6 +121,12 @@ Runtime changes need targeted SDK tests and language calls using explicit compat
 
 运行改动须定向测试及语言实调，使用显式依赖、合成数据、隔离端口；保留真实统计。旧固定端口媒体测试及 ignored 不盲跑。
 
+### Integration checks / 集成检查
+
+`ci-integration.yml` runs previously ignored tests on GitHub-hosted Windows/Ubuntu runners, by exact test name from the lists in `scripts/sdk/ci-gates/` (runtime count must equal list count or the job fails). Triggers: pull requests to main, nightly schedule, and manual dispatch. It is **not** a merge-blocking check yet; promotion requires 5 consecutive nightly runs with zero flaky failures. To reproduce locally, follow `scripts/sdk/ci-gates/README.md` (runtime fetch scripts, synthetic sample/fixture generation, license registry in `docs/RUNTIME-LICENSING.md`).
+
+`ci-integration.yml` 在 GitHub 托管的 Windows/Ubuntu 检查机上按精确测试名运行既有被忽略用例（清单在 `scripts/sdk/ci-gates/`，实跑数不等于清单数即失败）。触发三种：指向主干的请求、每晚定时、手动。目前**不是**合入前必过项；升格条件是连续 5 次每晚定时运行零偶发失败。本机等价复现按 `scripts/sdk/ci-gates/README.md`（运行库取件脚本、样本与夹具现场生成、许可登记见 `docs/RUNTIME-LICENSING.md`）。
+
 ## Reporting and review / 报告及审查
 
 Use the repository issue templates for ordinary problems. Include SDK/ABI version, platform/architecture/backend, minimal reproduction and sanitized errors. Use [SECURITY.md](SECURITY.md) for vulnerabilities.
