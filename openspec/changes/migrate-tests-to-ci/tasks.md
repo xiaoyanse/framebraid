@@ -15,9 +15,10 @@
 
 ## 2. 第二批：DLL 级 Python 集成脚本
 
-- [ ] 盘点 `scripts/sdk/` 的 63 个 `test-*.py` 与 2 个 `check-*.py`，按「检查内可出正式版 DLL 且不需要 GPU/真机」分类；产出脚本清单（脚本→可迁/留设备→依赖项）。
-- [ ] 集成检查内按发布口径构建 `am_capture`/`am_vision` 正式版 DLL（shared-frames 口径），脚本经既有装载入口指向检查内 DLL 运行；可迁脚本进入集成检查。
+- [x] 盘点 `scripts/sdk/` 的 63 个 `test-*.py` 与 2 个 `check-*.py`，按「检查内可出正式版 DLL 且不需要 GPU/真机」分类；产出脚本清单（脚本→可迁/留设备→依赖项）。（2026-12-26 完成：实施期复核实际 66 个脚本；可迁 47 条入 `scripts/sdk/ci-gates/python-tier1.txt`（7 段）＋2 条待定段，分类与依赖见清单头注与 `scripts/sdk/ci-gates/README.md`；其余留设备或需服务编排等渠道）
+- [x] 集成检查内按发布口径构建 `am_capture`/`am_vision` 正式版 DLL（shared-frames 口径），脚本经既有装载入口指向检查内 DLL 运行；可迁脚本进入集成检查。（2026-12-26 完成：`ci-integration.yml` Windows 作业新增三步——检查内出发布版双 DLL、`prepare-python-fixtures.py` 生成夹具与配方、`run-python-gates.py` 跑清单；Linux 作业本批不跑；经请求 #143 合入，合并提交 `ce15c35`）
 - [ ] 改前/改后对照（检查环境实跑脚本数），留证；连续 5 次定时稳定后升为合入前必过并登记。
+  - 改前/改后对照已完成：改前检查环境实跑 0 条 → 改后 Windows 作业实跑 47 条（首跑 43 过、四处红修正后全绿），证据见验证记录 `docs/verification/ci-migration-batch2-20261226.md`；升格未完成：定时运行计数 0/5（2026-12-26），从每晚定时开始计。
 
 ## 3. 第三批：平台扩展
 
@@ -27,5 +28,5 @@
 
 ## 4. 触发分层与文档
 
-- [ ] 集成检查工作流触发固化：合入主干前（PR 指向主干）+ 每晚定时各一次；现有 `ci.yml` 步骤与标准逐项不动（diff 对照留证）。
-- [ ] 文档同步：`CONTRIBUTING.md`（检查结构与本地等价跑法）、双语 README 检查说明段、`docs/RELEASE_STATUS.md` 验证口径（自动检查覆盖范围与设备/计时留渠口径）；中英文一致核对。
+- [x] 集成检查工作流触发固化：合入主干前（PR 指向主干）+ 每晚定时各一次；现有 `ci.yml` 步骤与标准逐项不动（diff 对照留证）。（2026-12-26 完成：`ci-integration.yml` 的 `on:` 为 `pull_request`(main)＋`schedule` 每日 04:23 UTC＋`workflow_dispatch`；`ci.yml` 末次改动 `cef39ad` 早于本 change 开工，全程零触碰、零差异）
+- [x] 文档同步：`CONTRIBUTING.md`（检查结构与本地等价跑法）、双语 README 检查说明段、`docs/RELEASE_STATUS.md` 验证口径（自动检查覆盖范围与设备/计时留渠口径）；中英文一致核对。（2026-12-26 完成：CONTRIBUTING 集成检查段与双语 README 检查说明段补 Python 脚本门一句并中英文一致核对；RELEASE_STATUS 增第一批与第二批两条记录；验证记录见 `docs/verification/ci-migration-batch1-20261225.md` 与 `docs/verification/ci-migration-batch2-20261226.md`）
