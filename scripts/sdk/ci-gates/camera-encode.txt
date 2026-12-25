@@ -1,0 +1,32 @@
+# 相机自动检查用例清单（编码档，含 libx264）——议题 #130 第一批
+#
+# 来源：.local/pm/ci-inventory-camera.md 与同名 CSV（基线主干 4e79fc8，2026-12-25），
+# 归类 a「只差 FFmpeg / CPU 档运行库」中需要真实 libx264 编码的 7 条：
+# camera-ffi/src/encode/tests.rs 全部 6 条，外加 am-camera 的封装上下文创建用例 1 条
+# （media::mux::tests::muxer_context_creation_for_mp4_and_rtmp_flv——封装上下文创建用到
+# H.264 编码器，LGPL 档返回 media.ffmpegEncoderMissing，GPL 档通过；主线程两档实测 2026-12-25）。
+# 每行一个用例全名（模块路径::函数名）；`#` 开头为注释。
+#
+# 运行约定：不改源码、不解除 #[ignore]，按精确测试名运行被忽略用例，例如：
+#   cargo test -p am-camera-ffi --lib <用例全名> -- --ignored --exact
+# 注意：lib 单元测试的用例名不含库名前缀（--list 实测 2026-12-25），直接以模块路径开头。
+#
+# 本清单需的环境变量（指向 GPL 共享构建运行库目录，与解码档清单分开的进程运行）：
+#   AM_RT_FFMPEG_DIR    指向 GPL 编码档目录（win64 为含五个 FFmpeg DLL 与命令行程序的 bin 目录；
+#                       此构建没有独立的 x264 DLL，libx264 静态链入 avcodec）。
+#                       判断这一档可用：bin 下的 `ffmpeg -encoders` 能找到 libx264；
+#                       缺 libx264 时编码入口返回 sdk.notSupported，用例会失败。
+#
+# 许可口径：GPL 构件仅用于自动检查环境，不随产品分发、不入库、不进候选包
+# （登记见 docs/RUNTIME-LICENSING.md）。
+#
+# crate: am-camera
+media::mux::tests::muxer_context_creation_for_mp4_and_rtmp_flv
+
+# crate: am-camera-ffi
+encode::tests::encoder_lifecycle_queue_budget_and_drain_state_machine
+encode::tests::archive_writes_and_segments_mp4_files
+encode::tests::plain_archive_single_file_valid_mp4
+encode::tests::archive_open_rejects_missing_segment_template_without_runtime
+encode::tests::encoder_rejects_view_dimensions_mismatching_config
+encode::tests::drain_tail_packets_survive_queue_full_and_recover_on_retry

@@ -1,0 +1,129 @@
+name: CI integration
+
+# 集成检查（openspec migrate-tests-to-ci 第一批：推理侧第一档 10 条与相机侧
+# 解码档 42 条/编码档 7 条被忽略用例）。本工作流当前不是合入前必过项；按
+# design.md §3 升格判据，连续 5 次定时运行零偶发失败后才升为必需检查。
+# 运行库只在检查机临时下载，不进仓不随包分发；GPL 档仅测试、禁入库
+# （登记见 docs/RUNTIME-LICENSING.md；本机等价跑法见 scripts/sdk/ci-gates/README.md）。
+on:
+  pull_request:
+    branches: [main]
+  schedule:
+    # 每日 04:23 UTC（刻意避开整点整分，降低与其他定时任务同峰）
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+  # 检查机 Windows 控制台默认 cp1252，Python 打印中文会抛 UnicodeEncodeError
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Integration gates (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.97.1"
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Install fixture generator dependencies
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4
+      - name: Fetch ONNX Runtime CPU
+        shell: bash
+        run: |
+          python -B scripts/sdk/fetch-ci-runtime-ort.py \
+            --target-dir "$RUNNER_TEMP/ort-cpu" \
+            --paths-file "$RUNNER_TEMP/ort-paths.env"
+          cat "$RUNNER_TEMP/ort-paths.env" >> "$GITHUB_ENV"
+      - name: Generate tier-1 fixtures
+        shell: bash
+        run: |
+          python -B scripts/sdk/ci-gates/prepare-tier1-fixtures.py \
+            --ort-dir "$ORT_DIR" \
+            --recipe-file "$RUNNER_TEMP/gate-recipe.env"
+          cat "$RUNNER_TEMP/gate-recipe.env" >> "$GITHUB_ENV"
+      - name: Run tier-1 gate manifest
+        shell: bash
+        run: |
+          set +e
+          python -B scripts/sdk/run-ci-gates.py \
+            scripts/sdk/ci-gates/vision-tier1.txt \
+            --platform "$(printf '%s' "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" \
+            --timeout 1800 > "$RUNNER_TEMP/gate-run.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/gate-run.log"
+          exit $code
+      # 相机侧：LGPL 与 GPL 两档取到同一目标目录，各自 paths-file 落盘；
+      # env 文件同时带 FFMPEG_*、AM_RT_FFMPEG_DIR/AM_SDK_FFMPEG_DIR 与
+      # LD_LIBRARY_PATH（见取件脚本），后续步骤各自 source 对应档位，
+      # 不并入 GITHUB_ENV，避免 GPL 档变量污染其他步骤。
+      - name: Fetch FFmpeg runtimes (LGPL + GPL)
+        shell: bash
+        run: |
+          python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py \
+            "$RUNNER_TEMP/ffmpeg" --flavor lgpl \
+            --paths-file "$RUNNER_TEMP/ffmpeg-lgpl.env"
+          python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py \
+            "$RUNNER_TEMP/ffmpeg" --flavor gpl \
+            --paths-file "$RUNNER_TEMP/ffmpeg-gpl.env"
+      - name: Generate camera samples
+        shell: bash
+        run: |
+          set -a; source "$RUNNER_TEMP/ffmpeg-gpl.env"; set +a
+          case "$RUNNER_OS" in
+            Windows) CLI=ffmpeg.exe ;;
+            *) CLI=ffmpeg ;;
+          esac
+          python -B scripts/sdk/ci-gates/generate-camera-samples.py \
+            --output "$RUNNER_TEMP/camera-samples" \
+            --ffmpeg "$FFMPEG_BIN/$CLI" \
+            --recipe-file "$RUNNER_TEMP/camera-recipe.env"
+          cat "$RUNNER_TEMP/camera-recipe.env" >> "$GITHUB_ENV"
+      - name: Add GPL ffmpeg CLI to PATH
+        shell: bash
+        run: |
+          source "$RUNNER_TEMP/ffmpeg-gpl.env"
+          echo "$FFMPEG_BIN" >> "$GITHUB_PATH"
+      - name: Run camera decode gate manifest (LGPL)
+        shell: bash
+        run: |
+          set +e
+          set -a; source "$RUNNER_TEMP/ffmpeg-lgpl.env"; set +a
+          python -B scripts/sdk/run-ci-gates.py \
+            scripts/sdk/ci-gates/camera-decode.txt \
+            --platform "$(printf '%s' "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" \
+            --timeout 1800 > "$RUNNER_TEMP/camera-decode.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/camera-decode.log"
+          exit $code
+      - name: Run camera encode gate manifest (GPL)
+        shell: bash
+        run: |
+          set +e
+          set -a; source "$RUNNER_TEMP/ffmpeg-gpl.env"; set +a
+          python -B scripts/sdk/run-ci-gates.py \
+            scripts/sdk/ci-gates/camera-encode.txt \
+            --platform "$(printf '%s' "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" \
+            --timeout 1800 > "$RUNNER_TEMP/camera-encode.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/camera-encode.log"
+          exit $code

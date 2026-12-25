@@ -1,0 +1,65 @@
+# 相机自动检查用例清单（解码/封装档）——议题 #130 第一批
+#
+# 来源：.local/pm/ci-inventory-camera.md 与同名 CSV（基线主干 4e79fc8，2026-12-25），
+# 归类 a「只差 FFmpeg / CPU 档运行库」中的解码封装档 42 条（am-camera 23 + am-camera-ffi 19）；
+# 另有 1 条封装上下文创建用例因 LGPL 档缺 H.264 编码器移入 camera-encode.txt（GPL 档），见该清单头注。
+# 每行一个用例全名（模块路径::函数名）；`#` 开头为注释。
+#
+# 运行约定：不改源码、不解除 #[ignore]，按精确测试名运行被忽略用例，例如：
+#   cargo test -p am-camera --lib <用例全名> -- --ignored --exact
+#   cargo test -p am-camera-ffi --lib <用例全名> -- --ignored --exact
+# 注意：lib 单元测试的用例名不含库名前缀（--list 实测 2026-12-25），直接以模块路径开头。
+#
+# 本清单需的环境变量（指向 LGPL 共享构建运行库目录，见同目录 README.md）：
+#   AM_RT_FFMPEG_DIR            运行时搜索链首位（LGPL 解码档目录，win64 即含五个 DLL 的 bin 目录）
+#   AM_SDK_FFMPEG_DIR           选型档显式装载（可与 AM_RT_FFMPEG_DIR 同目录）
+#   AM_SDK_CODEC_SAMPLES        合成样本目录（generate-camera-samples.py 产出）
+#   AM_SDK_FILE_SOURCE_SAMPLE   H.264 MP4 文件路径（样本目录内 multi-h264.mp4）
+#   AM_SDK_SEEK_SAMPLE          4 秒多 GOP MP4 文件路径（样本目录内 seek-sample.mp4）
+#   AM_SDK_H264_SAMPLE          1080p 单访问单元 H.264 文件路径（样本目录内 blue-1080.h264）
+#
+# crate: am-camera
+media::codec::selection::tests::no_adapter_retains_real_library_capabilities
+media::codec::tests::real_conversion_cache_reconfigures_and_recovers_without_overwriting_outputs
+media::codec::tests::real_h264_and_h265_decode_keep_pts_and_pending_frame
+media::fake_rtsp_tests::smoke_happy_path_digest_auth_then_decodes_first_frame
+media::fake_rtsp_tests::smoke_wrong_password_rejected_single_credentialed_round
+media::fake_rtsp_tests::smoke_stale_nonce_recovers_and_streams
+media::fake_rtsp_tests::smoke_stale_always_exhausted_rejected
+media::fake_rtsp_tests::smoke_ntlm_only_rejected_without_sending_credentials
+media::fake_rtsp_tests::smoke_forbidden_rejected_as_forbidden_category
+media::fake_rtsp_tests::smoke_early_disconnect_maps_to_non_auth_category
+media::fake_rtsp_tests::smoke_undecodable_video_packets_return_timeout_within_budget
+media::fake_rtsp_tests::smoke_only_non_video_packets_return_timeout_within_budget
+media::fake_rtsp_tests::hub_subscribe_surfaces_auth_terminal_after_closed_message
+media::h264::codec_probe_tests::probe_h264_local_file_passes
+media::h264::codec_probe_tests::probe_non_h264_reports_codec_name
+media::h264::codec_probe_tests::probe_refused_port_classified_unreachable
+media::h264::session_tests::hub_streams_local_h264_file_with_parameter_sets
+media::h264::session_tests::generation_increments_after_eof_reopen
+media::rtsp_tests::open_options_applied_on_local_file
+media::rtsp_tests::file_source_first_packet_preserved_after_probe
+media::rtsp_tests::rtsp_mjpeg_header_and_probe_cancellation
+media::sdk_io::tests::reader_file_mode_reads_first_packet
+media::sdk_io::tests::reader_seek_moves_to_keyframe
+
+# crate: am-camera-ffi
+sources::auth_guard_e2e_cases::case09_concurrent_sources_rotation_is_independent
+sources::auth_guard_e2e_cases::case10_off_mode_keeps_existing_401_and_403_readings
+sources::auth_guard_e2e_cases::case11_forbidden_default_backoff_and_flag_terminal
+sources::auth_guard_e2e_cases::case12_new_credentials_after_terminal_reconnect_and_stream
+sources::auth_guard_e2e_cases::case13_same_credentials_resubmit_exactly_one_retry_then_relatch
+sources::auth_guard_e2e_cases::case14_probe_managed_single_credentialed_round_and_latch_interception
+sources::auth_guard_e2e_cases::case15_provider_same_content_after_rejection_parks_without_refetch
+sources::auth_guard_e2e_cases::case16_empty_credentials_never_latch_and_recover
+sources::auth_guard_e2e_tests::case01_challenge_then_stream_identical_strict_and_off
+sources::auth_guard_e2e_tests::case02_wrong_password_terminal_zero_new_sends_and_equal_strength
+sources::auth_guard_e2e_tests::case03_stale_nonce_self_heals_without_terminal
+sources::auth_guard_e2e_tests::case04_stale_always_narrow_gap_latches_and_one_resubmit_retry
+sources::auth_guard_e2e_tests::case05_ntlm_only_locks_without_sending_credentials
+sources::auth_guard_e2e_tests::case06_early_disconnect_is_non_terminal_network_error
+sources::auth_guard_e2e_tests::case07_close_paths_have_no_terminal_and_no_new_credentialed_sends
+sources::auth_guard_e2e_tests::case08_session_expiry_mid_stream_reconnects_into_terminal
+sources::tests::file_seek_modes_rate_and_eof_revival
+sources::tests::file_source_pull_drains_after_eof
+subscriptions::hub::tests::native_sampling_preserves_outputs_and_quantifies_conversion_savings

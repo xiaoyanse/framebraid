@@ -55,4 +55,35 @@ Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-
 - 2026-12-08：材料锁 `onnxruntime-directml` 组三件标记 `packagingScope=verification-only`（验证专用登记）：DirectML 验证溯源与组件身份保留在锁，不随 Windows 候选包分发；打包器对带该字段的组不强制实件，在 manifest `licensing.gaps` 显式注记，`licensing.status` 只由材料缺口决定（读数见 [验证记录](verification/complete-candidate-20261208.md)）。
 - LGPL minimal 档案（`minimal-20261026`）保留为"无编码"场景的自备选项；其材料状态与许可版本只对该档案的二进制成立，不套用到 GPL 构建，反之亦然。
 
+## 自动检查环境构件登记 / CI verification builds
+
+2026-12-25 起，自动检查（议题 #130 第一批）按需下载 BtbN/FFmpeg-Builds 快照标签 `autobuild-2026-12-24-14-01` 的四件共享构建，取件脚本 `scripts/sdk/fetch-ci-runtime-ffmpeg.py` 按下表哈希逐件核对，并与同标签发布页的 `checksums.sha256` 二次对账：
+
+| 制品 | 平台/档位 | sha256 | 许可 | 用途 |
+| --- | --- | --- | --- | --- |
+| `ffmpeg-n9.1-58-gdc3fa0e87b-win64-lgpl-shared-9.1.zip` | win64 解码档 | `ef7f4a6d1a268cdff484d0d92d44746401b04aa2bfa6d3da08fd56f84417b9e5` | LGPL-2.1-or-later | 仅用于自动检查，不随产品分发 |
+| `ffmpeg-n9.1-58-gdc3fa0e87b-linux64-lgpl-shared-9.1.tar.xz` | linux64 解码档 | `6b9b289c6f19180f04b43c3cc73293ba212da8b749a4323896787751f32811a8` | LGPL-2.1-or-later | 仅用于自动检查，不随产品分发 |
+| `ffmpeg-n9.1-58-gdc3fa0e87b-win64-gpl-shared-9.1.zip` | win64 编码档（libx264） | `590a5ed3a7ce224f96afeb0732ceff800e0e2f5beb889d912efb1756d44fe94f` | GPL-2.0-or-later（FFmpeg + x264） | 仅用于自动检查，不随产品分发 |
+| `ffmpeg-n9.1-58-gdc3fa0e87b-linux64-gpl-shared-9.1.tar.xz` | linux64 编码档（libx264 静态链入） | `14dccd23067a8741dd55aa105cf884560477e462d65115a599bdcb519fcd5060` | GPL-2.0-or-later（FFmpeg + x264） | 仅用于自动检查，不随产品分发 |
+
+- LGPL 档（LGPL-2.1-or-later）覆盖解码/转换类用例；GPL 档（GPL-2.0-or-later）用于需要真实 libx264 的用例——编码六条与封装上下文创建一条（封装创建用到 H.264 编码器，LGPL 档返回 `media.ffmpegEncoderMissing`；清单 `scripts/sdk/ci-gates/camera-encode.txt`）。
+- **GPL 档禁止入库、禁止进候选包**：仅存在于检查环境的临时目录，不提交、不随任何制品分发；其分发义务条款在本仓不触发，因为不分发。
+- 运行库目录不进仓；构件缓存目录由检查工作流管理与回收。
+
+### ONNX Runtime CPU（自动检查用）
+
+推理侧检查门（`scripts/sdk/ci-gates/vision-tier1.txt`，取件脚本 `scripts/sdk/fetch-ci-runtime-ort.py`：下载→sha256 核对→解包 `onnxruntime/capi/*`→装载自检）按需下载 PyPI 官方轮子，版本与哈希取自 PyPI 公开元数据 `https://pypi.org/pypi/onnxruntime/1.24.4/json`：
+
+| 项 | 值 |
+| --- | --- |
+| 名称 / 版本 | ONNX Runtime CPU / 1.24.4 |
+| Windows x64 轮子 | `onnxruntime-1.24.4-cp313-cp313-win_amd64.whl`，sha256 `3b6ba8b0181a3aa88edab00eb01424ffc06f42e71095a91186c2249415fcff93` |
+| Linux x86_64 轮子 | `onnxruntime-1.24.4-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl`，sha256 `e30c972bc02e072911aabb6891453ec73795386c0af2b761b65444b8a4c4745f` |
+| Linux ARM64 轮子 | `onnxruntime-1.24.4-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl`，sha256 `dc4aaed1e5e1aaacf2343c838a30a7c3ade78f13eeb16817411f929d04040a13` |
+| 许可证 | MIT（轮子内 `onnxruntime/LICENSE` 与 `ThirdPartyNotices.txt`） |
+| 用途 | 仅用于自动检查，不随产品分发 |
+| 版本依据 | 本仓 `ort = "=2.0.0-rc.13"` feature `api-24`，对应 onnxruntime 1.24 线（见 `crates/vision/Cargo.toml`）；GPU 档不进检查环境 |
+
+登记日期：2026-12-25。换源或换版须重核哈希并更新本节。
+
 相关入口：[第三方材料](../sdk/third-party/README.md) · [接入说明](../sdk/INTEGRATION.md) · [交付状态](RELEASE_STATUS.md)

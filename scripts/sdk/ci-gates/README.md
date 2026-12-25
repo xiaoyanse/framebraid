@@ -1,0 +1,173 @@
+# 检查门清单目录（ci-gates）
+
+本目录存放「测试迁入自动检查」（openspec `changes/migrate-tests-to-ci`）各批
+检查门的清单与装配脚本。第一批两份清单：
+
+- `vision-tier1.txt`：推理侧第一档，4 段 10 条被忽略 Rust 用例（crate `am-vision` / `am-vision-ffi`）。
+- `camera-decode.txt`：相机解码/封装档，42 条（crate `am-camera` 23 + `am-camera-ffi` 19），LGPL 运行库档。
+- `camera-encode.txt`：相机编码档，7 条（需真实 libx264），GPL 运行库档。
+
+范围真相源分别是盘点清单 `.local/pm/ci-inventory-vision.md` 与
+`.local/pm/ci-inventory-camera.md`（及同名 CSV），本目录与之对账。
+
+## 这个检查是什么
+
+`.github/workflows/ci-integration.yml` 在 GitHub 托管的检查机
+（windows-latest 与 ubuntu-latest）上：
+
+1. 取第三方运行库到检查机临时目录，不进仓、不随包分发（构件与哈希登记见
+   [docs/RUNTIME-LICENSING.md](../../../docs/RUNTIME-LICENSING.md)「自动检查环境构件登记」一节）：
+   - ONNX Runtime CPU 1.24.4（PyPI 官方轮子，哈希钉死）——推理侧用；
+   - FFmpeg 共享构建（BtbN 快照标签，LGPL 与 GPL 两档）——相机侧用。
+2. 现场生成合成夹具/样本（模型、纯色 PNG、H.264/H.265/MP4 样本；不落仓不提交）。
+3. `scripts/sdk/run-ci-gates.py` 按清单逐段独立进程运行被忽略用例，并与清单
+   逐条对账：零失败、零遗漏、不多跑才退出 0；对账表原文留在检查日志。
+
+## 触发方式
+
+| 触发 | 说明 |
+| --- | --- |
+| `pull_request`（目标分支 main） | 随请求运行，**当前不是合入前必过项** |
+| `schedule`（每日 04:23 UTC） | 升格判据的数据来源 |
+| `workflow_dispatch` | 手动试跑 |
+
+升格条件（design.md §3）：某批连续 5 次定时运行零偶发失败后，该批升为合入前
+必过（改触发/必需状态并登记，不改用例本身）；偶发失败先排障定性，不放宽断言。
+
+## 三份清单各自需要的环境变量与运行库目录
+
+### vision-tier1.txt（ONNX Runtime CPU 档）
+
+| 变量 | 指向 |
+| --- | --- |
+| `AM_SDK_ORT_LIBRARY` | 运行库**文件全路径**（Windows `onnxruntime.dll` / Linux `libonnxruntime.so`） |
+| `AM_SDK_ORT_DIR` | 运行库目录（FFI 装载链的 runtime_dirs） |
+| `AM_SDK_BATCH_SAMPLE_DIR` / `AM_SDK_RAW_MODEL` / `AM_SDK_MATMUL_MODEL` / `AM_SDK_IO_BOUNDARY_DIR` / `AM_SDK_TEST_FIXTURES` | 夹具目录/文件（`prepare-tier1-fixtures.py` 产出） |
+
+### camera-decode.txt（FFmpeg LGPL 解码档）
+
+| 变量 | 指向 |
+| --- | --- |
+| `AM_RT_FFMPEG_DIR` | LGPL 档运行库目录（win64 为含五个 DLL 的 `bin`；linux64 为解包根下的 `lib`） |
+| `AM_SDK_FFMPEG_DIR` | 同上（选型档显式装载，可与 `AM_RT_FFMPEG_DIR` 同目录） |
+| `AM_SDK_CODEC_SAMPLES` | 合成样本目录（`generate-camera-samples.py` 产出） |
+| `AM_SDK_FILE_SOURCE_SAMPLE` / `AM_SDK_SEEK_SAMPLE` / `AM_SDK_H264_SAMPLE` | 样本目录内的 `multi-h264.mp4` / `seek-sample.mp4` / `blue-1080.h264` |
+
+### camera-encode.txt（FFmpeg GPL 编码档）
+
+| 变量 | 指向 |
+| --- | --- |
+| `AM_RT_FFMPEG_DIR` | **GPL** 档运行库目录（缺 libx264 时编码入口返回 `sdk.notSupported`，可用判据：`bin` 下 `ffmpeg -encoders` 能找到 libx264） |
+| 样本三件 | 同解码档（样本一次生成，两档共用） |
+
+约束：解码档与编码档必须**分进程**运行（同名环境变量指向不同目录，工作流里
+是两步各自独立进程）；GPL 构件仅测试、不分发、禁入库。另需 ffmpeg 命令行在
+PATH 上（`probe_non_h264_reports_codec_name` 用它现场合成 MJPEG AVI；缺 CLI
+时该用例软跳过），工作流把 GPL 档 `bin` 目录加入 PATH。仓内已提交夹具
+`crates/am-camera/src/media/testdata/probe_source.mp4` 供假相机回环用例直接
+使用，无需装配。
+
+## 本机等价复现
+
+前置：本机 Rust 工具链（工具链版本同 `.github/workflows/ci.yml`）、Python 3.13
+（需 `onnx==1.23.2`、`numpy==2.5.4` 供推理侧夹具生成）、Git Bash。运行库与样本
+等临时产物放统一临时根（`PM_TMP_ROOT`）或仓内 `.local/` 忽略目录。推理侧夹具
+默认生成到 `<仓根>/.local/tests/ci-gates/tier1-<时间戳>`（既有生成器约束）。
+
+### Windows（Git Bash）
+
+```bash
+cd <仓根>
+RT=<统一临时根目录>; mkdir -p "$RT"
+# 推理侧
+python -B scripts/sdk/fetch-ci-runtime-ort.py --target-dir "$RT/ort-cpu" --paths-file "$RT/ort-paths.env"
+set -a; source "$RT/ort-paths.env"; set +a
+python -B scripts/sdk/ci-gates/prepare-tier1-fixtures.py --ort-dir "$ORT_DIR" --recipe-file "$RT/gate-recipe.env"
+set -a; source "$RT/gate-recipe.env"; set +a
+python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier1.txt --timeout 1800
+# 相机侧：两档取到同一目录
+python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor lgpl --paths-file "$RT/ffmpeg-lgpl.env"
+python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor gpl --paths-file "$RT/ffmpeg-gpl.env"
+set -a; source "$RT/ffmpeg-gpl.env"; set +a
+python -B scripts/sdk/ci-gates/generate-camera-samples.py --output "$RT/samples" --ffmpeg "$FFMPEG_BIN/ffmpeg.exe" --recipe-file "$RT/camera-recipe.env"
+set -a; source "$RT/camera-recipe.env"; set +a
+# 解码档用 LGPL 档目录
+set -a; source "$RT/ffmpeg-lgpl.env"; set +a
+PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$FFMPEG_RT_DIR" \
+  python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/camera-decode.txt --timeout 1800
+# 编码档另起进程，环境变量改指 GPL 档目录
+set -a; source "$RT/ffmpeg-gpl.env"; set +a
+PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$FFMPEG_RT_DIR" \
+  python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/camera-encode.txt --timeout 1800
+```
+
+注意：两档取到同一目录后各自 env 文件记录本档的 `FFMPEG_RT_DIR`/`FFMPEG_BIN`；
+样本用 GPL 档 CLI 生成（编码需要 libx264/libx265），解码档与编码档各自 source
+对应档位的 env 文件并分进程运行。
+
+### Linux（x86_64）
+
+```bash
+cd <仓根>
+RT=<统一临时根目录>; mkdir -p "$RT"
+# 推理侧（同 Windows 组，但 run-ci-gates 加 --platform linux）
+python -B scripts/sdk/fetch-ci-runtime-ort.py --target-dir "$RT/ort-cpu" --paths-file "$RT/ort-paths.env"
+set -a; source "$RT/ort-paths.env"; set +a
+python -B scripts/sdk/ci-gates/prepare-tier1-fixtures.py --ort-dir "$ORT_DIR" --recipe-file "$RT/gate-recipe.env"
+set -a; source "$RT/gate-recipe.env"; set +a
+python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier1.txt --platform linux --timeout 1800
+# 相机侧
+python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor lgpl --paths-file "$RT/ffmpeg-lgpl.env"
+python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor gpl --paths-file "$RT/ffmpeg-gpl.env"
+set -a; source "$RT/ffmpeg-gpl.env"; set +a
+python -B scripts/sdk/ci-gates/generate-camera-samples.py --output "$RT/samples" --ffmpeg "$FFMPEG_BIN/ffmpeg" --recipe-file "$RT/camera-recipe.env"
+set -a; source "$RT/camera-recipe.env"; set +a
+# 解码档用 LGPL 档目录
+set -a; source "$RT/ffmpeg-lgpl.env"; set +a
+PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$FFMPEG_RT_DIR" \
+  python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/camera-decode.txt --platform linux --timeout 1800
+# 编码档另起进程，环境变量改指 GPL 档目录
+set -a; source "$RT/ffmpeg-gpl.env"; set +a
+PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$FFMPEG_RT_DIR" \
+  python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/camera-encode.txt --platform linux --timeout 1800
+```
+
+说明：`--platform` 按清单段的 `# platform:` 标记过滤（现有三份清单全部用例无
+平台限定，过滤为空操作；后批清单可用 `# platform: windows` 标记把段限定到指定
+平台）。不传 `--platform` 时全量段照跑，清单格式向后兼容。运行脚本另有
+`--dry-run`（只解析清单打印将执行命令，不调用 cargo）。清单用例名不含库名
+前缀（lib 单元测试 `--list` 实测），按精确名 `--ignored --exact` 运行。
+
+## 哪些用例不在这批里
+
+- 推理侧第一档只收「装配即跑」的 10 条（清单与范围真相源见 `vision-tier1.txt`
+  头注与 `.local/pm/ci-inventory-vision.md`）。需要真实模型的用例、DML/CUDA
+  设备线、越界 Gather 模型（如 `selection_tests.rs` 的 `native_run_failure_*`）、
+  写死 Windows 路径的 world 池用例（`pool_e2e_tests.rs` 的 `WORLD`/`BATCHD`
+  常量组）均不在本档，按 change 的批次规划另批处理。
+- 相机侧未纳入 23 条（详见盘点清单第四节）：
+  - **d 类 11 条（留设备）**：硬性断言真实硬件——Intel 核显定向（vendor
+    0x8086/Arc）、D3D11VA/NVIDIA GPU 纹理路、真实硬解故障注入与 HEVC Rext
+    硬解错误触发；其中 2 条另带长稳/压力性质（V8.5 浸泡、Q1 并发竞态诊断）。
+  - **f 类 8 条（留手工/计时渠道）**：3 条 F05 黑洞门（`mux_blackhole_tests`，
+    真实阻塞 ≥12s、单段截止、停止信号的预算-截止语义断言，属议题明文排除的
+    计时门范畴）；3 条真实时钟采样节拍断言（`live_sampling_tests`，min
+    gap≥1/fps 严格间隔，检查机抖动会假红）；1 条 JPEG 解码计时诊断
+    （`jpeg_bench`，零断言纯计时）；1 条等待粒度量化（`timing_tests`）。
+  - **g 类 4 条**：1 条独立裁判驻留入口（`standalone_fake_camera_for_external_probe`，
+    设计即供外部命令行直连 120 秒，无自动断言）；1 条外部回环 RTSP 读包预算
+    用例（技术上可迁但需先实测假相机承载 25 包读预算场景，暂留附加装配批次）；
+    2 条回环 RTMP 门（需检查机装 MediaMTX 与系统 ffprobe/ffmpeg CLI 并落端口
+    11935 串行口径，属 RTMP 门批次调度，是否并入自动检查待派工方定）。
+
+## 平台限定核查结论
+
+- 推理侧 10 条（2026-12-25）：全部无 `#[cfg(windows)]`、无写死 `.dll`/反斜杠
+  路径、无 Win32 依赖，可在 Linux 作业运行；运行库文件名差异由装载代码按平台
+  解析（Windows `onnxruntime.dll` / Linux `libonnxruntime.so`，见
+  `crates/vision/src/sdk/runtime.rs` 的 `library_name`），环境变量值由脚本按
+  当前平台生成，清单无需平台分段。
+- 相机侧 49 条（2026-12-25）：同样全部平台中性（核查依据见集成报告），清单
+  无需平台分段；运行库目录形态差异（win64 `bin` / linux64 `lib`）由装载代码
+  按平台解析（`crates/am-camera/src/media/ffmpeg_lib.rs`），环境变量值由取件
+  脚本按当前平台输出。
