@@ -4,12 +4,12 @@
 检查门的清单与装配脚本。第一批两份清单与推理侧第二档清单：
 
 - `vision-tier1.txt`：推理侧第一档，4 段 10 条被忽略 Rust 用例（crate `am-vision` / `am-vision-ffi`）。
-- `vision-tier2.txt`：推理侧第二档，7 段 10 条被忽略 Rust 用例（需现场补合成模型生成步；crate `am-vision` / `am-vision-ffi`）。
+- `vision-tier2.txt`：推理侧第二档，7 段 9 条被忽略 Rust 用例（需现场补合成模型生成步；crate `am-vision` / `am-vision-ffi`）。
 - `camera-decode.txt`：相机解码/封装档，42 条（crate `am-camera` 23 + `am-camera-ffi` 19），LGPL 运行库档。
 - `camera-encode.txt`：相机编码档，7 条（需真实 libx264），GPL 运行库档。
 
-范围真相源分别是盘点清单 `.local/pm/ci-inventory-vision.md` 与
-`.local/pm/ci-inventory-camera.md`（及同名 CSV），本目录与之对账。
+范围真相源是 openspec `changes/migrate-tests-to-ci`（proposal/design/tasks）与
+逐用例归类盘点记录（内部工作记录，不入仓），本目录各清单与之对账。
 
 ## 这个检查是什么
 
@@ -166,10 +166,26 @@ PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$F
 ## 哪些用例不在这批里
 
 - 推理侧第一档只收「装配即跑」的 10 条，第二档只收「需先补合成模型生成步」
-  的 10 条（清单与范围真相源见各自清单头注与 `.local/pm/ci-inventory-vision.md`）。
+  的 10 条（清单与范围真相源见各自清单头注；逐用例归类盘点为内部工作记录，
+  不入仓）。
   需要真实模型的用例、DML/CUDA 设备线、写死 Windows 路径的 world 池用例
   （`pool_e2e_tests.rs` 的 `WORLD`/`BATCHD` 常量组）均不在两档之内，按 change
   的批次规划另批处理。
+- **第二档移出 1 条（2026-12-26，留本地（核数不足））**：
+  `swap_tests.rs` 的 `swap_slot_addressing_and_release_paths`。检查机首跑
+  Windows 与 Ubuntu 两侧一致，第三次换模确定性返回 8（`sdk.resourceExhausted`，
+  非超时；本机复跑通过）。定性：`amv_model_swap` 经 `load_for_swap` 走装载准入
+  `scheduler::reserve_model`，拒绝条件为 `extra + parallel > total`——默认预算
+  `total` = 机器逻辑核数（GitHub runner 为 4），`parallel` = 请求的推理线程数
+  （本用例 `intra_threads=2`），`extra` = 在持模型的 `intra_threads-1` 之和
+  （许可随模型生命周期持有，close 才释放）；本用例非 DETACH 连续换模同时持有
+  k1/k2/k3 三个旧模型，第 4 次装载时 `extra=3`、`parallel=2`、`total=4`，
+  `3+2=5 > 4` 在会话创建之前即被准入拒绝，与模型快慢无关（合成 pose 替身仅
+  796 字节；错误码非 TRY_AGAIN，不涉关闭屏障等待）。原因：检查机只有 4 个
+  逻辑核，默认线程预算按核数计，用例非 DETACH 连续换模同时持有多个模型；
+  与模型是否真实无关，合成替身可用。归「留本地（核数不足）」：需要更多逻辑核，
+  或由用例显式设定线程预算——是否调整属用例设计决策，待另行立项核实，本批
+  不动用例、不调超时。
 - 相机侧未纳入 23 条（详见盘点清单第四节）：
   - **d 类 11 条（留设备）**：硬性断言真实硬件——Intel 核显定向（vendor
     0x8086/Arc）、D3D11VA/NVIDIA GPU 纹理路、真实硬解故障注入与 HEVC Rext
@@ -187,7 +203,7 @@ PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$F
 
 ## 平台限定核查结论
 
-- 推理侧第二档 10 条（2026-12-26）：全部无 `#[cfg(windows)]`、无平台相关依赖
+- 推理侧第二档 9 条（2026-12-26）：全部无 `#[cfg(windows)]`、无平台相关依赖
   （idle_stop 组的 `#[cfg(windows)]` 只落在空窗计时门，不在本档两门上）；
   `swap_failure_keeps_serving_model` 的 `E:\nonexistent\missing.onnx` 在 Linux
   上同为不存在路径，断言语义不变。运行库文件名差异由装载代码按平台解析
