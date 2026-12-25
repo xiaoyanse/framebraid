@@ -2,9 +2,11 @@
 全脚本统一 infer_threads=1、预算用默认（机器核数）：OpenVINO 候选的额外线程
 按双份 intra 计（models.rs 特判），infer_threads=2 时装载占位 3+2=5 超过 4 核
 预算，会在准入处被拒（8）而非合同规定的严格不可用（1025）；infer_threads=1
-下占位 3+1=4，4 核检查机可走到严格不可用路径。模型 intra 保持 2：selection
-admission 脚本复用本文件的 load 助手并断言 OV 档在准入处被拒，intra 归零会
-改写该路径。本脚本验证的选择语义与线程数无关。"""
+下占位 3+1=4，4 核检查机可走到严格不可用路径。文件路径分支的模型 intra 保持
+2：selection admission 脚本复用本文件的 load 助手并断言 OV 档在准入处被拒，
+intra 归零会改写该路径；内存回退分支用 intra=1——回退模型常驻期间再做单候选
+OpenVINO 装载，常驻 extra + 双计 3 + parallel 1 须 ≤ 4 核预算。本脚本验证的
+选择语义与线程数无关。"""
 import argparse
 import ctypes as c
 import hashlib
@@ -76,7 +78,7 @@ def load(lib, ctx, path, candidates, fallback=True, memory=False, expected=0):
         payload = path.read_bytes()
         storage = (c.c_ubyte * len(payload)).from_buffer_copy(payload)
         desc.bytes, desc.size = storage, len(storage)
-        code = lib.amv_model_load_memory_selected(ctx, c.byref(desc), c.byref(policy), 2, c.byref(model), c.byref(attempt))
+        code = lib.amv_model_load_memory_selected(ctx, c.byref(desc), c.byref(policy), 1, c.byref(model), c.byref(attempt))
         c.memset(storage, 0, len(storage))
     else:
         desc.path_utf8, desc.intra_threads = str(path.resolve()).encode(), 2
