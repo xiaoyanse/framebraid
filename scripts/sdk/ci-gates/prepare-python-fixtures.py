@@ -22,10 +22,20 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 CI_GATES = Path(__file__).resolve().parent
 SDK_SCRIPTS = CI_GATES.parent
 
-FFMPEG_DLL_NAMES = [
-    "avutil-61.dll", "swresample-7.dll", "swscale-10.dll",
-    "avcodec-63.dll", "avformat-63.dll",
-]
+FFMPEG_DLL_NAMES = {
+    "win32": [
+        "avutil-61.dll", "swresample-7.dll", "swscale-10.dll",
+        "avcodec-63.dll", "avformat-63.dll",
+    ],
+    "linux": [
+        "libavutil.so.61", "libswresample.so.7", "libswscale.so.10",
+        "libavcodec.so.63", "libavformat.so.63",
+    ],
+}[sys.platform]
+
+CAMERA_LIB_NAME = "am_camera.dll" if sys.platform == "win32" else "libam_camera.so"
+
+SDK_LIB_GLOB = "*.dll" if sys.platform == "win32" else "libam_*.so"
 
 EXTRA_JOBS = [
     ("frame.h264", ["-f", "lavfi", "-i", "color=c=green:s=1920x1080:r=1", "-frames:v", "1",
@@ -133,12 +143,12 @@ def main() -> None:
     print("preparing DLL directories:")
     dlls = args.output / "dlls" / "release"
     dlls.mkdir(parents=True)
-    for dll in sorted(args.dll_dir.glob("*.dll")):
+    for dll in sorted(args.dll_dir.glob(SDK_LIB_GLOB)):
         shutil.copyfile(dll, dlls / dll.name)
         print(f"  copied {dll.name}")
     mjpeg = args.output / "mjpeg-dlls"
     mjpeg.mkdir()
-    for name in ["am_camera.dll", *FFMPEG_DLL_NAMES]:
+    for name in [CAMERA_LIB_NAME, *FFMPEG_DLL_NAMES]:
         source = args.dll_dir / name
         if not source.is_file():
             source = args.ffmpeg_lgpl_dir / name
@@ -152,6 +162,7 @@ def main() -> None:
     recipe = {
         "dll_dir": dlls,
         "mjpeg_dll": mjpeg,
+        "mjpeg_lib": mjpeg / CAMERA_LIB_NAME,
         "ort_dir": args.ort_dir,
         "ffmpeg_lgpl": args.ffmpeg_lgpl_dir,
         "ffmpeg_gpl": args.ffmpeg_gpl_dir,
