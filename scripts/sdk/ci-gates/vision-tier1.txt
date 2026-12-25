@@ -1,0 +1,42 @@
+# 推理侧第一档（档 1）检查门清单：装配即跑的 10 条被忽略用例。
+# 来源：openspec/changes/migrate-tests-to-ci（proposal/design/tasks 第 1 组）
+# 与盘点清单 .local/pm/ci-inventory-vision.md（CSV 同名，范围真相源）。
+# 约定：按精确测试名运行被忽略用例（cargo test -- --ignored --exact），
+# crates/ 下源码与断言零改动、不解除 #[ignore]。
+# 每个段 = 一个独立测试进程（run-ci-gates.py 逐段调用 cargo test -p <crate> --lib）。
+# 测试名用完整模块路径（cargo test --exact 要求）。
+
+# crate: am-vision
+# env: AM_SDK_ORT_LIBRARY=<运行库目录>/onnxruntime.dll
+#      AM_SDK_BATCH_SAMPLE_DIR=<夹具>/batch-samples
+#      AM_SDK_RAW_MODEL=<夹具>/tensor-samples/image.onnx
+#      AM_SDK_MATMUL_MODEL=<夹具>/tensor-samples/matmul.onnx
+#      AM_SDK_IO_BOUNDARY_DIR=<夹具>/io-boundary
+# 夹具: scripts/sdk/generate-batch-samples.py / generate-tensor-samples.py /
+#      generate-io-boundary-inputs.py（见 prepare-tier1-fixtures.py）
+sdk::batch_tests::actual_cpu_native_batch_and_budget_contract
+sdk::selection_tests::selection_single_cpu_preserves_bytes_and_quantifies_load_and_run_overhead
+sdk::selection_tests::io_count_preflight_precedes_metadata_copy_and_accepts_the_boundary
+
+# crate: am-vision
+# env: 同上段
+# 进程纪律: executed_mask 观察断言要求按精确测试名独立进程
+# （docs/verification/sdk-abi19-g2-20261121.md 运行口径段），以下每段单门。
+sdk::selection_tests::native_success_is_observed_when_output_budget_rejects_delivery
+
+# crate: am-vision
+# env: 同上段；AM_SDK_ORT_LIBRARY 必须指向 CPU-only 包（本门断言锁定无 CUDA EP）
+# 进程纪律: executed_mask 观察断言，独立进程
+sdk::selection_tests::selected_models_prove_cpu_fallback_strict_and_execution_not_public_fields
+
+# crate: am-vision-ffi
+# env: AM_SDK_ORT_DIR=<运行库目录>
+#      AM_SDK_TEST_FIXTURES=<夹具根>（其下 batch-image/ 含 image-dynamic.onnx
+#      与 red/green/blue/yellow.png）
+# 夹具: batch-image 由 prepare-tier1-fixtures.py 现场生成（生成器、
+#      make_fixtures 同规格 224 模型与纯色 PNG，不落仓不提交）
+inference::batch_e2e_tests::batch_e2e_window_assembles_splits_and_keeps_identity
+inference::batch_e2e_tests::batch_e2e_staged_accrual_fills_window_under_tightened_budget
+inference::batch_e2e_tests::batch_e2e_tail_single_and_cancel_semantics_hold
+inference::batch_e2e_tests::batch_e2e_dual_model_staggered_execution
+inference::pool_e2e_tests::pool_e2e_cpu_pixel_batch2_sharded_flow
