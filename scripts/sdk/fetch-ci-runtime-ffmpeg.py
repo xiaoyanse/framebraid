@@ -9,6 +9,12 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+# 检查机控制台编码不受控（Windows 默认 cp1252），打印统一走 UTF-8，
+# 打不出的字符用替换符，绝不因打印本身崩溃。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 TAG = "autobuild-2026-12-24-14-01"
 BASE_URL = f"https://github.com/BtbN/FFmpeg-Builds/releases/download/{TAG}"
 CHECKSUMS_NAME = "checksums.sha256"

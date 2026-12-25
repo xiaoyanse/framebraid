@@ -15,6 +15,12 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+# 检查机控制台编码不受控（Windows 默认 cp1252），打印统一走 UTF-8，
+# 打不出的字符用替换符，绝不因打印本身崩溃。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 ORT_VERSION = "1.24.4"
 
 # 各平台钉住的轮子：文件名、下载地址与 sha256 取自 PyPI 公开元数据
@@ -91,12 +97,28 @@ def extract(archive: Path, entry: dict, target_dir: Path) -> None:
         fail(f"no onnxruntime/capi/ members in {archive.name}")
 
 
+def ensure_unversioned_so(target_dir: Path, entry: dict) -> None:
+    # Linux 轮子的 capi 下只有带版本号的 libonnxruntime.so.<版本>，没有裸名文件；
+    # SDK 装载与 probe_version 都找裸名（entry["lib"]），缺了就由带版本的真实文件
+    # 复制一份（不建符号链接，Windows 检查机/打包场景对链接不友好）。
+    if not entry["lib"].endswith(".so"):
+        return
+    library = target_dir / entry["lib"]
+    if library.is_file():
+        return
+    versioned = sorted(target_dir.glob("libonnxruntime.so.*"))
+    if not versioned:
+        fail(f"no versioned libonnxruntime.so.* to provide {entry['lib']}")
+    shutil.copyfile(versioned[0], library)
+    print(f"copied {versioned[0].name} -> {library.name}")
+
+
 class OrtApiBase(ctypes.Structure):
     # struct OrtApiBase { const OrtApi* (*GetApi)(uint32_t); const char* (*GetVersionString)(void); }
     _fields_ = [("GetApi", ctypes.c_void_p), ("GetVersionString", ctypes.c_void_p)]
 
 
-def probe_version(target_dir: Path, entry: dict) -> None:
+def probe_version(target_dir: Path, entry: dict, skip_load: bool) -> None:
     library = target_dir / entry["lib"]
     if not library.is_file():
         fail(f"missing runtime library after extract: {library}")
@@ -108,6 +130,9 @@ def probe_version(target_dir: Path, entry: dict) -> None:
     print("runtime files:")
     for path in sorted(target_dir.iterdir()):
         print(f"  {path.name} ({path.stat().st_size} bytes)")
+    if skip_load:
+        print("runtime self-check: skipped (host platform differs)")
+        return
     # 装载自检：真加载运行库并取 GetVersionString；装载或取符失败按失败处理，
     # 因为测试也要真装载同一个文件。
     try:
@@ -142,7 +167,8 @@ def main() -> None:
     download_dir.mkdir(parents=True, exist_ok=True)
     archive = download_and_verify(entry, download_dir)
     extract(archive, entry, args.target_dir)
-    probe_version(args.target_dir, entry)
+    ensure_unversioned_so(args.target_dir, entry)
+    probe_version(args.target_dir, entry, skip_load=label != detect_platform())
     if args.paths_file is not None:
         args.paths_file.parent.mkdir(parents=True, exist_ok=True)
         # 值统一正斜杠：文件要支持 source 导出，Windows 反斜杠会被 shell 当转义吞掉

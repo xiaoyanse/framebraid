@@ -7,6 +7,12 @@ import subprocess
 import sys
 from pathlib import Path
 
+# 检查机控制台编码不受控（Windows 默认 cp1252），打印统一走 UTF-8，
+# 打不出的字符用替换符，绝不因打印本身崩溃。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 SEEK_FPS = 25
 SEEK_FRAMES = 100
 SEEK_KEYINT = 12

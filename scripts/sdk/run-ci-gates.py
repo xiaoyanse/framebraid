@@ -15,6 +15,12 @@ import sys
 import time
 from pathlib import Path
 
+# 检查机控制台编码不受控（Windows 默认 cp1252），打印统一走 UTF-8，
+# 打不出的字符用替换符，绝不因打印本身崩溃。
+for _stream in (sys.stdout, sys.stderr):
+    if hasattr(_stream, "reconfigure"):
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+
 LINE_OK = re.compile(r"^test\s+(\S+)\s+\.\.\.\s+ok$")
 LINE_FAILED = re.compile(r"^test\s+(\S+)\s+\.\.\.\s+FAILED$")
 LINE_SKIPPED = re.compile(r"^test\s+(\S+)\s+\.\.\.\s+ignored$")
