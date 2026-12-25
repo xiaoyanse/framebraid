@@ -11,8 +11,8 @@
 
 ## 2. 检查环境装配
 
-- **FFmpeg**：取公开可再分发构建（LGPL 共享档口径，与仓内既有下游部署口径一致），检查步下载后核对哈希再装载，`AM_RT_FFMPEG_DIR` 指向之；来源、版本、许可与哈希登记进 `scripts/sdk/RUNTIME-LICENSING`（既有登记文件，如无则本 change 建立小节）。
-- **ONNX Runtime**：取官方 CPU 档公开构建（MIT 许可），`AM_SDK_ORT_DIR`/`AM_SDK_ORT_LIBRARY` 指向之；GPU 档（`AM_RT_ORT_GPU_LIBRARY`）不进检查——公共检查机无 GPU。
+- **FFmpeg**：取公开可再分发构建（LGPL 共享档口径，与仓内既有下游部署口径一致），检查步下载后核对哈希再装载，`AM_RT_FFMPEG_DIR` 指向之；来源、版本、许可与哈希登记进 `docs/RUNTIME-LICENSING.md`（实施采用：公开构建项目的不可变快照标签）。
+- **ONNX Runtime**：取官方 CPU 档公开构建（MIT 许可；实施采用：PyPI 官方轮子 1.24.4），`AM_SDK_ORT_DIR`/`AM_SDK_ORT_LIBRARY` 指向之；GPU 档（`AM_RT_ORT_GPU_LIBRARY`）不进检查——公共检查机无 GPU。
 - **样本与模型**：沿用仓内合成数据条文（AGENTS.md「测试使用合成数据」）；检查步用现有合成/生成路径现场产出，写入检查工作区的临时目录（检查机自清，不落仓）；`FB_ROI_PHOTOS`/`FB_AI_PHOTOS` 等本机照片夹具改为合成生成等价物或标记为设备执行（逐用例判定，判定清单入 tasks）。
 - 模型文件不提交、不外传；需要真实模型的用例维持设备/本地执行并登记。
 

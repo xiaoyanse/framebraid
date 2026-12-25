@@ -165,6 +165,8 @@ The v0.6.3 Windows x64 release passes **508 workspace Rust tests** (code identic
 
 The source checkout excludes runtime binaries, weights, credentials, business database and host UI. The separate Windows package includes matching CPU runtimes and their source/license materials. The extraction manifest is historical provenance, not a continuously updated release manifest; core files remain fingerprint-checked.
 
+Beyond continuous integration, a separate integration-check workflow runs previously ignored tests on GitHub-hosted Windows/Ubuntu runners by exact test names (first run 2026-12-25, 59/59 on both runners); it triggers on pull requests to main, nightly schedule and manual dispatch, and is not merge-blocking yet — promotion requires 5 consecutive nightly runs with zero flaky failures. See `scripts/sdk/ci-gates/README.md` for the method and local equivalent reproduction.
+
 From v0.9.0, the Linux x86_64 and Linux ARM64 binaries ship with software decode, CPU inference and CUDA inference on Jetson (first device-verification batch, 2026-12-08); on Linux the GPU frame input, the GPU NV12 cascade entry and hardware decoding answer `sdk.notSupported` (platform gate constant-false), and Android binaries do not ship in v0.9.0.
 
 See [support boundaries](docs/SUPPORT.md), [current local validation](docs/RELEASE_STATUS.md) and [release checklist](docs/RELEASE_CHECKLIST.md). Historical plans do not supersede actual evidence.
