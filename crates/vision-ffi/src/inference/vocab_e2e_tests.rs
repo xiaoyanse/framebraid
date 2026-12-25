@@ -9,8 +9,15 @@ use std::ffi::{c_char, CString};
 const RUNTIME_DIR: &str = "E:\\projects\\framebraid\\.local\\runtimes\\ort-gpu-131-final";
 const FIXTURES: &str = "E:\\projects\\framebraid\\.local\\tests\\vocab-e2e";
 
+/// 装配注入：运行库目录与夹具根经既有环境变量提供（AM_SDK_ORT_DIR /
+/// AM_SDK_TEST_FIXTURES），缺省回落旧本机路径；只改取路径处，断言零改动。
+fn fixtures_root() -> String {
+    std::env::var("AM_SDK_TEST_FIXTURES").unwrap_or_else(|_| FIXTURES.into())
+}
+
 fn init_ctx() -> usize {
-    let names: Vec<CString> = vec![CString::new(RUNTIME_DIR).unwrap()];
+    let ort_dir = std::env::var("AM_SDK_ORT_DIR").unwrap_or_else(|_| RUNTIME_DIR.into());
+    let names: Vec<CString> = vec![CString::new(ort_dir).unwrap()];
     let pointers: Vec<*const c_char> = names.iter().map(|d| d.as_ptr()).collect();
     let params = amv_init_params_t {
         abi_version: AM_ABI_VERSION,
@@ -69,7 +76,7 @@ fn load_model(ctx: usize, path: &str, profile: &str, backend: Option<u32>) -> us
 }
 
 fn fixture_png() -> Vec<u8> {
-    std::fs::read(format!("{FIXTURES}\\input.png")).expect("fixture png")
+    std::fs::read(format!("{}/vocab-e2e/input.png", fixtures_root())).expect("fixture png")
 }
 
 #[test]
@@ -82,14 +89,14 @@ fn vocab_e2e_bind_inject_decode_and_hits() {
     let ctx = guard.ctx;
     let tower = load_model(
         ctx,
-        &format!("{FIXTURES}\\text-tower.onnx"),
+        &format!("{}/vocab-e2e/text-tower.onnx", fixtures_root()),
         "text-encoder-clip-embed-v1",
         None,
     );
     guard.track(tower);
     let detector = load_model(
         ctx,
-        &format!("{FIXTURES}\\affinity-head.onnx"),
+        &format!("{}/vocab-e2e/affinity-head.onnx", fixtures_root()),
         "detect-yolo-world-head-v1",
         None,
     );

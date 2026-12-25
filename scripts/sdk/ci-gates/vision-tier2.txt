@@ -1,0 +1,61 @@
+# 推理侧第二档（档 2）检查门清单：需先补合成模型生成步的 9 条被忽略用例。
+# 来源：openspec/changes/migrate-tests-to-ci（proposal/design/tasks 第 1 组）
+# 与逐用例归类盘点记录（内部工作记录，不入仓，以本清单与其对账）。
+# 约定：按精确测试名运行被忽略用例（cargo test -- --ignored --exact），
+# crates/ 断言零改动；夹具由 prepare-tier2-fixtures.py 现场生成（onnx==1.23.2
+# + numpy==2.5.4，模型不落仓不提交）。
+# 每个段 = 一个独立测试进程（run-ci-gates.py 逐段调用 cargo test -p <crate> --lib）。
+# 测试名用完整模块路径（cargo test --exact 要求），与
+# cargo test -p <包> --lib -- --ignored --list 实名双向对账。
+# 未纳入：inference::swap_tests::swap_slot_addressing_and_release_paths
+# ——检查机（Windows/Ubuntu 两侧一致）第三次换模确定性返回 8（sdk.resourceExhausted，
+# 非超时；定性见同目录 README.md），本机通过。
+# 原因：检查机只有 4 个逻辑核，默认线程预算按核数计，用例非 DETACH 连续换模
+# 同时持有多个模型，第四次装载在会话创建前被准入拒绝（sdk.resourceExhausted）；
+# 与模型是否真实无关，合成替身可用。归「留本地（核数不足）」：需要更多逻辑核，
+# 或由用例显式设定线程预算——是否调整属用例设计决策，待另行立项核实，本批
+# 不动用例。
+
+# crate: am-vision
+# env: AM_RT_ORT_LIBRARY=<运行库文件全路径>（ORT CPU；ensure_ort_ready/locate_runtime）
+#      AM_SDK_PARITY_MODEL=<夹具>/static-640.onnx（[1,3,640,640] 合成模型；
+#      未设时回落仓内 .local/tests 既有真实模型路径，本档检查环境必须设置）
+# 进程纪律: AM_SDK_OPENVINO_DIR 为进程级状态，本段单门独占进程
+engine::openvino::tests::fallback_matrix
+
+# crate: am-vision
+# env: AM_RT_ORT_LIBRARY=<运行库文件全路径>
+#      FRAMEBRAID_POSE_MODEL=<夹具>/met2-s3/yolo26n-pose.onnx（pose 布局合成模型）
+preprocess::tests::alternating_jpegs_match_owned_ort_input
+
+# crate: am-vision
+# env: AM_SDK_ORT_LIBRARY=<运行库文件全路径>
+#      AM_SDK_BAD_RUN_MODEL=<夹具>/bad-run/gather-out-of-range.onnx
+# 进程纪律: 原生执行观察门族按精确测试名独立进程
+sdk::selection_tests::native_run_failure_is_reported_once_without_automatic_replay_or_model_switch
+
+# crate: am-vision-ffi
+# env: AM_SDK_ORT_DIR=<运行库目录>
+#      AM_SDK_IDLE_STOP_MODEL=<夹具>/idle-stop/static-640.onnx
+# 进程纪律: idle_stop 组自带进程级 GATE 互斥，同段两门 --test-threads=1 串行
+inference::idle_stop_e2e_tests::load_options_validation_errors_rejected_before_attempts
+inference::idle_stop_e2e_tests::old_prefix_selection_loads_and_matches_default_behavior
+
+# crate: am-vision-ffi
+# env: AM_SDK_ORT_DIR=<运行库目录>
+#      AM_SDK_TEST_FIXTURES=<夹具根>（其下 cascade-e2e/ 含 primary.onnx、
+#      secondary.onnx、input.png）
+inference::cascade_e2e_tests::cascade_e2e_static_dynamic_confidence_full_flow
+
+# crate: am-vision-ffi
+# env: AM_SDK_ORT_DIR=<运行库目录>
+#      AM_SDK_TEST_FIXTURES=<夹具根>（其下 vocab-e2e/ 含 text-tower.onnx、
+#      affinity-head.onnx、input.png）
+inference::vocab_e2e_tests::vocab_e2e_bind_inject_decode_and_hits
+
+# crate: am-vision-ffi
+# env: AM_SDK_ORT_DIR=<运行库目录>
+#      AM_SDK_TEST_FIXTURES=<夹具根>（其下 met2-s3/ 含 yolo26n-pose.onnx、
+#      input.png）
+inference::swap_tests::swap_failure_keeps_serving_model
+inference::swap_tests::swap_concurrent_requests_split_identity
