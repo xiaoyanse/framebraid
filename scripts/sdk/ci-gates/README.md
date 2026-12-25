@@ -405,3 +405,12 @@ python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
   三条脚本无平台分叉（ctypes＋随机回环端口＋自起自清 MediaMTX，运行库与样本
   路径经参数传入），段 `# timeout: 300`；并入后 Windows 全量 52 条、Linux
   六个集成段 47 条（两平台干跑实读），以检查机首次实跑为准。
+- Linux ARM64 条目（ubuntu-24.04-arm，2026-12-26 起）：矩阵第三台检查机。
+  跑：五份 Rust 门清单全量（72 条，清单无平台标记、全平台选中）、ORT/OpenVINO
+  取件（两脚本均有 linux-arm64 制品与 aarch64 识别）、FFmpeg 取件（取件脚本
+  已补 linux-arm64 两档）、tier1/2/3 与相机夹具生成。不跑：Python 门 Linux
+  对称三步与 MediaMTX 取件（构建步骤硬编码 linux-x64，MediaMTX 取件脚本暂
+  只有 win64/linux64 制品；均按架构限定跳过，Python 门上 ARM64 为紧随的
+  第二小步）。五清单 4 核线程预算判定沿用既有处置（swap 已移出），ARM64
+  单核性能差异致超时余量变化以首跑实测为准。原生构建的 ARM64 库 GLIBC
+  基线高于发版承诺，只作检查内载体、不作发布件。

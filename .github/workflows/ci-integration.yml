@@ -35,7 +35,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        # ubuntu-24.04-arm 为公开仓标准 ARM64 检查机（免费池）；原生构建的
+        # ARM64 库 GLIBC 基线高于发版承诺，只作检查内载体、不作发布件。
+        os: [windows-latest, ubuntu-latest, ubuntu-24.04-arm]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -142,7 +144,12 @@ jobs:
       # MediaMTX 供 python-tier1 回环流媒体段（探测预算、断流恢复、重配）；
       # 钉版与双平台哈希登记见 docs/RUNTIME-LICENSING.md；路径只落 paths-file，
       # 不并入 GITHUB_ENV。
+      # MediaMTX 供 python-tier1 回环流媒体段（探测预算、断流恢复、重配）；
+      # 钉版与双平台哈希登记见 docs/RUNTIME-LICENSING.md；路径只落 paths-file，
+      # 不并入 GITHUB_ENV。取件脚本暂只有 win64/linux64 制品，ARM64 上会取到
+      # amd64 二进制且自检失败，故架构限定（ARM64 本批也不跑 Python 门）。
       - name: Fetch MediaMTX runtime
+        if: runner.arch != 'ARM64'
         shell: bash
         run: |
           python -B scripts/sdk/fetch-ci-runtime-mediamtx.py \
@@ -257,8 +264,10 @@ jobs:
       # 步的产物）生成夹具与配方、按 --platform linux 跑清单。构建要求干净检出，
       # 检查机天然满足；.so 传递依赖靠 LD_LIBRARY_PATH（取件 paths-file 已带），
       # 两档合并不并入 GITHUB_ENV，只作用于运行步骤子进程。
+      # 架构限定 X64：Python 门本批不上 ARM64（构建步骤仍硬编码 linux-x64），
+      # 作为紧随其后的第二小步参数化后再放开。
       - name: Build release libraries for Python gates (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && runner.arch == 'X64'
         shell: bash
         run: |
           set +e
@@ -277,7 +286,7 @@ jobs:
           cat "$RUNNER_TEMP/build-release-linux.log"
           exit "$code"
       - name: Prepare Python gate fixtures (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && runner.arch == 'X64'
         shell: bash
         run: |
           set -e
@@ -300,7 +309,7 @@ jobs:
             --recipe-file "$RUNNER_TEMP/py-gate-recipe.env"
           cat "$RUNNER_TEMP/py-gate-recipe.env"
       - name: Run Python gate manifest (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && runner.arch == 'X64'
         shell: bash
         run: |
           set +e
