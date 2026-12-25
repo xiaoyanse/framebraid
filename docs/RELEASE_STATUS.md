@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-26 · #130 测试迁入自动检查第二批已合入（#142、#143）：推理侧第二档 Windows 与 Ubuntu 检查机各 9/9（清单 9 条，合成模型与夹具现场生成；1 条核数不足移出留本地）；Python 脚本门 Windows 作业实跑 47 条全绿（7 段清单，检查内按发布口径出双 DLL，Linux 作业本批不跑）。累计集成检查实跑 Rust 被忽略用例 68 条＋Python 脚本 47 条；本批尚未升格为合入前必过（升格条件：连续 5 次每晚定时运行零偶发失败），详见[验证记录](verification/ci-migration-batch2-20261226.md)。
+
 2026-12-25 · [v0.13.0](https://github.com/xiaoyanse/framebraid/issues/139) · C ABI 2.3（`AM_ABI_VERSION` 131075）。纳入 #127（RTSP 首帧解码独立总预算）、#128（Triangle 缩放零权重抽头剔除）和 #129（CPU 会话收尾自旋可选停转，新增 `amv_load_options_t` 与选择结构尾追 `options`，默认行为零变化）。分发范围沿用 v0.12.1：双 DLL、C 头文件、Python/C# 绑定与校验清单共 14 件（Windows x64 六件、Linux x64 与 Linux ARM64 各四件），安卓不随版，运行库配方未变。按负责人 2026-12-25 决定，Windows 和 Linux x64 解码性能复验本版继续暂停；此为单次决定，不更新阈值与基线记录，不顺延到后续版本。已于 2026-12-25 正式发布（发布页 https://github.com/xiaoyanse/framebraid/releases/tag/v0.13.0 ；标签对象 `0b4d08fbcac5c284d0693daf0e5fc16a0155bed1`、底层提交 `71de1c5296d420d1ac43632b7a9808bb5655be56`）：三平台 37/37，14 件附件草稿态与正式态两轮回验通过，详见[验证记录](verification/v0130-release-20261226.md)。
 
 2026-12-25 · #130 测试迁入自动检查第一批已合入（#137）：独立集成检查工作流首跑通过，Windows 与 Ubuntu 两台检查机各实跑 59 条（推理 10、相机解码 42、编码 7），被忽略用例账目对齐；本批尚未升格为合入前必过（升格条件：连续 5 次每晚定时运行零偶发失败），详见[验证记录](verification/ci-migration-batch1-20261225.md)。
