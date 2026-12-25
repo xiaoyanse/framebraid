@@ -5,6 +5,7 @@
 
 - `vision-tier1.txt`：推理侧第一档，4 段 10 条被忽略 Rust 用例（crate `am-vision` / `am-vision-ffi`）。
 - `vision-tier2.txt`：推理侧第二档，7 段 9 条被忽略 Rust 用例（需现场补合成模型生成步；crate `am-vision` / `am-vision-ffi`）。
+- `vision-tier3.txt`：推理侧第三档，1 段 4 条被忽略 Rust 用例（需 OpenVINO 公开运行库；crate `am-vision`）。
 - `camera-decode.txt`：相机解码/封装档，42 条（crate `am-camera` 23 + `am-camera-ffi` 19），LGPL 运行库档。
 - `camera-encode.txt`：相机编码档，7 条（需真实 libx264），GPL 运行库档。
 
@@ -25,9 +26,12 @@
 1. 取第三方运行库到检查机临时目录，不进仓、不随包分发（构件与哈希登记见
    [docs/RUNTIME-LICENSING.md](../../../docs/RUNTIME-LICENSING.md)「自动检查环境构件登记」一节）：
    - ONNX Runtime CPU 1.24.4（PyPI 官方轮子，哈希钉死）——推理侧用；
+   - OpenVINO CPU 2026.5.1（PyPI 官方轮子，哈希钉死，Apache-2.0）——推理侧第三档用；
    - FFmpeg 共享构建（BtbN 快照标签，LGPL 与 GPL 两档）——相机侧用。
 2. 现场生成合成夹具/样本（模型、纯色 PNG、H.264/H.265/MP4 样本；不落仓不提交）。
-   推理侧第二档的合成模型由 `prepare-tier2-fixtures.py` 现场生成。
+   推理侧第二档的合成模型由 `prepare-tier2-fixtures.py` 现场生成；第三档由
+   `prepare-tier3-fixtures.py` 生成到夹具目录并经 `AM_SDK_PARITY_MODEL` 注入
+   （不触碰仓内既有文件）。
 3. `scripts/sdk/run-ci-gates.py` 按清单逐段独立进程运行被忽略用例，并与清单
    逐条对账：零失败、零遗漏、不多跑才退出 0；对账表原文留在检查日志。
 
@@ -42,7 +46,7 @@
 升格条件（design.md §3）：某批连续 5 次定时运行零偶发失败后，该批升为合入前
 必过（改触发/必需状态并登记，不改用例本身）；偶发失败先排障定性，不放宽断言。
 
-## 三份清单各自需要的环境变量与运行库目录
+## 各份清单需要的环境变量与运行库目录
 
 ### vision-tier1.txt（ONNX Runtime CPU 档）
 
@@ -63,6 +67,26 @@
 | `AM_SDK_IDLE_STOP_MODEL` | [1,3,640,640] RAW 合成模型（idle_stop 两门） |
 | `AM_SDK_BAD_RUN_MODEL` | 越界 Gather 运行期失败模型（selection 原生失败计数门） |
 | `FRAMEBRAID_POSE_MODEL` | pose 布局合成模型（preprocess 交替 JPEG 门） |
+
+### vision-tier3.txt（OpenVINO CPU 档）
+
+| 变量 | 指向 |
+| --- | --- |
+| `AM_SDK_OPENVINO_DIR` | OpenVINO 运行库目录（**进程启动前**设置；`runtime_dirs_registered_engine_loads_and_infers` 依赖进程启动时的值） |
+| `AM_SDK_PARITY_MODEL` | `[1,3,640,640]` 恒等合成模型（与 fallback_matrix 同一变量；未设时四条用例回落仓内常量路径 `.local/tests/met2-s3/yolo26n-pose.onnx` 的真实模型——检查环境没有该文件，必须设置） |
+| `AM_RT_ORT_LIBRARY` / `AM_SDK_ORT_LIBRARY` | ORT CPU 运行库**文件全路径**（仅 `parity_matches_ort_cpu` 双引擎对拍需要） |
+
+模型夹具由 `prepare-tier3-fixtures.py` 写到 `--output` 夹具目录（默认
+`<仓根>/.local/tests/ci-gates/tier3-<时间戳>`，必须是不存在的新目录），经配方
+`AM_SDK_PARITY_MODEL` 注入，crates/ 断言零改动、不触碰仓内任何既有文件；
+`--recipe-file` 会覆盖同名配方文件（帮助文本已写明），其余目标一律拒绝覆盖。
+检查环境用的 OpenVINO 版本（2026.5.1）与本机验证件
+`.local/runtimes/ov-cpu-only-124`（2025.0.0，ORT OpenVINO EP 形态的旧档）不同，
+行为以检查机实跑为准。
+未纳入：两条 GPU 定向真机门（`gpu_selector_compiles_and_infers_on_openvino_gpu`、
+`gpu_selector_unreachable_adapter_fails_candidate_and_falls_back`）——需要含 GPU 插件
+且真实存在 Intel GPU 的机器（needle 命中 + 设备身份核对），公共检查机无 GPU，
+无合成替代，留设备渠道。
 
 ### camera-decode.txt（FFmpeg LGPL 解码档）
 
@@ -111,6 +135,13 @@ python -B scripts/sdk/ci-gates/prepare-tier2-fixtures.py \
   --output "$RT/tier2-fixtures" --ort-dir "$ORT_DIR" --recipe-file "$RT/tier2-recipe.env"
 set -a; source "$RT/tier2-recipe.env"; set +a
 python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier2.txt --timeout 1800
+# 推理侧第三档（OpenVINO）
+python -B scripts/sdk/fetch-ci-runtime-openvino.py --target-dir "$RT/ov-cpu" --paths-file "$RT/ov-paths.env"
+set -a; source "$RT/ov-paths.env"; set +a
+python -B scripts/sdk/ci-gates/prepare-tier3-fixtures.py \
+  --output "$RT/tier3-fixtures" --ov-dir "$OV_DIR" --ort-dir "$ORT_DIR" --recipe-file "$RT/tier3-recipe.env"
+set -a; source "$RT/tier3-recipe.env"; set +a
+python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier3.txt --timeout 1800
 # 相机侧：两档取到同一目录
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor lgpl --paths-file "$RT/ffmpeg-lgpl.env"
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor gpl --paths-file "$RT/ffmpeg-gpl.env"

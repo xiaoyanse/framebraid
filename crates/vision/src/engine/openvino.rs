@@ -784,6 +784,14 @@ mod tests {
         crate::sdk::initialize(&dll).expect("ORT 运行库初始化");
     }
 
+    /// 检查环境经 AM_SDK_PARITY_MODEL 注入合成模型（与 fallback_matrix 同一变量），
+    /// 未设时回落仓内常量路径真实模型，行为不变。
+    fn parity_model() -> PathBuf {
+        std::env::var_os("AM_SDK_PARITY_MODEL")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| PathBuf::from(PARITY_MODEL))
+    }
+
     /// 固定种子 xorshift32 → [0,1) f32 NCHW [1,3,640,640]；两次调用产出相同字节。
     fn parity_input_bytes() -> Vec<u8> {
         let mut state: u32 = 0x5EED_1234;
@@ -1024,7 +1032,7 @@ mod tests {
     fn real_runtime_smoke_loads_compiles_and_infers() {
         let _env = env_lock();
         restore_ov_dir();
-        let bytes = std::fs::read(PARITY_MODEL).expect("模型文件缺失");
+        let bytes = std::fs::read(parity_model()).expect("模型文件缺失");
         let api = match OvApi::load() {
             Ok(api) => api,
             Err(failure) => panic!("运行库加载失败: {}", failure.reason),
@@ -1065,7 +1073,8 @@ mod tests {
         let _env = env_lock();
         restore_ov_dir();
         ensure_ort_ready();
-        let source = ModelSource::Path(Path::new(PARITY_MODEL));
+        let parity_path = parity_model();
+        let source = ModelSource::Path(parity_path.as_path());
         let mut ort_model = Model::load(source, None, 0, false, 2).expect("ORT CPU 加载");
         let ort_input = TensorData::new(ort_model.inputs[0].clone(), &parity_input_bytes())
             .expect("ORT 输入构造");
@@ -1299,7 +1308,7 @@ mod tests {
                 .into_owned(),
             original.to_string_lossy().into_owned(),
         ]);
-        let bytes = std::fs::read(PARITY_MODEL).expect("模型文件缺失");
+        let bytes = std::fs::read(parity_model()).expect("模型文件缺失");
         let engine =
             create(&bytes, CompileDevice::Cpu).expect("runtime_dirs 登记后应能装载原生引擎");
         assert_eq!(engine.inputs.len(), 1);
@@ -1917,7 +1926,7 @@ mod tests {
     fn output_budget_boundaries_reject_before_copy() {
         let _env = env_lock();
         restore_ov_dir();
-        let bytes = std::fs::read(PARITY_MODEL).expect("模型文件缺失");
+        let bytes = std::fs::read(parity_model()).expect("模型文件缺失");
         let api = match OvApi::load() {
             Ok(api) => api,
             Err(failure) => panic!("OpenVINO 运行库装载失败: {}", failure.reason),
