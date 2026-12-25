@@ -72,6 +72,25 @@ jobs:
           code=$?
           cat "$RUNNER_TEMP/gate-run.log"
           exit $code
+      - name: Generate tier-2 fixtures
+        shell: bash
+        run: |
+          python -B scripts/sdk/ci-gates/prepare-tier2-fixtures.py \
+            --output "$RUNNER_TEMP/tier2-fixtures" \
+            --ort-dir "$ORT_DIR" \
+            --recipe-file "$RUNNER_TEMP/tier2-recipe.env"
+          cat "$RUNNER_TEMP/tier2-recipe.env" >> "$GITHUB_ENV"
+      - name: Run tier-2 gate manifest
+        shell: bash
+        run: |
+          set +e
+          python -B scripts/sdk/run-ci-gates.py \
+            scripts/sdk/ci-gates/vision-tier2.txt \
+            --platform "$(printf '%s' "$RUNNER_OS" | tr '[:upper:]' '[:lower:]')" \
+            --timeout 1800 > "$RUNNER_TEMP/gate-run-tier2.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/gate-run-tier2.log"
+          exit $code
       # 相机侧：LGPL 与 GPL 两档取到同一目标目录，各自 paths-file 落盘；
       # env 文件同时带 FFMPEG_*、AM_RT_FFMPEG_DIR/AM_SDK_FFMPEG_DIR 与
       # LD_LIBRARY_PATH（见取件脚本），后续步骤各自 source 对应档位，

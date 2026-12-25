@@ -1,14 +1,15 @@
 # 检查门清单目录（ci-gates）
 
 本目录存放「测试迁入自动检查」（openspec `changes/migrate-tests-to-ci`）各批
-检查门的清单与装配脚本。第一批两份清单：
+检查门的清单与装配脚本。第一批两份清单与推理侧第二档清单：
 
 - `vision-tier1.txt`：推理侧第一档，4 段 10 条被忽略 Rust 用例（crate `am-vision` / `am-vision-ffi`）。
+- `vision-tier2.txt`：推理侧第二档，7 段 9 条被忽略 Rust 用例（需现场补合成模型生成步；crate `am-vision` / `am-vision-ffi`）。
 - `camera-decode.txt`：相机解码/封装档，42 条（crate `am-camera` 23 + `am-camera-ffi` 19），LGPL 运行库档。
 - `camera-encode.txt`：相机编码档，7 条（需真实 libx264），GPL 运行库档。
 
-范围真相源分别是盘点清单 `.local/pm/ci-inventory-vision.md` 与
-`.local/pm/ci-inventory-camera.md`（及同名 CSV），本目录与之对账。
+范围真相源是 openspec `changes/migrate-tests-to-ci`（proposal/design/tasks）与
+逐用例归类盘点记录（内部工作记录，不入仓），本目录各清单与之对账。
 
 ## 这个检查是什么
 
@@ -20,6 +21,7 @@
    - ONNX Runtime CPU 1.24.4（PyPI 官方轮子，哈希钉死）——推理侧用；
    - FFmpeg 共享构建（BtbN 快照标签，LGPL 与 GPL 两档）——相机侧用。
 2. 现场生成合成夹具/样本（模型、纯色 PNG、H.264/H.265/MP4 样本；不落仓不提交）。
+   推理侧第二档的合成模型由 `prepare-tier2-fixtures.py` 现场生成。
 3. `scripts/sdk/run-ci-gates.py` 按清单逐段独立进程运行被忽略用例，并与清单
    逐条对账：零失败、零遗漏、不多跑才退出 0；对账表原文留在检查日志。
 
@@ -43,6 +45,18 @@
 | `AM_SDK_ORT_LIBRARY` | 运行库**文件全路径**（Windows `onnxruntime.dll` / Linux `libonnxruntime.so`） |
 | `AM_SDK_ORT_DIR` | 运行库目录（FFI 装载链的 runtime_dirs） |
 | `AM_SDK_BATCH_SAMPLE_DIR` / `AM_SDK_RAW_MODEL` / `AM_SDK_MATMUL_MODEL` / `AM_SDK_IO_BOUNDARY_DIR` / `AM_SDK_TEST_FIXTURES` | 夹具目录/文件（`prepare-tier1-fixtures.py` 产出） |
+
+### vision-tier2.txt（ONNX Runtime CPU 档，合成模型生成步）
+
+| 变量 | 指向 |
+| --- | --- |
+| `AM_SDK_ORT_LIBRARY` / `AM_RT_ORT_LIBRARY` | 运行库**文件全路径**（`am-vision` 侧两条用例走 `locate_runtime` 线） |
+| `AM_SDK_ORT_DIR` | 运行库目录（FFI 装载链 runtime_dirs） |
+| `AM_SDK_TEST_FIXTURES` | 夹具根（其下 `met2-s3/`、`cascade-e2e/`、`vocab-e2e/` 由 `prepare-tier2-fixtures.py` 产出） |
+| `AM_SDK_PARITY_MODEL` | [1,3,640,640] 合成模型（openvino 回退矩阵门；未设时回落仓内 `.local/tests` 既有真实模型路径） |
+| `AM_SDK_IDLE_STOP_MODEL` | [1,3,640,640] RAW 合成模型（idle_stop 两门） |
+| `AM_SDK_BAD_RUN_MODEL` | 越界 Gather 运行期失败模型（selection 原生失败计数门） |
+| `FRAMEBRAID_POSE_MODEL` | pose 布局合成模型（preprocess 交替 JPEG 门） |
 
 ### camera-decode.txt（FFmpeg LGPL 解码档）
 
@@ -72,7 +86,8 @@ PATH 上（`probe_non_h264_reports_codec_name` 用它现场合成 MJPEG AVI；�
 前置：本机 Rust 工具链（工具链版本同 `.github/workflows/ci.yml`）、Python 3.13
 （需 `onnx==1.23.2`、`numpy==2.5.4` 供推理侧夹具生成）、Git Bash。运行库与样本
 等临时产物放统一临时根（`PM_TMP_ROOT`）或仓内 `.local/` 忽略目录。推理侧夹具
-默认生成到 `<仓根>/.local/tests/ci-gates/tier1-<时间戳>`（既有生成器约束）。
+默认生成到 `<仓根>/.local/tests/ci-gates/tier1-<时间戳>`（既有生成器约束），
+第二档夹具默认生成到 `<仓根>/.local/tests/ci-gates/tier2-<时间戳>`。
 
 ### Windows（Git Bash）
 
@@ -85,6 +100,11 @@ set -a; source "$RT/ort-paths.env"; set +a
 python -B scripts/sdk/ci-gates/prepare-tier1-fixtures.py --ort-dir "$ORT_DIR" --recipe-file "$RT/gate-recipe.env"
 set -a; source "$RT/gate-recipe.env"; set +a
 python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier1.txt --timeout 1800
+# 推理侧第二档
+python -B scripts/sdk/ci-gates/prepare-tier2-fixtures.py \
+  --output "$RT/tier2-fixtures" --ort-dir "$ORT_DIR" --recipe-file "$RT/tier2-recipe.env"
+set -a; source "$RT/tier2-recipe.env"; set +a
+python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier2.txt --timeout 1800
 # 相机侧：两档取到同一目录
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor lgpl --paths-file "$RT/ffmpeg-lgpl.env"
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor gpl --paths-file "$RT/ffmpeg-gpl.env"
@@ -116,6 +136,11 @@ set -a; source "$RT/ort-paths.env"; set +a
 python -B scripts/sdk/ci-gates/prepare-tier1-fixtures.py --ort-dir "$ORT_DIR" --recipe-file "$RT/gate-recipe.env"
 set -a; source "$RT/gate-recipe.env"; set +a
 python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier1.txt --platform linux --timeout 1800
+# 推理侧第二档
+python -B scripts/sdk/ci-gates/prepare-tier2-fixtures.py \
+  --output "$RT/tier2-fixtures" --ort-dir "$ORT_DIR" --recipe-file "$RT/tier2-recipe.env"
+set -a; source "$RT/tier2-recipe.env"; set +a
+python -B scripts/sdk/run-ci-gates.py scripts/sdk/ci-gates/vision-tier2.txt --platform linux --timeout 1800
 # 相机侧
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor lgpl --paths-file "$RT/ffmpeg-lgpl.env"
 python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RT/ffmpeg" --flavor gpl --paths-file "$RT/ffmpeg-gpl.env"
@@ -140,11 +165,27 @@ PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$F
 
 ## 哪些用例不在这批里
 
-- 推理侧第一档只收「装配即跑」的 10 条（清单与范围真相源见 `vision-tier1.txt`
-  头注与 `.local/pm/ci-inventory-vision.md`）。需要真实模型的用例、DML/CUDA
-  设备线、越界 Gather 模型（如 `selection_tests.rs` 的 `native_run_failure_*`）、
-  写死 Windows 路径的 world 池用例（`pool_e2e_tests.rs` 的 `WORLD`/`BATCHD`
-  常量组）均不在本档，按 change 的批次规划另批处理。
+- 推理侧第一档只收「装配即跑」的 10 条，第二档只收「需先补合成模型生成步」
+  的 10 条（清单与范围真相源见各自清单头注；逐用例归类盘点为内部工作记录，
+  不入仓）。
+  需要真实模型的用例、DML/CUDA 设备线、写死 Windows 路径的 world 池用例
+  （`pool_e2e_tests.rs` 的 `WORLD`/`BATCHD` 常量组）均不在两档之内，按 change
+  的批次规划另批处理。
+- **第二档移出 1 条（2026-12-26，留本地（核数不足））**：
+  `swap_tests.rs` 的 `swap_slot_addressing_and_release_paths`。检查机首跑
+  Windows 与 Ubuntu 两侧一致，第三次换模确定性返回 8（`sdk.resourceExhausted`，
+  非超时；本机复跑通过）。定性：`amv_model_swap` 经 `load_for_swap` 走装载准入
+  `scheduler::reserve_model`，拒绝条件为 `extra + parallel > total`——默认预算
+  `total` = 机器逻辑核数（GitHub runner 为 4），`parallel` = 请求的推理线程数
+  （本用例 `intra_threads=2`），`extra` = 在持模型的 `intra_threads-1` 之和
+  （许可随模型生命周期持有，close 才释放）；本用例非 DETACH 连续换模同时持有
+  k1/k2/k3 三个旧模型，第 4 次装载时 `extra=3`、`parallel=2`、`total=4`，
+  `3+2=5 > 4` 在会话创建之前即被准入拒绝，与模型快慢无关（合成 pose 替身仅
+  796 字节；错误码非 TRY_AGAIN，不涉关闭屏障等待）。原因：检查机只有 4 个
+  逻辑核，默认线程预算按核数计，用例非 DETACH 连续换模同时持有多个模型；
+  与模型是否真实无关，合成替身可用。归「留本地（核数不足）」：需要更多逻辑核，
+  或由用例显式设定线程预算——是否调整属用例设计决策，待另行立项核实，本批
+  不动用例、不调超时。
 - 相机侧未纳入 23 条（详见盘点清单第四节）：
   - **d 类 11 条（留设备）**：硬性断言真实硬件——Intel 核显定向（vendor
     0x8086/Arc）、D3D11VA/NVIDIA GPU 纹理路、真实硬解故障注入与 HEVC Rext
@@ -162,6 +203,12 @@ PATH="$FFMPEG_BIN:$PATH" AM_RT_FFMPEG_DIR="$FFMPEG_RT_DIR" AM_SDK_FFMPEG_DIR="$F
 
 ## 平台限定核查结论
 
+- 推理侧第二档 9 条（2026-12-26）：全部无 `#[cfg(windows)]`、无平台相关依赖
+  （idle_stop 组的 `#[cfg(windows)]` 只落在空窗计时门，不在本档两门上）；
+  `swap_failure_keeps_serving_model` 的 `E:\nonexistent\missing.onnx` 在 Linux
+  上同为不存在路径，断言语义不变。运行库文件名差异由装载代码按平台解析
+  （`crates/vision/src/sdk/runtime.rs` 的 `library_name`），环境变量值由
+  `prepare-tier2-fixtures.py` 按当前平台生成，清单无需平台分段。
 - 推理侧 10 条（2026-12-25）：全部无 `#[cfg(windows)]`、无写死 `.dll`/反斜杠
   路径、无 Win32 依赖，可在 Linux 作业运行；运行库文件名差异由装载代码按平台
   解析（Windows `onnxruntime.dll` / Linux `libonnxruntime.so`，见
