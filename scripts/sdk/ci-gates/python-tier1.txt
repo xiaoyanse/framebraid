@@ -42,9 +42,10 @@
 #
 # 未纳入条目与原因（范围真相源：openspec migrate-tests-to-ci 与逐用例归类盘点
 # 记录，内部工作记录不入仓）：
-#   b 类 2 条（需推流编排：camera-recovery、reader-reservations；
-#     probe-budget、rtsp-fault-matrix、rtsp-reconfigure、camera-transport
-#     四条已入 camera-loopback 段，stream 正负臂两条已入 stream-loopback 段）；
+#   b 类 7 条已全部入清单：probe-budget、rtsp-fault-matrix、rtsp-reconfigure、
+#     camera-transport、reader-reservations 五条在 camera-loopback 段（两平台），
+#     stream 正负臂两条在 stream-loopback 段（两平台），camera-recovery 一条在
+#     camera-recovery 段（仅 Windows，定向回归口径）；
 #   c 类 7 条（需真实 YOLO ONNX/参考图：batch 默认档、camera-inference、inference、
 #     notification-budget、pose-independent-ort、result-pose real 段、tensors profiles 段）；
 #   d 类 2 条（accelerated-backends、decoder-h24-matrix：真硬解/加速后端断言）；
@@ -58,7 +59,7 @@
 # 内按当前检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
 # test-module-lifecycle 的子进程硬上界 180 秒（脚本内定），故显式降轮数
 # （--reload-cycles 30 --warmup-cycles 6）保真卸载/重载结构断言完整跑完。
-# Linux 作业：跑 g-language 与七个集成段共 50 条；windows-static、
+# Linux 作业：跑 g-language 与八个集成段共 51 条；windows-static、
 # windows-lang-run、windows-vision-host、windows-version-info 四段仅 Windows
 # （.NET Framework csc 链接、Windows 专属初始化旗标/worker 探测/版本断言）。
 # 库文件名差异由装载辅助按平台拼。
@@ -168,6 +169,7 @@ test-probe-budget.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx 
 test-rtsp-fault-matrix.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-fault-matrix --output {evidence}/rtsp-fault-matrix
 test-rtsp-reconfigure.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-reconfigure --output {evidence}/rtsp-reconfigure
 test-camera-transport.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/camera-transport
+test-reader-reservations.py --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/reader-reservations
 
 # segment: stream-loopback
 # platform: windows,linux
@@ -176,3 +178,11 @@ test-camera-transport.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --media
 # note: 正向 GPL 编码档 SDK 自编码推流，负臂 LGPL 解码档期望不支持、无需服务端
 test-stream.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --mediamtx {mediamtx_bin} --work {work}/stream-loopback --output {evidence}/stream-loopback
 test-stream.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/stream-loopback-unsupported --expect-unsupported
+
+# segment: camera-recovery
+# platform: windows
+# timeout: 300
+# note: 断流/认证恢复＋会话生命周期＋重连退避窗（脚本经 WinDLL kernel32 仅
+# note: Windows）；参数自默认 20/100/5 下调为定向回归口径——断流与认证各
+# note: 2 轮、生命周期 4 计量轮＋2 预热轮，检查机单次约 1 分钟。
+test-camera-recovery.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/camera-recovery --fault-rounds 4 --cycles 4 --warmup 2

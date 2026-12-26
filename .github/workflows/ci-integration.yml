@@ -192,9 +192,8 @@ jobs:
           exit $code
       # 第二批（议题 #130）：集成作业加跑 DLL 级 Python 集成脚本门。检查内
       # 按发布口径出双动态库（干净检出现场构建、锁定依赖、共享帧特性），装配
-      # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 55 条，
-      # Linux 跑 g-language 与七个集成段共 50 条（语言工具链段需要 .NET
-      # Framework csc，仅 Windows 段）；
+      # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 57 条，
+      # Linux 跑 g-language 与八个集成段共 51 条（语言工具链段需要 .NET      # Framework csc，仅 Windows 段）；
       # 版本门脚本要求检出 HEAD＝动态库构建提交，检查内构建自洽。
       - name: Build release DLLs for Python gates (Windows)
         if: runner.os == 'Windows'
@@ -213,6 +212,18 @@ jobs:
             > "$RUNNER_TEMP/build-release.log" 2>&1
           code=$?
           cat "$RUNNER_TEMP/build-release.log"
+          exit "$code"
+      # reader-reservations 清单条目内部调 cargo test --all-features（脚本内
+      # 子进程 90 秒上限）；检查机冷编译可能超限，先按同一目标/特性/档位
+      # --no-run 预编译进同一编译目录，门内 cargo 只做新鲜度检查并运行用例。
+      - name: Prebuild camera-ffi lib tests for Python gates (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          set +e
+          cargo test -p am-camera-ffi --all-features --lib --no-run
+          code=$?
+          echo "cargo test --no-run exit=$code"
           exit "$code"
       - name: Prepare Python gate fixtures (Windows)
         if: runner.os == 'Windows'
@@ -275,6 +286,15 @@ jobs:
             > "$RUNNER_TEMP/build-release-linux.log" 2>&1
           code=$?
           cat "$RUNNER_TEMP/build-release-linux.log"
+          exit "$code"
+      - name: Prebuild camera-ffi lib tests for Python gates (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          set +e
+          cargo test -p am-camera-ffi --all-features --lib --no-run
+          code=$?
+          echo "cargo test --no-run exit=$code"
           exit "$code"
       - name: Prepare Python gate fixtures (Linux)
         if: runner.os == 'Linux'
