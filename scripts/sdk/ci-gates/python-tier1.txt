@@ -42,9 +42,9 @@
 #
 # 未纳入条目与原因（范围真相源：openspec migrate-tests-to-ci 与逐用例归类盘点
 # 记录，内部工作记录不入仓）：
-#   b 类 4 条（需推流编排：camera-recovery、camera-transport、stream、
-#     reader-reservations；probe-budget、rtsp-fault-matrix、rtsp-reconfigure
-#     三条已入 camera-loopback 段）；
+#   b 类 2 条（需推流编排：camera-recovery、reader-reservations；
+#     probe-budget、rtsp-fault-matrix、rtsp-reconfigure、camera-transport
+#     四条已入 camera-loopback 段，stream 正负臂两条已入 stream-loopback 段）；
 #   c 类 7 条（需真实 YOLO ONNX/参考图：batch 默认档、camera-inference、inference、
 #     notification-budget、pose-independent-ort、result-pose real 段、tensors profiles 段）；
 #   d 类 2 条（accelerated-backends、decoder-h24-matrix：真硬解/加速后端断言）；
@@ -58,7 +58,7 @@
 # 内按当前检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
 # test-module-lifecycle 的子进程硬上界 180 秒（脚本内定），故显式降轮数
 # （--reload-cycles 30 --warmup-cycles 6）保真卸载/重载结构断言完整跑完。
-# Linux 作业：跑 g-language 与六个集成段共 47 条；windows-static、
+# Linux 作业：跑 g-language 与七个集成段共 50 条；windows-static、
 # windows-lang-run、windows-vision-host、windows-version-info 四段仅 Windows
 # （.NET Framework csc 链接、Windows 专属初始化旗标/worker 探测/版本断言）。
 # 库文件名差异由装载辅助按平台拼。
@@ -162,7 +162,17 @@ test-archive.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {eviden
 # segment: camera-loopback
 # platform: windows,linux
 # timeout: 300
-# note: 回环流媒体（MediaMTX＋LGPL 解码档；脚本自起服务、随机回环端口、只清自己进程）
+# note: 回环流媒体（MediaMTX＋LGPL 解码档；脚本自起服务、随机回环端口、只清自己进程；
+# note: transport 另需 PATH 上 GPL 档 ffmpeg/ffprobe 命令行推流与探测）
 test-probe-budget.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/probe-budget
 test-rtsp-fault-matrix.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-fault-matrix --output {evidence}/rtsp-fault-matrix
 test-rtsp-reconfigure.py --dll-dir {dll_dir} --runtime {ffmpeg_lgpl} --inputs {codec_samples} --mediamtx {mediamtx_bin} --work {work}/rtsp-reconfigure --output {evidence}/rtsp-reconfigure
+test-camera-transport.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/camera-transport
+
+# segment: stream-loopback
+# platform: windows,linux
+# timeout: 300
+# note: 推流回环（MediaMTX RTMP+RTSP 双口；脚本自起服务、中途断线重启、只清自己进程）；
+# note: 正向 GPL 编码档 SDK 自编码推流，负臂 LGPL 解码档期望不支持、无需服务端
+test-stream.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_gpl} --mediamtx {mediamtx_bin} --work {work}/stream-loopback --output {evidence}/stream-loopback
+test-stream.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidence}/stream-loopback-unsupported --expect-unsupported

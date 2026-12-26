@@ -11,8 +11,8 @@
 
 第二批第一份清单（DLL 级 Python 集成脚本，两平台）：
 
-- `python-tier1.txt`：Windows 52 条（无待定段；`# platform: pending` 机制保留备用）；
-  Linux 作业跑其中 47 条（g-language 与六个集成段），四个仅 Windows 段
+- `python-tier1.txt`：Windows 55 条（无待定段；`# platform: pending` 机制保留备用）；
+  Linux 作业跑其中 50 条（g-language 与七个集成段），四个仅 Windows 段
   （语言工具链与 Windows 专属初始化语义）不跑。由 `run-python-gates.py`
   按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py`
   一条命令生成（按当前平台拼库文件名）。
@@ -259,7 +259,7 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
 ## 集成检查工作流里的接法（第二批）
 
 `.github/workflows/ci-integration.yml` 末尾各有三步（Windows 与 Linux 对称，
-步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 47 条，仅 Windows 段
+步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 50 条，仅 Windows 段
 ——语言工具链与 Windows 专属初始化语义——不跑）：
 
 1. **Build release DLLs / libraries for Python gates**：先 `cargo fetch
@@ -401,7 +401,12 @@ python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
   shared-frames 特性上报 enabled 与脚本期望相驳，不改被测脚本。清单其余段
   按平台标记分段；`check-mjpeg-reconnect` 的装载库名经配方 `mjpeg_lib` 按
   平台给出（Windows `am_camera.dll` / Linux `libam_camera.so`）。
-- camera-loopback 回环流媒体段 3 条（2026-12-26 加入，Windows+Linux 同跑）：
-  三条脚本无平台分叉（ctypes＋随机回环端口＋自起自清 MediaMTX，运行库与样本
-  路径经参数传入），段 `# timeout: 300`；并入后 Windows 全量 52 条、Linux
-  六个集成段 47 条（两平台干跑实读），以检查机首次实跑为准。
+- camera-loopback 回环流媒体段 4 条（2026-12-26 加入，Windows+Linux 同跑）：
+  四条脚本无平台分叉（ctypes＋随机回环端口＋自起自清 MediaMTX，运行库与样本
+  路径经参数传入；camera-transport 另需 PATH 上 GPL 档 ffmpeg/ffprobe
+  命令行推流与探测，`--require-hardware` 不入清单），段 `# timeout: 300`；
+- stream-loopback 推流回环段 2 条（2026-12-26 加入，Windows+Linux 同跑）：
+  正向 GPL 编码档 SDK 自编码推流（RTMP 推→RTSP 收回环，含断线重启服务端
+  一臂），负臂 LGPL 解码档 `--expect-unsupported` 期望不支持、无需服务端，
+  段 `# timeout: 300`；并入后 Windows 全量 55 条、Linux 七个集成段 50 条
+  （两平台干跑实读），以检查机首次实跑为准。
