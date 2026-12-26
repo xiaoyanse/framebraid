@@ -1,5 +1,9 @@
 # FrameBraid release notes / FrameBraid 发布说明
 
+## v0.13.1 · C ABI 2.3 (131075) · #161
+
+Scheduler fix (#156): with two inference executor threads, completion notifications for asynchronous inference within one model could previously swap adjacent completions (~2% under stress). The dispatch scan read per-model busy/running flags without the domain lock while executor threads cleared them outside it at the tail of `execute()`, so one scan could see inconsistent availability and pick a non-head job. The clearing now happens under the domain lock, making the scan's view of model availability atomic. **New contract guarantee (behavior tightening, compatible addition — C ABI unchanged at 2.3, `AM_ABI_VERSION` 131075, no migration): within a single model, completion notifications are delivered in execution-completion order**; replaced or never-executed requests are out of scope (contract §3.7). Verification: regression gate red-before/green-after (1000 rounds + 4-core load green after the fix); Python gate restored to strong ordering assertions on default threads, 100 + 200 stress rounds with zero failures (docs/verification/notification-order-20261226.md). Replace both libraries together. Same platform and runtime scope as v0.13.0. Decode-baseline timing retest remains suspended for this release (single-release waiver; a dedicated re-validation is tracked separately).
+
 ## v0.13.0 · C ABI 2.3 (131075) · #139
 
 RTSP open gains a bounded 15-second first-frame decode budget (#127); Triangle scaling in the Pose pre-processing skips zero-weight taps with bit-identical outputs, reference-sources only (#128); CPU session teardown spinning becomes optional via the new load options — C ABI 2.2 → 2.3 as a compatible addition, `AM_ABI_VERSION` 131074 → 131075 (#129). Replace both libraries together. Same platform and runtime scope as v0.12.1. Windows and Linux x64 decode timing retests remain suspended.

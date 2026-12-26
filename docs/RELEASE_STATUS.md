@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-26 · [v0.13.1](https://github.com/xiaoyanse/framebraid/issues/161) 候选（C ABI 2.3 不变）：纳入 #156 调度竞态修复（同一模型内完成通知按执行完成顺序送达，合同 §3.7 行为收紧、兼容新增）；分发范围沿用 v0.13.0：14 件附件，安卓不随版，运行库配方未变。解码性能基线复验本版单次暂停、不顺延（专项复验另立议题 #162 跟踪）。版本四点一致与三平台门禁、设备验证随候选批与发布批补记。
+
 2026-12-26 · 议题 #156 完成通知顺序竞态已修、未发版：合同 §3.7 新增「同一模型内完成通知按执行完成顺序送达」（行为收紧、兼容新增、不改 ABI）；调度器三处清除收进域锁，Rust 回归门先红后绿并加入 vision-tier1（10→11 条），Python 门恢复默认线程强断言（100＋200 轮零失败）。详见[验证记录](verification/notification-order-20261226.md)。
 
 2026-12-26 · #130 测试迁入自动检查第三批（平台扩展）与流媒体回环已合入（#149、#150、#151、#152、#153、#154）：流媒体回环 7 条 Python 门全部接入（Windows 57 条 / Linux 51 条，检查机两平台对账零失败；托管 Windows 检查机无真实硬解，重配门在该机实证恢复 CPU 路径，硬解真实出帧留本地渠道）；集成矩阵加入 ubuntu-24.04-arm 首跑全绿（五份 Rust 门清单 72 条＋取件夹具，Python 门与 MediaMTX 取件按架构限定跳过、为第二小步）；新增安卓 aarch64-linux-android 编译检查作业（check 级、不引 NDK，检查内证据非发布门）；FFmpeg 取件补 Linux ARM64 两档。升格未完成：定时运行计数 1/5——首次定时集成运行全绿（运行 [51938458494](https://github.com/xiaoyanse/framebraid/actions/runs/51938458494)，2026-12-26T11:03:17Z，较原定时刻延迟属平台调度；升格条件：连续 5 次定时运行零偶发失败）；请求检查中记录一条调度顺序偶发红（test-scheduler 完成顺序断言，重跑失败作业一次即绿），已定位为多执行线程下完成登记顺序的偶发对换（议题 #156），检查脚本已固定单推理线程消除偶发、强断言不变。详见[验证记录](verification/ci-migration-batch3-20261226.md)、[batch4](verification/ci-migration-batch4-20261226.md)、[batch5](verification/ci-migration-batch5-20261226.md)、[安卓](verification/ci-android-check-20261226.md)、[ARM64](verification/ci-arm64-runner-20261226.md)。

@@ -16,7 +16,7 @@ Use the matching [Rockchip Toolkit2](https://github.com/airockchip/rknn-toolkit2
 
 安全像素输入：优先使用Python `owner.pixels().infer(model, asynchronous=True)` 或C# `owner.Pixels().Submit(model)`；门面在调用期间锁定拥有者并保持GC根。异步默认复制，提交返回后可归还共享借用，结果仍须wait/fetch/ack。`copy_planes/CopyPlanes`是额外复制；Python RgbBuffer复制构造，C#原构造仍pin用户数组，`RgbBuffer.Copy`才隔离原数组写入。旧裸视图需调用方保护。见[验证](../docs/verification/sdk-r4-owned-pixels-20261027.md)。
 
-Python Model.notifications/C# TryTakeNotification每模型最多保留256条提示，满时丢旧。notifications_dropped/NotificationsDropped只计语言缓冲丢失；通知不保证完整，请保留提交ID并查询/fetch/ack结果。注销保留已入队提示，原生屏障完成前固定回调拥有者。
+Python Model.notifications/C# TryTakeNotification每模型最多保留256条提示，满时丢旧。notifications_dropped/NotificationsDropped只计语言缓冲丢失；通知不保证完整，请保留提交ID并查询/fetch/ack结果。同一模型内，异步推理的完成通知按执行完成顺序送达（合同§3.7；被替换与未执行即收口的请求不在该承诺内）。注销保留已入队提示，原生屏障完成前固定回调拥有者。
 
 自动线程预算（#80）  首次初始化默认并行度为 max(1,min(总预算−1,4))，后续 0 继承；默认 intra_threads 在剩余预算至少 2 时为 2，否则为 1。单个默认 CPU 模型在预算 2～5 时可容纳一个通知线程。单线程、显式占满及多模型或后端额外开销仍受总预算限制。
 

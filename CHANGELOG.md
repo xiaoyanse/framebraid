@@ -1,9 +1,9 @@
 # Changelog / 变更记录
 
-## [Unreleased]
+## [0.13.1] - 2026-12-26
 
-- **行为收紧（缺陷修复，C ABI 不变）**：同一模型内，异步推理的完成通知现按执行完成顺序送达——合同 `docs/design/dual-dll-abi.md` §3.7 新增该承诺（范围限同一模型内已完成执行的请求；被替换与未执行即收口的不在承诺内），不改 ABI 版本与签名语义。此前两推理执行线程下完成通知顺序偶发相邻对换（压力复现约 2%–2.6%）；根因是派发扫描在域锁内无锁读模型级 busy 与 running 标记、执行线程在 `execute()` 尾部于域锁外清除，一次扫描前后可用性判定不一致导致选中非队头作业；修复把该清除收进域锁，使扫描对模型可用性的视图原子。（议题 #156；验证记录 docs/verification/notification-order-20261226.md）
-- **Behavior tightening (bug fix; C ABI unchanged)**: within a single model, completion notifications for asynchronous inference are now delivered in execution-completion order — contract §3.7 adds this guarantee (limited to completed executions within one model; replaced or never-executed requests are out of scope), without changing the ABI version or signature semantics. Previously, with two inference executor threads the order could swap adjacent completions (~2% under stress). Root cause: the dispatch scan read per-model busy/running flags without the lock while executor threads cleared them outside it at the tail of `execute()`, so one scan saw inconsistent availability and picked a non-head job; the fix moves the clearing inside the lock. (issue #156)
+- **行为收紧（缺陷修复，C ABI 不变）**：同一模型内，异步推理的完成通知现按执行完成顺序送达——合同 `docs/design/dual-dll-abi.md` §3.7 新增该承诺（范围限同一模型内已完成执行的请求；被替换与未执行即收口的不在承诺内），不改 ABI 版本与签名语义。此前两推理执行线程下完成通知顺序偶发相邻对换（压力复现约 2%–2.6%）；根因是派发扫描在域锁内无锁读模型级 busy 与 running 标记、执行线程在 `execute()` 尾部于域锁外清除，一次扫描前后可用性判定不一致导致选中非队头作业；修复把该清除收进域锁，使扫描对模型可用性的视图原子。（议题 #156；实现提交 2083c9a，合并 b6f0f0c/请求 #159；验证记录 docs/verification/notification-order-20261226.md）
+- **Behavior tightening (bug fix; C ABI unchanged)**: within a single model, completion notifications for asynchronous inference are now delivered in execution-completion order — contract §3.7 adds this guarantee (limited to completed executions within one model; replaced or never-executed requests are out of scope), without changing the ABI version or signature semantics. Previously, with two inference executor threads the order could swap adjacent completions (~2% under stress). Root cause: the dispatch scan read per-model busy/running flags without the lock while executor threads cleared them outside it at the tail of `execute()`, so one scan saw inconsistent availability and picked a non-head job; the fix moves the clearing inside the lock. (issue #156; implementation commit 2083c9a, merged b6f0f0c / PR #159)
 
 ## [0.13.0] - 2026-12-25
 
