@@ -1115,7 +1115,10 @@ AM_API am_status_t amv_request_cancel(amv_context_t* ctx, uint64_t request_id);
 /* 实时策略（B11）：槽按"模型 × 调用方源/槽身份"隔离——slot_key 由调用方随请求提供
    （am_infer_params_t.slot_key，如 source_id；缺省=全局单槽）。替换仅发生在同槽内：
    同槽超 max_inflight 且 replace_oldest=1 → 最旧请求进 Replaced 终态（可查询不消失）；
-   跨槽 fair_round_robin=1（默认）时按槽公平轮转调度，单源高频不得独占模型执行 */
+   跨槽 fair_round_robin=1（默认）时按槽公平轮转调度，单源高频不得独占模型执行；
+   同一模型内，已进入执行的请求按执行完成顺序送达结果完成通知——同模型执行互斥，
+   故完成顺序即派发顺序，公平轮转下与「队列头交替派发」一致；被替换（Replaced，
+   准入时即定终态）或未执行即收口（取消/停止期清理）请求的通知顺序不在本承诺内 */
 AM_API am_status_t amv_set_realtime_policy(amv_model_t* model, const am_realtime_policy_t* policy);
 ```
 

@@ -1,4 +1,4 @@
-# 推理侧第一档（档 1）检查门清单：装配即跑的 10 条被忽略用例。
+# 推理侧第一档（档 1）检查门清单：装配即跑的 11 条被忽略用例。
 # 来源：openspec/changes/migrate-tests-to-ci（proposal/design/tasks 第 1 组）
 # 与盘点清单 .local/pm/ci-inventory-vision.md（CSV 同名，范围真相源）。
 # 约定：按精确测试名运行被忽略用例（cargo test -- --ignored --exact），
@@ -40,3 +40,10 @@ inference::batch_e2e_tests::batch_e2e_staged_accrual_fills_window_under_tightene
 inference::batch_e2e_tests::batch_e2e_tail_single_and_cancel_semantics_hold
 inference::batch_e2e_tests::batch_e2e_dual_model_staggered_execution
 inference::pool_e2e_tests::pool_e2e_cpu_pixel_batch2_sharded_flow
+
+# crate: am-vision-ffi
+# env: 同 batch-image 段（AM_SDK_ORT_DIR、AM_SDK_TEST_FIXTURES；夹具另含
+#      tensor-samples/image.onnx，prepare-tier1-fixtures.py 现场生成）
+# 进程纪律: #156 完成顺序竞态回归门，闸门占位＋混槽排队＋完成通知强序断言，
+#      按精确测试名独立进程
+inference::scheduler_order_e2e_tests::fair_gate_dispatch_completes_strictly_alternate

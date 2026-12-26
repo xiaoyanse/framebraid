@@ -94,13 +94,13 @@ pub(super) fn worker(engine: Arc<Engine>) {
             if retired {
                 retired::release(job);
             } else {
-                execute(job);
+                execute(job, &engine);
             }
             engine.wake.notify_all();
         }
     }
 }
-fn execute(job: Job) {
+fn execute(job: Job, engine: &Engine) {
     let Job {
         model: entry,
         input,
@@ -126,7 +126,7 @@ fn execute(job: Job) {
             ids,
             params: per_item,
         } => {
-            native_execution::execute(entry, inputs, ids, per_item, _admissions);
+            native_execution::execute(entry, engine, inputs, ids, per_item, _admissions);
             return;
         }
     };
@@ -159,9 +159,18 @@ fn execute(job: Job) {
     drop(input);
     drop(_admissions);
     finish(model, id, result);
-    model.inflight.fetch_sub(1, Ordering::AcqRel);
-    state.running.fetch_sub(1, Ordering::AcqRel);
-    model.busy.store(false, Ordering::Release);
+    // busy/running/inflight 清除必须在域锁内：派发扫描（worker 持域锁）对
+    // busy/running 无锁读，域锁外清除会让一次扫描中段翻转可用性视图，公平
+    // 轮转选中非队头作业（#156 完成顺序偶发偏离的根因）。
+    {
+        let _data = engine
+            .data
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        model.inflight.fetch_sub(1, Ordering::AcqRel);
+        state.running.fetch_sub(1, Ordering::AcqRel);
+        model.busy.store(false, Ordering::Release);
+    }
     state.changed.notify_all();
 }
 
