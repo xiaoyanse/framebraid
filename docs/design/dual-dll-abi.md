@@ -1285,6 +1285,7 @@ typedef enum am_request_state_e { AM_REQ_PENDING = 0, AM_REQ_RUNNING, AM_REQ_DON
 
 - **三段式全文合同（B07/P1）**：每类对象（ctx/source/encoded_sub/frame_sub/capture_sub/decoder/model）均按 §1.1：close(timeout) 或 object_request_close → object_query_state / close_query 轮询 → **CLOSED=关闭屏障达成**。CLOSED 后：句柄**登记在册**（query 持续返回 CLOSED、**重复 close 幂等成功**、其余业务调用返回 sdk.handleClosed）、不再产生回调、在途输入/结果资源已按工作实际完成状态释放或出账；句柄最终释放经 `am?_object_destroy`（仅 CLOSED 可调；销毁后地址入隔离区——每库上限 4096，未满永不复用、满后最老复用，destroy 后调用=UB 不在承诺范围，P1 三轮）。
 - 关闭超时（timeout_ms）：返回 `AM_LIFECYCLE_CLOSING` 并保留在途输入/结果资源，查询继续轮询；不得释放仍被工作线程使用的内存；关闭等待不因无限重试而无限阻塞（退避期间可打断）。
+- **模型 CLOSED 后立即销毁的重试语义（2026-12-26 追记；只补文字，不改接口、ABI 版本与既有语义）**：模型进入 CLOSED 后立即 `amv_object_destroy`，可能因内部收尾引用尚未归还而返回 sdk.tryAgain（重试码）；调用方应在有界时间内重试直至销毁成功（本仓检查脚本口径：总时限 5 秒内仅重试该码，其余错误码仍按失败处理）。
 - 同步超时 ≠ 取消请求 ≠ 工作停止：三者分别表达（deadline 返回+可查询身份 / 显式 cancel / 终态快照，B06）。
 - 背压拒绝（未接受，无 request_id，sdk.queueFull）与已接受请求（必有单一终态）严格区分；通知丢失不影响查询。
 - **请求终态快照（B03/B09；P3 三轮改句柄制）**：`am_request_snapshot_t`（附录 §1.3）= state + `terminal`（终态标志）+ `am_error_info_t error`（Failed/Canceled/Expired/Replaced 时错误详情，**终态一经写入不可覆盖**）+ created/finished 时间戳。两库 `am?_request_query` 统一返回**快照句柄**（分配方 DLL 拥有；相机侧 `amc_request_snapshot_release`、推理侧 `amv_request_snapshot_release` 释放——句柄必须回**分配方库**的释放入口，跨库传入返回 sdk.handleInvalid（P3 四轮分库，公共 am_ 版本删除）；保留期内可重复 query 取新引用；**已移交句柄至 release 前内容与字符串冻结可读，请求记录出账不影响已移交快照**；请求出账后 query 返回 sdk.resultExpired，从未存在返回 sdk.requestUnknown——抓图与推理同模式）。

@@ -66,7 +66,13 @@ def close_model(vision, model):
         if state.value == a.AM_LIFECYCLE_CLOSED:
             break
         assert time.monotonic() < deadline, state.value
-    check(vision.amv_object_destroy(model))
+    while True:
+        code = vision.amv_object_destroy(model)
+        if code == 0:
+            break
+        assert code == a.AM_ERR_SDK_TRY_AGAIN, code
+        assert time.monotonic() < deadline, code
+        time.sleep(0.001)
 
 
 def outputs(pointer):
