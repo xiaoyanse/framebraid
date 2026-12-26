@@ -5,6 +5,7 @@ import importlib.util
 import json
 from pathlib import Path
 import struct
+import subprocess
 import sys
 import threading
 import time
@@ -27,9 +28,26 @@ def submit(lib, model, slot):
     return rid.value
 
 
+def initialize(lib, runtime):
+    # 本脚本断言派发顺序，须固定单推理线程：执行、登记完成、派发下一个同线程串行，完成
+    # 顺序必然等于派发顺序；两线程及以上时相邻完成的登记顺序会偶发对换（#156），
+    # 多线程下的完成顺序保证不在本脚本范围。
+    p = size(a.amv_init_params_t)
+    p.abi_version, p.infer_threads = a.AM_ABI_VERSION, 1
+    dirs = (c.c_char_p * 1)(str(Path(runtime).resolve()).encode())
+    p.runtime_dirs_utf8, p.runtime_dir_count = dirs, 1
+    ctx = c.POINTER(a.amv_context_t)()
+    check(lib.amv_init(c.byref(p), c.byref(ctx)))
+    return ctx
+
+
 def slot_fairness(lib, runtime, model_path, fair):
-    ctx = base.initialize(lib, runtime)
+    ctx = initialize(lib, runtime)
     model = t.load(lib, ctx, model_path)
+    stats = c.POINTER(a.am_stats_t)()
+    check(lib.amv_get_stats(ctx, None, c.byref(stats)))
+    executor_threads_peak = stats.contents.threads_peak
+    check(lib.amv_stats_release(stats))
     gate = b.Gated()
     trace, errors = [], []
     complete = threading.Event()
@@ -65,7 +83,8 @@ def slot_fairness(lib, runtime, model_path, fair):
                 check(lib.amv_result_ack(ctx, rid))
                 check(lib.amv_result_release(out))
         assert gate.counts == [1,1]
-        return dict(enabled=fair, completion_slots=actual, owners=gate.counts)
+        return dict(enabled=fair, completion_slots=actual, owners=gate.counts,
+                    inference_threads=1, executor_threads_peak=executor_threads_peak)
     finally:
         gate.gate.set()
         base.close_model(lib, model)
@@ -118,10 +137,21 @@ def main():
     parser.add_argument("--runtime-dir", required=True, type=Path)
     parser.add_argument("--sample-dir", required=True, type=Path)
     parser.add_argument("--image-model", required=True, type=Path)
+    parser.add_argument("--fair-only", action="store_true")
     args = parser.parse_args()
     lib = c.CDLL(str(library_path(args.dll_dir, "vision").resolve()))
     a.bind(lib, "amv_", require_all=True)
-    results = dict(fair=[slot_fairness(lib,args.runtime_dir,args.image_model,fair) for fair in (False,True)],
+    if args.fair_only:
+        print(json.dumps(dict(fair=[slot_fairness(lib,args.runtime_dir,args.image_model,fair) for fair in (False,True)])))
+        return
+    # 线程配置是进程级 init 单例：公平臂要单推理线程，忙模型隔离臂要两线程，故公平臂
+    # 以固定单推理线程独占子进程运行（原因见 initialize 注释），主进程维持默认线程。
+    forward = ["--dll-dir", str(args.dll_dir), "--runtime-dir", str(args.runtime_dir),
+               "--sample-dir", str(args.sample_dir), "--image-model", str(args.image_model)]
+    done = subprocess.run([sys.executable, "-B", str(Path(__file__).resolve()), "--fair-only", *forward],
+                          capture_output=True, text=True, timeout=120, check=False)
+    assert done.returncode == 0, done.stderr[-2000:]
+    results = dict(fair=json.loads(done.stdout)["fair"],
                    close=busy_close(lib,args.runtime_dir,args.image_model))
     ctx = base.initialize(lib,args.runtime_dir)
     try:
