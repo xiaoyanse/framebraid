@@ -1,5 +1,7 @@
 # Release status / 交付状态
 
+2026-12-26 · 议题 #156 完成通知顺序竞态已修、未发版：合同 §3.7 新增「同一模型内完成通知按执行完成顺序送达」（行为收紧、兼容新增、不改 ABI）；调度器三处清除收进域锁，Rust 回归门先红后绿并加入 vision-tier1（10→11 条），Python 门恢复默认线程强断言（100＋200 轮零失败）。详见[验证记录](verification/notification-order-20261226.md)。
+
 2026-12-26 · #130 测试迁入自动检查第三批（平台扩展）与流媒体回环已合入（#149、#150、#151、#152、#153、#154）：流媒体回环 7 条 Python 门全部接入（Windows 57 条 / Linux 51 条，检查机两平台对账零失败；托管 Windows 检查机无真实硬解，重配门在该机实证恢复 CPU 路径，硬解真实出帧留本地渠道）；集成矩阵加入 ubuntu-24.04-arm 首跑全绿（五份 Rust 门清单 72 条＋取件夹具，Python 门与 MediaMTX 取件按架构限定跳过、为第二小步）；新增安卓 aarch64-linux-android 编译检查作业（check 级、不引 NDK，检查内证据非发布门）；FFmpeg 取件补 Linux ARM64 两档。升格未完成：定时运行计数 0/5（升格条件：连续 5 次每晚定时运行零偶发失败）；请求检查中记录一条调度顺序偶发红（test-scheduler 完成顺序断言，重跑失败作业一次即绿），已定位为多执行线程下完成登记顺序的偶发对换（议题 #156），检查脚本已固定单推理线程消除偶发、强断言不变。详见[验证记录](verification/ci-migration-batch3-20261226.md)、[batch4](verification/ci-migration-batch4-20261226.md)、[batch5](verification/ci-migration-batch5-20261226.md)、[安卓](verification/ci-android-check-20261226.md)、[ARM64](verification/ci-arm64-runner-20261226.md)。
 2026-12-26 · #130 测试迁入自动检查第二批已合入（#142、#143）：推理侧第二档 Windows 与 Ubuntu 检查机各 9/9（清单 9 条，合成模型与夹具现场生成；1 条核数不足移出留本地）；Python 脚本门 Windows 作业实跑 47 条全绿（7 段清单，检查内按发布口径出双 DLL，Linux 作业本批不跑）。累计集成检查实跑 Rust 被忽略用例 68 条＋Python 脚本 47 条；本批尚未升格为合入前必过（升格条件：连续 5 次每晚定时运行零偶发失败），详见[验证记录](verification/ci-migration-batch2-20261226.md)。
 
