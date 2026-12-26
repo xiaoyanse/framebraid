@@ -58,17 +58,18 @@ pub(super) fn enter(
         return Ok(None);
     }
     if admissions.len() != charges.len() {
-        abort_job(entry, input, id, AM_ERR_SDK_INTERNAL_ERROR);
+        let engine = admissions.first().map(|a| a.engine.clone());
+        abort_job(entry, engine.as_ref(), input, id, AM_ERR_SDK_INTERNAL_ERROR);
         return Err(AM_ERR_SDK_INTERNAL_ERROR);
     }
     let Some(engine) = admissions.first().map(|a| a.engine.clone()) else {
-        abort_job(entry, input, id, AM_ERR_SDK_INTERNAL_ERROR);
+        abort_job(entry, None, input, id, AM_ERR_SDK_INTERNAL_ERROR);
         return Err(AM_ERR_SDK_INTERNAL_ERROR);
     };
     let guard = match acquire(&engine) {
         Ok(guard) => guard,
         Err(code) => {
-            abort_job(entry, input, id, code);
+            abort_job(entry, Some(&engine), input, id, code);
             return Err(code);
         }
     };
@@ -76,14 +77,20 @@ pub(super) fn enter(
         Ok(()) => Ok(Some(guard)),
         Err(code) => {
             drop(guard);
-            abort_job(entry, input, id, code);
+            abort_job(entry, Some(&engine), input, id, code);
             Err(code)
         }
     }
 }
 
 /// 整笔收口：逐项回执+在途/并行计数归还，_admissions 由 Job drop 归还账目。
-fn abort_job(entry: &Arc<Entry>, input: &Payload, id: u64, code: i32) {
+fn abort_job(
+    entry: &Arc<Entry>,
+    engine: Option<&Arc<Engine>>,
+    input: &Payload,
+    id: u64,
+    code: i32,
+) {
     let ids: Vec<u64> = match input {
         Payload::Single(_) => vec![id],
         Payload::Native { ids, .. } => ids.clone(),
@@ -91,10 +98,22 @@ fn abort_job(entry: &Arc<Entry>, input: &Payload, id: u64, code: i32) {
     if let Ok(model) = entry.data::<ModelHandle>() {
         for request in &ids {
             super::execution::finish(model, *request, Err(code));
-            model.inflight.fetch_sub(1, Ordering::AcqRel);
         }
-        model.state.running.fetch_sub(1, Ordering::AcqRel);
-        model.busy.store(false, Ordering::Release);
+        // 与单帧/原生路径同根因（#156）：清除须与派发扫描互斥，入域锁。
+        // finish 已先行返回（records 锁释放），无 域锁→records 嵌套。
+        if let Some(engine) = engine {
+            let _data = engine
+                .data
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            model.inflight.fetch_sub(ids.len(), Ordering::AcqRel);
+            model.state.running.fetch_sub(1, Ordering::AcqRel);
+            model.busy.store(false, Ordering::Release);
+        } else {
+            model.inflight.fetch_sub(ids.len(), Ordering::AcqRel);
+            model.state.running.fetch_sub(1, Ordering::AcqRel);
+            model.busy.store(false, Ordering::Release);
+        }
         model.state.changed.notify_all();
     }
 }

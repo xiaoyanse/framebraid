@@ -3,7 +3,7 @@
 本目录存放「测试迁入自动检查」（openspec `changes/migrate-tests-to-ci`）各批
 检查门的清单与装配脚本。第一批两份清单与推理侧第二档清单：
 
-- `vision-tier1.txt`：推理侧第一档，4 段 10 条被忽略 Rust 用例（crate `am-vision` / `am-vision-ffi`）。
+- `vision-tier1.txt`：推理侧第一档，5 段 11 条被忽略 Rust 用例（crate `am-vision` / `am-vision-ffi`）。
 - `vision-tier2.txt`：推理侧第二档，7 段 9 条被忽略 Rust 用例（需现场补合成模型生成步；crate `am-vision` / `am-vision-ffi`）。
 - `vision-tier3.txt`：推理侧第三档，1 段 4 条被忽略 Rust 用例（需 OpenVINO 公开运行库；crate `am-vision`）。
 - `camera-decode.txt`：相机解码/封装档，42 条（crate `am-camera` 23 + `am-camera-ffi` 19），LGPL 运行库档。

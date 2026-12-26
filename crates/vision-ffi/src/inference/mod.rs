@@ -40,6 +40,8 @@ mod resident_e2e_tests;
 mod resident_tests;
 mod results;
 mod scheduler;
+#[cfg(test)]
+mod scheduler_order_e2e_tests;
 mod selected_exports;
 mod selection;
 #[cfg(test)]

@@ -4,6 +4,7 @@ use am_vision_core::sdk;
 
 pub(super) fn execute(
     entry: Arc<Entry>,
+    engine: &Engine,
     inputs: Vec<Input>,
     ids: Vec<u64>,
     params: Vec<am_infer_params_t>,
@@ -51,9 +52,16 @@ pub(super) fn execute(
             }
         }
     }
-    model.inflight.fetch_sub(ids.len(), Ordering::AcqRel);
-    model.state.running.fetch_sub(1, Ordering::AcqRel);
-    model.busy.store(false, Ordering::Release);
+    // 与单帧路径同根因（#156）：清除须与派发扫描互斥，入域锁。
+    {
+        let _data = engine
+            .data
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        model.inflight.fetch_sub(ids.len(), Ordering::AcqRel);
+        model.state.running.fetch_sub(1, Ordering::AcqRel);
+        model.busy.store(false, Ordering::Release);
+    }
     model.state.changed.notify_all();
 }
 fn run(
