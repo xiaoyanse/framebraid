@@ -2,6 +2,7 @@
 import argparse
 import hashlib
 import os
+import platform
 import shutil
 import sys
 import tarfile
@@ -36,6 +37,14 @@ ARTIFACTS = {
         "ffmpeg-n9.1-58-gdc3fa0e87b-linux64-gpl-shared-9.1.tar.xz",
         "14dccd23067a8741dd55aa105cf884560477e462d65115a599bdcb519fcd5060",
     ),
+    ("linux-arm64", "lgpl"): (
+        "ffmpeg-n9.1-58-gdc3fa0e87b-linuxarm64-lgpl-shared-9.1.tar.xz",
+        "0c7701225925dcc1b27932bb256711a5dc400fbbeeba61f216a3bde46b776db0",
+    ),
+    ("linux-arm64", "gpl"): (
+        "ffmpeg-n9.1-58-gdc3fa0e87b-linuxarm64-gpl-shared-9.1.tar.xz",
+        "8fd5ffa6b056838407ff9d71a3736ff4dbfac1a459e05d14756d2002d6492c78",
+    ),
 }
 
 WINDOWS_LIBS = [
@@ -52,6 +61,14 @@ UNIX_LIBS = [
     "libavcodec.so.63",
     "libavformat.so.63",
 ]
+
+
+def detect_platform() -> str:
+    if sys.platform == "win32":
+        return "win64"
+    if platform.machine().lower() in ("aarch64", "arm64"):
+        return "linux-arm64"
+    return "linux64"
 
 
 def fail(message: str) -> None:
@@ -137,14 +154,14 @@ def self_check(root: Path, platform: str) -> tuple[Path, Path]:
 
 
 def main() -> None:
-    default_platform = "win64" if sys.platform == "win32" else "linux64"
+    default_platform = detect_platform()
     parser = argparse.ArgumentParser(
         description="下载自动检查用 FFmpeg 共享运行库（按写死标签与哈希），解包后自检库名与命令行程序"
     )
     parser.add_argument("target", type=Path, help="下载与解包目标目录（绝对路径；已有同哈希归档时跳过下载）")
     parser.add_argument("--flavor", choices=("lgpl", "gpl"), default="lgpl", help="构建档位（默认 lgpl）")
     parser.add_argument(
-        "--platform", choices=("win64", "linux64"), default=default_platform, help=f"目标平台（默认 {default_platform}）"
+        "--platform", choices=("win64", "linux64", "linux-arm64"), default=default_platform, help=f"目标平台（默认 {default_platform}）"
     )
     parser.add_argument(
         "--paths-file", type=Path, default=None,
@@ -178,6 +195,8 @@ def main() -> None:
     print(f"运行库目录: {runtime_dir.resolve()}")
     print(f"命令行程序目录: {bin_dir.resolve()}")
     print(f"自检通过: flavor={args.flavor} platform={args.platform}")
+    if args.platform != detect_platform():
+        print(f"真装载自检: 跳过（目标平台 {args.platform} 与主机平台不一致，装载在目标检查机验证）")
     if args.paths_file is not None:
         args.paths_file.parent.mkdir(parents=True, exist_ok=True)
         # 非 Windows 装载是裸 dlopen 绝对路径（ffmpeg_lib.rs load_library 的
