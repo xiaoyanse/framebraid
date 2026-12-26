@@ -9,6 +9,12 @@ on:
         description: "Commit or tag to measure; a v-tag also selects the matching release assets"
         required: false
         default: "v0.10.0"
+      ffmpeg_decode_sha256:
+        description: "SHA256 of the linux-x64 ffmpeg-decode runtime archive from the release SHA256SUMS"
+        required: true
+      onnxruntime_cpu_sha256:
+        description: "SHA256 of the linux-x64 onnxruntime-cpu runtime archive from the release SHA256SUMS"
+        required: true
 
 env:
   CARGO_TERM_COLOR: always
@@ -86,8 +92,8 @@ jobs:
           base="https://github.com/xiaoyanse/framebraid/releases/download/v${VER}"
           curl -fsSL -o ffmpeg-decode.tar.gz "${base}/FrameBraid-Runtime-ffmpeg-decode-linux-x64-${VER}.tar.gz"
           curl -fsSL -o onnxruntime-cpu.tar.gz "${base}/FrameBraid-Runtime-onnxruntime-cpu-linux-x64-${VER}.tar.gz"
-          echo "90f4f06f7406804085bd2a24a15d3ecf56a3339e53ef007e5065910ec6d829ab  ffmpeg-decode.tar.gz" | sha256sum -c -
-          echo "e882dc7d8a32bbe1ce25dace3d46db385a32c3ce73e3de8c762fc0773a450d98  onnxruntime-cpu.tar.gz" | sha256sum -c -
+          echo "${FFMPEG_DECODE_SHA256}  ffmpeg-decode.tar.gz" | sha256sum -c -
+          echo "${ONNXRUNTIME_CPU_SHA256}  onnxruntime-cpu.tar.gz" | sha256sum -c -
           mkdir -p runtimes/ffmpeg runtimes/onnx
           tar -xzf ffmpeg-decode.tar.gz -C runtimes/ffmpeg
           tar -xzf onnxruntime-cpu.tar.gz -C runtimes/onnx
@@ -100,6 +106,8 @@ jobs:
           ls "$FF_LIB"
         env:
           REF: ${{ github.event.inputs.ref }}
+          FFMPEG_DECODE_SHA256: ${{ github.event.inputs.ffmpeg_decode_sha256 }}
+          ONNXRUNTIME_CPU_SHA256: ${{ github.event.inputs.onnxruntime_cpu_sha256 }}
 
       - name: Build release FFI libraries (same shape as CI Linux job)
         run: |
