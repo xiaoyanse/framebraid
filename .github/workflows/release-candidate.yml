@@ -40,7 +40,7 @@ jobs:
     name: Build release libraries (windows-x64)
     runs-on: windows-latest
     timeout-minutes: 90
-    if: contains(split(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', ','), 'windows-x64')
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'windows-x64')
     steps:
       # 输入 ref 只作数据传给 checkout（与 linux-x64-baseline-timing.yml 同形）
       - name: Checkout candidate ref
@@ -185,7 +185,7 @@ jobs:
             rust_targets: ""
           - platform: linux-arm64
             rust_targets: aarch64-unknown-linux-gnu
-    if: contains(split(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', ','), matrix.platform)
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', matrix.platform)
     env:
       # ARM64 交叉链接器（v0.13.1 现场结论：容器默认 cc 收 aarch64 对象会报架构不兼容）
       CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
