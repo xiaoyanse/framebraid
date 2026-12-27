@@ -24,6 +24,10 @@ REQUIRED = {"INTEGRATION.md", "LICENSE", "RELEASE-NOTES.md", "SHA256SUMS.txt", "
 FORBIDDEN_SUFFIXES = (".pyc", ".pyo", ".exp", ".lib", ".onnx")
 FORBIDDEN_PARTS = {"__pycache__", ".local"}
 SDK_PREFIX_LEN = len("sdk/")
+# AGPL-3.0 test-fixture weights must not ship in any package or source zip;
+# see AGENTS.md and docs/RELEASE_CHECKLIST.md.
+TEST_MODELS_EXCLUDE = "sdk/third-party/test-models"
+TEST_MODELS_PREFIX = TEST_MODELS_EXCLUDE + "/"
 
 
 def sha(path):
@@ -85,18 +89,18 @@ def write_windows_zip(out, package_name, files, package_files):
 
 def write_source_zip(root, out, source_name, commit, excludes):
     source_zip = out / f"{source_name}.zip"
-    command = ["git", "archive", "--format=zip", f"--output={source_zip}", commit]
-    if excludes:
-        # Reserved for directories that must not ship (e.g. future test-fixture
-        # model directories); empty by default so the archive is byte-identical
-        # to a plain `git archive` of the commit.
-        command += [".", *(f":(exclude){pattern}" for pattern in excludes)]
+    command = ["git", "archive", "--format=zip", f"--output={source_zip}", commit,
+               *(f":(exclude){pattern}" for pattern in [TEST_MODELS_EXCLUDE, *excludes])]
     subprocess.check_call(command, cwd=root)
     with zipfile.ZipFile(source_zip) as archive:
-        source_entries = len(archive.namelist())
+        names = archive.namelist()
+        source_entries = len(names)
+        leaked = [name for name in names if name.startswith(TEST_MODELS_PREFIX)]
+        if leaked:
+            raise SystemExit(f"AGPL-3.0 test fixture models leaked into source zip: {leaked}")
         for expected in ("crates/vision/src/executor.rs", "crates/vision/src/executor/tests.rs",
                          "crates/camera-ffi/src/encode/frame_gpu.rs"):
-            if expected not in archive.namelist():
+            if expected not in names:
                 raise SystemExit(f"source zip lacks {expected}")
     return source_zip, source_entries
 
