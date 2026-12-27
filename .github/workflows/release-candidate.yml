@@ -1164,7 +1164,8 @@ jobs:
         shell: bash
         run: |
           set +e
-          FIX=".local/tests/rc-gates-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # 夹具脚本与门脚本（local_paths 边界）都要求绝对路径
+          FIX="$GITHUB_WORKSPACE/.local/tests/rc-gates-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           mkdir -p "$FIX"
           source "$RUNNER_TEMP/ffmpeg-lgpl.env"; LGPL_RT_DIR="$FFMPEG_RT_DIR"
           source "$RUNNER_TEMP/ffmpeg-gpl.env"
@@ -1221,7 +1222,8 @@ jobs:
         run: |
           set +e
           OUT=".local/evidence/rc-gates-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/logs"
-          EVB=".local/evidence/rc-gates-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          # EVB/W 进门脚本参数，同夹具口径要绝对路径（local_paths 边界）
+          EVB="$GITHUB_WORKSPACE/.local/evidence/rc-gates-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           FIX="$FIX_DIR"
           REL="$REL_DIR"
           source "$RUNNER_TEMP/ffmpeg-lgpl.env"; FF="$FFMPEG_RT_DIR"
