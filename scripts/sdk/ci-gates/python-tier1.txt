@@ -64,10 +64,10 @@
 # 内按当前检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
 # test-module-lifecycle 的子进程硬上界 180 秒（脚本内定），故显式降轮数
 # （--reload-cycles 30 --warmup-cycles 6）保真卸载/重载结构断言完整跑完。
-# Linux 作业：跑 g-language、八个集成段与 vision-real-model／
-# vision-real-model-linux 三段共 57 条；windows-static、
-# windows-lang-run、windows-vision-host、windows-version-info 四段仅 Windows
-# （.NET Framework csc 链接、Windows 专属初始化旗标/worker 探测/版本断言）。
+# Linux 作业：跑 g-language、八个集成段、version-info 与 vision-real-model／
+# vision-real-model-linux 三段共 58 条；windows-static、windows-lang-run、
+# windows-vision-host、camera-recovery、vision-real-model-windows 五段仅 Windows
+# （.NET Framework csc 链接、Windows 专属初始化旗标/worker 探测、Windows 专属真实权重段）。
 # 库文件名差异由装载辅助按平台拼。
 
 # segment: g-language
@@ -150,12 +150,10 @@ check-mjpeg-reconnect.py {mjpeg_lib}
 test-native-diagnostics.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl}
 test-module-lifecycle.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --ffmpeg-dir {ffmpeg_lgpl} --codec-sample-dir {codec_samples} --reload-cycles 30 --warmup-cycles 6
 
-# segment: windows-version-info
-# platform: windows
-# note: 仅 Windows：脚本断言 notes.support_shared_frames == host_platform 的
-# note: SHARED_FRAMES_IMPLEMENTED（恒 Windows-x64），而 Linux 发布构建按
-# note: shared-frames 特性构建并上报 enabled——断言在 Linux 恒红，属脚本平台
-# note: 语义未覆盖 Linux，不改被测脚本；Windows 版本资源 case 本就仅 Windows。
+# segment: version-info
+# platform: windows,linux
+# note: 发布构建带共享帧编译特性，notes 如实上报，期望 enabled，各平台同断言；
+# note: Windows 文件版本资源 case 脚本内自带平台跳过。
 test-version-info.py --dll-dir {dll_dir} --work-dir {work}/version-info
 
 # segment: camera-encode
