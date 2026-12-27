@@ -119,7 +119,8 @@ def pressure(vision, ctx, directory):
         check(vision.amv_infer_image_async(model, c.byref(image), None, c.byref(rid)))
         ids.append(rid.value)
         assert entered.wait(5)
-        for _ in range(50):
+        burst = 50
+        for _ in range(burst):
             rid = c.c_uint64(999)
             code = vision.amv_infer_image_async(model, c.byref(image), None, c.byref(rid))
             if code == a.AM_ERR_SDK_QUEUE_FULL:
@@ -128,14 +129,78 @@ def pressure(vision, ctx, directory):
             else:
                 check(code)
                 ids.append(rid.value)
-        assert rejected > 0 and len(ids) > 2
+        # 合同§3.7：replace_oldest=1下满员背压走"最旧PENDING进Replaced"，替换即设计内语义；
+        # sdk.queueFull未承诺在此配置出现，拒绝路径由pressure_rejects单独验收。
+        assert rejected == 0 and len(ids) == 1 + burst, (rejected, len(ids))
         # 关闭不把正在release屏障中的输入当成已释放；pending替换保留单一终态。
         state = c.c_uint32()
         check(vision.amv_model_close(model, 0, c.byref(state)))
         assert state.value == a.AM_LIFECYCLE_CLOSING
         gate.set()
+        replaced = 0
         for index, rid in enumerate(ids):
-            wait(vision, ctx, rid, a.AM_REQ_CANCELED if index in [0, len(ids)-1] else a.AM_REQ_REPLACED)
+            expected = a.AM_REQ_CANCELED if index in [0, len(ids)-1] else a.AM_REQ_REPLACED
+            wait(vision, ctx, rid, expected)
+            if expected == a.AM_REQ_REPLACED:
+                replaced += 1
+            check(vision.amv_result_ack(ctx, rid))
+        assert replaced == len(ids) - 2
+        close_model(vision, model)
+        assert counts["retain"] == counts["release"]
+    finally:
+        gate.set()
+    return {"accepted": len(ids), "rejected": rejected, "balancedOwners": counts}
+
+
+def pressure_rejects(vision, ctx, directory):
+    # 合同§3.7+sdk.queueFull：replace_oldest=0时满员提交必须被拒（未接受，requestId为0），已接受的照常完成。
+    model, _ = load(vision, ctx, directory/"yolo11n-cls.onnx", "classify-yolo11n-prob-v1")
+    data, frame, assoc, pixel = shared.sample()
+    gate, entered = threading.Event(), threading.Event()
+    counter_lock = threading.Lock()
+    counts = {"retain": 0, "release": 0}
+    retain_type, release_type = type(pixel.retain_owner), type(pixel.release_owner)
+
+    @retain_type
+    def retain(owner):
+        with counter_lock:
+            counts["retain"] += 1
+
+    @release_type
+    def release(owner):
+        with counter_lock:
+            first = counts["release"] == 0
+            counts["release"] += 1
+        if first:
+            entered.set()
+            gate.wait(10)
+
+    pixel.owner_handle, pixel.retain_owner, pixel.release_owner = 1, retain, release
+    image = size(a.am_image_input_t)
+    image.kind, image.flags, image.view = a.AM_IMG_PIXEL_VIEW, a.AM_INPUT_BORROW_RETAINED, c.pointer(pixel)
+    policy = size(a.am_realtime_policy_t)
+    policy.max_inflight, policy.replace_oldest, policy.slot_count, policy.fair_round_robin = 2, 0, 1, 0
+    check(vision.amv_set_realtime_policy(model, c.byref(policy)))
+    ids, rejected = [], 0
+    try:
+        rid = c.c_uint64()
+        check(vision.amv_infer_image_async(model, c.byref(image), None, c.byref(rid)))
+        ids.append(rid.value)
+        assert entered.wait(5)
+        burst = 20
+        for _ in range(burst):
+            rid = c.c_uint64(999)
+            code = vision.amv_infer_image_async(model, c.byref(image), None, c.byref(rid))
+            if code == a.AM_ERR_SDK_QUEUE_FULL:
+                assert rid.value == 0
+                rejected += 1
+            else:
+                check(code)
+                ids.append(rid.value)
+        assert len(ids) == policy.max_inflight and rejected == burst - (policy.max_inflight - 1), (len(ids), rejected, burst)
+        gate.set()
+        for rid in ids:
+            wait(vision, ctx, rid, a.AM_REQ_DONE)
             check(vision.amv_result_ack(ctx, rid))
         close_model(vision, model)
         assert counts["retain"] == counts["release"]
@@ -253,6 +318,7 @@ def main():
     for cancel in [False, True]:
         result["shared"].append(shared_inference(camera, vision, ctx, args.model_dir, cancel))
     result["pressure"] = pressure(vision, ctx, args.model_dir)
+    result["pressureRejects"] = pressure_rejects(vision, ctx, args.model_dir)
     shared.close(vision, ctx, False)
     result["expiry"] = expiry_and_fetch_race(vision, args.model_dir, args.runtime_dir)
     result["rejects"] = rejected_inputs(vision, args.runtime_dir, args.model_dir)
