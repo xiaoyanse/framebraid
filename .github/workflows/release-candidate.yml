@@ -715,7 +715,8 @@ jobs:
               with tarfile.open(runtime / f"{name}.tar.gz", "r:gz") as bundle:
                   data = bundle.extractfile("build-record.json").read()
               record = json.loads(data)
-              target = name.removeprefix("ffmpeg-")
+              # 档名格式 ffmpeg-<角色>-<平台>，target 只取平台段
+              target = name.split("-", 2)[2]
               if record.get("target") != target:
                   print(f"::error::record target mismatch in {name}: "
                         f"{record.get('target')} != {target}")
