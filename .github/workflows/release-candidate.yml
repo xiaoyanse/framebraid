@@ -6,8 +6,8 @@ name: release-candidate
 # 当前范围：build 矩阵三作业（Windows／Linux x64／Linux ARM64 交叉链）
 # ＋package 打包作业（14 件附件＋14 行清单）
 # ＋gates-windows-x64 门作业（批 6）＋gates-linux-x64 门作业（批 7）
-# ＋gates-linux-arm64 门作业（批 8）。
-# 汇总段（批 9）落点见文末注释。
+# ＋gates-linux-arm64 门作业（批 8）＋summary 汇总作业（批 9）。
+# 后续批次（计时门播种与切换＝批 10、文档切换＝批 11）落点见文末注释。
 # 触发仅 workflow_dispatch 手动；试跑只针对本工作流本分支。
 on:
   workflow_dispatch:
@@ -2339,6 +2339,206 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  # ============ 汇总段（批 9；设计 §3.4） ============
+  # needs 全部七作业＋if: always()：任一平台红→汇总红；全绿→绿＋14 件对表结论。
+  # 不重下运行库、不跑门、不做任何发布动作；数据只来自三个门作业上传的证据
+  # 产物（gates-*/logs 平铺解到 summary/<平台>/ 下）。各表取数：
+  # - 逐门列＝各平台 exits.txt 的「门 EXIT=码 seconds=秒」／「门 SKIPPED=原因」
+  #   行（每平台恒 37 门行＋zz 发版专属 2 行）；行序即清单单源顺序。
+  # - 哈希对表＝各平台 hash-compare.txt 的「合计 14 件：一致 X｜不一致 Y」行
+  #   （14 行明细三平台同一清单同一比对，总表引一份明细＋各平台合计行）。
+  # 变红判据：a) 选中平台的构建/门作业结果非 success（三平台全选时打包也须
+  #   success）；b) 任一选中平台逐门行 EXIT≠0；c) 任一选中平台 14 件对表非
+  #   全一致；d) 选中平台缺门作业证据产物。计时门跳过不算红，进总表跳过列。
+  # platforms 输入为空时缺省三平台全选（与构建作业同口径，子串匹配）。
+  summary:
+    name: Summarize release candidate gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    needs: [build-windows, build-linux-x64, build-linux-arm64, package, gates-windows-x64, gates-linux-x64, gates-linux-arm64]
+    if: always()
+    steps:
+      - name: Download gate evidence (windows-x64)
+        if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'windows-x64')
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-candidate-gates-windows-x64
+          path: summary/windows-x64
+
+      - name: Download gate evidence (linux-x64)
+        if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-x64')
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-candidate-gates-linux-x64
+          path: summary/linux-x64
+
+      - name: Download gate evidence (linux-arm64)
+        if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-arm64')
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-candidate-gates-linux-arm64
+          path: summary/linux-arm64
+
+      # 输入经 env 结构化传入（设计 §6 零内插）；表格与结论在红时也照写，
+      # 供摘要与 artifact 回看，最后按判据退出
+      - name: Assemble summary tables and verdict
+        shell: bash
+        env:
+          PLATFORMS_INPUT: ${{ github.event.inputs.platforms }}
+          RESULT_BUILD_WINDOWS: ${{ needs.build-windows.result }}
+          RESULT_BUILD_LINUX_X64: ${{ needs.build-linux-x64.result }}
+          RESULT_BUILD_LINUX_ARM64: ${{ needs.build-linux-arm64.result }}
+          RESULT_PACKAGE: ${{ needs.package.result }}
+          RESULT_GATES_WINDOWS: ${{ needs.gates-windows-x64.result }}
+          RESULT_GATES_LINUX_X64: ${{ needs.gates-linux-x64.result }}
+          RESULT_GATES_LINUX_ARM64: ${{ needs.gates-linux-arm64.result }}
+        run: |
+          set +e
+          python3 -B -X utf8 - <<'PY' > "$RUNNER_TEMP/summary.log" 2>&1
+          import os, re
+          from pathlib import Path
+
+          platforms_all = ("windows-x64", "linux-x64", "linux-arm64")
+          platforms_input = os.environ.get("PLATFORMS_INPUT") or ",".join(platforms_all)
+          selected = [p for p in platforms_all if p in platforms_input]
+          root = Path("summary")
+          fails = []
+
+          def fail(msg):
+              fails.append(msg)
+
+          if not selected:
+              fail("platforms 输入未选中任何已知平台")
+
+          job_results = {
+              "windows-x64": {"构建": os.environ.get("RESULT_BUILD_WINDOWS"),
+                              "门": os.environ.get("RESULT_GATES_WINDOWS")},
+              "linux-x64": {"构建": os.environ.get("RESULT_BUILD_LINUX_X64"),
+                            "门": os.environ.get("RESULT_GATES_LINUX_X64")},
+              "linux-arm64": {"构建": os.environ.get("RESULT_BUILD_LINUX_ARM64"),
+                              "门": os.environ.get("RESULT_GATES_LINUX_ARM64")},
+          }
+          done_re = re.compile(r"^(\S+) EXIT=(\d+) seconds=(\d+)(?: (.*))?$")
+          skip_re = re.compile(r"^(\S+) SKIPPED=(.+)$")
+
+          per_platform = {}
+          for p in selected:
+              if p not in job_results:
+                  continue
+              for kind, result in job_results[p].items():
+                  if result != "success":
+                      fail(f"{p}: {kind}作业结果 {result or '未知'}（须 success）")
+              d = root / p
+              exits, table, hcom = d / "exits.txt", d / "gates-table.md", d / "hash-compare.txt"
+              for f in (exits, table, hcom):
+                  if not f.is_file():
+                      fail(f"{p}: 缺门作业证据 {f.name}")
+              if not exits.is_file():
+                  per_platform[p] = None
+                  continue
+              verdicts = {}
+              for line in exits.read_text(encoding="utf-8").splitlines():
+                  done = done_re.match(line)
+                  skip = skip_re.match(line)
+                  if done:
+                      verdicts[done.group(1)] = ("通过" if done.group(2) == "0" else "失败", done.group(2), done.group(3), "")
+                      if done.group(2) != "0":
+                          fail(f"{p}: 门 {done.group(1)} EXIT={done.group(2)}")
+                  elif skip:
+                      verdicts[skip.group(1)] = ("跳过", "-", "-", skip.group(2))
+              gate_rows = [name for name in verdicts if not name.startswith("zz-")]
+              if len(gate_rows) != 37:
+                  fail(f"{p}: 门行 {len(gate_rows)} != 清单 37 项")
+              hash_ok, hash_bad = None, None
+              if hcom.is_file():
+                  m = re.search(r"合计 14 件：一致 (\d+)｜不一致 (\d+)", hcom.read_text(encoding="utf-8"))
+                  if not m:
+                      fail(f"{p}: hash-compare.txt 无合计行")
+                  else:
+                      hash_ok, hash_bad = int(m.group(1)), int(m.group(2))
+                      if hash_ok != 14 or hash_bad != 0:
+                          fail(f"{p}: 14 件对表一致 {hash_ok}/不一致 {hash_bad}（须 14/0）")
+              per_platform[p] = {"verdicts": verdicts, "hash": (hash_ok, hash_bad)}
+
+          if len(selected) == 3 and os.environ.get("RESULT_PACKAGE") != "success":
+              fail(f"package: 作业结果 {os.environ.get('RESULT_PACKAGE')}（三平台全选时须 success）")
+
+          order = []
+          for p in selected:
+              info = per_platform.get(p)
+              if info:
+                  for name in info["verdicts"]:
+                      if name not in order:
+                          order.append(name)
+          lines = []
+          if fails:
+              lines.append("**总体结论：红——" + "；".join(fails) + "**")
+          else:
+              counts = "；".join(
+                  f"{p} 通过 {sum(1 for v in per_platform[p]['verdicts'].values() if v[0] == '通过')}"
+                  f"｜跳过 {sum(1 for v in per_platform[p]['verdicts'].values() if v[0] == '跳过')}"
+                  f"｜失败 0" for p in selected)
+              lines.append(f"**总体结论：全绿——选中平台 {'、'.join(selected)}；{counts}；14 件哈希对照全部一致。**")
+          lines += ["", "| 门 | " + " | ".join(platforms_all) + " | 备注 |",
+                    "| --- | " + " --- | " * len(platforms_all) + " --- |"]
+          for name in order:
+              cells, note = [], ""
+              for p in platforms_all:
+                  info = per_platform.get(p)
+                  if not info or name not in info["verdicts"]:
+                      cells.append("—（未选）")
+                      continue
+                  verdict, code, seconds, reason = info["verdicts"][name]
+                  cells.append(verdict + (f"（EXIT={code}）" if verdict == "失败" else ""))
+                  if verdict == "跳过" and reason and not note:
+                      note = reason
+              kind = "（发版专属）" if name.startswith("zz-") else ""
+              lines.append("| " + name + kind + " | " + " | ".join(cells) + " | " + note + " |")
+          lines += ["", "### 14 件哈希对表（各平台合计）", ""]
+          for p in selected:
+              info = per_platform.get(p)
+              if info and info["hash"][0] is not None:
+                  lines.append(f"- {p}：一致 {info['hash'][0]}｜不一致 {info['hash'][1]}")
+              else:
+                  lines.append(f"- {p}：无对表证据")
+          first_platform = next((p for p in selected
+                                 if per_platform.get(p) and per_platform[p]["hash"][0] is not None), None)
+          if first_platform:
+              source = root / first_platform / "hash-compare.txt"
+              lines += ["", "14 行明细（取自 " + first_platform + " 的 hash-compare.txt，三平台同一清单同一比对）：", ""]
+              detail = [l for l in source.read_text(encoding="utf-8").splitlines() if l.startswith("|")]
+              lines.extend(detail)
+          else:
+              lines += ["", "14 行明细：无平台有对表明细。"]
+
+          report = "\n".join(lines) + "\n"
+          out = root / "gates-summary.md"
+          out.write_text(report, encoding="utf-8", newline="\n")
+          print(report)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write("### 发版候选汇总\n\n" + report)
+          if fails:
+              print(f"::error::{len(fails)} 项判红")
+              raise SystemExit(1)
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/summary.log"
+          exit "$code"
+
+      # 汇总红时也要能回看总表与各平台证据引用，故恒上传
+      - name: Upload summary tables
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-candidate-summary
+          path: summary
+          if-no-files-found: error
+          retention-days: 14
+
   # ============ 后续批次落点（不在本批范围） ============
-  # summary 作业（批 9）：needs: 全部作业、if: always()，三平台逐门退出码表＋
-  #   门用件哈希等式核对总表＋总体结论，写 job summary。
+  # 批 10：计时门（62/65）播种 CI 参考记录并把两门从跳过切到执行；
+  #   mode=seed 通道与容差按设计 §4 定。
+  # 批 11：文档切换（RELEASE_CHECKLIST 门禁节、发版手册模板、RELEASE_STATUS、
+  #   ci-gates/README 口径句、CHANGELOG Unreleased）。
