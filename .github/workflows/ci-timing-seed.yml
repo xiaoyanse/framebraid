@@ -523,13 +523,32 @@ jobs:
               sleep 2
             done
           }
-          load_sample "$OUT/load-before.txt"
+          check_sample() {
+            sample_file="$1"
+            line_count=$(grep -c . "$sample_file")
+            if [ "$line_count" -ne 3 ]; then
+              echo "::error::负载采样自检失败: $sample_file 行数 $line_count != 3"
+              exit 1
+            fi
+            while IFS= read -r reading || [ -n "$reading" ]; do
+              reading=${reading%$'\r'}
+              [ -n "$reading" ] || continue
+              echo "$reading" | grep -Eq '^[0-9]+(\.[0-9]+)?$' || {
+                echo "::error::负载采样自检失败: $sample_file 含不可解析读数 '$reading'"
+                exit 1
+              }
+            done < "$sample_file"
+          }
+          # 采样自检（早失败带说明）：恰好三行、每行可解析为数字；不满足就不进计时
+          # ——格式坏的数据会让整轮作废（首次正式播种教训）
+          check_sample "$OUT/load-before.txt"
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
             --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1
           code62=$?
           echo "$code62" > "$OUT/exit62.txt"
           load_sample "$OUT/load-mid.txt"
+          check_sample "$OUT/load-mid.txt"
           python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
             --output "$OUT/result-decode65.json" --record "$OUT/candidate-decode65.json" \
@@ -537,6 +556,7 @@ jobs:
           code65=$?
           echo "$code65" > "$OUT/exit65.txt"
           load_sample "$OUT/load-after.txt"
+          check_sample "$OUT/load-after.txt"
           echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
           tail -n 5 "$OUT/run-62.log" "$OUT/run-65.log"
           test -f "$OUT/result-cadence62.json" -a -f "$OUT/result-decode65.json"
@@ -571,12 +591,18 @@ jobs:
               except (OSError, ValueError):
                   return None
           def point(path):
-              try:
-                  readings = [float(line) for line in path.read_text(encoding="utf-8").split() if line]
-              except OSError:
-                  readings = []
+              raw = read_text_file(path)
+              readings, bad = [], 0
+              for line in (raw or "").split():
+                  try:
+                      readings.append(float(line))
+                  except ValueError:
+                      bad += 1
+              # 读数不足三次时如实记录「读数 N/3」，不崩；原始文本留档
+              note = f"读数 {len(readings)}/3（坏行 {bad}）" if (bad or len(readings) != 3) else None
               return {"readings": readings, "max": max(readings) if readings else None,
-                      "quiet": None if not readings else max(readings) <= 25}
+                      "quiet": None if len(readings) < 3 else max(readings) <= 25,
+                      "note": note, "raw_text": raw}
 
           missing = [n for n in ("result-cadence62.json", "result-decode65.json") if not (out / n).is_file()]
           if missing:
@@ -776,7 +802,7 @@ jobs:
             local d2=$(($5 + $6))
             awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
                 'BEGIN { dt = t2 - t1; dd = d2 - d1;
-                if (dt <= 0) printf "\n"; else printf "%.1f", (1 - dd / dt) * 100 }'
+                if (dt <= 0) printf "\n"; else printf "%.1f\n", (1 - dd / dt) * 100 }'
           }
           load_sample() {
             : > "$1"
@@ -785,7 +811,25 @@ jobs:
               sleep 2
             done
           }
-          load_sample "$OUT/load-before.txt"
+          check_sample() {
+            sample_file="$1"
+            line_count=$(grep -c . "$sample_file")
+            if [ "$line_count" -ne 3 ]; then
+              echo "::error::负载采样自检失败: $sample_file 行数 $line_count != 3"
+              exit 1
+            fi
+            while IFS= read -r reading || [ -n "$reading" ]; do
+              reading=${reading%$'\r'}
+              [ -n "$reading" ] || continue
+              echo "$reading" | grep -Eq '^[0-9]+(\.[0-9]+)?$' || {
+                echo "::error::负载采样自检失败: $sample_file 含不可解析读数 '$reading'"
+                exit 1
+              }
+            done < "$sample_file"
+          }
+          # 采样自检（早失败带说明）：恰好三行、每行可解析为数字；不满足就不进计时
+          # ——格式坏的数据会让整轮作废（首次正式播种教训）
+          check_sample "$OUT/load-before.txt"
           echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
@@ -793,6 +837,7 @@ jobs:
           code62=$?
           echo "$code62" > "$OUT/exit62.txt"
           load_sample "$OUT/load-mid.txt"
+          check_sample "$OUT/load-mid.txt"
           echo "mid $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
@@ -801,6 +846,7 @@ jobs:
           code65=$?
           echo "$code65" > "$OUT/exit65.txt"
           load_sample "$OUT/load-after.txt"
+          check_sample "$OUT/load-after.txt"
           echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
           tail -n 5 "$OUT/run-62.log" "$OUT/run-65.log"
@@ -836,12 +882,18 @@ jobs:
               except (OSError, ValueError):
                   return None
           def point(path):
-              try:
-                  readings = [float(line) for line in path.read_text(encoding="utf-8").split() if line]
-              except OSError:
-                  readings = []
+              raw = read_text_file(path)
+              readings, bad = [], 0
+              for line in (raw or "").split():
+                  try:
+                      readings.append(float(line))
+                  except ValueError:
+                      bad += 1
+              # 读数不足三次时如实记录「读数 N/3」，不崩；原始文本留档
+              note = f"读数 {len(readings)}/3（坏行 {bad}）" if (bad or len(readings) != 3) else None
               return {"readings": readings, "max": max(readings) if readings else None,
-                      "quiet": None if not readings else max(readings) <= 25}
+                      "quiet": None if len(readings) < 3 else max(readings) <= 25,
+                      "note": note, "raw_text": raw}
 
           missing = [n for n in ("result-cadence62.json", "result-decode65.json") if not (out / n).is_file()]
           if missing:
@@ -1041,7 +1093,7 @@ jobs:
             local d2=$(($5 + $6))
             awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
                 'BEGIN { dt = t2 - t1; dd = d2 - d1;
-                if (dt <= 0) printf "\n"; else printf "%.1f", (1 - dd / dt) * 100 }'
+                if (dt <= 0) printf "\n"; else printf "%.1f\n", (1 - dd / dt) * 100 }'
           }
           load_sample() {
             : > "$1"
@@ -1050,7 +1102,25 @@ jobs:
               sleep 2
             done
           }
-          load_sample "$OUT/load-before.txt"
+          check_sample() {
+            sample_file="$1"
+            line_count=$(grep -c . "$sample_file")
+            if [ "$line_count" -ne 3 ]; then
+              echo "::error::负载采样自检失败: $sample_file 行数 $line_count != 3"
+              exit 1
+            fi
+            while IFS= read -r reading || [ -n "$reading" ]; do
+              reading=${reading%$'\r'}
+              [ -n "$reading" ] || continue
+              echo "$reading" | grep -Eq '^[0-9]+(\.[0-9]+)?$' || {
+                echo "::error::负载采样自检失败: $sample_file 含不可解析读数 '$reading'"
+                exit 1
+              }
+            done < "$sample_file"
+          }
+          # 采样自检（早失败带说明）：恰好三行、每行可解析为数字；不满足就不进计时
+          # ——格式坏的数据会让整轮作废（首次正式播种教训）
+          check_sample "$OUT/load-before.txt"
           echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
@@ -1058,6 +1128,7 @@ jobs:
           code62=$?
           echo "$code62" > "$OUT/exit62.txt"
           load_sample "$OUT/load-mid.txt"
+          check_sample "$OUT/load-mid.txt"
           echo "mid $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
@@ -1066,6 +1137,7 @@ jobs:
           code65=$?
           echo "$code65" > "$OUT/exit65.txt"
           load_sample "$OUT/load-after.txt"
+          check_sample "$OUT/load-after.txt"
           echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
           tail -n 5 "$OUT/run-62.log" "$OUT/run-65.log"
@@ -1101,12 +1173,18 @@ jobs:
               except (OSError, ValueError):
                   return None
           def point(path):
-              try:
-                  readings = [float(line) for line in path.read_text(encoding="utf-8").split() if line]
-              except OSError:
-                  readings = []
+              raw = read_text_file(path)
+              readings, bad = [], 0
+              for line in (raw or "").split():
+                  try:
+                      readings.append(float(line))
+                  except ValueError:
+                      bad += 1
+              # 读数不足三次时如实记录「读数 N/3」，不崩；原始文本留档
+              note = f"读数 {len(readings)}/3（坏行 {bad}）" if (bad or len(readings) != 3) else None
               return {"readings": readings, "max": max(readings) if readings else None,
-                      "quiet": None if not readings else max(readings) <= 25}
+                      "quiet": None if len(readings) < 3 else max(readings) <= 25,
+                      "note": note, "raw_text": raw}
 
           missing = [n for n in ("result-cadence62.json", "result-decode65.json") if not (out / n).is_file()]
           if missing:
