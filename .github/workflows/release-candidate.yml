@@ -1230,7 +1230,9 @@ jobs:
           source "$RUNNER_TEMP/ffmpeg-gpl.env"; ENC="$FFMPEG_RT_DIR"
           source "$RUNNER_TEMP/ort-paths.env"; ORT="$ORT_DIR"
           source "$RUNNER_TEMP/mediamtx-paths.env"; MTX="$MEDIAMTX_BIN"
-          export PATH="$FFMPEG_BIN:$PATH"
+          # PATH 条目必须 POSIX 形式：env 文件里的 D:/… 驱动器形式前插后
+          # bash 检索不到该目录（第五轮 25/40/44 门 FileNotFoundError 实证）
+          export PATH="$(cygpath -u "$FFMPEG_BIN"):$PATH"
           H2="$FIX/camera-samples"; FR="$H2"; RTP="$H2"; TEN="$FIX/tensors"
           MET="$GITHUB_WORKSPACE/sdk/third-party/test-models"
           W="$FIX/work"; mkdir -p "$W" "$EVB"
@@ -1244,6 +1246,7 @@ jobs:
             echo "H2=$H2 TEN=$TEN MET=$MET"
             echo "GATES_STAGE=${GATES_STAGE:-2} NOENC=1 previous_version=[${PREV_VERSION:-}]"
             echo "head=$(git rev-parse HEAD)"
+            echo "ffmpeg_cli=$(command -v ffmpeg || echo missing)"
           } >> "$exits"
           run() {
             local name="$1" limit="$2"; shift 2
@@ -1283,7 +1286,7 @@ jobs:
           # 发版专属：上一发布版绑定对本次库正向实开（源码包按钉哈希从公开
           # 发布页取；哈希表只登记已核过的版本，未登记版本如实记跳过）
           PB="$(cygpath -m "$RUNNER_TEMP")/prev-binding"
-          mkdir -p "$PB/src" "$PB/binding" "$RUNNER_TEMP/gates-tools"
+          mkdir -p "$PB/src" "$PB/binding/bindings/python" "$RUNNER_TEMP/gates-tools"
           case "${PREV_VERSION:-}" in
             "") echo "zz-previous-binding-positive-open SKIPPED=previous-version 输入为空" >> "$exits" ;;
             0.13.0) PREV_SHA256=1625f8ff71da4e098d83ebd7bba2bc7cc1a4ea4557a658799091d980ef3afbc8 ;;
@@ -1304,7 +1307,10 @@ jobs:
               else
                 python -B -c "import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])" \
                   "$PB/source.zip" "$PB/src"
-                cp "$PB"/src/sdk/bindings/python/*.py "$PB/binding/"
+                # 旧绑定 library_names.py 按 parents[1] 找 library-names.json，
+                # 镜像源码包的 bindings/python＋bindings 两层布局
+                cp "$PB"/src/sdk/bindings/python/*.py "$PB/binding/bindings/python/"
+                cp "$PB"/src/sdk/bindings/library-names.json "$PB/binding/bindings/"
                 cat > "$RUNNER_TEMP/gates-tools/previous-binding-positive-open.py" <<'PY'
           import json, sys
           from pathlib import Path
@@ -1322,7 +1328,7 @@ jobs:
           print(json.dumps({"consumerAbi": old.AM_ABI_VERSION, "opened": opened}))
           assert sorted(opened) == ["camera", "vision"]
           PY
-                run zz-previous-binding-positive-open 300 $PY "$RUNNER_TEMP/gates-tools/previous-binding-positive-open.py" "$PB/binding" "$REL"
+                run zz-previous-binding-positive-open 300 $PY "$RUNNER_TEMP/gates-tools/previous-binding-positive-open.py" "$PB/binding/bindings/python" "$REL"
               fi
             fi
           fi
