@@ -175,8 +175,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container:
-      # debian:bookworm（Debian 12，glibc 2.36）；多架构索引摘要 2026-12-27 registry API 实抓
-      image: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+      # 旧快照 bookworm-20261123（Debian 12）：原生 libc＝2.36-9+deb12u14，
+      # 哈希 6b4a4535…＝v0.13.1 发版构建基线（2026-12-27 一次性容器实测）。
+      # 升级快照＝基线变更，须另走评审与登记，不许为过检查改期望值。
+      image: debian:bookworm-20261123@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
     if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-x64')
     steps:
       # 容器作业先装 git（检出走真实 git 仓库，构建脚本要求 git 读 HEAD 与干净状态）
@@ -327,7 +329,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     container:
-      image: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+      # 与 x64 同一旧快照（三平台工具链同源）；交叉 sysroot 实测仍 be44d69c…
+      image: debian:bookworm-20261123@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
     if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-arm64')
     env:
       # 交叉链接器（v0.13.1 现场结论：容器默认 cc 收 aarch64 对象会报架构不兼容）
