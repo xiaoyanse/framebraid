@@ -2520,6 +2520,8 @@ jobs:
 
           report = "\n".join(lines) + "\n"
           out = root / "gates-summary.md"
+          # 全部下载容错失败时 summary/ 不存在（反向场景），写出前确保根目录在
+          root.mkdir(parents=True, exist_ok=True)
           out.write_text(report, encoding="utf-8", newline="\n")
           print(report)
           summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
