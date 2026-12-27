@@ -65,6 +65,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: Check Rust dependency license inventory
+        run: |
+          python -X utf8 -B scripts/sdk/collect-rust-licenses.py --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Check Python ownership and loader diagnostics
         run: |
           python -B scripts/sdk/generate-csharp-types.py --check

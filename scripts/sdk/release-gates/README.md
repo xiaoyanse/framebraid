@@ -52,7 +52,7 @@
 | --- | --- |
 | `REL` | 发布件实物（Windows zip 解包 / SDK 包解包 / 交叉构建两库） |
 | `FF` / `ENC` / `ORT` | 发布随包运行库档包（`sdk/third-party/unix-runtime-materials.json` 锁配方）；CI 检查载体可走 `fetch-ci-runtime-ffmpeg.py` / `fetch-ci-runtime-ort.py` 钉值取件（与注册档的档差已在迁移设计登记） |
-| `MTX` | `fetch-ci-runtime-mediamtx.py`（win64/linux64 制品已备，arm64 待补） |
+| `MTX` | `fetch-ci-runtime-mediamtx.py`（win64／linux64／linux_arm64 制品均已备，钉值见脚本；发版候选工作流的 ARM64 门作业暂仍内联同一钉值） |
 | `TEN` | 仓内生成器 `generate-tensor-samples.py` / `generate-batch-samples.py` 可产同类模型；发版存量为开发机 `batch2-inputs/tensors` |
 | `H2` / `FR` / `RTP` | 目前只在开发机忽略目录存量（h2-codec / r1-baseline-inputs / h2-rtsp-reconfigure）；仓内 `generate-codec-samples.py` 与 `ci-gates/generate-camera-samples.py` 覆盖同类合成样本但与发版样本集细节有差（附加 frame*.h264/h265、multi-h265.mp4），CI 需补齐生成器覆盖 |
 | `MET` | 真实姿态模型作为测试夹具已入仓 `sdk/third-party/test-models/`（AGPL-3.0，随附来源声明），检查机门作业直接用仓内目录；不进任何发布包与源码包 |
