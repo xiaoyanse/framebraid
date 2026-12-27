@@ -2351,6 +2351,8 @@ jobs:
   #   success）；b) 任一选中平台逐门行 EXIT≠0；c) 任一选中平台 14 件对表非
   #   全一致；d) 选中平台缺门作业证据产物。计时门跳过不算红，进总表跳过列。
   # platforms 输入为空时缺省三平台全选（与构建作业同口径，子串匹配）。
+  # 三个下载步 continue-on-error：平台被跳过时其证据产物不存在，缺件交给
+  # 判定步按判据 d 点名，不让取件错误抢在「总体结论」之前把作业打红。
   summary:
     name: Summarize release candidate gates
     runs-on: ubuntu-latest
@@ -2361,6 +2363,7 @@ jobs:
       - name: Download gate evidence (windows-x64)
         if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'windows-x64')
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
         with:
           name: release-candidate-gates-windows-x64
           path: summary/windows-x64
@@ -2368,6 +2371,7 @@ jobs:
       - name: Download gate evidence (linux-x64)
         if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-x64')
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
         with:
           name: release-candidate-gates-linux-x64
           path: summary/linux-x64
@@ -2375,13 +2379,16 @@ jobs:
       - name: Download gate evidence (linux-arm64)
         if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-arm64')
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        continue-on-error: true
         with:
           name: release-candidate-gates-linux-arm64
           path: summary/linux-arm64
 
       # 输入经 env 结构化传入（设计 §6 零内插）；表格与结论在红时也照写，
-      # 供摘要与 artifact 回看，最后按判据退出
+      # 供摘要与 artifact 回看，最后按判据退出。下载步容错红后仍要出判红说明，
+      # 故恒执行
       - name: Assemble summary tables and verdict
+        if: always()
         shell: bash
         env:
           PLATFORMS_INPUT: ${{ github.event.inputs.platforms }}
@@ -2525,6 +2532,11 @@ jobs:
           PY
           code=$?
           cat "$RUNNER_TEMP/summary.log"
+          # 判定步自身异常时也保证有总表文件可传（上传步 if-no-files-found: error）
+          if [ ! -f summary/gates-summary.md ]; then
+            mkdir -p summary
+            echo "**总体结论：红——汇总判定步异常退出（exit=$code），无判定明细，见上方日志。**" > summary/gates-summary.md
+          fi
           exit "$code"
 
       # 汇总红时也要能回看总表与各平台证据引用，故恒上传
