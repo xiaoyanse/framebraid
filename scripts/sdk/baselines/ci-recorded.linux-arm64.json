@@ -1,0 +1,34 @@
+{
+  "schema": "framebraid.baselines.v1",
+  "recorded_at": "2026-12-27T21:54:14Z",
+  "platform": "linux-arm64",
+  "dll": "托管运行器交叉构建（ref 见 build_ref，构建提交见 build_commit）",
+  "runtime": "随版 ffmpeg-decode 档包（发布页钉哈希），托管运行器",
+  "decode": {
+    "warmup": 5,
+    "samples": 30,
+    "cells": [
+      {
+        "height": 1440,
+        "jpeg_sha256": "ba5d54b6b5088d8b7c918c7de504697f36d8d7267083d60e0442a4b52c76cb3d",
+        "sdk_p50_ms": 10.823,
+        "sdk_p95_ms": 10.918,
+        "cv_p50_ms": 7.469,
+        "cv_p95_ms": 7.544,
+        "tolerance_pct": 26,
+        "abs_floor_ms": 2.0
+      },
+      {
+        "height": 2160,
+        "jpeg_sha256": "b9ef4c5cd7c58bf99faf0fc37e087795d8f4622a9fdc2617362e0bffbe216bb9",
+        "sdk_p50_ms": 19.816,
+        "sdk_p95_ms": 19.914,
+        "cv_p50_ms": 15.727,
+        "cv_p95_ms": 15.843,
+        "tolerance_pct": 25.0,
+        "abs_floor_ms": 2.0
+      }
+    ]
+  },
+  "exemptions": []
+}
