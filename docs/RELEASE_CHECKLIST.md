@@ -19,23 +19,44 @@
 
 v0.2.1 实例：1-4 路并发；ISAPI HTTP 抓图 + RTSP H.264/H.265 + MJPEG 流；720p-2160p（4K 档预算边界已验证）；HTTP Digest（合成凭据本地验证）。
 
-## 基线与场景要件 / Baseline & scenario gate（发版前必跑）
+## 发版门主路径 / Release gate main path（2026-12-28 起）
 
-- [ ] **改动工具合规性自查**（2026-11-15 协调线令，sed 二次违纪后机制化）：版本 bump/文档改动/diff 产出前核验——全部代码与配置文件改动仅经 Edit/Write 工具（数据文件生成脚本除外且须显式说明）；发现脚本改码立即停止并按登记处置（第三次违纪=无条件撤销重做）
+- [ ] **主路径＝发版候选工作流** `.github/workflows/release-candidate.yml`（仅手动触发）：输入三项——候选提交（ref）、版本号（version）、上一正式版版本号（previous-version，用于旧绑定实开门）；流程四段＝三平台构建 → 打包 14 件附件并逐件核哈希（「发布件＝受验件」由哈希等式保证）→ 三平台逐门检查（含两道计时门按托管检查机参考记录 `scripts/sdk/baselines/ci-recorded*.json` 判定）→ 汇总总结论。门命令单源＝`scripts/sdk/release-gates/gates-list.sh`，本清单不复制清单。
+- [ ] **人工动作五步**：①定版本与候选提交并触发工作流；②确认全部作业与汇总为绿并读逐门表；③下载 14 件附件、本地再核一次校验清单；④打标签、建发布页、上传附件（由产品负责人决定）；⑤通知下游。
+- [ ] **触发方式**：Actions 页面手动运行，或 `gh workflow run release-candidate.yml --ref main -f ref=<候选提交完整 40 位提交号> -f version=X.Y.Z -f previous-version=<上一正式版版本号>`；候选提交用完整 40 位提交号。
+- [ ] **去哪里读结果**：各门作业的逐门表在作业摘要里，日志与表随产物上传；汇总作业给出三平台逐门总表、14 件核对总表与总体结论。
+- [ ] **预期结果的样子**：全部作业与汇总为绿；逐门数 Windows x64 通过 38、跳过 1（真硬解门）、失败 0，Linux x64 与 Linux ARM64 各通过 39、跳过 0、失败 0；逐门表里计时门两行的备注列是计时前后的检查机负载。
+- [ ] **未覆盖项（如实记录）**：真硬解门（24a 设备段）留在设备渠道按需跑、每次先取得设备使用授权；硬件按实际设备与已声明范围记录实测／未测，不要求穷尽；linux-x64 计时容差偏宽（79%／84%），只拦粗粒度回退；开发机本地发版门（`recorded*.json` 系）保持不变，作备用路径（见下节）。
+
+## 主路径未覆盖、发版前仍须完成的检查（必做）
+
+- [ ] **改动工具合规性自查**（2026-11-15 协调线令，sed 二次违纪后机制化）：版本 bump/文档改动/diff 产出前核验——全部代码与配置文件改动仅经 Edit/Write 工具（数据文件生成脚本除外且须显式说明）；发现脚本改码立即停止并按登记处置（第三次违纪=无条件撤销重做）。无自动化检查覆盖，本地必做。
+- [ ] **节拍精度与多路线性度**（`baseline_capture_cadence.py`、`baseline_lanes.py`，带 `--baseline recorded.json`）：主路径只覆盖解码基线（65 门按 ci-recorded 判定），这两件无检查覆盖，本地必做。
+- [ ] **4K 预算边界**（`scenario_budget_4k.py`）：主路径与日常集成检查均无覆盖，本地必做。
+- [ ] **真实运行库测试**：在配置实际 ORT 运行库、模型和适用硬件的环境中，按包运行 `cargo test -p am-vision -- --ignored --test-threads=1` 和 `cargo test -p am-vision-ffi -- --ignored --test-threads=1`。用 `--list --ignored` 核对各包的测试清单，记录实际执行与跳过的用例。v0.7.0 已验证同进程串行执行，覆盖单帧非攒批推理和推理池。无检查覆盖，本地必做。
+- [ ] **随版运行库档包的二进制与构建记录不得含构建主机账号路径**（2026-12-08 新增）：随版 FFmpeg 档包用 `--install-prefix` 中性安装前缀构建，并对二进制与构建记录抽查字符串确认无构建主机路径。发版候选工作流的打包段不检查此项。随版运行库档包取自已核过的发布归档（哈希钉值、逐字节一致）时沿用其核验结论；重新构建档包时本项须在本地完成。
+- [ ] **运行结果（数字）进当版验证记录**，输入档位与消费方画像对齐。无自动检查覆盖，本地必做。
+- [ ] 绑定参数覆盖（`check-bindings.mjs --check`）：已由日常集成检查在每个请求上执行、合并前已通过（`.github/workflows/ci.yml` 的 generator-consistency 作业）。
+- [ ] 文档符号覆盖（`check-doc-coverage.mjs --check`）：已由日常集成检查在每个请求上执行、合并前已通过（`.github/workflows/ci.yml` 的 generator-consistency 作业）。
+- [ ] 零值语义覆盖（`check-zero-semantics.mjs --check`）：已由日常集成检查在每个请求上执行、合并前已通过（`.github/workflows/ci.yml` 的 generator-consistency 作业）。
+- [ ] ABI 冻结基线（`freeze-abi.mjs --check`；漂移＝发布阻断，须先按授权变更重算基线并登记原因；2026-11-07 补——v0.6.0 发版漏检教训）：已由日常集成检查在每个请求上执行、合并前已通过（`.github/workflows/ci.yml` 的 generator-consistency 作业）。
+- [ ] 旧版 Python 绑定实调：已由两路覆盖——主路径 `zz-previous-binding-positive-open` 门（上一正式版绑定对候选库正向实开）＋日常集成检查 python-tier1 旧绑定段（v0.6.5 跨主版本拒载语义）。
+- [ ] 发布包与源码包不得包含测试夹具模型目录 `sdk/third-party/test-models/`（2026-12-27 新增）：三个打包脚本（`package-windows-delivery.py`、`package-unix-delivery.py`、`prepare-public-bundle.py`）默认硬排除该目录并带产出后护栏；发布前用 `verify-release-assets.py` 回验，它逐包扫描条目，含该目录即判失败——回验通过即满足本项。发版候选工作流的打包段已含排除断言与预上传回验。
+- [ ] 场景门与解码基线的其余条目已由主路径覆盖：节拍＝62 门、坏源可观测＝63 门、MJPEG 流＝64 门、绑定装载＝21 门、解码基线＝65 门（按 ci-recorded 判定）。
+
+## 漂移阻断口径
+
+- 主路径：计时门（62／65）判红即发版门红，不设例外分支、不自动重跑；只有门作业自带的负载记录显示机器不安静才允许作废重跑一次，仍红则停下，不放宽判据、不改参考记录。
+- 备用路径：基线 FAIL＝发布阻断；豁免仅限验证制度三类并按登记格式执行（见 VERIFICATION_DOCTRINE.md）。
+
+## 备用路径（开发机，recorded 系）/ Baseline & scenario gate（fallback on dev machine）
+
+本节命令为开发机备用发版门（`recorded*.json` 系），与上方主路径互不覆盖；主路径可用时以主路径为准。
 
 - [ ] 基线三件（`scripts/sdk/baselines/`）：`baseline_decode.py`（解码配对）、`baseline_capture_cadence.py`（节拍精度）、`baseline_lanes.py`（多路线性度）带 `--baseline recorded.json` 全过
 - [ ] 场景五件（`scripts/sdk/scenarios/`）：`scenario_budget_4k.py`、`scenario_cadence.py`、`scenario_mjpeg_stream.py`、`scenario_fault_observability.py`、`scenario_binding_load.py` 全过
 - [ ] 命令样例：`python scripts/sdk/baselines/baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin> --baseline scripts/sdk/baselines/recorded.json`。运行环境（2026-12-02 立）：`baseline_decode.py`、`scenario_budget_4k.py`、`scenario_mjpeg_stream.py` 依赖 OpenCV 与 numpy，系统 Python 没有时在仓内 `.local/envs/` 下用 uv 建隔离环境（`opencv-python-headless`＋`numpy`）运行，不进项目依赖、不入库。
-- [ ] 绑定参数覆盖：`node scripts/sdk/check-bindings.mjs --check`（2026-11-03 新增）
-- [ ] **真实运行库测试**：在配置实际 ORT 运行库、模型和适用硬件的环境中，按包运行 `cargo test -p am-vision -- --ignored --test-threads=1` 和 `cargo test -p am-vision-ffi -- --ignored --test-threads=1`。用 `--list --ignored` 核对各包的测试清单，记录实际执行与跳过的用例。v0.7.0 已验证同进程串行执行，覆盖单帧非攒批推理和推理池。
 - [ ] 旧版 Python 绑定实调：运行 `python -B scripts/sdk/test-previous-binding.py --dll-dir <候选双 DLL 目录> --runtime-dir <ORT 目录> --model <生成的 image-dynamic.onnx>`。模型用 `scripts/sdk/generate-batch-samples.py` 生成。脚本从本地 Git 标签读取旧绑定，默认 v0.6.5，可用 `--baseline` 指定历史基线。
-- [ ] 文档符号覆盖：`node scripts/sdk/check-doc-coverage.mjs --check`（2026-11-03 新增）
-- [ ] 零值语义覆盖：`node scripts/sdk/check-zero-semantics.mjs --check`（2026-11-03 新增）
-- [ ] ABI 冻结基线：`node scripts/sdk/freeze-abi.mjs --check` 过（漂移=发布阻断，须先按授权变更重算基线并登记原因；2026-11-07 补——v0.6.0 发版漏检教训：10-27 基线后 ABI 1.3/档案演进未随批重算，漂移积压到批 D 才发现）
-- [ ] 漂移阻断：基线 FAIL=发布阻断；豁免仅限验证制度三类并按登记格式执行（见 VERIFICATION_DOCTRINE.md）
-- [ ] 随版运行库档包的二进制与构建记录不得含构建主机账号路径（2026-12-08 新增）：随版 FFmpeg 档包用 `--install-prefix` 中性安装前缀构建，并对二进制与构建记录抽查字符串确认无构建主机路径
-- [ ] 发布包与源码包不得包含测试夹具模型目录 `sdk/third-party/test-models/`（2026-12-27 新增）：三个打包脚本（`package-windows-delivery.py`、`package-unix-delivery.py`、`prepare-public-bundle.py`）默认硬排除该目录并带产出后护栏；发布前用 `verify-release-assets.py` 回验，它逐包扫描条目，含该目录即判失败——回验通过即满足本项
-- [ ] 运行结果（数字）进当版验证记录，输入档位与消费方画像对齐
 
 ## Completed locally / 本地已完成
 
