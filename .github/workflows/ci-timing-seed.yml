@@ -1,0 +1,1118 @@
+name: ci-timing-seed
+
+# 计时门 CI 参考记录播种（议题 #173 批 10）：对现行正式版标签构建三平台库，
+# 在托管运行器采集 62（连续抓图节拍，比率结构门）与 65（解码基线，SDK/cv 两臂
+# ×1440/2160 四格）的逐轮原始值。**只出参考、不判红、不作门禁**：仅手动触发；
+# 作业结论只反映原始 JSON 是否成功产出；62/65 退出码原样记进 JSON 与摘要，
+# 不影响作业绿红。负载不安静的作业照常记录并在 JSON notes 打 noisy 标，
+# 剔除与否由主线程核对原始值时定。
+# 受验对象：库按输入 ref（缺省 v0.13.1 标签）构建；计时工具脚本取本工作流
+# 分支头（seedtools 双检出），两提交号都写进原始 JSON。
+# 构建段照搬发版候选工作流（容器与 apt snapshot 钉摘要、交叉链接器、锁定依赖、
+# 构建记录审计）；构建与计时拆成独立作业，编译噪音不进计时窗。
+# 解码档载体（与未来门执行载体同源）：Linux＝v<version> 发布页随版 ffmpeg
+# decode 档包（钉哈希见作业内）；Windows＝取件脚本 LGPL 现行钉值（脚本自校验）。
+# 62/65 不需 MediaMTX、码流样本与推理夹具（65 输入由脚本现场生成）。
+# 安静判据（写死于此，改动须随批评审）：前/中/后三点，每点取三次读数、间隔
+# 约两秒，判定用三次的最大值；mid 只留档不参与判定。读数法：Linux＝/proc/stat
+# 两次采样（间隔 2 秒）求差的全机忙碌百分比，阈值 ≤25%（loadavg 一分钟值另存
+# 留档不参与判定——一分钟平均会算进装依赖与下载产物留下的负载，误标 noisy）；
+# Windows＝LoadPercentage，阈值 ≤25%（四核运行器上占满一核即 25%）。
+# 超线只在 JSON notes 打 noisy 标，不影响作业结论。
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "受验 ref（缺省 v0.13.1 正式版标签；库按它构建）"
+        required: false
+        default: "v0.13.1"
+      version:
+        description: "版本号 X.Y.Z（取随版解码档包的发布附件名用）"
+        required: false
+        default: "0.13.1"
+      platforms:
+        description: "逗号列表 windows-x64,linux-x64,linux-arm64（可单平台演练）"
+        required: false
+        default: "windows-x64,linux-x64,linux-arm64"
+      runs:
+        description: "每平台轮次的 JSON 数组文本（缺省 [1,2,3,4,5]；演练传 [1]）"
+        required: false
+        default: "[1,2,3,4,5]"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.local/build/current
+
+jobs:
+  # ============ 构建段（照搬发版候选工作流三平台构建作业） ============
+  seed-build-windows:
+    name: Seed build libraries (windows-x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'windows-x64')
+    steps:
+      - name: Checkout candidate ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          persist-credentials: false
+
+      - name: Rust toolchain (1.97.1, same as release build records)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 快照 2026-12-27
+        with:
+          toolchain: "1.97.1"
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: windows-x64-seed-${{ github.event.inputs.ref }}
+
+      - name: Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Fetch locked dependencies
+        shell: bash
+        run: |
+          set +e
+          cargo fetch --locked
+          code=$?
+          echo "cargo fetch --locked exit=$code"
+          exit "$code"
+
+      - name: Build release DLLs
+        shell: bash
+        run: |
+          set +e
+          python -B scripts/sdk/build-local-release.py \
+            --platform windows \
+            --record "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-windows.json" \
+            > "$RUNNER_TEMP/build-release-windows.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/build-release-windows.log"
+          if [ "$code" -ne 0 ]; then
+            cat "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-windows.log"
+          fi
+          exit "$code"
+
+      - name: Audit build record
+        shell: bash
+        run: |
+          set +e
+          python -B - "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-windows.json" <<'PY' > "$RUNNER_TEMP/audit-build-windows.log" 2>&1
+          import hashlib, json, os, sys
+          from pathlib import Path
+
+          rec_path = Path(sys.argv[1])
+          rec = json.loads(rec_path.read_text(encoding="utf-8"))
+          sys.path.insert(0, "scripts/sdk")
+          from build_record_platforms import output_subdir
+
+          def fail(msg):
+              print(f"build record audit failed: {msg}")
+              raise SystemExit(1)
+
+          dirty = os.popen("git status --porcelain").read().strip()
+          if dirty:
+              fail(f"checkout not clean after build: {dirty!r}")
+          if rec["exitCode"] != 0:
+              fail(f"exitCode {rec['exitCode']}")
+          if len(rec["binaries"]) != 2:
+              fail(f"expected 2 binaries, record has {len(rec['binaries'])}")
+          out_dir = Path(os.environ.get("CARGO_TARGET_DIR")
+                         or Path.cwd() / ".local" / "build" / "current") / output_subdir(rec["platform"])
+          for item in rec["binaries"]:
+              artifact = out_dir / item["file"]
+              if not artifact.is_file():
+                  fail(f"binary missing on disk: {artifact}")
+              digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              if digest != item["sha256"]:
+                  fail(f"sha mismatch for {item['file']}: disk {digest} != record {item['sha256']}")
+              print(f"binary: {item['file']} bytes: {item['bytes']} sha256: {item['sha256']}")
+          print(f"sourceCommit: {rec['sourceCommit']}")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/audit-build-windows.log"
+          exit "$code"
+
+      - name: Upload seed build artifacts (windows-x64)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: seed-build-windows-x64
+          path: |
+            .local/build/current/release/am_camera.dll
+            .local/build/current/release/am_vision.dll
+            .local/evidence/timing-seed-build/release-record-windows.json
+          if-no-files-found: error
+          retention-days: 7
+
+  seed-build-linux-x64:
+    name: Seed build libraries (linux-x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: debian:bookworm-20261123@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-x64')
+    steps:
+      - name: Install build dependencies
+        run: |
+          cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian/20261201T032408Z
+          Suites: bookworm
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian-security/20261201T032408Z
+          Suites: bookworm-security
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+          EOF
+          apt-get update -qq -o Acquire::Check-Valid-Until=false
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git python3 gcc libc6-dev
+      - name: Checkout candidate ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          persist-credentials: false
+
+      - name: Trust checkout directory for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Assert target libc digest (glibc 2.36, same as release build records)
+        run: |
+          LIBC=/lib/x86_64-linux-gnu/libc.so.6
+          EXPECTED=6b4a45352fd0c540a9c7c718f35ce8c8e46a4e482f9d3885a910c32d1a0e1421
+          test -f "$LIBC" || { echo "target libc not found: $LIBC"; exit 1; }
+          ACTUAL=$(sha256sum "$LIBC" | cut -d' ' -f1)
+          echo "target libc: $LIBC"
+          echo "sha256: $ACTUAL (expected $EXPECTED, glibc 2.36)"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::target libc sha256 mismatch: $ACTUAL != $EXPECTED"
+            exit 1
+          fi
+
+      - name: Rust toolchain (1.97.1, same as release build records)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 快照 2026-12-27
+        with:
+          toolchain: "1.97.1"
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: linux-x64-seed-${{ github.event.inputs.ref }}
+
+      - name: Fetch locked dependencies
+        run: |
+          set +e
+          cargo fetch --locked
+          code=$?
+          echo "cargo fetch --locked exit=$code"
+          exit "$code"
+
+      - name: Build release libraries
+        run: |
+          set +e
+          python3 -B scripts/sdk/build-local-release.py \
+            --platform linux-x64 \
+            --target-libc /lib/x86_64-linux-gnu/libc.so.6 \
+            --record "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-linux-x64.json" \
+            > "$RUNNER_TEMP/build-release-linux-x64.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/build-release-linux-x64.log"
+          if [ "$code" -ne 0 ]; then
+            cat "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-linux-x64.log"
+          fi
+          exit "$code"
+
+      - name: Audit build record
+        run: |
+          set +e
+          python3 -B - "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-linux-x64.json" /lib/x86_64-linux-gnu/libc.so.6 <<'PY' > "$RUNNER_TEMP/audit-build-linux-x64.log" 2>&1
+          import hashlib, json, os, sys
+          from pathlib import Path
+
+          rec_path = Path(sys.argv[1])
+          target_libc = Path(sys.argv[2])
+          rec = json.loads(rec_path.read_text(encoding="utf-8"))
+          sys.path.insert(0, "scripts/sdk")
+          from build_record_platforms import output_subdir
+
+          def fail(msg):
+              print(f"build record audit failed: {msg}")
+              raise SystemExit(1)
+
+          dirty = os.popen("git status --porcelain").read().strip()
+          if dirty:
+              fail(f"checkout not clean after build: {dirty!r}")
+          if rec["exitCode"] != 0:
+              fail(f"exitCode {rec['exitCode']}")
+          if len(rec["binaries"]) != 2:
+              fail(f"expected 2 binaries, record has {len(rec['binaries'])}")
+          if rec.get("toolchain", {}).get("glibcSha256") != hashlib.sha256(target_libc.read_bytes()).hexdigest():
+              fail("recorded glibcSha256 does not match the asserted target libc")
+          out_dir = Path(os.environ.get("CARGO_TARGET_DIR")
+                         or Path.cwd() / ".local" / "build" / "current") / output_subdir(rec["platform"])
+          for item in rec["binaries"]:
+              artifact = out_dir / item["file"]
+              if not artifact.is_file():
+                  fail(f"binary missing on disk: {artifact}")
+              digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              if digest != item["sha256"]:
+                  fail(f"sha mismatch for {item['file']}: disk {digest} != record {item['sha256']}")
+              print(f"binary: {item['file']} bytes: {item['bytes']} sha256: {item['sha256']}")
+          print(f"sourceCommit: {rec['sourceCommit']}")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/audit-build-linux-x64.log"
+          exit "$code"
+
+      - name: Upload seed build artifacts (linux-x64)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: seed-build-linux-x64
+          path: |
+            .local/build/current/x86_64-unknown-linux-gnu/release/libam_camera.so
+            .local/build/current/x86_64-unknown-linux-gnu/release/libam_vision.so
+            .local/evidence/timing-seed-build/release-record-linux-x64.json
+          if-no-files-found: error
+          retention-days: 7
+
+  seed-build-linux-arm64:
+    name: Seed build libraries (linux-arm64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      image: debian:bookworm-20261123@sha256:1d04200c2ece1d4d75a2a6f8e11ebce7d86a2ae28b34bb2c9cbb3ee9f4953e75
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-arm64')
+    env:
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+    steps:
+      - name: Install build dependencies (with aarch64 cross toolchain)
+        run: |
+          cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian/20261201T032408Z
+          Suites: bookworm
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian-security/20261201T032408Z
+          Suites: bookworm-security
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+          EOF
+          apt-get update -qq -o Acquire::Check-Valid-Until=false
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git python3 gcc libc6-dev \
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+      - name: Checkout candidate ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          persist-credentials: false
+
+      - name: Trust checkout directory for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
+      - name: Assert target sysroot libc digest (glibc 2.36, same as release build records)
+        run: |
+          LIBC=/usr/aarch64-linux-gnu/lib/libc.so.6
+          EXPECTED=be44d69ca10e191bb24ff46faa4905c56ec2fbc454bf84ed6f02da296f121bdd
+          test -f "$LIBC" || { echo "target sysroot libc not found: $LIBC"; exit 1; }
+          ACTUAL=$(sha256sum "$LIBC" | cut -d' ' -f1)
+          echo "target sysroot libc: $LIBC"
+          echo "sha256: $ACTUAL (expected $EXPECTED, glibc 2.36)"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::arm64 sysroot libc sha256 mismatch: $ACTUAL != $EXPECTED"
+            exit 1
+          fi
+
+      - name: Rust toolchain (1.97.1 + aarch64 target, same as release build records)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 快照 2026-12-27
+        with:
+          toolchain: "1.97.1"
+          targets: aarch64-unknown-linux-gnu
+
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: linux-arm64-seed-${{ github.event.inputs.ref }}
+
+      - name: Fetch locked dependencies
+        run: |
+          set +e
+          cargo fetch --locked
+          code=$?
+          echo "cargo fetch --locked exit=$code"
+          exit "$code"
+
+      - name: Build release libraries
+        run: |
+          set +e
+          python3 -B scripts/sdk/build-local-release.py \
+            --platform linux-arm64 \
+            --target-libc /usr/aarch64-linux-gnu/lib/libc.so.6 \
+            --record "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-linux-arm64.json" \
+            > "$RUNNER_TEMP/build-release-linux-arm64.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/build-release-linux-arm64.log"
+          if [ "$code" -ne 0 ]; then
+            cat "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-linux-arm64.log"
+          fi
+          exit "$code"
+
+      - name: Audit build record
+        run: |
+          set +e
+          python3 -B - "$GITHUB_WORKSPACE/.local/evidence/timing-seed-build/release-record-linux-arm64.json" /usr/aarch64-linux-gnu/lib/libc.so.6 <<'PY' > "$RUNNER_TEMP/audit-build-linux-arm64.log" 2>&1
+          import hashlib, json, os, sys
+          from pathlib import Path
+
+          rec_path = Path(sys.argv[1])
+          target_libc = Path(sys.argv[2])
+          rec = json.loads(rec_path.read_text(encoding="utf-8"))
+          sys.path.insert(0, "scripts/sdk")
+          from build_record_platforms import output_subdir
+
+          def fail(msg):
+              print(f"build record audit failed: {msg}")
+              raise SystemExit(1)
+
+          dirty = os.popen("git status --porcelain").read().strip()
+          if dirty:
+              fail(f"checkout not clean after build: {dirty!r}")
+          if rec["exitCode"] != 0:
+              fail(f"exitCode {rec['exitCode']}")
+          if len(rec["binaries"]) != 2:
+              fail(f"expected 2 binaries, record has {len(rec['binaries'])}")
+          if rec.get("toolchain", {}).get("glibcSha256") != hashlib.sha256(target_libc.read_bytes()).hexdigest():
+              fail("recorded glibcSha256 does not match the asserted target libc")
+          out_dir = Path(os.environ.get("CARGO_TARGET_DIR")
+                         or Path.cwd() / ".local" / "build" / "current") / output_subdir(rec["platform"])
+          for item in rec["binaries"]:
+              artifact = out_dir / item["file"]
+              if not artifact.is_file():
+                  fail(f"binary missing on disk: {artifact}")
+              digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              if digest != item["sha256"]:
+                  fail(f"sha mismatch for {item['file']}: disk {digest} != record {item['sha256']}")
+              print(f"binary: {item['file']} bytes: {item['bytes']} sha256: {item['sha256']}")
+          print(f"sourceCommit: {rec['sourceCommit']}")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/audit-build-linux-arm64.log"
+          exit "$code"
+
+      - name: Upload seed build artifacts (linux-arm64)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: seed-build-linux-arm64
+          path: |
+            .local/build/current/aarch64-unknown-linux-gnu/release/libam_camera.so
+            .local/build/current/aarch64-unknown-linux-gnu/release/libam_vision.so
+            .local/evidence/timing-seed-build/release-record-linux-arm64.json
+          if-no-files-found: error
+          retention-days: 7
+
+  # ============ 计时段（只出参考原始值；构建/计时分离，编译噪音不进计时窗） ============
+  # 每平台一个作业、内含轮次矩阵；作业级条件只看 platforms 输入，不引用 matrix。
+  # 作业结论＝原始 JSON 是否成功产出；62/65 退出码原样记录并在摘要列出非零次数。
+  seed-time-windows:
+    name: Timing seed run (windows-x64)
+    runs-on: windows-latest
+    timeout-minutes: 30
+    needs: [seed-build-windows]
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'windows-x64')
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(github.event.inputs.runs || '[1,2,3,4,5]') }}
+    env:
+      SEED_REF: ${{ github.event.inputs.ref }}
+      SEED_SCRIPTS_COMMIT: ${{ github.sha }}
+      RUN_INDEX: ${{ matrix.run }}
+      OUT_DIR: seedtools/.local/evidence/timing-seed-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout workflow-head scripts (seedtools)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          path: seedtools
+          persist-credentials: false
+
+      - name: Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      # 与发版门作业同一组钉版；65 的 cv 对照臂需要 opencv
+      - name: Install timing dependencies
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0 opencv-python-headless==5.1.0.95
+
+      - name: Download seed build libraries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: seed-build-windows-x64
+          path: seedlibs
+
+      # 上传以两路径组的最小公共祖先为根（批 4 实测），下载后不假设布局，
+      # 用查找解析库目录与构建记录真实位置并断言齐全
+      - name: Resolve seed library directory
+        shell: bash
+        run: |
+          set +e
+          LIB_DIR=$(find seedlibs -name 'am_camera.dll' -exec dirname {} \; | head -1)
+          if [ -z "$LIB_DIR" ] || [ ! -f "$LIB_DIR/am_vision.dll" ]; then
+            echo "::error::seed libraries not found under seedlibs (am_camera.dll/am_vision.dll)"
+            find seedlibs -type f | head -20
+            exit 1
+          fi
+          RECORD=$(find seedlibs -name 'release-record-windows.json' | head -1)
+          if [ -z "$RECORD" ]; then
+            echo "::error::build record not found under seedlibs"
+            find seedlibs -type f | head -20
+            exit 1
+          fi
+          echo "downloaded layout: lib_dir=$LIB_DIR record=$RECORD"
+          {
+            echo "REL_DIR=$(cygpath -m "$LIB_DIR")"
+            echo "RECORD_FILE=$RECORD"
+          } >> "$GITHUB_ENV"
+
+      # LGPL 解码档（取件脚本钉值自校验，来自 seedtools 分支头）
+      - name: Fetch FFmpeg decode runtime (LGPL)
+        shell: bash
+        run: |
+          set +e
+          python -B seedtools/scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RUNNER_TEMP/ff" --flavor lgpl --paths-file "$RUNNER_TEMP/ff.env"
+          code=$?
+          cat "$RUNNER_TEMP/ff.env"
+          exit "$code"
+
+      # 安静判据（写死）：Windows＝LoadPercentage，前/中/后三点、每点三次读数
+      # （间隔约 2 秒）取最大值，阈值 ≤25%（四核运行器上占满一核即 25%）；
+      # mid 只留档不参与判定。62/65 退出码原样记录，不因非零判红作业。
+      - name: Run timing gates with load sampling
+        shell: bash
+        run: |
+          set +e
+          OUT="$OUT_DIR"
+          mkdir -p "$OUT"
+          source "$RUNNER_TEMP/ff.env"
+          FF_DIR="$FFMPEG_RT_DIR"
+          REL="$REL_DIR"
+          load_sample() {
+            : > "$1"
+            for _ in 1 2 3; do
+              powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average" >> "$1"
+              sleep 2
+            done
+          }
+          load_sample "$OUT/load-before.txt"
+          code62=9
+          python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
+            --dll-dir "$REL" --runtime-dir "$FF_DIR" \
+            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1 || code62=$?
+          echo "$code62" > "$OUT/exit62.txt"
+          load_sample "$OUT/load-mid.txt"
+          code65=9
+          python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
+            --dll-dir "$REL" --runtime-dir "$FF_DIR" \
+            --output "$OUT/result-decode65.json" --record "$OUT/candidate-decode65.json" \
+            > "$OUT/run-65.log" 2>&1 || code65=$?
+          echo "$code65" > "$OUT/exit65.txt"
+          load_sample "$OUT/load-after.txt"
+          echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
+          tail -5 "$OUT/run-62.log" "$OUT/run-65.log"
+          test -f "$OUT/result-cadence62.json" -a -f "$OUT/result-decode65.json"
+          code=$?
+          echo "seed json inputs present exit=$code"
+          exit "$code"
+
+      # 作业结论＝原始 JSON 是否成功产出；quiet 判据见上一步注释。
+      # 恒执行：门步失败时也要报出缺哪个结果文件并把已有信息写进摘要
+      - name: Assemble seed JSON
+        if: always()
+        shell: bash
+        env:
+          RECORD_FILE: ${{ env.RECORD_FILE }}
+        run: |
+          set +e
+          python -B - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          out = Path(os.environ["OUT_DIR"])
+          def load(path):
+              return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+          def read_text_file(path):
+              return path.read_text(encoding="utf-8") if path.is_file() else None
+          def read_int(path):
+              try:
+                  return int(path.read_text().strip())
+              except (OSError, ValueError):
+                  return None
+          def point(path):
+              try:
+                  readings = [float(line) for line in path.read_text(encoding="utf-8").split() if line]
+              except OSError:
+                  readings = []
+              return {"readings": readings, "max": max(readings) if readings else None,
+                      "quiet": None if not readings else max(readings) <= 25}
+
+          missing = [n for n in ("result-cadence62.json", "result-decode65.json") if not (out / n).is_file()]
+          if missing:
+              print(f"::error::seed JSON missing: {missing}")
+          build_record = load(Path(os.environ.get("RECORD_FILE") or "seedlibs/missing.json"))
+          before = point(out / "load-before.txt")
+          after = point(out / "load-after.txt")
+          quiet = {"criterion": "windows: LoadPercentage, three readings per point, max <= 25",
+                   "threshold": 25, "before": before, "after": after}
+          noisy = [k for k in ("before", "after") if quiet[k]["quiet"] is False]
+          exit62 = read_int(out / "exit62.txt")
+          exit65 = read_int(out / "exit65.txt")
+          data = {
+              "schema": "framebraid.timing-seed.v1",
+              "platform": "windows-x64",
+              "run": int(os.environ["RUN_INDEX"]),
+              "runner": {"os": os.environ.get("RUNNER_OS"), "arch": os.environ.get("RUNNER_ARCH"),
+                         "name": os.environ.get("RUNNER_NAME")},
+              "build_ref": os.environ.get("SEED_REF"),
+              "build_commit": (build_record or {}).get("sourceCommit"),
+              "scripts_commit": os.environ.get("SEED_SCRIPTS_COMMIT"),
+              "load": {"before": before, "mid_archived": read_text_file(out / "load-mid.txt"), "after": after},
+              "quiet": quiet,
+              "notes": ["noisy:" + k for k in noisy],
+              "gate62": {"exit": exit62, "result": load(out / "result-cadence62.json")},
+              "gate65": {"exit": exit65, "result": load(out / "result-decode65.json"),
+                         "record": load(out / "candidate-decode65.json")},
+          }
+          if missing:
+              data["missing"] = missing
+          nonzero = sum(1 for g in (exit62, exit65) if g is not None and g != 0)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write(f"timing-seed windows-x64 run{data['run']}: "
+                               f"gate62 exit={exit62} gate65 exit={exit65} "
+                               f"quiet_before={before['quiet']} quiet_after={after['quiet']} "
+                               f"nonzero_gate_exits={nonzero}"
+                               + (f" noisy={noisy}" if noisy else "")
+                               + (f" missing={missing}" if missing else "") + "\n")
+                  handle.write("本工作流只出计时参考原始值，不判红、不作门禁。\n")
+          if missing:
+              raise SystemExit(1)
+          target = out / f"seed-windows-x64-run{data['run']}.json"
+          target.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+          print("seed json:", target)
+          print(f"nonzero gate exits: {nonzero}")
+          PY
+          code=$?
+          tail -10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
+          exit "$code"
+
+      - name: Upload seed evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: timing-seed-windows-x64-${{ matrix.run }}
+          path: seedtools/.local/evidence/timing-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
+
+  seed-time-linux-x64:
+    name: Timing seed run (linux-x64)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [seed-build-linux-x64]
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-x64')
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(github.event.inputs.runs || '[1,2,3,4,5]') }}
+    env:
+      SEED_REF: ${{ github.event.inputs.ref }}
+      SEED_SCRIPTS_COMMIT: ${{ github.sha }}
+      RUN_INDEX: ${{ matrix.run }}
+      OUT_DIR: seedtools/.local/evidence/timing-seed-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout workflow-head scripts (seedtools)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          path: seedtools
+          persist-credentials: false
+
+      - name: Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Install timing dependencies
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0 opencv-python-headless==5.1.0.95
+
+      - name: Download seed build libraries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: seed-build-linux-x64
+          path: seedlibs
+
+      # 上传以两路径组的最小公共祖先为根（批 4 实测），下载后不假设布局，
+      # 用查找解析库目录与构建记录真实位置并断言齐全
+      - name: Resolve seed library directory
+        shell: bash
+        run: |
+          set +e
+          LIB_DIR=$(find seedlibs -name 'libam_camera.so' -exec dirname {} \; | head -1)
+          if [ -z "$LIB_DIR" ] || [ ! -f "$LIB_DIR/libam_vision.so" ]; then
+            echo "::error::seed libraries not found under seedlibs (libam_camera.so/libam_vision.so)"
+            find seedlibs -type f | head -20
+            exit 1
+          fi
+          RECORD=$(find seedlibs -name 'release-record-linux-x64.json' | head -1)
+          if [ -z "$RECORD" ]; then
+            echo "::error::build record not found under seedlibs"
+            find seedlibs -type f | head -20
+            exit 1
+          fi
+          echo "downloaded layout: lib_dir=$LIB_DIR record=$RECORD"
+          {
+            echo "REL_DIR=$(cd "$LIB_DIR" && pwd)"
+            echo "RECORD_FILE=$RECORD"
+          } >> "$GITHUB_ENV"
+
+      # 随版解码档包（v<version> 发布页附件，钉哈希与发版候选工作流同值）
+      - name: Fetch bundled FFmpeg decode runtime
+        shell: bash
+        env:
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+        run: |
+          set +e
+          VERSION="$VERSION_INPUT"
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
+            echo "::error::version input must be plain X.Y.Z, got: '$VERSION'"
+            exit 1
+          }
+          RT="$RUNNER_TEMP/ff"
+          mkdir -p "$RT"
+          BASE="$SERVER_URL/$REPOSITORY/releases/download/v$VERSION"
+          EXPECTED=73860d4305f13553467d8a171e9d075cf80e0274dd10bb17bb78a5b58209f897
+          curl -fsSL --retry 3 -o "$RT/ffmpeg-decode-linux-x64.tar.gz" \
+            "$BASE/FrameBraid-Runtime-ffmpeg-decode-linux-x64-$VERSION.tar.gz"
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::ffmpeg decode archive download failed (exit $code)"
+            exit "$code"
+          fi
+          ACTUAL=$(sha256sum "$RT/ffmpeg-decode-linux-x64.tar.gz" | cut -d' ' -f1)
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::ffmpeg decode archive sha256 mismatch: $ACTUAL != $EXPECTED"
+            exit 1
+          fi
+          tar xzf "$RT/ffmpeg-decode-linux-x64.tar.gz" -C "$RT"
+          test -d "$RT/runtime" || { echo "::error::archive has no runtime/ group"; exit 1; }
+          echo "FF_DIR=$RT/runtime" >> "$GITHUB_ENV"
+
+      # 安静判据（写死）：Linux＝/proc/stat 两次采样（间隔 2 秒）求差的全机忙碌
+      # 百分比，前/中/后三点、每点三次读数（间隔约 2 秒）取最大值，阈值 ≤25%；
+      # loadavg 一分钟值另存留档不参与判定；mid 只留档。62/65 退出码原样记录，
+      # 不因非零判红作业。
+      - name: Run timing gates with load sampling
+        shell: bash
+        run: |
+          set +e
+          OUT="$OUT_DIR"
+          mkdir -p "$OUT"
+          REL="$REL_DIR"
+          export LD_LIBRARY_PATH="$FF_DIR:${LD_LIBRARY_PATH:-}"
+          cpu_busy() {
+            # 总量取 cpu 行第 2 列到最后一列全部之和；空闲＝idle＋iowait；
+            # 总量差 ≤0（如全程等磁盘）时打印空行，读取端按读数不足如实留档
+            set -- $(grep '^cpu ' /proc/stat)
+            local t1=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+            local d1=$(($5 + $6))
+            sleep 2
+            set -- $(grep '^cpu ' /proc/stat)
+            local t2=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+            local d2=$(($5 + $6))
+            awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
+                'BEGIN { dt = t2 - t1; dd = d2 - d1;
+                if (dt <= 0) printf "\n"; else printf "%.1f", (1 - dd / dt) * 100 }'
+          }
+          load_sample() {
+            : > "$1"
+            for _ in 1 2 3; do
+              cpu_busy >> "$1"
+              sleep 2
+            done
+          }
+          load_sample "$OUT/load-before.txt"
+          echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
+          code62=9
+          python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
+            --dll-dir "$REL" --runtime-dir "$FF_DIR" \
+            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1 || code62=$?
+          echo "$code62" > "$OUT/exit62.txt"
+          load_sample "$OUT/load-mid.txt"
+          echo "mid $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
+          code65=9
+          python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
+            --dll-dir "$REL" --runtime-dir "$FF_DIR" \
+            --output "$OUT/result-decode65.json" --record "$OUT/candidate-decode65.json" \
+            > "$OUT/run-65.log" 2>&1 || code65=$?
+          echo "$code65" > "$OUT/exit65.txt"
+          load_sample "$OUT/load-after.txt"
+          echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
+          echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
+          tail -5 "$OUT/run-62.log" "$OUT/run-65.log"
+          test -f "$OUT/result-cadence62.json" -a -f "$OUT/result-decode65.json"
+          code=$?
+          echo "seed json inputs present exit=$code"
+          exit "$code"
+
+      # 作业结论＝原始 JSON 是否成功产出；quiet 判据见上一步注释。
+      # 恒执行：门步失败时也要报出缺哪个结果文件并把已有信息写进摘要
+      - name: Assemble seed JSON
+        if: always()
+        shell: bash
+        env:
+          RECORD_FILE: ${{ env.RECORD_FILE }}
+        run: |
+          set +e
+          python -B - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          out = Path(os.environ["OUT_DIR"])
+          def load(path):
+              return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+          def read_text_file(path):
+              return path.read_text(encoding="utf-8") if path.is_file() else None
+          def read_int(path):
+              try:
+                  return int(path.read_text().strip())
+              except (OSError, ValueError):
+                  return None
+          def point(path):
+              try:
+                  readings = [float(line) for line in path.read_text(encoding="utf-8").split() if line]
+              except OSError:
+                  readings = []
+              return {"readings": readings, "max": max(readings) if readings else None,
+                      "quiet": None if not readings else max(readings) <= 25}
+
+          missing = [n for n in ("result-cadence62.json", "result-decode65.json") if not (out / n).is_file()]
+          if missing:
+              print(f"::error::seed JSON missing: {missing}")
+          build_record = load(Path(os.environ.get("RECORD_FILE") or "seedlibs/missing.json"))
+          before = point(out / "load-before.txt")
+          after = point(out / "load-after.txt")
+          quiet = {"criterion": "linux: /proc/stat 2s-window cpu busy %, three readings per point, max <= 25",
+                   "threshold": 25, "before": before, "after": after}
+          noisy = [k for k in ("before", "after") if quiet[k]["quiet"] is False]
+          exit62 = read_int(out / "exit62.txt")
+          exit65 = read_int(out / "exit65.txt")
+          data = {
+              "schema": "framebraid.timing-seed.v1",
+              "platform": "linux-x64",
+              "run": int(os.environ["RUN_INDEX"]),
+              "runner": {"os": os.environ.get("RUNNER_OS"), "arch": os.environ.get("RUNNER_ARCH"),
+                         "name": os.environ.get("RUNNER_NAME")},
+              "build_ref": os.environ.get("SEED_REF"),
+              "build_commit": (build_record or {}).get("sourceCommit"),
+              "scripts_commit": os.environ.get("SEED_SCRIPTS_COMMIT"),
+              "load": {"before": before, "mid_archived": read_text_file(out / "load-mid.txt"), "after": after},
+              "loadavg_archive": read_text_file(out / "loadavg-archive.txt"),
+              "quiet": quiet,
+              "notes": ["noisy:" + k for k in noisy],
+              "gate62": {"exit": exit62, "result": load(out / "result-cadence62.json")},
+              "gate65": {"exit": exit65, "result": load(out / "result-decode65.json"),
+                         "record": load(out / "candidate-decode65.json")},
+          }
+          if missing:
+              data["missing"] = missing
+          nonzero = sum(1 for g in (exit62, exit65) if g is not None and g != 0)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write(f"timing-seed linux-x64 run{data['run']}: "
+                               f"gate62 exit={exit62} gate65 exit={exit65} "
+                               f"quiet_before={before['quiet']} quiet_after={after['quiet']} "
+                               f"nonzero_gate_exits={nonzero}"
+                               + (f" noisy={noisy}" if noisy else "")
+                               + (f" missing={missing}" if missing else "") + "\n")
+                  handle.write("本工作流只出计时参考原始值，不判红、不作门禁。\n")
+          if missing:
+              raise SystemExit(1)
+          target = out / f"seed-linux-x64-run{data['run']}.json"
+          target.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+          print("seed json:", target)
+          print(f"nonzero gate exits: {nonzero}")
+          PY
+          code=$?
+          tail -10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
+          exit "$code"
+
+      - name: Upload seed evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: timing-seed-linux-x64-${{ matrix.run }}
+          path: seedtools/.local/evidence/timing-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
+
+  seed-time-linux-arm64:
+    name: Timing seed run (linux-arm64)
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+    needs: [seed-build-linux-arm64]
+    if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-arm64')
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ${{ fromJSON(github.event.inputs.runs || '[1,2,3,4,5]') }}
+    env:
+      SEED_REF: ${{ github.event.inputs.ref }}
+      SEED_SCRIPTS_COMMIT: ${{ github.sha }}
+      RUN_INDEX: ${{ matrix.run }}
+      OUT_DIR: seedtools/.local/evidence/timing-seed-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - name: Checkout workflow-head scripts (seedtools)
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.sha }}
+          path: seedtools
+          persist-credentials: false
+
+      - name: Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      - name: Install timing dependencies
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0 opencv-python-headless==5.1.0.95
+
+      - name: Download seed build libraries
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: seed-build-linux-arm64
+          path: seedlibs
+
+      # 上传以两路径组的最小公共祖先为根（批 4 实测），下载后不假设布局，
+      # 用查找解析库目录与构建记录真实位置并断言齐全
+      - name: Resolve seed library directory
+        shell: bash
+        run: |
+          set +e
+          LIB_DIR=$(find seedlibs -name 'libam_camera.so' -exec dirname {} \; | head -1)
+          if [ -z "$LIB_DIR" ] || [ ! -f "$LIB_DIR/libam_vision.so" ]; then
+            echo "::error::seed libraries not found under seedlibs (libam_camera.so/libam_vision.so)"
+            find seedlibs -type f | head -20
+            exit 1
+          fi
+          RECORD=$(find seedlibs -name 'release-record-linux-arm64.json' | head -1)
+          if [ -z "$RECORD" ]; then
+            echo "::error::build record not found under seedlibs"
+            find seedlibs -type f | head -20
+            exit 1
+          fi
+          echo "downloaded layout: lib_dir=$LIB_DIR record=$RECORD"
+          {
+            echo "REL_DIR=$(cd "$LIB_DIR" && pwd)"
+            echo "RECORD_FILE=$RECORD"
+          } >> "$GITHUB_ENV"
+
+      - name: Fetch bundled FFmpeg decode runtime
+        shell: bash
+        env:
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+        run: |
+          set +e
+          VERSION="$VERSION_INPUT"
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
+            echo "::error::version input must be plain X.Y.Z, got: '$VERSION'"
+            exit 1
+          }
+          RT="$RUNNER_TEMP/ff"
+          mkdir -p "$RT"
+          BASE="$SERVER_URL/$REPOSITORY/releases/download/v$VERSION"
+          EXPECTED=8fec895890e12e50b63a7ad054a070d034731cc45b9c7a9747a58afed52547b9
+          curl -fsSL --retry 3 -o "$RT/ffmpeg-decode-linux-arm64.tar.gz" \
+            "$BASE/FrameBraid-Runtime-ffmpeg-decode-linux-arm64-$VERSION.tar.gz"
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::ffmpeg decode archive download failed (exit $code)"
+            exit "$code"
+          fi
+          ACTUAL=$(sha256sum "$RT/ffmpeg-decode-linux-arm64.tar.gz" | cut -d' ' -f1)
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::ffmpeg decode archive sha256 mismatch: $ACTUAL != $EXPECTED"
+            exit 1
+          fi
+          tar xzf "$RT/ffmpeg-decode-linux-arm64.tar.gz" -C "$RT"
+          test -d "$RT/runtime" || { echo "::error::archive has no runtime/ group"; exit 1; }
+          echo "FF_DIR=$RT/runtime" >> "$GITHUB_ENV"
+
+      # 安静判据（写死）：Linux＝/proc/stat 两次采样（间隔 2 秒）求差的全机忙碌
+      # 百分比，前/中/后三点、每点三次读数（间隔约 2 秒）取最大值，阈值 ≤25%；
+      # loadavg 一分钟值另存留档不参与判定；mid 只留档。62/65 退出码原样记录，
+      # 不因非零判红作业。
+      - name: Run timing gates with load sampling
+        shell: bash
+        run: |
+          set +e
+          OUT="$OUT_DIR"
+          mkdir -p "$OUT"
+          REL="$REL_DIR"
+          export LD_LIBRARY_PATH="$FF_DIR:${LD_LIBRARY_PATH:-}"
+          cpu_busy() {
+            # 总量取 cpu 行第 2 列到最后一列全部之和；空闲＝idle＋iowait；
+            # 总量差 ≤0（如全程等磁盘）时打印空行，读取端按读数不足如实留档
+            set -- $(grep '^cpu ' /proc/stat)
+            local t1=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+            local d1=$(($5 + $6))
+            sleep 2
+            set -- $(grep '^cpu ' /proc/stat)
+            local t2=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+            local d2=$(($5 + $6))
+            awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
+                'BEGIN { dt = t2 - t1; dd = d2 - d1;
+                if (dt <= 0) printf "\n"; else printf "%.1f", (1 - dd / dt) * 100 }'
+          }
+          load_sample() {
+            : > "$1"
+            for _ in 1 2 3; do
+              cpu_busy >> "$1"
+              sleep 2
+            done
+          }
+          load_sample "$OUT/load-before.txt"
+          echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
+          code62=9
+          python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
+            --dll-dir "$REL" --runtime-dir "$FF_DIR" \
+            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1 || code62=$?
+          echo "$code62" > "$OUT/exit62.txt"
+          load_sample "$OUT/load-mid.txt"
+          echo "mid $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
+          code65=9
+          python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
+            --dll-dir "$REL" --runtime-dir "$FF_DIR" \
+            --output "$OUT/result-decode65.json" --record "$OUT/candidate-decode65.json" \
+            > "$OUT/run-65.log" 2>&1 || code65=$?
+          echo "$code65" > "$OUT/exit65.txt"
+          load_sample "$OUT/load-after.txt"
+          echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
+          echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
+          tail -5 "$OUT/run-62.log" "$OUT/run-65.log"
+          test -f "$OUT/result-cadence62.json" -a -f "$OUT/result-decode65.json"
+          code=$?
+          echo "seed json inputs present exit=$code"
+          exit "$code"
+
+      # 作业结论＝原始 JSON 是否成功产出；quiet 判据见上一步注释。
+      # 恒执行：门步失败时也要报出缺哪个结果文件并把已有信息写进摘要
+      - name: Assemble seed JSON
+        if: always()
+        shell: bash
+        env:
+          RECORD_FILE: ${{ env.RECORD_FILE }}
+        run: |
+          set +e
+          python -B - <<'PY'
+          import json, os
+          from pathlib import Path
+
+          out = Path(os.environ["OUT_DIR"])
+          def load(path):
+              return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+          def read_text_file(path):
+              return path.read_text(encoding="utf-8") if path.is_file() else None
+          def read_int(path):
+              try:
+                  return int(path.read_text().strip())
+              except (OSError, ValueError):
+                  return None
+          def point(path):
+              try:
+                  readings = [float(line) for line in path.read_text(encoding="utf-8").split() if line]
+              except OSError:
+                  readings = []
+              return {"readings": readings, "max": max(readings) if readings else None,
+                      "quiet": None if not readings else max(readings) <= 25}
+
+          missing = [n for n in ("result-cadence62.json", "result-decode65.json") if not (out / n).is_file()]
+          if missing:
+              print(f"::error::seed JSON missing: {missing}")
+          build_record = load(Path(os.environ.get("RECORD_FILE") or "seedlibs/missing.json"))
+          before = point(out / "load-before.txt")
+          after = point(out / "load-after.txt")
+          quiet = {"criterion": "linux: /proc/stat 2s-window cpu busy %, three readings per point, max <= 25",
+                   "threshold": 25, "before": before, "after": after}
+          noisy = [k for k in ("before", "after") if quiet[k]["quiet"] is False]
+          exit62 = read_int(out / "exit62.txt")
+          exit65 = read_int(out / "exit65.txt")
+          data = {
+              "schema": "framebraid.timing-seed.v1",
+              "platform": "linux-arm64",
+              "run": int(os.environ["RUN_INDEX"]),
+              "runner": {"os": os.environ.get("RUNNER_OS"), "arch": os.environ.get("RUNNER_ARCH"),
+                         "name": os.environ.get("RUNNER_NAME")},
+              "build_ref": os.environ.get("SEED_REF"),
+              "build_commit": (build_record or {}).get("sourceCommit"),
+              "scripts_commit": os.environ.get("SEED_SCRIPTS_COMMIT"),
+              "load": {"before": before, "mid_archived": read_text_file(out / "load-mid.txt"), "after": after},
+              "loadavg_archive": read_text_file(out / "loadavg-archive.txt"),
+              "quiet": quiet,
+              "notes": ["noisy:" + k for k in noisy],
+              "gate62": {"exit": exit62, "result": load(out / "result-cadence62.json")},
+              "gate65": {"exit": exit65, "result": load(out / "result-decode65.json"),
+                         "record": load(out / "candidate-decode65.json")},
+          }
+          if missing:
+              data["missing"] = missing
+          nonzero = sum(1 for g in (exit62, exit65) if g is not None and g != 0)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write(f"timing-seed linux-arm64 run{data['run']}: "
+                               f"gate62 exit={exit62} gate65 exit={exit65} "
+                               f"quiet_before={before['quiet']} quiet_after={after['quiet']} "
+                               f"nonzero_gate_exits={nonzero}"
+                               + (f" noisy={noisy}" if noisy else "")
+                               + (f" missing={missing}" if missing else "") + "\n")
+                  handle.write("本工作流只出计时参考原始值，不判红、不作门禁。\n")
+          if missing:
+              raise SystemExit(1)
+          target = out / f"seed-linux-arm64-run{data['run']}.json"
+          target.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
+          print("seed json:", target)
+          print(f"nonzero gate exits: {nonzero}")
+          PY
+          code=$?
+          tail -10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
+          exit "$code"
+
+      - name: Upload seed evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: timing-seed-linux-arm64-${{ matrix.run }}
+          path: seedtools/.local/evidence/timing-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          if-no-files-found: error
+          retention-days: 14
