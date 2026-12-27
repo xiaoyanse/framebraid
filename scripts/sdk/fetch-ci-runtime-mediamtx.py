@@ -20,6 +20,10 @@ BASE_URL = f"https://github.com/bluenviron/mediamtx/releases/download/{VERSION}"
 CHECKSUMS_NAME = "checksums.sha256"
 
 ARTIFACTS = {
+    "linux_arm64": (
+        f"mediamtx_{VERSION}_linux_arm64.tar.gz",
+        "012019f4a4b63f3b6a0fded157ec849b0731e16a650e074ce0111f6769dbb8ef",
+    ),
     "win64": (
         f"mediamtx_{VERSION}_windows_amd64.zip",
         "4bd2a2d5347c9644faa1479aacfb6bd7d376870f4b27a60de829ac8d3c5a1534",
@@ -30,7 +34,7 @@ ARTIFACTS = {
     ),
 }
 
-BINARY_NAMES = {"win64": "mediamtx.exe", "linux64": "mediamtx"}
+BINARY_NAMES = {"win64": "mediamtx.exe", "linux64": "mediamtx", "linux_arm64": "mediamtx"}
 
 
 def fail(message: str) -> None:
@@ -114,7 +118,7 @@ def main() -> None:
     )
     parser.add_argument("target", type=Path, help="下载与解包目标目录（绝对路径；已有同哈希归档时跳过下载）")
     parser.add_argument(
-        "--platform", choices=("win64", "linux64"), default=default_platform, help=f"目标平台（默认 {default_platform}）"
+        "--platform", choices=("win64", "linux64", "linux_arm64"), default=default_platform, help=f"目标平台（默认 {default_platform}）"
     )
     parser.add_argument(
         "--paths-file", type=Path, default=None,
