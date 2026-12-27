@@ -1268,6 +1268,11 @@ jobs:
             code=$?
             end=$(date +%s)
             echo "$name EXIT=$code seconds=$((end - start))" >> "$exits"
+            # 失败门把日志头带回步骤输出，定因不依赖后续 artifact
+            if [ "$code" -ne 0 ]; then
+              echo "--- $name log head ---"
+              head -40 "$OUT/$name.log"
+            fi
           }
           cd "$GITHUB_WORKSPACE" || exit 9
           source scripts/sdk/release-gates/gates-list.sh
@@ -1277,7 +1282,7 @@ jobs:
 
           # 发版专属：上一发布版绑定对本次库正向实开（源码包按钉哈希从公开
           # 发布页取；哈希表只登记已核过的版本，未登记版本如实记跳过）
-          PB="$RUNNER_TEMP/prev-binding"
+          PB="$(cygpath -m "$RUNNER_TEMP")/prev-binding"
           mkdir -p "$PB/src" "$PB/binding" "$RUNNER_TEMP/gates-tools"
           case "${PREV_VERSION:-}" in
             "") echo "zz-previous-binding-positive-open SKIPPED=previous-version 输入为空" >> "$exits" ;;
@@ -1292,7 +1297,7 @@ jobs:
               echo "::error::previous source download failed (exit $code)"
               echo "zz-previous-binding-positive-open EXIT=1 seconds=0 note=download-failed" >> "$exits"
             else
-              ACTUAL=$(sha256sum "$PB/source.zip"); ACTUAL=${ACTUAL%% *}
+              ACTUAL=$(sha256sum "$PB/source.zip"); ACTUAL=${ACTUAL%% *}; ACTUAL=${ACTUAL#\\}
               if [ "$ACTUAL" != "$PREV_SHA256" ]; then
                 echo "::error::previous source sha256 mismatch: $ACTUAL != $PREV_SHA256"
                 echo "zz-previous-binding-positive-open EXIT=1 seconds=0 note=sha256-mismatch" >> "$exits"
@@ -1386,8 +1391,10 @@ jobs:
           fi
           exit "$code"
 
+      # 汇总红时也要能回看逐门日志，故恒上传
       - name: Upload gates evidence
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
         with:
           name: release-candidate-gates-windows-x64
           path: .local/evidence/rc-gates-win-${{ github.run_id }}-${{ github.run_attempt }}/logs
