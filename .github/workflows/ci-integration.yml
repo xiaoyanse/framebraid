@@ -200,7 +200,7 @@ jobs:
       # 第二批（议题 #130）：集成作业加跑 DLL 级 Python 集成脚本门。检查内
       # 按发布口径出双动态库（干净检出现场构建、锁定依赖、共享帧特性），装配
       # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 63 条，
-      # Linux 跑 g-language、八个集成段与真实权重三段共 57 条（语言工具链段需
+      # Linux 跑 g-language、八个集成段、version-info 与真实权重三段共 58 条（语言工具链段需
       # 要 .NET Framework csc，仅 Windows 段）；真实权重段模型与参考图取仓内
       # 夹具目录（AGPL-3.0，仅测试用），pose-independent-ort 需 onnxruntime
       # Python 包（上面依赖步按 1.24.4 与取件运行库同版安装）；

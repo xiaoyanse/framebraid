@@ -12,8 +12,8 @@
 第二批第一份清单（DLL 级 Python 集成脚本，两平台）：
 
 - `python-tier1.txt`：Windows 63 条（无待定段；`# platform: pending` 机制保留备用）；
-  Linux 作业跑其中 57 条（g-language、八个集成段与真实权重三段），五个仅 Windows 段
-  （语言工具链、Windows 专属初始化语义与恢复门）不跑。由 `run-python-gates.py`  按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py`
+  Linux 作业跑其中 58 条（g-language、八个集成段、version-info 与真实权重三段），五个仅 Windows 段
+  （语言工具链、Windows 专属初始化语义与恢复门、Windows 专属真实权重段）不跑。由 `run-python-gates.py`  按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py`
   一条命令生成（按当前平台拼库文件名）。真实权重段（vision-real-model 三段，
   2026-12-27 加入，议题 #173）的模型取仓内测试夹具目录
   `sdk/third-party/test-models`（五件 YOLO ONNX，AGPL-3.0，仅测试用）、参考图取
@@ -263,7 +263,7 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
 ## 集成检查工作流里的接法（第二批）
 
 `.github/workflows/ci-integration.yml` 末尾各有三步（Windows 与 Linux 对称，
-步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 57 条，仅 Windows 段
+步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 58 条，仅 Windows 段
 （语言工具链、Windows 专属初始化语义与恢复门）不跑）：
 1. **Build release DLLs / libraries for Python gates**：先 `cargo fetch
    --locked`，再 `build-local-release.py --platform windows|linux-x64 --record
