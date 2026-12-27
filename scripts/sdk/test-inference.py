@@ -39,6 +39,8 @@ def png():
 
 def basic(vision, ctx, directory):
     profiles = json.loads((ROOT / "crates/vision/resources/profiles.json").read_text(encoding="utf-8"))["profiles"]
+    # 无样本文件的条目（sampleSha256=ignore）不参与五件配对。
+    profiles = [p for p in profiles if p["sampleSha256"] != "ignore"]
     files = ["yolo26n-pose.onnx", "yolo11n.onnx", "yolo11n-cls.onnx", "yolo11n-seg.onnx", "yolo11n-obb.onnx"]
     records = []
     data = (c.c_ubyte * len(png())).from_buffer_copy(png())

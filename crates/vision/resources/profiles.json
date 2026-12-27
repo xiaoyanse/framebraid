@@ -63,7 +63,7 @@
       "id": "detect-yolo11n-nms-v1",
       "task": "detect",
       "decoder": "yolo11-detect-nms-v1",
-      "sampleSha256": "843c063303938d44dcb8cf814d8e8bf5aa31ecd51c156f80f56186bcf861d3cb",
+      "sampleSha256": "72df2d565d3b87e5b2a70d0db38cb2ba337ab09bfc8745d53b7b75a45eb82c3e",
       "input": {
         "name": "images",
         "shape": [
@@ -244,7 +244,7 @@
       "id": "classify-yolo11n-prob-v1",
       "task": "classify",
       "decoder": "yolo11-classify-prob-v1",
-      "sampleSha256": "30a66094446e32a8bb40fd45022c6061ba4a4f464581cf4a6180dd20b4034432",
+      "sampleSha256": "f09e6d9a5aa89888b3a5689fbcfb919480c0d8853d66432b7b61d2ff6ee571da",
       "input": {
         "name": "images",
         "shape": [
@@ -284,7 +284,7 @@
       "id": "segment-yolo11n-nms-v1",
       "task": "segment",
       "decoder": "yolo11-segment-nms-v1",
-      "sampleSha256": "9f04d0c8d03ca7ab505f857272ddcc76ee57ad2ad39f049829ed7c2fe604331e",
+      "sampleSha256": "af5d7a2071055ec4d18ed6dce233b5bbd6e98772b7308eeeec85b84b9143a557",
       "input": {
         "name": "images",
         "shape": [
@@ -345,7 +345,7 @@
       "id": "obb-yolo11n-nms-v1",
       "task": "obb",
       "decoder": "yolo11-obb-probiou-v1",
-      "sampleSha256": "fd5a3426804f6bb783ee7d1af10977073b11df99e3a435c28b9281ef6a2ff911",
+      "sampleSha256": "29e5c9296e6059b0dfb2996e712ae2c3e646051ab298cac95154d4bed2428625",
       "input": {
         "name": "images",
         "shape": [

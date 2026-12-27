@@ -1,6 +1,6 @@
 {
-  "id": "am-sdk-cabi-2.3-load-options-r24",
-  "previousFreezeSha256": "4741805a5f7d911bc5506b9ff854ab5f83d817fe636b1aaf9141d19d5c932510",
+  "id": "am-sdk-cabi-2.3-load-options-r25",
+  "previousFreezeSha256": "9fa8683b97ab3ca1d2f504c3b51fba8782de8b6cbfcac6f15d04ca55dbe7058d",
   "abiVersion": 131075,
   "designFrozen": true,
   "runtimeAcceptance": "pending",
@@ -52,7 +52,7 @@
     },
     {
       "path": "crates/vision/resources/profiles.json",
-      "sha256": "f874dde8997170f522984b576a4bd1b1ba8487e937a01caeb3b1225fa55dca2d",
+      "sha256": "7bbea8d2a715d34b312dea36626db2de0b147ab825fd75b71b5a143beaa0d75e",
       "bytes": 9162
     },
     {
