@@ -1048,7 +1048,8 @@ jobs:
           set +e
           OUT=".local/evidence/rc-gates-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/logs"
           mkdir -p "$OUT"
-          python -B - "$RUNNER_TEMP/candidate" "$OUT/hash-compare.txt" <<'PY' > "$RUNNER_TEMP/hash-check-stdout.log" 2>&1
+          # download-artifact 的 path 相对工作区根（步骤 5 落 candidate/），本步 cwd 同根
+          python -B - "candidate" "$OUT/hash-compare.txt" <<'PY' > "$RUNNER_TEMP/hash-check-stdout.log" 2>&1
           import hashlib, sys
           from pathlib import Path
 
@@ -1103,7 +1104,7 @@ jobs:
         run: |
           set +e
           REL="$RUNNER_TEMP/rcwin/release"
-          python -B - "$RUNNER_TEMP/candidate" "$REL" <<'PY' > "$RUNNER_TEMP/unpack-release.log" 2>&1
+          python -B - "candidate" "$REL" <<'PY' > "$RUNNER_TEMP/unpack-release.log" 2>&1
           import hashlib, sys, zipfile
           from pathlib import Path
 
