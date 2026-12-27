@@ -55,9 +55,9 @@
 | `MTX` | `fetch-ci-runtime-mediamtx.py`（win64/linux64 制品已备，arm64 待补） |
 | `TEN` | 仓内生成器 `generate-tensor-samples.py` / `generate-batch-samples.py` 可产同类模型；发版存量为开发机 `batch2-inputs/tensors` |
 | `H2` / `FR` / `RTP` | 目前只在开发机忽略目录存量（h2-codec / r1-baseline-inputs / h2-rtsp-reconfigure）；仓内 `generate-codec-samples.py` 与 `ci-gates/generate-camera-samples.py` 覆盖同类合成样本但与发版样本集细节有差（附加 frame*.h264/h265、multi-h265.mp4），CI 需补齐生成器覆盖 |
-| `MET` | 真实 YOLO 姿态模型（met2-s3），模型不落仓（大小/许可），目前只在开发机存量；CI 供给待解决 |
+| `MET` | 真实姿态模型作为测试夹具已入仓 `sdk/third-party/test-models/`（AGPL-3.0，随附来源声明），检查机门作业直接用仓内目录；不进任何发布包与源码包 |
 | `REFD` | 与运行库同主版本 FFmpeg 命令行预生成的解码参考，目前只在开发机存量；CI 需补生成步 |
-| 65 门基线 | `scripts/sdk/baselines/recorded.json`（仓内）；CI 侧参考记录（ci-recorded）另行播种；OpenCV 参照臂需 opencv（检查机未装，接入待补） |
+| 65 门基线 | `scripts/sdk/baselines/recorded.json`（仓内）；CI 发版候选门经 `CI_BASELINE_JSON` 指向 ci-recorded 系，本地发版门缺省仍指 recorded 系，互不覆盖；OpenCV 参照臂需 opencv（CI 检查机临时安装） |
 
 类别合计：功能 34｜计时 2（62、65）｜硬件 1（24a 两段）。
 
