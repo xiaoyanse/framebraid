@@ -604,15 +604,16 @@ jobs:
               raise SystemExit(1)
 
           plan = {
-              "windows-x64": ("release-build-windows-x64", "build/current/release",
+              "windows-x64": ("build/current/release",
                               "evidence/release-candidate/release-record-windows.json"),
-              "linux-x64": ("release-build-linux-x64", "build/current/x86_64-unknown-linux-gnu/release",
+              "linux-x64": ("build/current/x86_64-unknown-linux-gnu/release",
                             "evidence/release-candidate/release-record-linux-x64.json"),
-              "linux-arm64": ("release-build-linux-arm64", "build/current/aarch64-unknown-linux-gnu/release",
+              "linux-arm64": ("build/current/aarch64-unknown-linux-gnu/release",
                               "evidence/release-candidate/release-record-linux-arm64.json"),
           }
-          for platform, (artifact, lib_dir, record_rel) in plan.items():
-              root = base / artifact
+          # download-artifact 带 name 时把包内容直接落到 path（无 artifact 名层级）
+          for platform, (lib_dir, record_rel) in plan.items():
+              root = base / platform
               record = json.loads((root / record_rel).read_text(encoding="utf-8"))
               for item in record["binaries"]:
                   binary = root / lib_dir / item["file"]
@@ -792,12 +793,12 @@ jobs:
           }
           for P in linux-x64 linux-arm64; do
             case "$P" in
-              linux-x64)   ART="release-build-linux-x64";   LIB="x86_64-unknown-linux-gnu" ;;
-              linux-arm64) ART="release-build-linux-arm64"; LIB="aarch64-unknown-linux-gnu" ;;
+              linux-x64)   LIB="x86_64-unknown-linux-gnu" ;;
+              linux-arm64) LIB="aarch64-unknown-linux-gnu" ;;
             esac
             run_pack "$P" "$PKG/$P/sdk" \
-              --dll-dir "$IN/$ART/build/current/$LIB/release" \
-              --build-record "$IN/$ART/evidence/release-candidate/release-record-$P.json" \
+              --dll-dir "$IN/$P/build/current/$LIB/release" \
+              --build-record "$IN/$P/evidence/release-candidate/release-record-$P.json" \
               > "$RUNNER_TEMP/package-$P-sdk.json"
             cat "$RUNNER_TEMP/package-$P-sdk.json"
             run_pack "$P" "$PKG/$P/decode" \
