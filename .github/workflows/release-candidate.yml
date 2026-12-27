@@ -1,10 +1,11 @@
 name: release-candidate
 
-# 发版候选工作流——构建段（议题 #173 批 4）。
+# 发版候选工作流——构建段＋打包段（议题 #173 批 4／批 5）。
 # 口径：发版的构建、打包、发版门在托管运行器完成；发布件＝本工作流打包件，
 # 以哈希等式保证「发布件＝受验件」；CI 不打标签、不改发布页可见性、不通知下游。
-# 当前范围：build 矩阵三作业（Windows／Linux x64／Linux ARM64 交叉链）。
-# 打包段（批 5）、门矩阵（批 6-8）、汇总段（批 9）落点见文末注释。
+# 当前范围：build 矩阵三作业（Windows／Linux x64／Linux ARM64 交叉链）
+# ＋package 打包作业（14 件附件＋14 行清单）。
+# 门矩阵（批 6-8）、汇总段（批 9）落点见文末注释。
 # 触发仅 workflow_dispatch 手动；试跑只针对本工作流本分支。
 on:
   workflow_dispatch:
@@ -519,12 +520,465 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+  # ============ 打包段（批 5；设计 §3.2） ============
+  # 三平台构建件组包为 14 件正式附件＋14 行清单。三个平台都选中才打包；
+  # 部分选中时本作业跳过（跳过的作业没有日志通道，原因写在作业名、本注释
+  # 与 inputs.platforms 描述里）。needs 默认语义：任一构建失败即不运行。
+  # 两层清单口径（与 v0.13.1 同形）：SHA256SUMS.txt＝Windows 打包脚本产出的
+  # 裸 DLL 两行清单（发布附件之一）；release-assets-SHA256SUMS-14.txt＝
+  # 对 14 件现算的全量清单（哈希行从文件生成不手敲，顺序照 v0.13.1
+  # 登记清单：双 DLL→build-record→source→windows→SHA256SUMS→linux-x64 组→
+  # linux-arm64 组，哈希＋两空格＋文件名、LF）。
+  package:
+    name: Package release candidate assets (skipped unless all three platforms selected)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: [build-windows, build-linux-x64, build-linux-arm64]
+    if: >-
+      ${{ contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'windows-x64')
+      && contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-x64')
+      && contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'linux-arm64') }}
+    steps:
+      - name: Checkout candidate ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          persist-credentials: false
+
+      - name: Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      # 打包需要明确的版本号（进包名、清单与归档 manifest），缺省空值直接红；
+      # formal 口径只接受纯 x.y.z（delivery_scopes.formal_scope 同口径）。
+      # 输入经 env 结构化传入，不做 shell 字符串内插（设计 §6）
+      - name: Validate version input
+        shell: bash
+        env:
+          VERSION_INPUT: ${{ github.event.inputs.version }}
+        run: |
+          set +e
+          VERSION="$VERSION_INPUT"
+          printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || {
+            echo "::error::package job needs a plain X.Y.Z version input, got: '$VERSION'"
+            exit 1
+          }
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      # download-artifact 以各上传路径的最小公共祖先为根，批 4 实测内层布局：
+      # <artifact>/build/current/<triple>/release/<库文件> 与
+      # <artifact>/evidence/release-candidate/<记录与摘要>
+      - name: Download build artifacts (windows-x64)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-build-windows-x64
+          path: .local/evidence/release-candidate/inputs/windows-x64
+
+      - name: Download build artifacts (linux-x64)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-build-linux-x64
+          path: .local/evidence/release-candidate/inputs/linux-x64
+
+      - name: Download build artifacts (linux-arm64)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: release-build-linux-arm64
+          path: .local/evidence/release-candidate/inputs/linux-arm64
+
+      # 下载件先对表：构建记录里的 sha256 与 artifact 实际字节逐件一致，
+      # 不一致即红（「发布件＝受验件」链在这里生根）
+      - name: Audit downloaded build artifacts against records
+        shell: bash
+        run: |
+          set +e
+          python -B - "$GITHUB_WORKSPACE/.local/evidence/release-candidate/inputs" <<'PY' > "$RUNNER_TEMP/audit-downloads.log" 2>&1
+          import hashlib, json, sys
+          from pathlib import Path
+
+          base = Path(sys.argv[1])
+
+          def fail(msg):
+              print(f"downloaded artifact audit failed: {msg}")
+              raise SystemExit(1)
+
+          plan = {
+              "windows-x64": ("release-build-windows-x64", "build/current/release",
+                              "evidence/release-candidate/release-record-windows.json"),
+              "linux-x64": ("release-build-linux-x64", "build/current/x86_64-unknown-linux-gnu/release",
+                            "evidence/release-candidate/release-record-linux-x64.json"),
+              "linux-arm64": ("release-build-linux-arm64", "build/current/aarch64-unknown-linux-gnu/release",
+                              "evidence/release-candidate/release-record-linux-arm64.json"),
+          }
+          for platform, (artifact, lib_dir, record_rel) in plan.items():
+              root = base / artifact
+              record = json.loads((root / record_rel).read_text(encoding="utf-8"))
+              for item in record["binaries"]:
+                  binary = root / lib_dir / item["file"]
+                  if not binary.is_file():
+                      fail(f"{platform}: missing library {binary}")
+                  digest = hashlib.sha256(binary.read_bytes()).hexdigest()
+                  if digest != item["sha256"]:
+                      fail(f"{platform}: sha256 mismatch for {item['file']}: "
+                           f"downloaded {digest} != record {item['sha256']}")
+                  print(f"{platform}: {item['file']} bytes={item['bytes']} sha256={item['sha256']} OK")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/audit-downloads.log"
+          exit "$code"
+
+      # 随版运行库输入件（配方零变化口径：沿用已登记归档重组包，不重出）：
+      # - FFmpeg 解码/编码档：本仓 v0.13.1 发布页同名附件；哈希取自该发布版
+      #   附件的登记校验值（2026-12-27 已与发布页实际字节逐件现算比对一致）。
+      #   换配方＝另走仓内构建脚本批次，不在本作业换件凑数。
+      # - ONNX Runtime wheel：PyPI 直链；哈希不在这里手写，逐件与仓内材料锁
+      #   sdk/third-party/unix-runtime-materials.json 现算比对。
+      # 输入件钉值换版时须换用新版登记处并留出处（批 11 文档批落点）。
+      - name: Fetch pinned runtime inputs
+        shell: bash
+        env:
+          SERVER_URL: ${{ github.server_url }}
+          REPOSITORY: ${{ github.repository }}
+          # 运行库输入件沿用该发布版的登记归档重组；换来源版本＝配方变更，
+          # 须另走评审与登记
+          RUNTIME_INPUT_RELEASE: v0.13.1
+        run: |
+          set +e
+          RT="$GITHUB_WORKSPACE/.local/evidence/release-candidate/inputs/runtime"
+          mkdir -p "$RT"
+          BASE="$SERVER_URL/$REPOSITORY/releases/download/$RUNTIME_INPUT_RELEASE"
+          # 发布附件文件名用纯版本号，标签带 v 前缀
+          FN="${RUNTIME_INPUT_RELEASE#v}"
+          fetch() {
+            curl -fsSL --retry 3 -o "$2" "$1"
+            code=$?
+            if [ "$code" -ne 0 ]; then
+              echo "::error::runtime input download failed (exit $code): $1"
+              exit "$code"
+            fi
+          }
+          fetch "$BASE/FrameBraid-Runtime-ffmpeg-decode-linux-x64-$FN.tar.gz" "$RT/ffmpeg-decode-linux-x64.tar.gz"
+          fetch "$BASE/FrameBraid-Runtime-ffmpeg-encode-linux-x64-$FN.tar.gz" "$RT/ffmpeg-encode-linux-x64.tar.gz"
+          fetch "$BASE/FrameBraid-Runtime-ffmpeg-decode-linux-arm64-$FN.tar.gz" "$RT/ffmpeg-decode-linux-arm64.tar.gz"
+          fetch "$BASE/FrameBraid-Runtime-ffmpeg-encode-linux-arm64-$FN.tar.gz" "$RT/ffmpeg-encode-linux-arm64.tar.gz"
+          fetch "https://files.pythonhosted.org/packages/7d/a1/43ad01b806a1821d1d6f98725edffcdbad54856775643718e9124a09bfbe/onnxruntime-1.24.1-cp312-cp312-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl" "$RT/ort-linux-x64.whl"
+          fetch "https://files.pythonhosted.org/packages/84/86/c3b6b17745a1997d784dadc9bd88d713d2e6721139a5a0e885b28cfb79b1/onnxruntime-1.27.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl" "$RT/ort-linux-arm64.whl"
+
+          cat > "$RT/expected-ffmpeg-inputs.sha256" <<'EOF'
+          73860d4305f13553467d8a171e9d075cf80e0274dd10bb17bb78a5b58209f897  ffmpeg-decode-linux-x64.tar.gz
+          3506a137f4921f4be798d74418943628b395d742abe6e45a50c69a6dd6916be8  ffmpeg-encode-linux-x64.tar.gz
+          8fec895890e12e50b63a7ad054a070d034731cc45b9c7a9747a58afed52547b9  ffmpeg-decode-linux-arm64.tar.gz
+          d2e8d53997a63a12af5d424d8452ebc4d99980fc788c511ce5a78d459ea532ef  ffmpeg-encode-linux-arm64.tar.gz
+          EOF
+          (cd "$RT" && sha256sum -c expected-ffmpeg-inputs.sha256)
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::ffmpeg input archive sha256 mismatch"
+            exit "$code"
+          fi
+
+          python -B - "$GITHUB_WORKSPACE" "$RT" <<'PY'
+          import hashlib, json, sys
+          from pathlib import Path
+
+          workspace, runtime = Path(sys.argv[1]), Path(sys.argv[2])
+          lock = json.loads((workspace / "sdk/third-party/unix-runtime-materials.json").read_text(encoding="utf-8"))
+          for platform in ("linux-x64", "linux-arm64"):
+              expected = lock["onnxruntime"]["platforms"][platform]["sha256"]
+              wheel = runtime / f"ort-{platform}.whl"
+              actual = hashlib.sha256(wheel.read_bytes()).hexdigest()
+              if actual != expected:
+                  print(f"::error::ORT wheel sha256 mismatch for {platform}: {actual} != lock {expected}")
+                  raise SystemExit(1)
+              print(f"ort-{platform}.whl sha256={actual} matches unix-runtime-materials.json lock")
+          PY
+          code=$?
+          exit "$code"
+
+      # ffmpeg 打包要求 --ffmpeg-record 与归档分离提供；正式口径的构建记录
+      # 就登记在输入档包内部（配方零变化时逐版相同），从下载件原样取出
+      - name: Extract ffmpeg build records from input archives
+        shell: bash
+        run: |
+          set +e
+          python -B - "$GITHUB_WORKSPACE/.local/evidence/release-candidate/inputs/runtime" <<'PY'
+          import json, sys, tarfile
+          from pathlib import Path
+
+          runtime = Path(sys.argv[1])
+          records = runtime / "records"
+          records.mkdir(parents=True, exist_ok=True)
+          for name in ("ffmpeg-decode-linux-x64", "ffmpeg-encode-linux-x64",
+                       "ffmpeg-decode-linux-arm64", "ffmpeg-encode-linux-arm64"):
+              with tarfile.open(runtime / f"{name}.tar.gz", "r:gz") as bundle:
+                  data = bundle.extractfile("build-record.json").read()
+              record = json.loads(data)
+              target = name.removeprefix("ffmpeg-")
+              if record.get("target") != target:
+                  print(f"::error::record target mismatch in {name}: "
+                        f"{record.get('target')} != {target}")
+                  raise SystemExit(1)
+              (records / f"{name}.json").write_bytes(data)
+              print(f"{name}: profile={record.get('profile')} target={record.get('target')} extracted")
+          PY
+          code=$?
+          exit "$code"
+
+      # Windows 六件：双 DLL、windows zip、source zip、SHA256SUMS.txt（裸 DLL
+      # 两行，发布附件之一）、build-record.json。脚本自校验：检出干净、记录与
+      # HEAD 及 DLL 字节一致、包内条目数与推导值一致、zip 内 DLL 与裸件同哈希。
+      # source zip 必须排除 sdk/third-party/test-models（RELEASE_CHECKLIST：
+      # 发布包与源码包不得含测试夹具模型）
+      - name: Package Windows delivery
+        shell: bash
+        run: |
+          set +e
+          IN="$GITHUB_WORKSPACE/.local/evidence/release-candidate/inputs"
+          python -B scripts/sdk/package-windows-delivery.py \
+            "$GITHUB_WORKSPACE" \
+            "$IN/windows-x64/build/current/release" \
+            "$IN/windows-x64/evidence/release-candidate/release-record-windows.json" \
+            --version "$VERSION" \
+            --output "$GITHUB_WORKSPACE/.local/evidence/release-candidate/pkg/windows" \
+            --source-exclude sdk/third-party/test-models \
+            > "$RUNNER_TEMP/package-windows.json"
+          code=$?
+          cat "$RUNNER_TEMP/package-windows.json"
+          if [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+
+          python -B - "$RUNNER_TEMP/package-windows.json" "$GITHUB_WORKSPACE/.local/evidence/release-candidate/pkg/windows" "$VERSION" <<'PY'
+          import json, sys, zipfile
+          from pathlib import Path
+
+          summary = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+          pkg_dir, version = Path(sys.argv[2]), sys.argv[3]
+          with zipfile.ZipFile(pkg_dir / f"FrameBraid-SDK-source-{version}.zip") as archive:
+              names = archive.namelist()
+          leaked = [name for name in names if name.startswith("sdk/third-party/test-models")]
+          if leaked:
+              print(f"::error::test fixture models leaked into source zip: {leaked[:5]}")
+              raise SystemExit(1)
+          print(f"windows packageFiles (script-derived, asserted): {summary['packageFiles']}")
+          print(f"windows source zip entries (script-derived): {summary['sourceEntries']}")
+          print(f"source zip test-models check: absent, total {len(names)} entries")
+          for asset in summary["assets"]:
+              print(f"windows asset: {asset['file']} bytes={asset['bytes']} sha256={asset['sha256']}")
+          PY
+          code=$?
+          exit "$code"
+
+      # Linux 每平台四件：SDK 包（双 .so＋检出内受控文件）、ffmpeg 解码/编码档
+      # （输入档＋档内构建记录重组）、ORT CPU 档（wheel 按材料锁重组）。脚本
+      # 自身强制：输出在检出 .local 分类目录下且全新；formal 口径要求检出干净
+      # 且 HEAD＝记录 sourceCommit（本作业 checkout 同一 ref 天然成立）；写出
+      # 的每件先内部 verify 再落盘；逐件断言还核对材料锁与归档内库哈希
+      - name: Package Linux deliveries
+        shell: bash
+        run: |
+          set +e
+          IN="$GITHUB_WORKSPACE/.local/evidence/release-candidate/inputs"
+          PKG="$GITHUB_WORKSPACE/.local/evidence/release-candidate/pkg"
+          run_pack() {
+            python -B scripts/sdk/package-unix-delivery.py --formal-release \
+              --platform "$1" --version "$VERSION" --output "$2" "${@:3}"
+            code=$?
+            if [ "$code" -ne 0 ]; then
+              echo "::error::package-unix-delivery failed for $1 (exit $code)"
+              exit "$code"
+            fi
+          }
+          for P in linux-x64 linux-arm64; do
+            case "$P" in
+              linux-x64)   ART="release-build-linux-x64";   LIB="x86_64-unknown-linux-gnu" ;;
+              linux-arm64) ART="release-build-linux-arm64"; LIB="aarch64-unknown-linux-gnu" ;;
+            esac
+            run_pack "$P" "$PKG/$P/sdk" \
+              --dll-dir "$IN/$ART/build/current/$LIB/release" \
+              --build-record "$IN/$ART/evidence/release-candidate/release-record-$P.json" \
+              > "$RUNNER_TEMP/package-$P-sdk.json"
+            cat "$RUNNER_TEMP/package-$P-sdk.json"
+            run_pack "$P" "$PKG/$P/decode" \
+              --ffmpeg-record "$IN/runtime/records/ffmpeg-decode-$P.json" \
+              --ffmpeg-archive "$IN/runtime/ffmpeg-decode-$P.tar.gz" \
+              > "$RUNNER_TEMP/package-$P-decode.json"
+            cat "$RUNNER_TEMP/package-$P-decode.json"
+            run_pack "$P" "$PKG/$P/enc-ort" \
+              --ffmpeg-record "$IN/runtime/records/ffmpeg-encode-$P.json" \
+              --ffmpeg-archive "$IN/runtime/ffmpeg-encode-$P.tar.gz" \
+              --ort-archive "$IN/runtime/ort-$P.whl" \
+              > "$RUNNER_TEMP/package-$P-enc-ort.json"
+            cat "$RUNNER_TEMP/package-$P-enc-ort.json"
+          done
+
+      # 逐件 --verify 复核落盘文件（打包时已内置一遍，这里对最终文件再来一遍留证据）
+      - name: Verify produced Linux archives
+        shell: bash
+        run: |
+          set +e
+          PKG="$GITHUB_WORKSPACE/.local/evidence/release-candidate/pkg"
+          verify() {
+            python -B scripts/sdk/package-unix-delivery.py --verify "$1" > "$RUNNER_TEMP/verify-$2.json"
+            code=$?
+            cat "$RUNNER_TEMP/verify-$2.json"
+            if [ "$code" -ne 0 ]; then
+              echo "::error::verify failed for $1 (exit $code)"
+              exit "$code"
+            fi
+          }
+          for P in linux-x64 linux-arm64; do
+            verify "$PKG/$P/sdk/FrameBraid-SDK-$P-$VERSION.tar.gz" "sdk-$P"
+            verify "$PKG/$P/decode/FrameBraid-Runtime-ffmpeg-decode-$P-$VERSION.tar.gz" "decode-$P"
+            verify "$PKG/$P/enc-ort/FrameBraid-Runtime-ffmpeg-encode-$P-$VERSION.tar.gz" "encode-$P"
+            verify "$PKG/$P/enc-ort/FrameBraid-Runtime-onnxruntime-cpu-$P-$VERSION.tar.gz" "ort-$P"
+          done
+
+      # 汇总 14 件（v0.13.1 同名同形态，版本号随输入）＋14 行全量清单；
+      # 清单从最终文件现算（哈希行不手敲），顺序与格式照 v0.13.1 登记清单同形
+      - name: Assemble assets and write 14-line manifest
+        shell: bash
+        run: |
+          set +e
+          python -B - <<'PY' > "$RUNNER_TEMP/assemble.log" 2>&1
+          import hashlib, os, shutil
+          from pathlib import Path
+
+          version = os.environ["VERSION"]
+          base = Path(os.environ["GITHUB_WORKSPACE"]) / ".local/evidence/release-candidate"
+          pkg, assets = base / "pkg", base / "assets"
+          assets.mkdir(parents=True)
+
+          def fail(msg):
+              print(f"asset assembly failed: {msg}")
+              raise SystemExit(1)
+
+          order = [
+              "am_camera.dll", "am_vision.dll", "build-record.json",
+              f"FrameBraid-SDK-source-{version}.zip",
+              f"FrameBraid-SDK-windows-x64-{version}.zip",
+              "SHA256SUMS.txt",
+          ]
+          for platform in ("linux-x64", "linux-arm64"):
+              order += [
+                  f"FrameBraid-SDK-{platform}-{version}.tar.gz",
+                  f"FrameBraid-Runtime-ffmpeg-decode-{platform}-{version}.tar.gz",
+                  f"FrameBraid-Runtime-ffmpeg-encode-{platform}-{version}.tar.gz",
+                  f"FrameBraid-Runtime-onnxruntime-cpu-{platform}-{version}.tar.gz",
+              ]
+          produced = {}
+          windows_dir = pkg / "windows"
+          for name in ("am_camera.dll", "am_vision.dll", "build-record.json",
+                       f"FrameBraid-SDK-windows-x64-{version}.zip",
+                       f"FrameBraid-SDK-source-{version}.zip", "SHA256SUMS.txt"):
+              produced[name] = windows_dir / name
+          for platform in ("linux-x64", "linux-arm64"):
+              for sub in ("sdk", "decode", "enc-ort"):
+                  for item in (pkg / platform / sub).iterdir():
+                      if item.is_file():
+                          produced[item.name] = item
+          missing = [name for name in order if name not in produced]
+          extra = sorted(set(produced) - set(order))
+          if missing or extra:
+              fail(f"name mismatch against the 14-asset shape; missing={missing} extra={extra}")
+          lines = []
+          for name in order:
+              shutil.copyfile(produced[name], assets / name)
+              digest = hashlib.sha256((assets / name).read_bytes()).hexdigest()
+              lines.append(f"{digest}  {name}")
+              print(f"{digest}  {name}")
+          manifest = base / "release-assets-SHA256SUMS-14.txt"
+          manifest.write_text("\n".join(lines) + "\n", encoding="utf-8", newline="\n")
+          print(f"assets: {len(order)} files in {assets}")
+          print(f"manifest: {manifest}")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/assemble.log"
+          if [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+          cat ".local/evidence/release-candidate/release-assets-SHA256SUMS-14.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      # RELEASE_CHECKLIST（2026-12-27 新增条目）：发布包与源码包都不得包含
+      # 测试夹具模型目录；windows/source 两包已在脚本与组包后断言把关，这里
+      # 抽查两个 Linux SDK 包内清单，发现即红
+      - name: Assert Linux SDK packages exclude test fixture models
+        shell: bash
+        run: |
+          set +e
+          python -B - "$GITHUB_WORKSPACE/.local/evidence/release-candidate/pkg" "$VERSION" <<'PY'
+          import sys, tarfile
+          from pathlib import Path
+
+          pkg, version = Path(sys.argv[1]), sys.argv[2]
+          for platform in ("linux-x64", "linux-arm64"):
+              archive_path = pkg / platform / "sdk" / f"FrameBraid-SDK-{platform}-{version}.tar.gz"
+              with tarfile.open(archive_path, "r:gz") as bundle:
+                  names = bundle.getnames()
+              leaked = [name for name in names if name.startswith("sdk/third-party/test-models")]
+              if leaked:
+                  print(f"::error::test fixture models leaked into {archive_path.name}: {leaked[:5]}")
+                  raise SystemExit(1)
+              print(f"{archive_path.name}: test-models absent, total {len(names)} members")
+          PY
+          code=$?
+          exit "$code"
+
+      # 预上传回验：对自身产物按 verify-release-assets.py 正式口径核对
+      # （14 件齐、清单 14 行逐件哈希一致、无多件无缺件；脚本要求原件与
+      # 回验件分目录，故先复制一份作回验件；顺带核裸 DLL 两行清单形态）
+      - name: Pre-upload verification of packaged assets
+        shell: bash
+        run: |
+          set +e
+          BASE="$GITHUB_WORKSPACE/.local/evidence/release-candidate"
+          mkdir -p "$BASE/pkg-logs" "$BASE/verify-copy"
+          cp "$BASE"/assets/* "$BASE/verify-copy/"
+          python -B scripts/sdk/verify-release-assets.py \
+            --release-dir "$BASE/assets" \
+            --download-dir "$BASE/verify-copy" \
+            --manifest "$BASE/release-assets-SHA256SUMS-14.txt" \
+            --formal-version "$VERSION" \
+            --json "$BASE/pkg-logs/pre-upload-verify.json" \
+            > "$RUNNER_TEMP/pre-upload-verify.log"
+          code=$?
+          cat "$RUNNER_TEMP/pre-upload-verify.log"
+          if [ "$code" -ne 0 ]; then
+            echo "::error::pre-upload verification failed (exit $code)"
+            exit "$code"
+          fi
+
+      - name: Collect packaging logs
+        shell: bash
+        run: |
+          BASE="$GITHUB_WORKSPACE/.local/evidence/release-candidate"
+          cp "$RUNNER_TEMP"/package-*.json "$BASE/pkg-logs/"
+          cp "$RUNNER_TEMP"/verify-*.json "$BASE/pkg-logs/"
+          cp "$RUNNER_TEMP"/audit-downloads.log "$RUNNER_TEMP"/assemble.log "$RUNNER_TEMP"/pre-upload-verify.log "$BASE/pkg-logs/"
+          cp "$BASE/inputs/runtime/expected-ffmpeg-inputs.sha256" "$BASE/pkg-logs/"
+          cp "$BASE/release-assets-SHA256SUMS-14.txt" "$BASE/pkg-logs/"
+
+      - name: Upload release candidate assets
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-candidate-assets
+          path: |
+            .local/evidence/release-candidate/assets
+            .local/evidence/release-candidate/release-assets-SHA256SUMS-14.txt
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload packaging logs and manifest
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-candidate-package-log
+          path: .local/evidence/release-candidate/pkg-logs
+          if-no-files-found: error
+          retention-days: 14
+
   # ============ 后续批次落点（不在本批范围） ============
-  # package 作业（批 5）：needs: [build-windows, build-linux-x64, build-linux-arm64]；
-  #   下载三份构建 artifact，Linux 两平台 package-unix-delivery.py --formal-release、
-  #   Windows package-windows-delivery.py（批 3 入仓脚本），产出 14 件附件＋
-  #   SHA256SUMS 清单＋逐件 verify。
-  # gates 矩阵作业（批 6-8）：各平台取打包件、开跑前逐件重算哈希与清单比对
-  #   （发布件＝受验件），再按入仓门清单逐门运行。
+  # gates 矩阵作业（批 6-8）：各平台取打包件、开跑前逐件重算哈希与
+  #   release-assets-SHA256SUMS-14.txt 比对（发布件＝受验件），再按入仓门清单逐门运行。
   # summary 作业（批 9）：needs: 全部作业、if: always()，三平台逐门退出码表＋
   #   门用件哈希等式核对总表＋总体结论，写 job summary。
