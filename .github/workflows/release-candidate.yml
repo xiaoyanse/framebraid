@@ -1,0 +1,354 @@
+name: release-candidate
+
+# 发版候选工作流——构建段（议题 #173 批 4）。
+# 口径：发版的构建、打包、发版门在托管运行器完成；发布件＝本工作流打包件，
+# 以哈希等式保证「发布件＝受验件」；CI 不打标签、不改发布页可见性、不通知下游。
+# 当前范围：build 矩阵三作业（Windows／Linux x64／Linux ARM64 交叉链）。
+# 打包段（批 5）、门矩阵（批 6-8）、汇总段（批 9）落点见文末注释。
+# 触发仅 workflow_dispatch 手动；试跑只针对本工作流本分支。
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "受验 ref（定版请求合并提交或 tag）；缺省主干"
+        required: false
+        default: "main"
+      version:
+        description: "版本号 X.Y.Z（打包段批 5 消费；构建段仅声明）"
+        required: false
+        default: ""
+      platforms:
+        description: "逗号列表 windows-x64,linux-x64,linux-arm64（可单平台补跑/重跑）"
+        required: false
+        default: "windows-x64,linux-x64,linux-arm64"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  # 检查机 Windows 控制台默认 cp1252，构建脚本中文报错会抛 UnicodeEncodeError
+  PYTHONUTF8: "1"
+  PYTHONIOENCODING: "utf-8"
+  # 与 .cargo/config.toml 同口径显式声明，供 rust-cache 与产物定位取同一目录
+  CARGO_TARGET_DIR: ${{ github.workspace }}/.local/build/current
+
+jobs:
+  # ============ 构建段（批 4；设计 §3.1） ============
+  # Rust 工具链 1.97.1 与 v0.13.1 三平台构建记录同版本（rustc 8bab26f4f）。
+  build-windows:
+    name: Build release libraries (windows-x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    if: contains(split(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', ','), 'windows-x64')
+    steps:
+      # 输入 ref 只作数据传给 checkout（与 linux-x64-baseline-timing.yml 同形）
+      - name: Checkout candidate ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          persist-credentials: false
+
+      - name: Rust toolchain (1.97.1, same as release build records)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 快照 2026-12-27
+        with:
+          toolchain: "1.97.1"
+
+      # key 带受验 ref：不同受验对象各用各的缓存，不跨版本串用
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: windows-x64-ref-${{ github.event.inputs.ref }}
+
+      - name: Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      # build-local-release.py 以 --offline 构建，依赖须先按锁取齐
+      - name: Fetch locked dependencies
+        shell: bash
+        run: |
+          set +e
+          cargo fetch --locked
+          code=$?
+          echo "cargo fetch --locked exit=$code"
+          exit "$code"
+
+      # 脚本自身强制：干净已提交检出、记录路径在 .local/evidence 下且全新；
+      # 锁定依赖、shared-frames 特性、双 DLL 产物与构建记录（SHA-256）由脚本产出。
+      - name: Build release DLLs
+        shell: bash
+        run: |
+          set +e
+          python -B scripts/sdk/build-local-release.py \
+            --platform windows \
+            --record "$GITHUB_WORKSPACE/.local/evidence/release-candidate/release-record-windows.json" \
+            > "$RUNNER_TEMP/build-release-windows.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/build-release-windows.log"
+          exit "$code"
+
+      # 构建后审计：检出仍干净、记录 sourceCommit＝检出 HEAD、双库落盘哈希与记录一致；
+      # 工具链版本、双库大小与 SHA-256 写入文本摘要（作业日志＋作业摘要＋artifact）。
+      - name: Audit build record and write build summary
+        shell: bash
+        run: |
+          set +e
+          python -B - "$GITHUB_WORKSPACE/.local/evidence/release-candidate/release-record-windows.json" <<'PY' > "$RUNNER_TEMP/audit-build-windows.log" 2>&1
+          import hashlib, json, os, sys
+          from pathlib import Path
+
+          rec_path = Path(sys.argv[1])
+          rec = json.loads(rec_path.read_text(encoding="utf-8"))
+          sys.path.insert(0, "scripts/sdk")
+          from build_record_platforms import output_subdir
+
+          def fail(msg):
+              print(f"build record audit failed: {msg}")
+              raise SystemExit(1)
+
+          dirty = os.popen("git status --porcelain").read().strip()
+          if dirty:
+              fail(f"checkout not clean after build: {dirty!r}")
+          head = os.popen("git rev-parse HEAD").read().strip()
+          if rec["sourceCommit"] != head:
+              fail(f"sourceCommit {rec['sourceCommit']} != HEAD {head}")
+          if rec["exitCode"] != 0:
+              fail(f"exitCode {rec['exitCode']}")
+          if len(rec["binaries"]) != 2:
+              fail(f"expected 2 binaries, record has {len(rec['binaries'])}")
+          out_dir = Path(os.environ.get("CARGO_TARGET_DIR")
+                         or Path.cwd() / ".local" / "build" / "current") / output_subdir(rec["platform"])
+          lines = [
+              f"sdkVersion: {rec['sdkVersion']}",
+              f"sourceCommit: {rec['sourceCommit']}",
+              f"platform: {rec['platform']} targetTriple: {rec['targetTriple']}",
+              "compiler: " + rec["compiler"].splitlines()[0],
+          ]
+          toolchain = rec.get("toolchain") or {}
+          if "glibcVersion" in toolchain:
+              lines.append(f"glibcTarget: {toolchain['glibcVersion']} "
+                           f"glibcSha256: {toolchain.get('glibcSha256', '-')}")
+          for item in rec["binaries"]:
+              artifact = out_dir / item["file"]
+              if not artifact.is_file():
+                  fail(f"binary missing on disk: {artifact}")
+              digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              if digest != item["sha256"]:
+                  fail(f"sha mismatch for {item['file']}: disk {digest} != record {item['sha256']}")
+              lines.append(f"binary: {item['file']} bytes: {item['bytes']} sha256: {item['sha256']}")
+          summary = "\n".join(lines) + "\n"
+          out = rec_path.parent / "build-summary-windows-x64.txt"
+          out.write_text(summary, encoding="utf-8")
+          print(summary)
+          print(f"summary written: {out}")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/audit-build-windows.log"
+          if [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+          cat "$GITHUB_WORKSPACE/.local/evidence/release-candidate/build-summary-windows-x64.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifacts (windows-x64)
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-build-windows-x64
+          path: |
+            .local/build/current/release/am_camera.dll
+            .local/build/current/release/am_vision.dll
+            .local/evidence/release-candidate/release-record-windows.json
+            .local/evidence/release-candidate/release-record-windows.log
+            .local/evidence/release-candidate/build-summary-windows-x64.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  # ============ build-linux-x64 / build-linux-arm64（批 4 第二段） ============
+  # ubuntu-latest + debian:bookworm 容器钉摘要：检查机构建（ubuntu-latest
+  # 原生 glibc 2.39）的库不作发布件，正因基线高于发版承诺 glibc 2.36；
+  # 容器内构建产物基线才是 2.36。目标 sysroot/target libc 先做 SHA-256
+  # 显式断言（期望值＝v0.13.1 构建记录，不等即停：bookworm 换 glibc 修订
+  # 版意味着镜像与记录口径要重新核对，属设计前提变化，不静默放行）。
+  build-linux:
+    name: Build release libraries (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    container:
+      # debian:bookworm（Debian 12，glibc 2.36）；多架构索引摘要 2026-12-27 registry API 实抓
+      image: debian:bookworm@sha256:b67460dbc208490b4a9bc304fbf64bdbba683ac535343686e2fe5639eeffd9e6
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux-x64
+            rust_targets: ""
+          - platform: linux-arm64
+            rust_targets: aarch64-unknown-linux-gnu
+    if: contains(split(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', ','), matrix.platform)
+    env:
+      # ARM64 交叉链接器（v0.13.1 现场结论：容器默认 cc 收 aarch64 对象会报架构不兼容）
+      CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER: aarch64-linux-gnu-gcc
+    steps:
+      # 容器作业先装 git（检出走真实 git 仓库，构建脚本要求 git 读 HEAD 与干净状态）
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git python3 gcc gcc-aarch64-linux-gnu
+      - name: Checkout candidate ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.inputs.ref }}
+          persist-credentials: false
+
+      # 目标 libc SHA-256 断言：x64＝容器 glibc；ARM64＝交叉 sysroot。
+      # 期望值取自 v0.13.1 发版构建记录（glibc 2.36）：x64 6b4a4535…、arm64 be44d69c…
+      - name: Assert target libc digest (glibc 2.36, same as release build records)
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          case "$PLATFORM" in
+            linux-x64)
+              LIBC=/lib/x86_64-linux-gnu/libc.so.6
+              EXPECTED=6b4a45352fd0c540a9c7c718f35ce8c8e46a4e482f9d3885a910c32d1a0e1421 ;;
+            linux-arm64)
+              LIBC=/usr/aarch64-linux-gnu/lib/libc.so.6
+              EXPECTED=be44d69ca10e191bb24ff46faa4905c56ec2fbc454bf84ed6f02da296f121bdd ;;
+            *) echo "unknown platform: $PLATFORM"; exit 2 ;;
+          esac
+          echo "TARGET_LIBC=$LIBC" >> "$GITHUB_ENV"
+          test -f "$LIBC" || { echo "target libc not found: $LIBC"; exit 1; }
+          ACTUAL=$(sha256sum "$LIBC" | cut -d' ' -f1)
+          echo "target libc: $LIBC"
+          echo "sha256: $ACTUAL (expected $EXPECTED, glibc 2.36)"
+          if [ "$ACTUAL" != "$EXPECTED" ]; then
+            echo "::error::target libc sha256 mismatch: $ACTUAL != $EXPECTED; bookworm image or glibc revision changed, stop and re-check the release baseline"
+            exit 1
+          fi
+
+      # 与 Windows 作业同一动作；容器无 rustup 时该动作自举并按 minimal
+      # profile 安装（钉哈希处源码核实）；ARM64 交叉目标经 targets 传入
+      - name: Rust toolchain (1.97.1, same as release build records)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 快照 2026-12-27
+        with:
+          toolchain: "1.97.1"
+          targets: ${{ matrix.rust_targets }}
+
+      # key 带平台与受验 ref：不跨平台、不跨受验对象串用
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.platform }}-ref-${{ github.event.inputs.ref }}
+
+      - name: Fetch locked dependencies
+        run: |
+          set +e
+          cargo fetch --locked
+          code=$?
+          echo "cargo fetch --locked exit=$code"
+          exit "$code"
+
+      # 脚本自身强制：干净已提交检出、记录须在 .local/evidence 下且全新；
+      # 锁定依赖、shared-frames 特性、--target 三元组与构建记录由脚本产出。
+      - name: Build release libraries
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set +e
+          python3 -B scripts/sdk/build-local-release.py \
+            --platform "$PLATFORM" \
+            --target-libc "$TARGET_LIBC" \
+            --record "$GITHUB_WORKSPACE/.local/evidence/release-candidate/release-record-$PLATFORM.json" \
+            > "$RUNNER_TEMP/build-release-$PLATFORM.log" 2>&1
+          code=$?
+          cat "$RUNNER_TEMP/build-release-$PLATFORM.log"
+          exit "$code"
+
+      # 构建后审计：检出仍干净、记录 sourceCommit＝检出 HEAD、双库落盘哈希与记录一致
+      - name: Audit build record and write build summary
+        env:
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set +e
+          python3 -B - "$GITHUB_WORKSPACE/.local/evidence/release-candidate/release-record-$PLATFORM.json" "$TARGET_LIBC" <<'PY' > "$RUNNER_TEMP/audit-build-$PLATFORM.log" 2>&1
+          import hashlib, json, os, sys
+          from pathlib import Path
+
+          rec_path = Path(sys.argv[1])
+          target_libc = Path(sys.argv[2])
+          rec = json.loads(rec_path.read_text(encoding="utf-8"))
+          sys.path.insert(0, "scripts/sdk")
+          from build_record_platforms import output_subdir
+
+          def fail(msg):
+              print(f"build record audit failed: {msg}")
+              raise SystemExit(1)
+
+          dirty = os.popen("git status --porcelain").read().strip()
+          if dirty:
+              fail(f"checkout not clean after build: {dirty!r}")
+          head = os.popen("git rev-parse HEAD").read().strip()
+          if rec["sourceCommit"] != head:
+              fail(f"sourceCommit {rec['sourceCommit']} != HEAD {head}")
+          if rec["exitCode"] != 0:
+              fail(f"exitCode {rec['exitCode']}")
+          if len(rec["binaries"]) != 2:
+              fail(f"expected 2 binaries, record has {len(rec['binaries'])}")
+          toolchain = rec.get("toolchain") or {}
+          if toolchain.get("glibcSha256") != hashlib.sha256(target_libc.read_bytes()).hexdigest():
+              fail("recorded glibcSha256 does not match the asserted target libc")
+          out_dir = Path(os.environ.get("CARGO_TARGET_DIR")
+                         or Path.cwd() / ".local" / "build" / "current") / output_subdir(rec["platform"])
+          lines = [
+              f"sdkVersion: {rec['sdkVersion']}",
+              f"sourceCommit: {rec['sourceCommit']}",
+              f"platform: {rec['platform']} targetTriple: {rec['targetTriple']}",
+              "compiler: " + rec["compiler"].splitlines()[0],
+          ]
+          if "glibcVersion" in toolchain:
+              lines.append(f"glibcTarget: {toolchain['glibcVersion']} "
+                           f"glibcSha256: {toolchain.get('glibcSha256', '-')}")
+          for item in rec["binaries"]:
+              artifact = out_dir / item["file"]
+              if not artifact.is_file():
+                  fail(f"binary missing on disk: {artifact}")
+              digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
+              if digest != item["sha256"]:
+                  fail(f"sha mismatch for {item['file']}: disk {digest} != record {item['sha256']}")
+              lines.append(f"binary: {item['file']} bytes: {item['bytes']} sha256: {item['sha256']}")
+          summary = "\n".join(lines) + "\n"
+          out = rec_path.parent / f"build-summary-{os.environ['PLATFORM']}.txt"
+          out.write_text(summary, encoding="utf-8")
+          print(summary)
+          print(f"summary written: {out}")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/audit-build-$PLATFORM.log"
+          if [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+          cat "$GITHUB_WORKSPACE/.local/evidence/release-candidate/build-summary-$PLATFORM.txt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload build artifacts (${{ matrix.platform }})
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: release-build-${{ matrix.platform }}
+          path: |
+            .local/build/current/*/release/libam_camera.so
+            .local/build/current/*/release/libam_vision.so
+            .local/evidence/release-candidate/release-record-${{ matrix.platform }}.json
+            .local/evidence/release-candidate/release-record-${{ matrix.platform }}.log
+            .local/evidence/release-candidate/build-summary-${{ matrix.platform }}.txt
+          if-no-files-found: error
+          retention-days: 7
+
+  # ============ 后续批次落点（不在本批范围） ============
+  # package 作业（批 5）：needs: [build-windows, build-linux-x64, build-linux-arm64]；
+  #   下载三份构建 artifact，Linux 两平台 package-unix-delivery.py --formal-release、
+  #   Windows package-windows-delivery.py（批 3 入仓脚本），产出 14 件附件＋
+  #   SHA256SUMS 清单＋逐件 verify。
+  # gates 矩阵作业（批 6-8）：各平台取打包件、开跑前逐件重算哈希与清单比对
+  #   （发布件＝受验件），再按入仓门清单逐门运行。
+  # summary 作业（批 9）：needs: 全部作业、if: always()，三平台逐门退出码表＋
+  #   门用件哈希等式核对总表＋总体结论，写 job summary。
