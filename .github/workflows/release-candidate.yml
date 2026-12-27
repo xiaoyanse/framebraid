@@ -189,8 +189,10 @@ jobs:
       - name: Install build dependencies
         run: |
           apt-get update
+          # gcc 不硬依赖 libc6-dev；crti.o/crtn.o 与无版本 .so 链接在其内，
+          # 缺它则链接期 rust-lld 找不到 crti.o 与 -lc 等（试跑实证）
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git python3 gcc
+            ca-certificates curl git python3 gcc libc6-dev
       - name: Checkout candidate ref
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -347,8 +349,10 @@ jobs:
       - name: Install build dependencies (with aarch64 cross toolchain)
         run: |
           apt-get update
+          # 交叉链同理需 libc6-dev-arm64-cross（交叉 crti.o 所在）；装它不影响
+          # 交叉 sysroot libc 哈希（实测仍 be44d69c…）
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git python3 gcc gcc-aarch64-linux-gnu
+            ca-certificates curl git python3 gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Checkout candidate ref
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
