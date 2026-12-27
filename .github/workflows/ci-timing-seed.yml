@@ -525,7 +525,18 @@ jobs:
           }
           check_sample() {
             sample_file="$1"
+            # 先验证被检对象存在、行数为纯数字，缺失与格式坏都不可能静默通过
+            # （静态计数断言：三平台各三处采样＋三处自检共九对，改动后必须重数）
+            if [ ! -f "$sample_file" ]; then
+              echo "::error::负载采样自检失败: $sample_file 不存在"
+              exit 1
+            fi
             line_count=$(grep -c . "$sample_file")
+            case "$line_count" in
+              ''|*[!0-9]*)
+                echo "::error::负载采样自检失败: $sample_file 行数非数字 '$line_count'"
+                exit 1 ;;
+            esac
             if [ "$line_count" -ne 3 ]; then
               echo "::error::负载采样自检失败: $sample_file 行数 $line_count != 3"
               exit 1
@@ -540,7 +551,9 @@ jobs:
             done < "$sample_file"
           }
           # 采样自检（早失败带说明）：恰好三行、每行可解析为数字；不满足就不进计时
-          # ——格式坏的数据会让整轮作废（首次正式播种教训）
+          # ——格式坏的数据会让整轮作废（首次正式播种教训）。
+          # 静态计数断言：三平台各三处采样＋三处自检＝九对，任何改动后重数。
+          load_sample "$OUT/load-before.txt"
           check_sample "$OUT/load-before.txt"
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
@@ -813,7 +826,18 @@ jobs:
           }
           check_sample() {
             sample_file="$1"
+            # 先验证被检对象存在、行数为纯数字，缺失与格式坏都不可能静默通过
+            # （静态计数断言：三平台各三处采样＋三处自检共九对，改动后必须重数）
+            if [ ! -f "$sample_file" ]; then
+              echo "::error::负载采样自检失败: $sample_file 不存在"
+              exit 1
+            fi
             line_count=$(grep -c . "$sample_file")
+            case "$line_count" in
+              ''|*[!0-9]*)
+                echo "::error::负载采样自检失败: $sample_file 行数非数字 '$line_count'"
+                exit 1 ;;
+            esac
             if [ "$line_count" -ne 3 ]; then
               echo "::error::负载采样自检失败: $sample_file 行数 $line_count != 3"
               exit 1
@@ -828,7 +852,9 @@ jobs:
             done < "$sample_file"
           }
           # 采样自检（早失败带说明）：恰好三行、每行可解析为数字；不满足就不进计时
-          # ——格式坏的数据会让整轮作废（首次正式播种教训）
+          # ——格式坏的数据会让整轮作废（首次正式播种教训）。
+          # 静态计数断言：三平台各三处采样＋三处自检＝九对，任何改动后重数。
+          load_sample "$OUT/load-before.txt"
           check_sample "$OUT/load-before.txt"
           echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
@@ -1104,7 +1130,18 @@ jobs:
           }
           check_sample() {
             sample_file="$1"
+            # 先验证被检对象存在、行数为纯数字，缺失与格式坏都不可能静默通过
+            # （静态计数断言：三平台各三处采样＋三处自检共九对，改动后必须重数）
+            if [ ! -f "$sample_file" ]; then
+              echo "::error::负载采样自检失败: $sample_file 不存在"
+              exit 1
+            fi
             line_count=$(grep -c . "$sample_file")
+            case "$line_count" in
+              ''|*[!0-9]*)
+                echo "::error::负载采样自检失败: $sample_file 行数非数字 '$line_count'"
+                exit 1 ;;
+            esac
             if [ "$line_count" -ne 3 ]; then
               echo "::error::负载采样自检失败: $sample_file 行数 $line_count != 3"
               exit 1
@@ -1119,7 +1156,9 @@ jobs:
             done < "$sample_file"
           }
           # 采样自检（早失败带说明）：恰好三行、每行可解析为数字；不满足就不进计时
-          # ——格式坏的数据会让整轮作废（首次正式播种教训）
+          # ——格式坏的数据会让整轮作废（首次正式播种教训）。
+          # 静态计数断言：三平台各三处采样＋三处自检＝九对，任何改动后重数。
+          load_sample "$OUT/load-before.txt"
           check_sample "$OUT/load-before.txt"
           echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
