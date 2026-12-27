@@ -7,7 +7,7 @@ name: release-candidate
 # ＋package 打包作业（14 件附件＋14 行清单）
 # ＋gates-windows-x64 门作业（批 6）＋gates-linux-x64 门作业（批 7）
 # ＋gates-linux-arm64 门作业（批 8）＋summary 汇总作业（批 9）。
-# 后续批次（计时门播种与切换＝批 10、文档切换＝批 11）落点见文末注释。
+# 后续批次（文档切换＝批 11）落点见文末注释；计时门播种与切换已于批 10 完成。
 # 触发仅 workflow_dispatch 手动；试跑只针对本工作流本分支。
 on:
   workflow_dispatch:
@@ -993,8 +993,9 @@ jobs:
   # - 24a（真硬解）不在本作业跑：Windows 载入该门恒按真硬解断言，托管检查机
   #   无 GPU 会红；其 CI 臂为 24b。真硬解段（DEVICE_ONLY=1 区块）留设备渠道，
   #   本作业不设 DEVICE_ONLY。
-  # - 计时门 62/65 跳过并在表里记「待批 10 切 CI 参考记录」，不拿开发机旧
-  #   记录在托管机上判红绿。
+  # - 计时门 62/65 按参考记录执行：65 指 ci-recorded 系（CI_BASELINE_JSON，
+  #   本地发版门缺省仍指 recorded 系）；62 前与 65 后各采一次负载留证
+  #   （三点取最大），只留证不改变判定。
   # - 门运行库载体＝取件脚本钉值（BtbN 快照／PyPI 轮／MediaMTX，脚本自校验
   #   哈希），登记为与本地验证件配方的已知差异；GPL 编码档仅在检查机临时
   #   下载、禁入库。
@@ -1242,6 +1243,9 @@ jobs:
           W="$FIX/work"; mkdir -p "$W" "$EVB"
           export PYTHONNOUSERSITE=1
           export NOENC=1
+          # 65 门参考记录：CI 门指 ci-recorded 系；本地发版门不带该变量时
+          # 缺省指 recorded 系（gates-list.sh 环境变量覆盖），互不覆盖
+          export CI_BASELINE_JSON=scripts/sdk/baselines/ci-recorded.json
           PY="python -B -X utf8"
           exits="$OUT/exits.txt"
           {
@@ -1252,15 +1256,37 @@ jobs:
             echo "head=$(git rev-parse HEAD)"
             echo "ffmpeg_cli=$(command -v ffmpeg || echo missing)"
           } >> "$exits"
+          # 62/65 负载留证：三点三次读数取最大；只留证不改变判定（口径：仅负载
+          # 记录显示不安静才允许人工作废重跑一次）
+          sample_load_max() {
+            sample_file="$1"
+            raw_file="${sample_file%.txt}.raw"
+            : > "$raw_file"
+            for _ in 1 2 3; do
+              if [ "$RUNNER_OS" = "Windows" ]; then
+                powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average" | tr -d '\r' >> "$raw_file"
+              else
+                set -- $(grep '^cpu ' /proc/stat)
+                t1=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d1=$(($5 + $6))
+                sleep 2
+                set -- $(grep '^cpu ' /proc/stat)
+                t2=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d2=$(($5 + $6))
+                awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
+                  'BEGIN { dt = t2 - t1; dd = d2 - d1;
+                  if (dt <= 0) printf "\n"; else printf "%.1f\n", (1 - dd / dt) * 100 }' >> "$raw_file"
+              fi
+              sleep 2
+            done
+            sort -g "$raw_file" | tail -n 1
+          }
           run() {
             local name="$1" limit="$2"; shift 2
-            local start end code
+            local start end code load_note=""
             case "$name" in
               24a-decoder-hardware-prefer)
                 echo "$name SKIPPED=Windows 托管检查机无硬解，CI 臂为 24b；真硬解段留设备渠道" >> "$exits"
-                return 0 ;;
-              62-scenario-cadence|65-baseline-decode)
-                echo "$name SKIPPED=计时门待批 10 切 CI 参考记录" >> "$exits"
                 return 0 ;;
             esac
             if [ "${GATES_STAGE:-2}" = "1" ]; then
@@ -1270,11 +1296,34 @@ jobs:
                 *) echo "$name SKIPPED=批6第一段演练仅跑骨架门" >> "$exits"; return 0 ;;
               esac
             fi
+            load_note=""
+            case "$name" in
+              62-scenario-cadence)
+                load_before=$(sample_load_max "$OUT/load-62-before.txt")
+                if [ -n "$load_before" ]; then
+                  load_note=" 负载 before=${load_before}%$(awk -v v="$load_before" 'BEGIN { print (v > 25) ? "（超25线）" : "" }')"
+                else
+                  load_note=" 负载 读数缺失"
+                fi
+                echo "[load] 62 before=${load_before}%（读数存 $OUT/load-62-before.raw）"
+                ;;
+            esac
             start=$(date +%s)
             timeout --kill-after=10 "$limit" "$@" > "$OUT/$name.log" 2>&1
             code=$?
             end=$(date +%s)
-            echo "$name EXIT=$code seconds=$((end - start))" >> "$exits"
+            case "$name" in
+              65-baseline-decode)
+                load_after=$(sample_load_max "$OUT/load-65-after.txt")
+                if [ -n "$load_after" ]; then
+                  load_note=" 负载 after=${load_after}%$(awk -v v="$load_after" 'BEGIN { print (v > 25) ? "（超25线）" : "" }')"
+                else
+                  load_note=" 负载 读数缺失"
+                fi
+                echo "[load] 65 after=${load_after}%（读数存 $OUT/load-65-after.raw）"
+                ;;
+            esac
+            echo "$name EXIT=$code seconds=$((end - start))$load_note" >> "$exits"
             # 失败门把日志头带回步骤输出，定因不依赖后续 artifact
             if [ "$code" -ne 0 ]; then
               echo "--- $name log head ---"
@@ -1421,7 +1470,7 @@ jobs:
   #   bin，钉值取件脚本）只当 CLI 工具，不充当门载体。
   # - 24a 照清单原命令在本作业跑：Linux 无硬解实现，脚本内置弱断言生效
   #   （优先硬解回退 CPU 并如实上报回退原因）；真硬解段留设备渠道，不设 DEVICE_ONLY。
-  # - 计时门 62/65 跳过（待批 10 切 CI 参考记录）。
+  # - 计时门 62/65 按 ci-recorded 参考记录执行；62 前、65 后各采一次负载留证。
   # 发布库按 glibc 2.36 目标交叉构建，ubuntu-latest（glibc 更新）向下兼容；
   # ldd 解析结果随证据留档。
   gates-linux-x64:
@@ -1695,6 +1744,9 @@ jobs:
           W="$FIX/work"; mkdir -p "$W" "$EVB"
           export PYTHONNOUSERSITE=1
           export NOENC=1
+          # 65 门参考记录：CI 门指 ci-recorded 系；本地发版门不带该变量时
+          # 缺省指 recorded 系（gates-list.sh 环境变量覆盖），互不覆盖
+          export CI_BASELINE_JSON=scripts/sdk/baselines/ci-recorded.json
           PY="python -B -X utf8"
           exits="$OUT/exits.txt"
           cp "$RUNNER_TEMP/rclinux-x64/ldd-evidence.txt" "$OUT/ldd-evidence.txt"
@@ -1707,13 +1759,35 @@ jobs:
             echo "ldd=$(ldd --version | head -1)"
             echo "ffmpeg_cli=$(command -v ffmpeg || echo missing)"
           } >> "$exits"
+          # 62/65 负载留证：三点三次读数取最大；只留证不改变判定（口径：仅负载
+          # 记录显示不安静才允许人工作废重跑一次）
+          sample_load_max() {
+            sample_file="$1"
+            raw_file="${sample_file%.txt}.raw"
+            : > "$raw_file"
+            for _ in 1 2 3; do
+              if [ "$RUNNER_OS" = "Windows" ]; then
+                powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average" | tr -d '\r' >> "$raw_file"
+              else
+                set -- $(grep '^cpu ' /proc/stat)
+                t1=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d1=$(($5 + $6))
+                sleep 2
+                set -- $(grep '^cpu ' /proc/stat)
+                t2=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d2=$(($5 + $6))
+                awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
+                  'BEGIN { dt = t2 - t1; dd = d2 - d1;
+                  if (dt <= 0) printf "\n"; else printf "%.1f\n", (1 - dd / dt) * 100 }' >> "$raw_file"
+              fi
+              sleep 2
+            done
+            sort -g "$raw_file" | tail -n 1
+          }
           run() {
             local name="$1" limit="$2"; shift 2
-            local start end code
+            local start end code load_note=""
             case "$name" in
-              62-scenario-cadence|65-baseline-decode)
-                echo "$name SKIPPED=计时门待批 10 切 CI 参考记录" >> "$exits"
-                return 0 ;;
             esac
             if [ "${GATES_STAGE:-2}" = "1" ]; then
               case "$name" in
@@ -1722,11 +1796,34 @@ jobs:
                 *) echo "$name SKIPPED=批7第一段演练仅跑骨架门" >> "$exits"; return 0 ;;
               esac
             fi
+            load_note=""
+            case "$name" in
+              62-scenario-cadence)
+                load_before=$(sample_load_max "$OUT/load-62-before.txt")
+                if [ -n "$load_before" ]; then
+                  load_note=" 负载 before=${load_before}%$(awk -v v="$load_before" 'BEGIN { print (v > 25) ? "（超25线）" : "" }')"
+                else
+                  load_note=" 负载 读数缺失"
+                fi
+                echo "[load] 62 before=${load_before}%（读数存 $OUT/load-62-before.raw）"
+                ;;
+            esac
             start=$(date +%s)
             timeout --kill-after=10 "$limit" "$@" > "$OUT/$name.log" 2>&1
             code=$?
             end=$(date +%s)
-            echo "$name EXIT=$code seconds=$((end - start))" >> "$exits"
+            case "$name" in
+              65-baseline-decode)
+                load_after=$(sample_load_max "$OUT/load-65-after.txt")
+                if [ -n "$load_after" ]; then
+                  load_note=" 负载 after=${load_after}%$(awk -v v="$load_after" 'BEGIN { print (v > 25) ? "（超25线）" : "" }')"
+                else
+                  load_note=" 负载 读数缺失"
+                fi
+                echo "[load] 65 after=${load_after}%（读数存 $OUT/load-65-after.raw）"
+                ;;
+            esac
+            echo "$name EXIT=$code seconds=$((end - start))$load_note" >> "$exits"
             # 失败门把日志头带回步骤输出，定因不依赖后续 artifact
             if [ "$code" -ne 0 ]; then
               echo "--- $name log head ---"
@@ -1876,7 +1973,7 @@ jobs:
   #   实下载核对逐位一致）；下载核哈希、解包、--version 自检。钉值表登记与
   #   脚本化留文档／工具小批，不在本批。
   # - OPENBLAS_NUM_THREADS=1（与设备侧发版先例同口径）。
-  # 24a 弱断言同理成立（硬解实现旗标仅 Windows x64）；62/65 跳过。
+  # 24a 弱断言同理成立（硬解实现旗标仅 Windows x64）；62/65 按 ci-recorded 参考记录执行。
   gates-linux-arm64:
     name: Release gates (linux-arm64)
     runs-on: ubuntu-24.04-arm
@@ -2166,6 +2263,9 @@ jobs:
           W="$FIX/work"; mkdir -p "$W" "$EVB"
           export PYTHONNOUSERSITE=1
           export NOENC=1
+          # 65 门参考记录：CI 门指 ci-recorded 系；本地发版门不带该变量时
+          # 缺省指 recorded 系（gates-list.sh 环境变量覆盖），互不覆盖
+          export CI_BASELINE_JSON=scripts/sdk/baselines/ci-recorded.json
           # 设备侧发版先例同口径：压 OpenBLAS 线程数，防夹具/推理侧线程膨胀
           export OPENBLAS_NUM_THREADS=1
           PY="python -B -X utf8"
@@ -2181,13 +2281,35 @@ jobs:
             echo "ldd=$(ldd --version | head -1)"
             echo "ffmpeg_cli=$(command -v ffmpeg || echo missing)"
           } >> "$exits"
+          # 62/65 负载留证：三点三次读数取最大；只留证不改变判定（口径：仅负载
+          # 记录显示不安静才允许人工作废重跑一次）
+          sample_load_max() {
+            sample_file="$1"
+            raw_file="${sample_file%.txt}.raw"
+            : > "$raw_file"
+            for _ in 1 2 3; do
+              if [ "$RUNNER_OS" = "Windows" ]; then
+                powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average" | tr -d '\r' >> "$raw_file"
+              else
+                set -- $(grep '^cpu ' /proc/stat)
+                t1=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d1=$(($5 + $6))
+                sleep 2
+                set -- $(grep '^cpu ' /proc/stat)
+                t2=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d2=$(($5 + $6))
+                awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
+                  'BEGIN { dt = t2 - t1; dd = d2 - d1;
+                  if (dt <= 0) printf "\n"; else printf "%.1f\n", (1 - dd / dt) * 100 }' >> "$raw_file"
+              fi
+              sleep 2
+            done
+            sort -g "$raw_file" | tail -n 1
+          }
           run() {
             local name="$1" limit="$2"; shift 2
-            local start end code
+            local start end code load_note=""
             case "$name" in
-              62-scenario-cadence|65-baseline-decode)
-                echo "$name SKIPPED=计时门待批 10 切 CI 参考记录" >> "$exits"
-                return 0 ;;
             esac
             if [ "${GATES_STAGE:-2}" = "1" ]; then
               case "$name" in
@@ -2196,11 +2318,34 @@ jobs:
                 *) echo "$name SKIPPED=批8第一段演练仅跑骨架门" >> "$exits"; return 0 ;;
               esac
             fi
+            load_note=""
+            case "$name" in
+              62-scenario-cadence)
+                load_before=$(sample_load_max "$OUT/load-62-before.txt")
+                if [ -n "$load_before" ]; then
+                  load_note=" 负载 before=${load_before}%$(awk -v v="$load_before" 'BEGIN { print (v > 25) ? "（超25线）" : "" }')"
+                else
+                  load_note=" 负载 读数缺失"
+                fi
+                echo "[load] 62 before=${load_before}%（读数存 $OUT/load-62-before.raw）"
+                ;;
+            esac
             start=$(date +%s)
             timeout --kill-after=10 "$limit" "$@" > "$OUT/$name.log" 2>&1
             code=$?
             end=$(date +%s)
-            echo "$name EXIT=$code seconds=$((end - start))" >> "$exits"
+            case "$name" in
+              65-baseline-decode)
+                load_after=$(sample_load_max "$OUT/load-65-after.txt")
+                if [ -n "$load_after" ]; then
+                  load_note=" 负载 after=${load_after}%$(awk -v v="$load_after" 'BEGIN { print (v > 25) ? "（超25线）" : "" }')"
+                else
+                  load_note=" 负载 读数缺失"
+                fi
+                echo "[load] 65 after=${load_after}%（读数存 $OUT/load-65-after.raw）"
+                ;;
+            esac
+            echo "$name EXIT=$code seconds=$((end - start))$load_note" >> "$exits"
             # 失败门把日志头带回步骤输出，定因不依赖后续 artifact
             if [ "$code" -ne 0 ]; then
               echo "--- $name log head ---"
@@ -2448,7 +2593,7 @@ jobs:
                   done = done_re.match(line)
                   skip = skip_re.match(line)
                   if done:
-                      verdicts[done.group(1)] = ("通过" if done.group(2) == "0" else "失败", done.group(2), done.group(3), "")
+                      verdicts[done.group(1)] = ("通过" if done.group(2) == "0" else "失败", done.group(2), done.group(3), done.group(4) or "")
                       if done.group(2) != "0":
                           fail(f"{p}: 门 {done.group(1)} EXIT={done.group(2)}")
                   elif skip:
@@ -2497,7 +2642,7 @@ jobs:
                       continue
                   verdict, code, seconds, reason = info["verdicts"][name]
                   cells.append(verdict + (f"（EXIT={code}）" if verdict == "失败" else ""))
-                  if verdict == "跳过" and reason and not note:
+                  if reason and not note:
                       note = reason
               kind = "（发版专属）" if name.startswith("zz-") else ""
               lines.append("| " + name + kind + " | " + " | ".join(cells) + " | " + note + " |")
@@ -2552,7 +2697,6 @@ jobs:
           retention-days: 14
 
   # ============ 后续批次落点（不在本批范围） ============
-  # 批 10：计时门（62/65）播种 CI 参考记录并把两门从跳过切到执行；
-  #   mode=seed 通道与容差按设计 §4 定。
   # 批 11：文档切换（RELEASE_CHECKLIST 门禁节、发版手册模板、RELEASE_STATUS、
-  #   ci-gates/README 口径句、CHANGELOG Unreleased）。
+  #   ci-gates/README 口径句、CHANGELOG Unreleased）。（批 10 计时门播种与
+  #   切换已完成：ci-recorded 参考记录已入仓，62/65 按 CI_BASELINE_JSON 执行。）
