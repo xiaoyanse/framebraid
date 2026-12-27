@@ -188,9 +188,26 @@ jobs:
       # 容器作业先装 git（检出走真实 git 仓库，构建脚本要求 git 读 HEAD 与干净状态）
       - name: Install build dependencies
         run: |
-          apt-get update
+          # apt 源钉到与镜像同期的 Debian snapshot：现行归档的 libc6-dev 严格
+          # 依赖 libc6 同版本，从现行源装包会把镜像里的 u14 基线连升到 u15
+          # （运行 52115197388 实证）。snapshot 时间戳在基线窗口内；换时间戳
+          # ＝换基线，须另走评审与登记，不许为过检查改断言期望值。
+          cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian/20261201T032408Z
+          Suites: bookworm
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian-security/20261201T032408Z
+          Suites: bookworm-security
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+          EOF
           # gcc 不硬依赖 libc6-dev；crti.o/crtn.o 与无版本 .so 链接在其内，
-          # 缺它则链接期 rust-lld 找不到 crti.o 与 -lc 等（试跑实证）
+          # 缺它则链接期找不到 crti.o 与 -lc 等（试跑实证）
+          apt-get update -qq -o Acquire::Check-Valid-Until=false
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
             ca-certificates curl git python3 gcc libc6-dev
       - name: Checkout candidate ref
@@ -348,11 +365,26 @@ jobs:
     steps:
       - name: Install build dependencies (with aarch64 cross toolchain)
         run: |
-          apt-get update
-          # 交叉链同理需 libc6-dev-arm64-cross（交叉 crti.o 所在）；装它不影响
-          # 交叉 sysroot libc 哈希（实测仍 be44d69c…）
+          # apt 源同 x64：钉 snapshot 同期快照；宿主侧 proc-macro 链接要
+          # libc6-dev（crti.o/Scrt1.o），交叉侧要 libc6-dev-arm64-cross。
+          # 装后交叉 sysroot 哈希实测仍 be44d69c…（本地整链验证）。
+          cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian/20261201T032408Z
+          Suites: bookworm
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+          Types: deb
+          URIs: http://snapshot.debian.org/archive/debian-security/20261201T032408Z
+          Suites: bookworm-security
+          Components: main
+          Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+          EOF
+          apt-get update -qq -o Acquire::Check-Valid-Until=false
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            ca-certificates curl git python3 gcc gcc-aarch64-linux-gnu libc6-dev-arm64-cross
+            ca-certificates curl git python3 gcc libc6-dev \
+            gcc-aarch64-linux-gnu libc6-dev-arm64-cross
       - name: Checkout candidate ref
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
