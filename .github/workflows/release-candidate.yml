@@ -1013,7 +1013,7 @@ jobs:
     needs: [package]
     if: contains(github.event.inputs.platforms || 'windows-x64,linux-x64,linux-arm64', 'windows-x64')
     env:
-      GATES_STAGE: "1"
+      GATES_STAGE: "2"
     steps:
       - name: Checkout candidate ref
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -1315,20 +1315,22 @@ jobs:
           import json, sys
           from pathlib import Path
 
-          old_dir, dll_dir = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve()
+          old_dir, dll_dir, ort_dir = (Path(p).resolve() for p in sys.argv[1:4])
           sys.path.insert(0, str(old_dir))
           import amrt_sdk as old
           from safe_sdk import CameraContext, VisionContext
           from library_names import library_path
 
           opened = []
-          for kind, label in ((CameraContext, "camera"), (VisionContext, "vision")):
-              with kind(library_path(dll_dir, label)):
-                  opened.append(label)
+          with CameraContext(library_path(dll_dir, "camera")):
+              opened.append("camera")
+          # vision init 需要 ONNX Runtime 目录（发版现场同口径传 ORT）
+          with VisionContext(library_path(dll_dir, "vision"), [str(ort_dir)]):
+              opened.append("vision")
           print(json.dumps({"consumerAbi": old.AM_ABI_VERSION, "opened": opened}))
           assert sorted(opened) == ["camera", "vision"]
           PY
-                run zz-previous-binding-positive-open 300 $PY "$RUNNER_TEMP/gates-tools/previous-binding-positive-open.py" "$PB/binding/bindings/python" "$REL"
+                run zz-previous-binding-positive-open 300 $PY "$RUNNER_TEMP/gates-tools/previous-binding-positive-open.py" "$PB/binding/bindings/python" "$REL" "$ORT"
               fi
             fi
           fi
