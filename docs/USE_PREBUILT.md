@@ -152,9 +152,13 @@ Inference uses the five fixed profile families — `pose-yolo26-e2e-coco17-v1`,
 `detect-yolo11n-nms-v1`, `classify-yolo11n-prob-v1`, `segment-yolo11n-nms-v1`,
 `obb-yolo11n-nms-v1` — and the catalog (`crates/vision/resources/profiles.json`
 in the source archive) defines the matching export parameters. This is not an
-"any-YOLO-is-compatible" promise; see the package's INTEGRATION.md §3.
+"any-YOLO-is-compatible" promise; see the package's INTEGRATION.md §3. The
+source repository separately carries the same five weights under
+`sdk/third-party/test-models/` as automated-test fixtures (AGPL-3.0, with
+license text and provenance recorded there); they are excluded from every
+release package and source archive and are not part of this delivery.
 
-模型权重不随包，须自行取得并匹配许可。推理走五类固定档案——`pose-yolo26-e2e-coco17-v1`、`detect-yolo11n-nms-v1`、`classify-yolo11n-prob-v1`、`segment-yolo11n-nms-v1`、`obb-yolo11n-nms-v1`——档案目录（源码包内 `crates/vision/resources/profiles.json`）定义匹配的导出参数。不存在"任何 YOLO 自动兼容"承诺，见包内 INTEGRATION.md §3。
+模型权重不随包，须自行取得并匹配许可。推理走五类固定档案——`pose-yolo26-e2e-coco17-v1`、`detect-yolo11n-nms-v1`、`classify-yolo11n-prob-v1`、`segment-yolo11n-nms-v1`、`obb-yolo11n-nms-v1`——档案目录（源码包内 `crates/vision/resources/profiles.json`）定义匹配的导出参数。不存在"任何 YOLO 自动兼容"承诺，见包内 INTEGRATION.md §3。源码仓库另行在 `sdk/third-party/test-models/` 收录同五件权重作自动化测试夹具（AGPL-3.0，许可全文与来源登记随目录）；该目录不进任何发布包与源码包，不属于本交付物。
 
 ## 6. Integrity / 完整性
 

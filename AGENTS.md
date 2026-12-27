@@ -21,7 +21,7 @@
 - 兼容 amc_/amv_ 和既有 Rust crate 名称；品牌更名不改变 ABI。
 - 修改接口先改 docs/design/dual-dll-abi*.md，使用 scripts/sdk 生成器同步头、Rust、Python/C#；禁止手改生成物。
 - cargo fmt、cargo clippy、受影响测试、ABI 检查与 check-boundary 为验证入口。构建输出统一在本仓 `.local/build/current`，验证与归档分别放 `.local/tests`、`.local/evidence`、`.local/archive`；不再创建项目根外的散落目录。
-- 测试使用合成数据及随机回环端口，不连接现场设备；模型、运行库、凭据、内部证据不得提交。
+- 测试使用合成数据及随机回环端口，不连接现场设备；测试夹具用的真实模型权重可以提交（2026-12-27 产品负责人定），仅限 `sdk/third-party/test-models/`，须随附 AGPL-3.0 许可全文与来源声明，且不得进入任何发布包与源码包；运行库、凭据、内部证据不得提交。
 
 ## 版本与公开接口同步
 

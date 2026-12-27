@@ -21,3 +21,7 @@ Copyright (c) Microsoft Corporation。按随附 MIT LICENSE 使用；第三方�
 ## 编译器运行时和系统前置
 
 受控重建运行库若使用 MinGW/GCC 运行时代码，随对应档案保留 MinGW 许可及 GCC Runtime Library Exception 等原始声明。Windows 系统 DLL 不从用户机器复制分发；需要 VC++ 运行库时按 Microsoft 官方安装程序及其条款处理。
+
+## 测试夹具模型
+
+`test-models/` 目录收录 Ultralytics YOLO 系真实模型权重五件，仅作自动化测试夹具（五类固定推理档案的样本装载与哈希断言用）。上游许可为 AGPL-3.0，全文在该目录 `LICENSE`；逐件来源、导出工具版本、SHA-256 与对应档案的登记见 [来源登记](test-models/NOTICE.md)。这些权重不属于本仓自有代码的 Apache-2.0 许可范围，也不进入任何发布包与源码包（发布打包经 `--source-exclude` 排除该目录）。
