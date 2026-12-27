@@ -511,6 +511,11 @@ jobs:
           source "$RUNNER_TEMP/ff.env"
           FF_DIR="$FFMPEG_RT_DIR"
           REL="$REL_DIR"
+          # ffmpeg 命令行仅作夹具生成工具上 PATH（62/65 装夹具要调它）；--runtime-dir 载体不变
+          export PATH="$(cygpath -u "$FFMPEG_BIN"):$PATH"
+          # 静置半分钟再采：装依赖、下载产物触发的系统活动没退出会把 before 读数顶过线
+          # （首演 before=37 的教训），不是别人占机器
+          sleep 30
           load_sample() {
             : > "$1"
             for _ in 1 2 3; do
@@ -533,7 +538,7 @@ jobs:
           echo "$code65" > "$OUT/exit65.txt"
           load_sample "$OUT/load-after.txt"
           echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
-          tail -5 "$OUT/run-62.log" "$OUT/run-65.log"
+          tail -n 5 "$OUT/run-62.log" "$OUT/run-65.log"
           test -f "$OUT/result-cadence62.json" -a -f "$OUT/result-decode65.json"
           code=$?
           echo "seed json inputs present exit=$code"
@@ -623,7 +628,7 @@ jobs:
           print(f"nonzero gate exits: {nonzero}")
           PY
           code=$?
-          tail -10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
+          tail -n 10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
           exit "$code"
 
       - name: Upload seed evidence
@@ -730,6 +735,16 @@ jobs:
           test -d "$RT/runtime" || { echo "::error::archive has no runtime/ group"; exit 1; }
           echo "FF_DIR=$RT/runtime" >> "$GITHUB_ENV"
 
+      # ffmpeg 命令行仅作夹具生成工具（随版档包只有库没 CLI）；取件脚本钉值自校验
+      - name: Fetch FFmpeg CLI for fixture generation
+        shell: bash
+        run: |
+          set +e
+          python -B seedtools/scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RUNNER_TEMP/ffmpeg-cli" --flavor lgpl --paths-file "$RUNNER_TEMP/ffmpeg-cli.env"
+          code=$?
+          cat "$RUNNER_TEMP/ffmpeg-cli.env"
+          exit "$code"
+
       # 安静判据（写死）：Linux＝/proc/stat 两次采样（间隔 2 秒）求差的全机忙碌
       # 百分比，前/中/后三点、每点三次读数（间隔约 2 秒）取最大值，阈值 ≤25%；
       # loadavg 一分钟值另存留档不参与判定；mid 只留档。62/65 退出码原样记录，
@@ -741,7 +756,14 @@ jobs:
           OUT="$OUT_DIR"
           mkdir -p "$OUT"
           REL="$REL_DIR"
-          export LD_LIBRARY_PATH="$FF_DIR:${LD_LIBRARY_PATH:-}"
+          # ffmpeg 命令行仅作夹具生成工具上 PATH（62/65 装夹具要调它）；
+          # BtbN CLI 自用库经 LD_LIBRARY_PATH 供给，--runtime-dir 载体不变
+          source "$RUNNER_TEMP/ffmpeg-cli.env"
+          export PATH="$FFMPEG_BIN:$PATH"
+          export LD_LIBRARY_PATH="$FFMPEG_RT_DIR:$FF_DIR:${LD_LIBRARY_PATH:-}"
+          # 静置半分钟再采：装依赖、下载产物触发的系统活动没退出会把 before 读数顶过线
+          # （首演 Windows before=37 的教训），不是别人占机器
+          sleep 30
           cpu_busy() {
             # 总量取 cpu 行第 2 列到最后一列全部之和；空闲＝idle＋iowait；
             # 总量差 ≤0（如全程等磁盘）时打印空行，读取端按读数不足如实留档
@@ -781,7 +803,7 @@ jobs:
           load_sample "$OUT/load-after.txt"
           echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
-          tail -5 "$OUT/run-62.log" "$OUT/run-65.log"
+          tail -n 5 "$OUT/run-62.log" "$OUT/run-65.log"
           test -f "$OUT/result-cadence62.json" -a -f "$OUT/result-decode65.json"
           code=$?
           echo "seed json inputs present exit=$code"
@@ -872,7 +894,7 @@ jobs:
           print(f"nonzero gate exits: {nonzero}")
           PY
           code=$?
-          tail -10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
+          tail -n 10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
           exit "$code"
 
       - name: Upload seed evidence
@@ -978,6 +1000,16 @@ jobs:
           test -d "$RT/runtime" || { echo "::error::archive has no runtime/ group"; exit 1; }
           echo "FF_DIR=$RT/runtime" >> "$GITHUB_ENV"
 
+      # ffmpeg 命令行仅作夹具生成工具（随版档包只有库没 CLI）；取件脚本钉值自校验
+      - name: Fetch FFmpeg CLI for fixture generation
+        shell: bash
+        run: |
+          set +e
+          python -B seedtools/scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RUNNER_TEMP/ffmpeg-cli" --flavor lgpl --paths-file "$RUNNER_TEMP/ffmpeg-cli.env"
+          code=$?
+          cat "$RUNNER_TEMP/ffmpeg-cli.env"
+          exit "$code"
+
       # 安静判据（写死）：Linux＝/proc/stat 两次采样（间隔 2 秒）求差的全机忙碌
       # 百分比，前/中/后三点、每点三次读数（间隔约 2 秒）取最大值，阈值 ≤25%；
       # loadavg 一分钟值另存留档不参与判定；mid 只留档。62/65 退出码原样记录，
@@ -989,7 +1021,14 @@ jobs:
           OUT="$OUT_DIR"
           mkdir -p "$OUT"
           REL="$REL_DIR"
-          export LD_LIBRARY_PATH="$FF_DIR:${LD_LIBRARY_PATH:-}"
+          # ffmpeg 命令行仅作夹具生成工具上 PATH（62/65 装夹具要调它）；
+          # BtbN CLI 自用库经 LD_LIBRARY_PATH 供给，--runtime-dir 载体不变
+          source "$RUNNER_TEMP/ffmpeg-cli.env"
+          export PATH="$FFMPEG_BIN:$PATH"
+          export LD_LIBRARY_PATH="$FFMPEG_RT_DIR:$FF_DIR:${LD_LIBRARY_PATH:-}"
+          # 静置半分钟再采：装依赖、下载产物触发的系统活动没退出会把 before 读数顶过线
+          # （首演 Windows before=37 的教训），不是别人占机器
+          sleep 30
           cpu_busy() {
             # 总量取 cpu 行第 2 列到最后一列全部之和；空闲＝idle＋iowait；
             # 总量差 ≤0（如全程等磁盘）时打印空行，读取端按读数不足如实留档
@@ -1029,7 +1068,7 @@ jobs:
           load_sample "$OUT/load-after.txt"
           echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
           echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
-          tail -5 "$OUT/run-62.log" "$OUT/run-65.log"
+          tail -n 5 "$OUT/run-62.log" "$OUT/run-65.log"
           test -f "$OUT/result-cadence62.json" -a -f "$OUT/result-decode65.json"
           code=$?
           echo "seed json inputs present exit=$code"
@@ -1120,7 +1159,7 @@ jobs:
           print(f"nonzero gate exits: {nonzero}")
           PY
           code=$?
-          tail -10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
+          tail -n 10 "$OUT_DIR/run-62.log" "$OUT_DIR/run-65.log" 2>/dev/null
           exit "$code"
 
       - name: Upload seed evidence
