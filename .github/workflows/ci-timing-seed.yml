@@ -524,17 +524,17 @@ jobs:
             done
           }
           load_sample "$OUT/load-before.txt"
-          code62=9
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
-            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1 || code62=$?
+            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1
+          code62=$?
           echo "$code62" > "$OUT/exit62.txt"
           load_sample "$OUT/load-mid.txt"
-          code65=9
           python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
             --output "$OUT/result-decode65.json" --record "$OUT/candidate-decode65.json" \
-            > "$OUT/run-65.log" 2>&1 || code65=$?
+            > "$OUT/run-65.log" 2>&1
+          code65=$?
           echo "$code65" > "$OUT/exit65.txt"
           load_sample "$OUT/load-after.txt"
           echo "gate62 EXIT=$code62 / gate65 EXIT=$code65"
@@ -787,18 +787,18 @@ jobs:
           }
           load_sample "$OUT/load-before.txt"
           echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
-          code62=9
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
-            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1 || code62=$?
+            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1
+          code62=$?
           echo "$code62" > "$OUT/exit62.txt"
           load_sample "$OUT/load-mid.txt"
           echo "mid $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
-          code65=9
           python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
             --output "$OUT/result-decode65.json" --record "$OUT/candidate-decode65.json" \
-            > "$OUT/run-65.log" 2>&1 || code65=$?
+            > "$OUT/run-65.log" 2>&1
+          code65=$?
           echo "$code65" > "$OUT/exit65.txt"
           load_sample "$OUT/load-after.txt"
           echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
@@ -1052,18 +1052,18 @@ jobs:
           }
           load_sample "$OUT/load-before.txt"
           echo "before $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
-          code62=9
           python -B seedtools/scripts/sdk/scenarios/scenario_cadence.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
-            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1 || code62=$?
+            --output "$OUT/result-cadence62.json" > "$OUT/run-62.log" 2>&1
+          code62=$?
           echo "$code62" > "$OUT/exit62.txt"
           load_sample "$OUT/load-mid.txt"
           echo "mid $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
-          code65=9
           python -B seedtools/scripts/sdk/baselines/baseline_decode.py \
             --dll-dir "$REL" --runtime-dir "$FF_DIR" \
             --output "$OUT/result-decode65.json" --record "$OUT/candidate-decode65.json" \
-            > "$OUT/run-65.log" 2>&1 || code65=$?
+            > "$OUT/run-65.log" 2>&1
+          code65=$?
           echo "$code65" > "$OUT/exit65.txt"
           load_sample "$OUT/load-after.txt"
           echo "after $(cut -d' ' -f1 /proc/loadavg)" >> "$OUT/loadavg-archive.txt"
