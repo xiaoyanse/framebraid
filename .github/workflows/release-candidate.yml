@@ -2593,7 +2593,7 @@ jobs:
                   done = done_re.match(line)
                   skip = skip_re.match(line)
                   if done:
-                      verdicts[done.group(1)] = ("通过" if done.group(2) == "0" else "失败", done.group(2), done.group(3), "")
+                      verdicts[done.group(1)] = ("通过" if done.group(2) == "0" else "失败", done.group(2), done.group(3), done.group(4) or "")
                       if done.group(2) != "0":
                           fail(f"{p}: 门 {done.group(1)} EXIT={done.group(2)}")
                   elif skip:
