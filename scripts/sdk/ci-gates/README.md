@@ -11,10 +11,15 @@
 
 第二批第一份清单（DLL 级 Python 集成脚本，两平台）：
 
-- `python-tier1.txt`：Windows 57 条（无待定段；`# platform: pending` 机制保留备用）；
-  Linux 作业跑其中 51 条（g-language 与八个集成段），五个仅 Windows 段
+- `python-tier1.txt`：Windows 63 条（无待定段；`# platform: pending` 机制保留备用）；
+  Linux 作业跑其中 57 条（g-language、八个集成段与真实权重三段），五个仅 Windows 段
   （语言工具链、Windows 专属初始化语义与恢复门）不跑。由 `run-python-gates.py`  按清单逐条独立子进程运行；夹具与配方由 `prepare-python-fixtures.py`
-  一条命令生成（按当前平台拼库文件名）。
+  一条命令生成（按当前平台拼库文件名）。真实权重段（vision-real-model 三段，
+  2026-12-27 加入，议题 #173）的模型取仓内测试夹具目录
+  `sdk/third-party/test-models`（五件 YOLO ONNX，AGPL-3.0，仅测试用）、参考图取
+  `crates/vision/resources/reference/images/bus.jpg`，均为检出内相对路径，
+  不经配方占位符；`test-pose-independent-ort` 另需 `onnxruntime` Python 包
+  （集成工作流按 1.24.4 与取件运行库同版安装）。
 
 范围真相源是 openspec `changes/migrate-tests-to-ci`（proposal/design/tasks）与
 逐用例归类盘点记录（内部工作记录，不入仓），本目录各清单与之对账。
@@ -258,7 +263,7 @@ python -B scripts/sdk/run-python-gates.py scripts/sdk/ci-gates/python-tier1.txt 
 ## 集成检查工作流里的接法（第二批）
 
 `.github/workflows/ci-integration.yml` 末尾各有三步（Windows 与 Linux 对称，
-步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 51 条，仅 Windows 段
+步骤级条件 `if: runner.os == …`；Linux 作业跑 Linux 段 57 条，仅 Windows 段
 （语言工具链、Windows 专属初始化语义与恢复门）不跑）：
 1. **Build release DLLs / libraries for Python gates**：先 `cargo fetch
    --locked`，再 `build-local-release.py --platform windows|linux-x64 --record
@@ -407,6 +412,7 @@ python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
   正向 GPL 编码档 SDK 自编码推流（RTMP 推→RTSP 收回环，含断线重启服务端
   一臂），负臂 LGPL 解码档 `--expect-unsupported` 期望不支持、无需服务端，
   段 `# timeout: 300`；并入后 Windows 全量 57 条、Linux 八个集成段 51 条
+  （该批当时口径；2026-12-27 真实权重三段并入后为 63/57，见清单头注）
   （两平台干跑实读），以检查机首次实跑为准。
 - camera-recovery 恢复门段 1 条（2026-12-26 加入，仅 Windows）：脚本经 WinDLL
   枚举 worker 仅 Windows 可跑，段 `# platform: windows`、`# timeout: 300`；

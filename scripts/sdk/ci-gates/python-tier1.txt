@@ -46,8 +46,13 @@
 #     camera-transport、reader-reservations 五条在 camera-loopback 段（两平台），
 #     stream 正负臂两条在 stream-loopback 段（两平台），camera-recovery 一条在
 #     camera-recovery 段（仅 Windows，定向回归口径）；
-#   c 类 7 条（需真实 YOLO ONNX/参考图：batch 默认档、camera-inference、inference、
-#     notification-budget、pose-independent-ort、result-pose real 段、tensors profiles 段）；
+#   c 类 6 条已入清单（2026-12-27，见 vision-real-model 三段：batch 默认档、
+#     camera-inference、inference、tensors profiles 段两平台同跑，
+#     pose-independent-ort 与 result-pose real 段按平台分段给库文件名；
+#     模型来自仓内测试夹具目录 sdk/third-party/test-models，AGPL-3.0，仅测试用）；
+#   notification-budget 不入（默认档 7 用例需 ≥8 线程预算，检查机 4 逻辑核时
+#     init 即 LIMIT_OUT_OF_RANGE——total>machine 判定，sdk-support context，
+#     与 vision-tier2 换模门同族，留本地）；
 #   d 类 2 条（accelerated-backends、decoder-h24-matrix：真硬解/加速后端断言）；
 #   e 类 2 条（camera-pressure、capture-beat：真实节拍计时）；
 #   f 类 3 条（safe-bindings、library-names、sdk-load-diagnostics --python-only：已在 ci.yml）；
@@ -59,7 +64,8 @@
 # 内按当前检出构建 DLL 时自洽；本地复跑须在与 DLL 同一提交的干净检出上执行。
 # test-module-lifecycle 的子进程硬上界 180 秒（脚本内定），故显式降轮数
 # （--reload-cycles 30 --warmup-cycles 6）保真卸载/重载结构断言完整跑完。
-# Linux 作业：跑 g-language 与八个集成段共 51 条；windows-static、
+# Linux 作业：跑 g-language、八个集成段与 vision-real-model／
+# vision-real-model-linux 三段共 57 条；windows-static、
 # windows-lang-run、windows-vision-host、windows-version-info 四段仅 Windows
 # （.NET Framework csc 链接、Windows 专属初始化旗标/worker 探测/版本断言）。
 # 库文件名差异由装载辅助按平台拼。
@@ -186,3 +192,31 @@ test-stream.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --output {evidenc
 # note: Windows）；参数自默认 20/100/5 下调为定向回归口径——断流与认证各
 # note: 2 轮、生命周期 4 计量轮＋2 预热轮，检查机单次约 1 分钟。
 test-camera-recovery.py --dll-dir {dll_dir} --runtime-dir {ffmpeg_lgpl} --mediamtx {mediamtx_bin} --work-dir {work}/camera-recovery --fault-rounds 4 --cycles 4 --warmup 2
+
+# segment: vision-real-model
+# platform: windows,linux
+# timeout: 900
+# note: 真实 YOLO 权重档；模型来自仓内测试夹具目录 sdk/third-party/test-models
+# note: （AGPL-3.0，仅测试用），相对路径按检出根解析（运行器子进程 cwd=仓根）；
+# note: 真实五档推理在 4 核检查机慢于合成模型，段超时放宽到 900 秒（不动断言）。
+test-batch.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {batch_dir} --model-dir sdk/third-party/test-models
+test-camera-inference.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --model-dir sdk/third-party/test-models
+test-inference.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --model-dir sdk/third-party/test-models
+test-tensors.py --dll-dir {dll_dir} --runtime-dir {ort_dir} --sample-dir {tensor_dir} --model-dir sdk/third-party/test-models
+
+# segment: vision-real-model-windows
+# platform: windows
+# timeout: 300
+# note: 真实 Pose 权重档；--dll 为库文件路径，本段用 Windows 文件名。
+# note: pose-independent-ort 另需 onnxruntime Python 包（集成工作流按 1.24.4
+# note: 与取件运行库同版安装）与仓内参考图 bus.jpg；result-pose 只跑 real 段
+# note: （黑图同步推理与复制所有权断言，不带 --image）。
+test-pose-independent-ort.py --dll {dll_dir}/am_vision.dll --runtime {ort_dir} --model sdk/third-party/test-models/yolo26n-pose.onnx --image crates/vision/resources/reference/images/bus.jpg
+test-result-pose.py --dll {dll_dir}/am_vision.dll --runtime {ort_dir} --model sdk/third-party/test-models/yolo26n-pose.onnx
+
+# segment: vision-real-model-linux
+# platform: linux
+# timeout: 300
+# note: 同 windows 段，库文件名按平台拼（libam_vision.so）。
+test-pose-independent-ort.py --dll {dll_dir}/libam_vision.so --runtime {ort_dir} --model sdk/third-party/test-models/yolo26n-pose.onnx --image crates/vision/resources/reference/images/bus.jpg
+test-result-pose.py --dll {dll_dir}/libam_vision.so --runtime {ort_dir} --model sdk/third-party/test-models/yolo26n-pose.onnx
