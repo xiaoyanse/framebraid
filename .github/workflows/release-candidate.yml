@@ -87,6 +87,10 @@ jobs:
             > "$RUNNER_TEMP/build-release-windows.log" 2>&1
           code=$?
           cat "$RUNNER_TEMP/build-release-windows.log"
+          # cargo 的完整输出由脚本写进记录日志；失败时须一并吐出供定因
+          if [ "$code" -ne 0 ]; then
+            cat "$GITHUB_WORKSPACE/.local/evidence/release-candidate/release-record-windows.log"
+          fi
           exit "$code"
 
       # 构建后审计：检出仍干净、记录 sourceCommit＝检出 HEAD、双库落盘哈希与记录一致；
@@ -245,6 +249,10 @@ jobs:
             > "$RUNNER_TEMP/build-release-linux-x64.log" 2>&1
           code=$?
           cat "$RUNNER_TEMP/build-release-linux-x64.log"
+          # cargo 的完整输出由脚本写进记录日志；失败时须一并吐出供定因
+          if [ "$code" -ne 0 ]; then
+            cat "$GITHUB_WORKSPACE/.local/evidence/release-candidate/release-record-linux-x64.log"
+          fi
           exit "$code"
 
       # 构建后审计：检出仍干净、记录 sourceCommit＝检出 HEAD、glibc 记录与断言目标
@@ -394,6 +402,10 @@ jobs:
             > "$RUNNER_TEMP/build-release-linux-arm64.log" 2>&1
           code=$?
           cat "$RUNNER_TEMP/build-release-linux-arm64.log"
+          # cargo 的完整输出由脚本写进记录日志；失败时须一并吐出供定因
+          if [ "$code" -ne 0 ]; then
+            cat "$GITHUB_WORKSPACE/.local/evidence/release-candidate/release-record-linux-arm64.log"
+          fi
           exit "$code"
 
       - name: Audit build record and write build summary
