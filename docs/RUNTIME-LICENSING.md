@@ -122,6 +122,7 @@ Linux and Android ship the same two profiles: the decode profile is LGPL-2.1-or-
 | 名称 / 版本 | MediaMTX / v1.23.0（官方最新稳定发布；仓内测试配置所用配置键自 v1.21.3 起可用（已实测），四份测试配置写手的 `rtspTransports`/`moq`/`authMethod: internal` 等键均接受） |
 | Windows x64 资产 | `mediamtx_v1.23.0_windows_amd64.zip`，sha256 `4bd2a2d5347c9644faa1479aacfb6bd7d376870f4b27a60de829ac8d3c5a1534` |
 | Linux x86_64 资产 | `mediamtx_v1.23.0_linux_amd64.tar.gz`，sha256 `cd82c51ba450f2a495a54e3a2780c63cfe06fc2686ef453171b71759f1c30bbc` |
+| Linux ARM64 资产 | `mediamtx_v1.23.0_linux_arm64.tar.gz`，sha256 `012019f4a4b63f3b6a0fded157ec849b0731e16a650e074ce0111f6769dbb8ef`（出处＝同页官方 `checksums.sha256`，2026-12-28 实下载核对一致；用于 ARM64 检查机的回环流媒体门） |
 | 许可证 | MIT（发布归档内 `LICENSE` 原文核实） |
 | 用途 | 仅用于自动检查，不随产品分发 |
 | 版本依据 | 流媒体服务只进自动检查环境（不进仓、不进候选包）；取官方最新稳定发布，仓内测试配置所用配置键自 v1.21.3 起可用（已实测） |
