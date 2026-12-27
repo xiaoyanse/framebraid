@@ -1132,8 +1132,10 @@ jobs:
           fi
           echo "REL_DIR=$REL" >> "$GITHUB_ENV"
 
+      # opencv-python-headless：64 门（scenario_mjpeg_stream）导入 cv2；
+      # 版本与本地发版验证环境同版，仅检查机临时安装、不入仓不随包
       - name: Install fixture generator dependencies
-        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0 opencv-python-headless==5.1.0.95
 
       # 门运行库载体（钉值自校验脚本，与本地验证件配方的档差已在迁移设计
       # 登记）：FF＝BtbN LGPL 解码档、ENC＝BtbN GPL 编码档（仅检查机临时
@@ -1233,7 +1235,8 @@ jobs:
           # PATH 条目必须 POSIX 形式：env 文件里的 D:/… 驱动器形式前插后
           # bash 检索不到该目录（第五轮 25/40/44 门 FileNotFoundError 实证）
           export PATH="$(cygpath -u "$FFMPEG_BIN"):$PATH"
-          H2="$FIX/camera-samples"; FR="$H2"; RTP="$H2"; TEN="$FIX/tensors"
+          # 夹具根在 fixtures 段之下（prepare-python-fixtures 的 --output=$FIX/fixtures）
+          H2="$FIX/fixtures/camera-samples"; FR="$H2"; RTP="$H2"; TEN="$FIX/tensors"
           MET="$GITHUB_WORKSPACE/sdk/third-party/test-models"
           W="$FIX/work"; mkdir -p "$W" "$EVB"
           export PYTHONNOUSERSITE=1
