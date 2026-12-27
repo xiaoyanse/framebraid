@@ -193,6 +193,8 @@ def timeout(vision, ctx, directory):
 
 def profiles(vision, ctx, directory):
     registry = json.loads((base.ROOT/"crates/vision/resources/profiles.json").read_text(encoding="utf-8"))["profiles"]
+    # 无样本文件的条目（sampleSha256=ignore）不参与五件配对。
+    registry = [p for p in registry if p["sampleSha256"] != "ignore"]
     filenames = ["yolo26n-pose.onnx", "yolo11n.onnx", "yolo11n-cls.onnx", "yolo11n-seg.onnx", "yolo11n-obb.onnx"]
     records = []
     for index, (profile, filename) in enumerate(zip(registry, filenames)):

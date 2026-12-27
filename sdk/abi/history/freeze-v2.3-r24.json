@@ -1,0 +1,64 @@
+{
+  "id": "am-sdk-cabi-2.3-load-options-r24",
+  "previousFreezeSha256": "4741805a5f7d911bc5506b9ff854ab5f83d817fe636b1aaf9141d19d5c932510",
+  "abiVersion": 131075,
+  "designFrozen": true,
+  "runtimeAcceptance": "pending",
+  "files": [
+    {
+      "path": "sdk/include/am_camera.h",
+      "sha256": "94d97290ba0b9ae2bddc349c08e918312372460a0deb0288d4f982ce77c2dcc7",
+      "bytes": 11019
+    },
+    {
+      "path": "sdk/include/am_vision.h",
+      "sha256": "cdfbc2c2c80c9620a58bcb6f3ec5d77630890d35d6317159a6146fc891e2d9bc",
+      "bytes": 8614
+    },
+    {
+      "path": "sdk/include/am_sdk_types.h",
+      "sha256": "656be72936b59b2749badb66bd6d232f029b9b732c040a0ceb6ef57a04f4c801",
+      "bytes": 95412
+    },
+    {
+      "path": "sdk/abi/constants.json",
+      "sha256": "f1d7337ec0dc7a894b4ee52b0accf282f62acf14938547bce43f1701378ce3e2",
+      "bytes": 2344
+    },
+    {
+      "path": "sdk/abi/defaults.json",
+      "sha256": "1124dcd735667bae15afc14479311278056db470fceb5d82870b266fa4b57314",
+      "bytes": 1969
+    },
+    {
+      "path": "sdk/abi/layout-win-x64.json",
+      "sha256": "98a494d3cb9d3df2c0f95f78d1c7aa47f57fd552e597893676bd52f96d90fb5a",
+      "bytes": 52684
+    },
+    {
+      "path": "sdk/abi/decode-hardware-report-v1.schema.json",
+      "sha256": "dfd333ccb6af19e04ea68ad950f3b507172e4fb9c8ea677bf9aaef42249142f0",
+      "bytes": 3849
+    },
+    {
+      "path": "sdk/abi/inference-hardware-report-v1.schema.json",
+      "sha256": "f952674b3c3cb811f1e91875703dd8804bbba98b3a2b9ef4c38956b694baf5e4",
+      "bytes": 2609
+    },
+    {
+      "path": "sdk/abi/inference-selection-v1.schema.json",
+      "sha256": "3c56be61e0c28e34a2fd012f1826d378ad5aa4d70ba313d8d5e8af8495cc3465",
+      "bytes": 2887
+    },
+    {
+      "path": "crates/vision/resources/profiles.json",
+      "sha256": "f874dde8997170f522984b576a4bd1b1ba8487e937a01caeb3b1225fa55dca2d",
+      "bytes": 9162
+    },
+    {
+      "path": "docs/design/dual-sdk-abi-freeze-v1.1.md",
+      "sha256": "77b2823b7ea9275d9b347c5d7f82b08f58941db8f0b7a3d19aea89836aa5eaed",
+      "bytes": 3490
+    }
+  ]
+}
