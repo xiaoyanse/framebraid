@@ -24,4 +24,4 @@ Copyright (c) Microsoft Corporation。按随附 MIT LICENSE 使用；第三方�
 
 ## 测试夹具模型
 
-`test-models/` 目录收录 Ultralytics YOLO 系真实模型权重五件，仅作自动化测试夹具（五类固定推理档案的样本装载与哈希断言用）。上游许可为 AGPL-3.0，全文在该目录 `LICENSE`；逐件来源、导出工具版本、SHA-256 与对应档案的登记见 [来源登记](test-models/NOTICE.md)。这些权重不属于本仓自有代码的 Apache-2.0 许可范围，也不进入任何发布包与源码包（发布打包经 `--source-exclude` 排除该目录）。
+`test-models/` 目录收录 Ultralytics YOLO 系真实模型权重五件，仅作自动化测试夹具（五类固定推理档案的样本装载与哈希断言用）。上游许可为 AGPL-3.0，全文在该目录 `LICENSE`；逐件来源、导出工具版本、SHA-256 与对应档案的登记见 [来源登记](test-models/NOTICE.md)。这些权重不属于本仓自有代码的 Apache-2.0 许可范围，也不进入任何发布包与源码包（各平台打包脚本默认硬排除该目录，发布件回验脚本会拦截含该目录的包）。

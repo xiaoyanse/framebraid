@@ -12,6 +12,10 @@ from local_paths import local_path
 
 
 ROOT = Path(__file__).resolve().parents[2]
+# AGPL-3.0 test-fixture weights must not ship in any package or source zip;
+# see AGENTS.md and docs/RELEASE_CHECKLIST.md.
+TEST_MODELS_EXCLUDE = "sdk/third-party/test-models"
+TEST_MODELS_PREFIX = TEST_MODELS_EXCLUDE + "/"
 
 
 def run(*args):
@@ -87,6 +91,13 @@ def verify_document_links(directory):
     return count
 
 
+def check_source_archive(archive):
+    with zipfile.ZipFile(archive) as bundle:
+        leaked = [name for name in bundle.namelist() if name.startswith(TEST_MODELS_PREFIX)]
+    if leaked:
+        raise ValueError(f"AGPL-3.0 test fixture models leaked into source zip: {leaked}")
+
+
 def prepare(args):
     labels = release_labels(args.version, args.publication_authorized)
     output = safe_directory(args.output, fresh=True)
@@ -115,7 +126,9 @@ def prepare(args):
     output.mkdir(parents=True)
     source_name = labels["source"]
     windows_name = labels["windows"]
-    run("git", "archive", "--format=zip", "--output=" + str(output / source_name), commit)
+    run("git", "archive", "--format=zip", "--output=" + str(output / source_name), commit,
+        ":(exclude)" + TEST_MODELS_EXCLUDE)
+    check_source_archive(output / source_name)
     windows = output / "windows-x64"
     extract_source(output / source_name, windows)
     for name in ["bin", "lib", "licenses"]:

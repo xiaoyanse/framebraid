@@ -15,11 +15,14 @@ import hashlib
 import json
 import re
 import sys
+import tarfile
 from pathlib import Path
+import zipfile
 
 CHUNK_SIZE = 1024 * 1024
 MANIFEST_NAME = "SHA256SUMS.txt"
 HASH_PATTERN = re.compile(r"[0-9a-fA-F]{64}")
+FORBIDDEN_MEMBER_PREFIX = "sdk/third-party/test-models/"
 STATUS_OK = "ok"
 STATUS_MISSING = "missing"
 STATUS_UNEXPECTED = "unexpected"
@@ -73,6 +76,30 @@ def formal_assets(version):
             label = "SDK" if kind == "sdk" else "Runtime-" + kind
             names.add(f"FrameBraid-{label}-{platform}-{version}.tar.gz")
     return names
+
+
+def check_forbidden_members(files):
+    """逐包扫描条目：AGPL-3.0 测试夹具模型不得随任何发布包分发（见 AGENTS.md、RELEASE_CHECKLIST）。"""
+    problems = []
+    for name in sorted(files):
+        path = files[name]
+        try:
+            if path.suffix.lower() == ".zip":
+                with zipfile.ZipFile(path) as archive:
+                    members = archive.namelist()
+            elif path.name.endswith(".tar.gz"):
+                with tarfile.open(path, "r:gz") as archive:
+                    members = [item.name for item in archive]
+            else:
+                continue
+        except (OSError, zipfile.BadZipFile, tarfile.TarError):
+            continue
+        leaked = [member for member in members
+                  if member.replace("\\", "/").startswith(FORBIDDEN_MEMBER_PREFIX)]
+        if leaked:
+            problems.append(f"{name}: AGPL-3.0 测试夹具泄漏：包内含 {FORBIDDEN_MEMBER_PREFIX} "
+                            f"条目 {len(leaked)} 件，例如 {leaked[0]}")
+    return problems
 
 
 def check_manifest(manifest_path, release_files, required=None):
@@ -149,6 +176,7 @@ def main(argv):
                 raise ValueError("formal verification requires separate directories")
             required = formal_assets(args.formal_version)
         manifest_problems = check_manifest(manifest_path, release_files, required)
+        manifest_problems.extend(check_forbidden_members(release_files))
         if required and MANIFEST_NAME in release_files:
             dlls = {n: p for n, p in release_files.items() if n.endswith(".dll")}
             manifest_problems.extend(check_manifest(release_files[MANIFEST_NAME], dlls,

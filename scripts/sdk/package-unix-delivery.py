@@ -23,6 +23,7 @@ MATERIALS = ROOT / "sdk/third-party"
 MANIFEST = "candidate-manifest.json"
 SUMS = "SHA256SUMS.txt"
 SDK_THIRD_PARTY_NOTICE = "sdk/third-party/NOTICE.md"
+TEST_MODELS_PREFIX = "sdk/third-party/test-models/"
 
 
 def material_profiles():
@@ -118,9 +119,18 @@ def reject_rknn_payloads(members):
             raise ValueError("RKNN runtime and models are not approved for distribution")
 
 
+def reject_test_model_payloads(members):
+    # Test-fixture weights are AGPL-3.0 and must not ship; see AGENTS.md and
+    # docs/RELEASE_CHECKLIST.md.
+    for name in members:
+        if name.startswith(TEST_MODELS_PREFIX):
+            raise ValueError(f"AGPL-3.0 test fixture models must not ship: {name}")
+
+
 def verify_archive(archive):
     members = archive_members(archive)
     reject_rknn_payloads(members)
+    reject_test_model_payloads(members)
     manifest = json.loads(members[MANIFEST].data)
     sums = members.pop("sdk/" + SUMS if manifest["kind"] == "sdk" else SUMS)
     if sums != checksum_entry(members):
@@ -273,7 +283,7 @@ def sdk_package(args):
             artifacts[relative] = Entry(read_file(ROOT / relative))
     third_party = subprocess.check_output(["git", "-C", str(ROOT), "ls-files", "-z", "--", "sdk/third-party"])
     for relative in third_party.decode("utf-8").split("\0"):
-        if relative and Path(relative).name != ".gitattributes":
+        if relative and Path(relative).name != ".gitattributes" and not relative.startswith(TEST_MODELS_PREFIX):
             artifacts[relative] = Entry(read_file(ROOT / relative))
     for name in ("LICENSE", "NOTICE"):
         artifacts["sdk/" + name] = Entry(read_file(ROOT / name))
@@ -395,6 +405,7 @@ def ort_package(args, materials):
 def write_archive(archive, members, platform, kind, version, *, public_preview=False,
                   formal_release=False):
     reject_rknn_payloads(members)
+    reject_test_model_payloads(members)
     if public_preview and formal_release:
         raise ValueError("public preview and formal release are mutually exclusive")
     if public_preview and not preview_scope(platform, version, kind):

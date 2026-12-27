@@ -34,7 +34,7 @@ v0.2.1 实例：1-4 路并发；ISAPI HTTP 抓图 + RTSP H.264/H.265 + MJPEG 流
 - [ ] ABI 冻结基线：`node scripts/sdk/freeze-abi.mjs --check` 过（漂移=发布阻断，须先按授权变更重算基线并登记原因；2026-11-07 补——v0.6.0 发版漏检教训：10-27 基线后 ABI 1.3/档案演进未随批重算，漂移积压到批 D 才发现）
 - [ ] 漂移阻断：基线 FAIL=发布阻断；豁免仅限验证制度三类并按登记格式执行（见 VERIFICATION_DOCTRINE.md）
 - [ ] 随版运行库档包的二进制与构建记录不得含构建主机账号路径（2026-12-08 新增）：随版 FFmpeg 档包用 `--install-prefix` 中性安装前缀构建，并对二进制与构建记录抽查字符串确认无构建主机路径
-- [ ] 发布包与源码包不得包含测试夹具模型目录 `sdk/third-party/test-models/`（2026-12-27 新增）：`package-windows-delivery.py` 打包时传 `--source-exclude sdk/third-party/test-models`，打包后抽查包内清单确认该目录不存在
+- [ ] 发布包与源码包不得包含测试夹具模型目录 `sdk/third-party/test-models/`（2026-12-27 新增）：三个打包脚本（`package-windows-delivery.py`、`package-unix-delivery.py`、`prepare-public-bundle.py`）默认硬排除该目录并带产出后护栏；发布前用 `verify-release-assets.py` 回验，它逐包扫描条目，含该目录即判失败——回验通过即满足本项
 - [ ] 运行结果（数字）进当版验证记录，输入档位与消费方画像对齐
 
 ## Completed locally / 本地已完成
