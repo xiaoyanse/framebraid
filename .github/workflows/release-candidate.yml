@@ -191,6 +191,11 @@ jobs:
           ref: ${{ github.event.inputs.ref }}
           persist-credentials: false
 
+      # 容器以 root 运行而工作区挂载属主是宿主 runner 用户；构建脚本用
+      # git 读 HEAD 与干净状态，须显式放行该目录（试跑实证的 128 错）
+      - name: Trust checkout directory for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
+
       # 目标 libc SHA-256 断言：容器 glibc 即构建基线，期望值取自 v0.13.1
       # 发版构建记录（glibc 2.36）；不等即停，属设计前提变化不静默放行
       - name: Assert target libc digest (glibc 2.36, same as release build records)
@@ -338,6 +343,10 @@ jobs:
         with:
           ref: ${{ github.event.inputs.ref }}
           persist-credentials: false
+
+      # 同上：容器内 git 所有权放行，构建脚本的 git 调用依赖它
+      - name: Trust checkout directory for git
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
       # 交叉 sysroot libc SHA-256 断言（glibc 2.36）；不等即停，属设计前提变化
       - name: Assert target sysroot libc digest (glibc 2.36, same as release build records)
