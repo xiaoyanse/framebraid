@@ -546,10 +546,13 @@ jobs:
         shell: bash
         env:
           RECORD_FILE: ${{ env.RECORD_FILE }}
+          SEED_SERVER_URL: ${{ github.server_url }}
+          SEED_REPOSITORY: ${{ github.repository }}
         run: |
           set +e
           python -B - <<'PY'
           import json, os
+          from datetime import datetime, timezone
           from pathlib import Path
 
           out = Path(os.environ["OUT_DIR"])
@@ -590,6 +593,8 @@ jobs:
               "build_ref": os.environ.get("SEED_REF"),
               "build_commit": (build_record or {}).get("sourceCommit"),
               "scripts_commit": os.environ.get("SEED_SCRIPTS_COMMIT"),
+              "run_url": f"{os.environ.get('SEED_SERVER_URL')}/{os.environ.get('SEED_REPOSITORY')}/actions/runs/{os.environ.get('GITHUB_RUN_ID')}",
+              "seeded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "load": {"before": before, "mid_archived": read_text_file(out / "load-mid.txt"), "after": after},
               "quiet": quiet,
               "notes": ["noisy:" + k for k in noisy],
@@ -789,10 +794,13 @@ jobs:
         shell: bash
         env:
           RECORD_FILE: ${{ env.RECORD_FILE }}
+          SEED_SERVER_URL: ${{ github.server_url }}
+          SEED_REPOSITORY: ${{ github.repository }}
         run: |
           set +e
           python -B - <<'PY'
           import json, os
+          from datetime import datetime, timezone
           from pathlib import Path
 
           out = Path(os.environ["OUT_DIR"])
@@ -833,6 +841,8 @@ jobs:
               "build_ref": os.environ.get("SEED_REF"),
               "build_commit": (build_record or {}).get("sourceCommit"),
               "scripts_commit": os.environ.get("SEED_SCRIPTS_COMMIT"),
+              "run_url": f"{os.environ.get('SEED_SERVER_URL')}/{os.environ.get('SEED_REPOSITORY')}/actions/runs/{os.environ.get('GITHUB_RUN_ID')}",
+              "seeded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "load": {"before": before, "mid_archived": read_text_file(out / "load-mid.txt"), "after": after},
               "loadavg_archive": read_text_file(out / "loadavg-archive.txt"),
               "quiet": quiet,
@@ -1032,10 +1042,13 @@ jobs:
         shell: bash
         env:
           RECORD_FILE: ${{ env.RECORD_FILE }}
+          SEED_SERVER_URL: ${{ github.server_url }}
+          SEED_REPOSITORY: ${{ github.repository }}
         run: |
           set +e
           python -B - <<'PY'
           import json, os
+          from datetime import datetime, timezone
           from pathlib import Path
 
           out = Path(os.environ["OUT_DIR"])
@@ -1076,6 +1089,8 @@ jobs:
               "build_ref": os.environ.get("SEED_REF"),
               "build_commit": (build_record or {}).get("sourceCommit"),
               "scripts_commit": os.environ.get("SEED_SCRIPTS_COMMIT"),
+              "run_url": f"{os.environ.get('SEED_SERVER_URL')}/{os.environ.get('SEED_REPOSITORY')}/actions/runs/{os.environ.get('GITHUB_RUN_ID')}",
+              "seeded_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
               "load": {"before": before, "mid_archived": read_text_file(out / "load-mid.txt"), "after": after},
               "loadavg_archive": read_text_file(out / "loadavg-archive.txt"),
               "quiet": quiet,
