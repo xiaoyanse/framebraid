@@ -52,8 +52,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
-      - name: Install fixture generator dependencies
-        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0
+      - name: Install fixture and gate dependencies
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0 onnxruntime==1.24.4
       - name: Fetch ONNX Runtime CPU
         shell: bash
         run: |
@@ -199,8 +199,11 @@ jobs:
           exit $code
       # 第二批（议题 #130）：集成作业加跑 DLL 级 Python 集成脚本门。检查内
       # 按发布口径出双动态库（干净检出现场构建、锁定依赖、共享帧特性），装配
-      # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 57 条，
-      # Linux 跑 g-language 与八个集成段共 51 条（语言工具链段需要 .NET      # Framework csc，仅 Windows 段）；
+      # 合成夹具后按清单逐条独立子进程运行并与清单对账；Windows 跑全量 63 条，
+      # Linux 跑 g-language、八个集成段与真实权重三段共 57 条（语言工具链段需
+      # 要 .NET Framework csc，仅 Windows 段）；真实权重段模型与参考图取仓内
+      # 夹具目录（AGPL-3.0，仅测试用），pose-independent-ort 需 onnxruntime
+      # Python 包（上面依赖步按 1.24.4 与取件运行库同版安装）；
       # 版本门脚本要求检出 HEAD＝动态库构建提交，检查内构建自洽。
       - name: Build release DLLs for Python gates (Windows)
         if: runner.os == 'Windows'
