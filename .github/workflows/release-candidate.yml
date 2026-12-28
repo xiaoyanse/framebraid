@@ -39,6 +39,9 @@ env:
   PYTHONIOENCODING: "utf-8"
   # 与 .cargo/config.toml 同口径显式声明，供 rust-cache 与产物定位取同一目录
   CARGO_TARGET_DIR: ${{ github.workspace }}/.local/build/current
+  # 上一正式版源码包 sha256 登记表（键=版本、分号分隔；哈希须从发布页下载
+  # 重算核对后登记；三个门作业共用此单源，脚本取自受验提交故表不能落仓内数据文件）
+  PREV_SOURCE_SHA256_TABLE: "0.13.0=1625f8ff71da4e098d83ebd7bba2bc7cc1a4ea4557a658799091d980ef3afbc8;0.13.1=fdd9a0100ae9963725cdcb9dfb27f8c4c6f57fed36152b51cbac800a4daa9351"
 
 jobs:
   # ============ 构建段（批 4；设计 §3.1） ============
@@ -1340,10 +1343,15 @@ jobs:
           # 发布页取；哈希表只登记已核过的版本，未登记版本如实记跳过）
           PB="$(cygpath -m "$RUNNER_TEMP")/prev-binding"
           mkdir -p "$PB/src" "$PB/binding/bindings/python" "$RUNNER_TEMP/gates-tools"
+          PREV_SHA256=""
           case "${PREV_VERSION:-}" in
             "") echo "zz-previous-binding-positive-open SKIPPED=previous-version 输入为空" >> "$exits" ;;
-            0.13.0) PREV_SHA256=1625f8ff71da4e098d83ebd7bba2bc7cc1a4ea4557a658799091d980ef3afbc8 ;;
-            *) echo "zz-previous-binding-positive-open SKIPPED=上一版 $PREV_VERSION 源码包哈希未登记" >> "$exits" ;;
+            *)
+              PREV_SHA256=$(printf '%s' "$PREV_SOURCE_SHA256_TABLE" | tr ';' '\n' | awk -F= -v k="$PREV_VERSION" '$1==k {print $2}')
+              if [ -z "$PREV_SHA256" ]; then
+                echo "zz-previous-binding-positive-open SKIPPED=上一版 $PREV_VERSION 源码包哈希未登记" >> "$exits"
+              fi
+              ;;
           esac
           if [ -n "${PREV_SHA256:-}" ]; then
             curl -fsSL --retry 3 -o "$PB/source.zip" \
@@ -1840,10 +1848,15 @@ jobs:
           # 发布页取；哈希表只登记已核过的版本，未登记版本如实记跳过）
           PB="$RUNNER_TEMP/prev-binding"
           mkdir -p "$PB/src" "$PB/binding/bindings/python" "$RUNNER_TEMP/gates-tools"
+          PREV_SHA256=""
           case "${PREV_VERSION:-}" in
             "") echo "zz-previous-binding-positive-open SKIPPED=previous-version 输入为空" >> "$exits" ;;
-            0.13.0) PREV_SHA256=1625f8ff71da4e098d83ebd7bba2bc7cc1a4ea4557a658799091d980ef3afbc8 ;;
-            *) echo "zz-previous-binding-positive-open SKIPPED=上一版 $PREV_VERSION 源码包哈希未登记" >> "$exits" ;;
+            *)
+              PREV_SHA256=$(printf '%s' "$PREV_SOURCE_SHA256_TABLE" | tr ';' '\n' | awk -F= -v k="$PREV_VERSION" '$1==k {print $2}')
+              if [ -z "$PREV_SHA256" ]; then
+                echo "zz-previous-binding-positive-open SKIPPED=上一版 $PREV_VERSION 源码包哈希未登记" >> "$exits"
+              fi
+              ;;
           esac
           if [ -n "${PREV_SHA256:-}" ]; then
             curl -fsSL --retry 3 -o "$PB/source.zip" \
@@ -2362,10 +2375,15 @@ jobs:
           # 发布页取；哈希表只登记已核过的版本，未登记版本如实记跳过）
           PB="$RUNNER_TEMP/prev-binding"
           mkdir -p "$PB/src" "$PB/binding/bindings/python" "$RUNNER_TEMP/gates-tools"
+          PREV_SHA256=""
           case "${PREV_VERSION:-}" in
             "") echo "zz-previous-binding-positive-open SKIPPED=previous-version 输入为空" >> "$exits" ;;
-            0.13.0) PREV_SHA256=1625f8ff71da4e098d83ebd7bba2bc7cc1a4ea4557a658799091d980ef3afbc8 ;;
-            *) echo "zz-previous-binding-positive-open SKIPPED=上一版 $PREV_VERSION 源码包哈希未登记" >> "$exits" ;;
+            *)
+              PREV_SHA256=$(printf '%s' "$PREV_SOURCE_SHA256_TABLE" | tr ';' '\n' | awk -F= -v k="$PREV_VERSION" '$1==k {print $2}')
+              if [ -z "$PREV_SHA256" ]; then
+                echo "zz-previous-binding-positive-open SKIPPED=上一版 $PREV_VERSION 源码包哈希未登记" >> "$exits"
+              fi
+              ;;
           esac
           if [ -n "${PREV_SHA256:-}" ]; then
             curl -fsSL --retry 3 -o "$PB/source.zip" \
@@ -2537,6 +2555,7 @@ jobs:
         shell: bash
         env:
           PLATFORMS_INPUT: ${{ github.event.inputs.platforms }}
+          PREVIOUS_VERSION_INPUT: ${{ github.event.inputs.previous-version }}
           RESULT_BUILD_WINDOWS: ${{ needs.build-windows.result }}
           RESULT_BUILD_LINUX_X64: ${{ needs.build-linux-x64.result }}
           RESULT_BUILD_LINUX_ARM64: ${{ needs.build-linux-arm64.result }}
@@ -2601,6 +2620,9 @@ jobs:
               gate_rows = [name for name in verdicts if not name.startswith("zz-")]
               if len(gate_rows) != 37:
                   fail(f"{p}: 门行 {len(gate_rows)} != 清单 37 项")
+              prev_verdict = verdicts.get("zz-previous-binding-positive-open")
+              if os.environ.get("PREVIOUS_VERSION_INPUT") and prev_verdict and prev_verdict[0] == "跳过":
+                  fail(f"{p}: 给了上一版版本号但上一版绑定实开被跳过（{prev_verdict[3]}）")
               hash_ok, hash_bad = None, None
               if hcom.is_file():
                   m = re.search(r"合计 14 件：一致 (\d+)｜不一致 (\d+)", hcom.read_text(encoding="utf-8"))
