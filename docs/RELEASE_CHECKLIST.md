@@ -28,14 +28,19 @@ v0.2.1 实例：1-4 路并发；ISAPI HTTP 抓图 + RTSP H.264/H.265 + MJPEG 流
 - [ ] **预期结果的样子**：全部作业与汇总为绿；逐门数 Windows x64 通过 38、跳过 1（真硬解门）、失败 0，Linux x64 与 Linux ARM64 各通过 39、跳过 0、失败 0；逐门表里计时门两行的备注列是计时前后的检查机负载。
 - [ ] **未覆盖项（如实记录）**：真硬解门（24a 设备段）留在设备渠道按需跑、每次先取得设备使用授权；硬件按实际设备与已声明范围记录实测／未测，不要求穷尽；linux-x64 计时容差偏宽（79%／84%），只拦粗粒度回退；开发机本地发版门（`recorded*.json` 系）保持不变，作备用路径（见下节）。
 
-## 主路径未覆盖、发版前仍须完成的检查（必做）
+## 发版补充检查（Windows 托管检查机，必做）
 
-- [ ] **改动工具合规性自查**（2026-11-15 协调线令，sed 二次违纪后机制化）：版本 bump/文档改动/diff 产出前核验——全部代码与配置文件改动仅经 Edit/Write 工具（数据文件生成脚本除外且须显式说明）；发现脚本改码立即停止并按登记处置（第三次违纪=无条件撤销重做）。无自动化检查覆盖，本地必做。
-- [ ] **节拍精度与多路线性度**（`baseline_capture_cadence.py`、`baseline_lanes.py`，带 `--baseline recorded.json`）：主路径只覆盖解码基线（65 门按 ci-recorded 判定），这两件无检查覆盖，本地必做。
-- [ ] **4K 预算边界**（`scenario_budget_4k.py`）：主路径与日常集成检查均无覆盖，本地必做。
-- [ ] **真实运行库测试**：在配置实际 ORT 运行库、模型和适用硬件的环境中，按包运行 `cargo test -p am-vision -- --ignored --test-threads=1` 和 `cargo test -p am-vision-ffi -- --ignored --test-threads=1`。用 `--list --ignored` 核对各包的测试清单，记录实际执行与跳过的用例。v0.7.0 已验证同进程串行执行，覆盖单帧非攒批推理和推理池。无检查覆盖，本地必做。
-- [ ] **随版运行库档包的二进制与构建记录不得含构建主机账号路径**（2026-12-08 新增）：随版 FFmpeg 档包用 `--install-prefix` 中性安装前缀构建，并对二进制与构建记录抽查字符串确认无构建主机路径。发版候选工作流的打包段不检查此项。随版运行库档包取自已核过的发布归档（哈希钉值、逐字节一致）时沿用其核验结论；重新构建档包时本项须在本地完成。
-- [ ] **运行结果（数字）进当版验证记录**，输入档位与消费方画像对齐。无自动检查覆盖，本地必做。
+原「主路径未覆盖、发版前仍须完成的检查」由发版补充检查工作流
+`.github/workflows/release-supplement-gates.yml` 在 Windows 托管检查机上执行，
+不再要求在开发机完成（2026-12-29 定）：
+
+- [ ] **发版补充检查工作流**：发版候选运行全绿后手动触发，输入候选运行号（`candidate_run`）与受验提交（`ref`，完整 40 位）；单作业在 Windows 托管检查机上下载候选发布件并逐件核 14 件哈希、解出发布 DLL、取钉值解码档与 ORT CPU 运行库、现场生成推理侧合成夹具，然后逐项执行下述检查并出逐项表（名字｜退出码｜耗时｜判定｜负载）。**全部检查项为绿（或如实登记为「环境无法证明」——不计通过、不判红，见下）才算发版门通过**，与主路径口径一致：逐项表在作业摘要里，日志与表随产物上传（工件 `release-supplement-gates-windows-x64`），除如实登记为「环境无法证明」的项外，任一项非 0 即作业红；真硬件解码段留设备渠道，按实际设备与已声明范围登记实测／未测，不要求穷尽。
+- [ ] **节拍精度与多路线性度**（工作流 `s1-baseline-cadence`／`s2-baseline-lanes` 项，`baseline_capture_cadence.py`、`baseline_lanes.py` 对发布 DLL，带 `--baseline recorded.json`）：判据为相对量（节拍偏差百分比、多路吞吐比率），托管检查机与开发机同口径判定。
+- [ ] **4K 预算边界**（工作流 `s3-scenario-budget-4k` 项，`scenario_budget_4k.py` 对发布 DLL）：判据为帧预算字节数与超限干净拒绝，与机器无关。
+- [ ] **真实运行库测试**（工作流 `s4-build` 编译预热＋四组，`s4g1a`／`s4g1b`／`s4g2`／`s4g3`）：`s4-build` 为测试二进制的编译预热（冷编译不计入各测试组时限）；其后为钉值 ORT CPU 运行库上、不改测试源码即可在公共检查机运行的被忽略 Rust 测试 CPU 子集，按已验证的分组与进程隔离执行——空窗停转两道 Windows 计时门各自独立进程且模型用仓内提交的真实姿态模型（小输出 RAW），五类冻结模型样本与驱动盘点一组，三件配对基准一组（同机两臂自比、无绝对毫秒断言）。`s4g1a`（逐轮空窗＋阳性对照门）在托管检查机上可能判「环境无法证明」：默认会话的空窗 CPU 在该共享环境低于阳性对照下限，此结果不计通过、不判红，逐项表与作业摘要如实列出（含逐轮读数）；「启用停转后空窗 CPU 低于预算」由 `s4g1b`（回退到 CPU 的会话，必须为绿）验证；默认会话明显自旋环境下的完整证明留设备或开发渠道，见议题 #129 的验证记录。未上检查机的用例去处：需要 NVIDIA／Intel 真件或 Jetson 设备的留设备渠道按需跑；夹具不在仓内、检查机无法现场生成的（AI 照片两件）与测试源写死开发机路径无法环境变量覆盖的（实时词表全链路一件）、依赖核数预算的（换模槽位两件），另行登记并按实际设备记录实测／未测，不冒充实测。
+- [ ] **改动工具合规性自查**（2026-11-15 协调线令，sed 二次违纪后机制化）：版本 bump/文档改动/diff 产出前核验——全部代码与配置文件改动仅经 Edit/Write 工具（数据文件生成脚本除外且须显式说明）；发现脚本改码立即停止并按登记处置（第三次违纪=无条件撤销重做）。人工自查项，不属上述工作流范围。
+- [ ] **随版运行库档包的二进制与构建记录不得含构建主机账号路径**（2026-12-08 新增）：随版 FFmpeg 档包用 `--install-prefix` 中性安装前缀构建，并对二进制与构建记录抽查字符串确认无构建主机路径。发版候选工作流的打包段与发版补充检查工作流均不检查此项；随版运行库档包取自已核过的发布归档（哈希钉值、逐字节一致）时沿用其核验结论，重新构建档包时本项须在本地完成。
+- [ ] **运行结果（数字）进当版验证记录**，输入档位与消费方画像对齐：数字取发版补充检查工作流的逐项表与证据工件登记，人工步骤。
 - [ ] 绑定参数覆盖（`check-bindings.mjs --check`）：已由日常集成检查在每个请求上执行、合并前已通过（`.github/workflows/ci.yml` 的 generator-consistency 作业）。
 - [ ] 文档符号覆盖（`check-doc-coverage.mjs --check`）：已由日常集成检查在每个请求上执行、合并前已通过（`.github/workflows/ci.yml` 的 generator-consistency 作业）。
 - [ ] 零值语义覆盖（`check-zero-semantics.mjs --check`）：已由日常集成检查在每个请求上执行、合并前已通过（`.github/workflows/ci.yml` 的 generator-consistency 作业）。
@@ -51,12 +56,12 @@ v0.2.1 实例：1-4 路并发；ISAPI HTTP 抓图 + RTSP H.264/H.265 + MJPEG 流
 
 ## 备用路径（开发机，recorded 系）/ Baseline & scenario gate（fallback on dev machine）
 
-本节命令为开发机备用发版门（`recorded*.json` 系），与上方主路径互不覆盖；主路径可用时以主路径为准。
+本节所列检查中，节拍精度、多路线性度与 4K 预算边界已由发版补充检查工作流在 Windows 托管检查机上执行（见「发版补充检查」节），不再要求在开发机完成；解码基线与场景门其余条目已由主路径覆盖。以下命令仅作托管检查机不可用时的应急备用口径（`recorded*.json` 系），与主路径互不覆盖，主路径可用时以主路径为准。
 
-- [ ] 基线三件（`scripts/sdk/baselines/`）：`baseline_decode.py`（解码配对）、`baseline_capture_cadence.py`（节拍精度）、`baseline_lanes.py`（多路线性度）带 `--baseline recorded.json` 全过
-- [ ] 场景五件（`scripts/sdk/scenarios/`）：`scenario_budget_4k.py`、`scenario_cadence.py`、`scenario_mjpeg_stream.py`、`scenario_fault_observability.py`、`scenario_binding_load.py` 全过
-- [ ] 命令样例：`python scripts/sdk/baselines/baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin> --baseline scripts/sdk/baselines/recorded.json`。运行环境（2026-12-02 立）：`baseline_decode.py`、`scenario_budget_4k.py`、`scenario_mjpeg_stream.py` 依赖 OpenCV 与 numpy，系统 Python 没有时在仓内 `.local/envs/` 下用 uv 建隔离环境（`opencv-python-headless`＋`numpy`）运行，不进项目依赖、不入库。
-- [ ] 旧版 Python 绑定实调：运行 `python -B scripts/sdk/test-previous-binding.py --dll-dir <候选双 DLL 目录> --runtime-dir <ORT 目录> --model <生成的 image-dynamic.onnx>`。模型用 `scripts/sdk/generate-batch-samples.py` 生成。脚本从本地 Git 标签读取旧绑定，默认 v0.6.5，可用 `--baseline` 指定历史基线。
+- 基线三件（`scripts/sdk/baselines/`，仅备用）：`baseline_decode.py`（解码配对）、`baseline_capture_cadence.py`（节拍精度）、`baseline_lanes.py`（多路线性度）带 `--baseline recorded.json` 全过
+- 场景五件（`scripts/sdk/scenarios/`，仅备用）：`scenario_budget_4k.py`、`scenario_cadence.py`、`scenario_mjpeg_stream.py`、`scenario_fault_observability.py`、`scenario_binding_load.py` 全过
+- 命令样例：`python scripts/sdk/baselines/baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin> --baseline scripts/sdk/baselines/recorded.json`。运行环境（2026-12-02 立）：`baseline_decode.py`、`scenario_budget_4k.py`、`scenario_mjpeg_stream.py` 依赖 OpenCV 与 numpy，系统 Python 没有时在仓内 `.local/envs/` 下用 uv 建隔离环境（`opencv-python-headless`＋`numpy`）运行，不进项目依赖、不入库。
+- 旧版 Python 绑定实调：主路径 `zz-previous-binding-positive-open` 门已覆盖（见「发版门主路径」节）；备用命令为 `python -B scripts/sdk/test-previous-binding.py --dll-dir <候选双 DLL 目录> --runtime-dir <ORT 目录> --model <生成的 image-dynamic.onnx>`。模型用 `scripts/sdk/generate-batch-samples.py` 生成。脚本从本地 Git 标签读取旧绑定，默认 v0.6.5，可用 `--baseline` 指定历史基线。
 
 ## Completed locally / 本地已完成
 
