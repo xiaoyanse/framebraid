@@ -1,0 +1,386 @@
+# 发版补充检查（Windows 托管检查机）——发布清单「主路径未覆盖、发版前仍须
+# 完成的检查」的托管执行：节拍基线、多路线性度、4K 预算边界三个脚本对候选
+# 发布 DLL，加带钉值 CPU 运行库的被忽略 Rust 测试中可在公共检查机运行的
+# CPU 子集。候选运行全绿后手动触发，输入候选运行号与受验提交；全部项绿
+# 才算发版门通过。GPU／真件相关用例不在本工作流，留设备渠道（见
+# docs/RELEASE_CHECKLIST.md）。
+name: Release supplement gates
+
+on:
+  workflow_dispatch:
+    inputs:
+      candidate_run:
+        description: "发版候选运行号（release-candidate.yml 的 run id）"
+        required: true
+        type: string
+      ref:
+        description: "受验提交（完整 40 位提交号，与候选运行一致）"
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - ".github/workflows/release-supplement-gates.yml"
+
+# 请求触发（演练）时的缺省取值：候选运行号与受验提交；
+# 手动触发时以输入为准，这两个值不生效
+env:
+  DRILL_CANDIDATE_RUN: "52274976153"
+  DRILL_REF: "eba474ef6b6f86a47f010b6257a401fd72a500f3"
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  supplement-windows-x64:
+    name: Supplement gates (windows-x64)
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - name: Checkout candidate ref
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.ref || env.DRILL_REF }}
+          persist-credentials: false
+
+      - name: Python
+        uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.13"
+
+      # 与发版构建记录同版工具链；被忽略 Rust 测试在检查机现场编译
+      - name: Rust toolchain (1.97.1, same as release build records)
+        uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # master 快照 2026-12-27
+        with:
+          toolchain: "1.97.1"
+
+      # key 带受验 ref：不同受验对象各用各的缓存，不跨版本串用
+      - name: Cache cargo build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: windows-x64-ref-${{ github.event.inputs.ref }}
+
+      # 从候选运行取发布件（同 release-candidate-gates 作业核过的那份工件）
+      - name: Download release candidate assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          gh run download "${{ inputs.candidate_run || env.DRILL_CANDIDATE_RUN }}" \
+            --repo "$GITHUB_REPOSITORY" \
+            -n release-candidate-assets -D candidate
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::candidate asset download failed (exit $code)"
+            exit "$code"
+          fi
+          ls candidate candidate/assets
+
+      # 逐件重算哈希与清单比对；任一件不一致即红——发布件＝受验件的哈希等式在这里兑现
+      - name: Verify asset hashes against 14-line manifest
+        shell: bash
+        run: |
+          set +e
+          OUT=".local/evidence/supplement-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/logs"
+          mkdir -p "$OUT"
+          python -B - "candidate" "$OUT/hash-compare.txt" <<'PY' > "$RUNNER_TEMP/hash-check-stdout.log" 2>&1
+          import hashlib, sys
+          from pathlib import Path
+
+          base, report = Path(sys.argv[1]), Path(sys.argv[2])
+          assets = base / "assets"
+          manifest = base / "release-assets-SHA256SUMS-14.txt"
+          lines = [line for line in manifest.read_text(encoding="utf-8").splitlines() if line.strip()]
+
+          def fail(msg):
+              print(f"asset hash check failed: {msg}")
+              raise SystemExit(1)
+
+          if len(lines) != 14:
+              fail(f"manifest lines {len(lines)} != 14")
+          rows, seen = [], set()
+          for line in lines:
+              parts = line.split("  ", 1)
+              if len(parts) != 2:
+                  fail(f"manifest line not 'sha256  name': {line!r}")
+              digest, name = parts[0].lower(), parts[1]
+              if name in seen:
+                  fail(f"duplicate manifest entry: {name}")
+              seen.add(name)
+              target = assets / name
+              if not target.is_file():
+                  fail(f"asset missing on disk: {name}")
+              actual = hashlib.sha256(target.read_bytes()).hexdigest()
+              rows.append((name, digest, actual, digest == actual))
+          extra = sorted(p.name for p in assets.iterdir() if p.is_file() and p.name not in seen)
+          if extra:
+              fail(f"assets not listed in manifest: {extra}")
+          bad = sum(1 for row in rows if not row[3])
+          text = ["| 附件 | 清单哈希 | 现算哈希 | 结果 |", "| --- | --- | --- | --- |"]
+          for name, digest, actual, ok in rows:
+              mark = "OK" if ok else "MISMATCH"
+              print(f"{mark}  {name}  manifest={digest}  actual={actual}")
+              text.append(f"| {name} | {digest} | {actual} | {'一致' if ok else '不一致'} |")
+          text.append("")
+          text.append(f"合计 14 件：一致 {14 - bad}｜不一致 {bad}")
+          report.write_text("\n".join(text) + "\n", encoding="utf-8", newline="\n")
+          if bad:
+              fail(f"{bad} asset(s) hash mismatch against manifest")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/hash-check-stdout.log"
+          exit "$code"
+
+      # 双 DLL 从 windows zip 解包到末段目录名为 release 的目录
+      - name: Unpack release DLLs into release directory
+        shell: bash
+        run: |
+          set +e
+          REL="$RUNNER_TEMP/supwin/release"
+          python -B - "candidate" "$REL" <<'PY' > "$RUNNER_TEMP/unpack-release.log" 2>&1
+          import hashlib, sys, zipfile
+          from pathlib import Path
+
+          base, rel = Path(sys.argv[1]), Path(sys.argv[2])
+          zips = sorted((base / "assets").glob("FrameBraid-SDK-windows-x64-*.zip"))
+          if len(zips) != 1:
+              print(f"asset unpack failed: expected 1 windows zip, found {[p.name for p in zips]}")
+              raise SystemExit(1)
+          with zipfile.ZipFile(zips[0]) as archive:
+              names = [name for name in archive.namelist()
+                       if name.endswith("/sdk/am_camera.dll") or name.endswith("/sdk/am_vision.dll")]
+              if len(names) != 2:
+                  print(f"asset unpack failed: expected 2 DLL entries, found {names}")
+                  raise SystemExit(1)
+              rel.mkdir(parents=True, exist_ok=True)
+              for name in names:
+                  target = rel / name.rsplit("/", 1)[1]
+                  target.write_bytes(archive.read(name))
+                  print(f"{target.name}  sha256={hashlib.sha256(target.read_bytes()).hexdigest()}")
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/unpack-release.log"
+          if [ "$code" -ne 0 ]; then
+            exit "$code"
+          fi
+          echo "REL_DIR=$REL" >> "$GITHUB_ENV"
+
+      # 版本与发版候选 Windows 门作业同版；合成夹具生成需要 onnx/numpy
+      - name: Install fixture generator dependencies
+        run: python -m pip install --quiet onnx==1.23.2 numpy==2.5.4 pillow==13.0.0 opencv-python-headless==5.1.0.95
+
+      # 钉值运行库：本工作流各检查项只需 FFmpeg 解码档（基线脚本运行库）与
+      # ORT CPU（被忽略 Rust 测试）；编码档与 MediaMTX 不取
+      - name: Fetch pinned gate runtimes
+        shell: bash
+        run: |
+          set +e
+          fetch() {
+            "$@" > "$RUNNER_TEMP/fetch-runtime.log" 2>&1
+            code=$?
+            cat "$RUNNER_TEMP/fetch-runtime.log"
+            if [ "$code" -ne 0 ]; then
+              echo "::error::runtime fetch failed (exit $code): $*"
+              exit "$code"
+            fi
+          }
+          fetch python -B scripts/sdk/fetch-ci-runtime-ffmpeg.py "$RUNNER_TEMP/ffmpeg" --flavor lgpl --paths-file "$RUNNER_TEMP/ffmpeg-lgpl.env"
+          fetch python -B scripts/sdk/fetch-ci-runtime-ort.py --target-dir "$RUNNER_TEMP/ort-cpu" --paths-file "$RUNNER_TEMP/ort-paths.env"
+
+      # 推理侧第一／二档合成夹具现场生成（与日常集成检查同一装配链）
+      - name: Generate tier fixtures
+        shell: bash
+        run: |
+          set +e
+          FIX="$GITHUB_WORKSPACE/.local/tests/supplement-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          source "$RUNNER_TEMP/ort-paths.env"
+          python -B scripts/sdk/ci-gates/prepare-tier1-fixtures.py --ort-dir "$ORT_DIR" --output "$FIX/tier1"
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::tier1 fixture generation failed (exit $code)"
+            exit "$code"
+          fi
+          python -B scripts/sdk/ci-gates/prepare-tier2-fixtures.py --ort-dir "$ORT_DIR" --output "$FIX/tier2"
+          code=$?
+          if [ "$code" -ne 0 ]; then
+            echo "::error::tier2 fixture generation failed (exit $code)"
+            exit "$code"
+          fi
+          echo "FIX_DIR=$FIX" >> "$GITHUB_ENV"
+
+      # 逐项独立子进程＋真实退出码＋分文件日志；每项前后各采一次检查机负载
+      #（三次读数取最大），只留证不改变判定。被忽略 Rust 测试的分组与进程
+      # 隔离沿用本地已验证口径（docs/RELEASE_CHECKLIST.md 对应条目）：
+      # 空窗停转两计时门独立进程、模型用仓内提交的真实姿态模型（小输出），
+      # 不用恒等模型（输出过大会撞推理结果预算）。
+      - name: Run supplement items
+        shell: bash
+        run: |
+          set +e
+          OUT=".local/evidence/supplement-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT/logs"
+          source "$RUNNER_TEMP/ffmpeg-lgpl.env"; FF="$FFMPEG_RT_DIR"
+          source "$RUNNER_TEMP/ort-paths.env"; ORT="$ORT_DIR"
+          REL="$REL_DIR"
+          FIX="$FIX_DIR"
+          T1="$FIX/tier1"
+          T2="$FIX/tier2"
+          MET="$GITHUB_WORKSPACE/sdk/third-party/test-models"
+          export PYTHONNOUSERSITE=1
+          export CARGO_BUILD_JOBS=4
+          PY="python -B -X utf8"
+          exits="$OUT/exits.txt"
+          {
+            echo "rel=$REL"
+            echo "FF=$FF ORT=$ORT T1=$T1 T2=$T2"
+            echo "head=$(git rev-parse HEAD)"
+          } >> "$exits"
+          sample_load_max() {
+            sample_file="$1"
+            raw_file="${sample_file%.txt}.raw"
+            : > "$raw_file"
+            for _ in 1 2 3; do
+              if [ "$RUNNER_OS" = "Windows" ]; then
+                powershell -NoProfile -Command "(Get-CimInstance Win32_Processor | Measure-Object -Property LoadPercentage -Average).Average" | tr -d '\r' >> "$raw_file"
+              else
+                set -- $(grep '^cpu ' /proc/stat)
+                t1=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d1=$(($5 + $6))
+                sleep 2
+                set -- $(grep '^cpu ' /proc/stat)
+                t2=$(($2 + $3 + $4 + $5 + $6 + $7 + $8 + $9 + ${10} + ${11}))
+                d2=$(($5 + $6))
+                awk -v t1=$t1 -v t2=$t2 -v d1=$d1 -v d2=$d2 \
+                  'BEGIN { dt = t2 - t1; dd = d2 - d1;
+                  if (dt <= 0) printf "\n"; else printf "%.1f\n", (1 - dd / dt) * 100 }' >> "$raw_file"
+              fi
+              sleep 2
+            done
+            sort -g "$raw_file" | tail -n 1
+          }
+          run() {
+            local name="$1" limit="$2"; shift 2
+            local start end code before after
+            before=$(sample_load_max "$OUT/load-$name-before.txt")
+            start=$(date +%s)
+            timeout --kill-after=10 "$limit" "$@" > "$OUT/$name.log" 2>&1
+            code=$?
+            end=$(date +%s)
+            after=$(sample_load_max "$OUT/load-$name-after.txt")
+            echo "$name EXIT=$code seconds=$((end - start)) 负载 before=${before}% after=${after}%" >> "$exits"
+            if [ "$code" -ne 0 ]; then
+              echo "--- $name log head ---"
+              head -40 "$OUT/$name.log"
+            fi
+          }
+          cd "$GITHUB_WORKSPACE" || exit 9
+          echo "[cpu] $(powershell -NoProfile -Command '(Get-CimInstance Win32_Processor).Name' | head -1 | tr -d '\r')" | tee -a "$exits"
+
+          # 三个脚本判据为相对量（偏差百分比／吞吐比率／字节预算），对托管
+          # 检查机与开发机同口径，直接对 recorded.json 判定
+          run s1-baseline-cadence 600 $PY scripts/sdk/baselines/baseline_capture_cadence.py \
+            --dll-dir "$REL" --runtime-dir "$FF" \
+            --baseline scripts/sdk/baselines/recorded.json --output "$OUT/baseline-cadence.json"
+          run s2-baseline-lanes 900 $PY scripts/sdk/baselines/baseline_lanes.py \
+            --dll-dir "$REL" --runtime-dir "$FF" \
+            --baseline scripts/sdk/baselines/recorded.json --output "$OUT/baseline-lanes.json"
+          run s3-scenario-budget-4k 600 $PY scripts/sdk/scenarios/scenario_budget_4k.py \
+            --dll-dir "$REL" --runtime-dir "$FF" --output "$OUT/scenario-budget-4k.json"
+
+          # s4：带钉值 CPU 运行库的被忽略 Rust 测试（可上公共检查机的 CPU 子集）。
+          # 冷编译可能超过单组 900 秒时限，先 --no-run 预热测试二进制，
+          # 编译时间不计入各测试组
+          run s4-build 3000 cargo test -p am-vision -p am-vision-ffi --lib --no-run
+          # 分组与进程隔离沿用本地已验证口径（独立克隆逐组单进程、
+          # --test-threads=1）；GPU／真件相关组不在本工作流，留设备渠道。
+          # g1 空窗停转两计时门：独立 CPU 进程；模型用仓内提交的真实姿态
+          # 模型（小输出 RAW），不用恒等模型（输出过大会撞推理结果预算）
+          run s4g1-idle-stop-timing 900 env \
+            AM_SDK_ORT_DIR="$ORT" \
+            AM_SDK_ORT_LIBRARY="$ORT/onnxruntime.dll" \
+            AM_RT_ORT_LIBRARY="$ORT/onnxruntime.dll" \
+            AM_SDK_TEST_FIXTURES="$T1" \
+            AM_SDK_IDLE_STOP_MODEL="$MET/yolo26n-pose.onnx" \
+            cargo test -p am-vision-ffi --lib -- --ignored --test-threads=1 \
+            cpu_idle_stop_zeroes_idle_window_with_positive_control \
+            fallback_to_cpu_session_applies_idle_stop
+
+          # g2 五类冻结模型样本＋驱动盘点（CPU，仓内提交的真实权重）
+          run s4g2-models-inventory 900 env \
+            AM_SDK_ORT_DIR="$ORT" \
+            AM_SDK_ORT_LIBRARY="$ORT/onnxruntime.dll" \
+            AM_RT_ORT_LIBRARY="$ORT/onnxruntime.dll" \
+            AM_SDK_MODEL_DIR="$MET" \
+            AM_SDK_BATCH_SAMPLE_DIR="$T1/batch-samples" \
+            AM_SDK_RAW_MODEL="$T1/tensor-samples/image.onnx" \
+            AM_SDK_MATMUL_MODEL="$T1/tensor-samples/matmul.onnx" \
+            AM_SDK_IO_BOUNDARY_DIR="$T1/io-boundary" \
+            cargo test -p am-vision --lib -- --ignored --test-threads=1 \
+            five_profiles native_device_inventory
+
+          # g3 三件配对基准（同机两臂自比，无绝对毫秒断言；独立进程不载 ORT）
+          run s4g3-paired-benchmarks 900 cargo test -p am-vision --lib -- --ignored --test-threads=1 \
+            paired_triangle_benchmark triangle_skip_zero_paired_benchmark paired_encoded_benchmark
+
+          echo "done $(date -u +%H:%M:%S)" >> "$exits"
+          cat "$exits"
+
+      # 逐项表（名字｜退出码｜耗时｜判定｜负载）写进作业摘要；任一项非 0 即作业红
+      - name: Summarize supplement results
+        shell: bash
+        run: |
+          set +e
+          BASE=".local/evidence/supplement-win-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          python -B - "$BASE" <<'PY' > "$RUNNER_TEMP/summarize.log" 2>&1
+          import os, re, sys
+          from pathlib import Path
+
+          base = Path(sys.argv[1])
+          exits = base / "logs" / "exits.txt"
+          expected = ["s1-baseline-cadence", "s2-baseline-lanes", "s3-scenario-budget-4k",
+                      "s4-build", "s4g1-idle-stop-timing", "s4g2-models-inventory",
+                      "s4g3-paired-benchmarks"]
+          rows, failures, seen = [], 0, set()
+          for line in exits.read_text(encoding="utf-8").splitlines():
+              done = re.match(r"^(\S+) EXIT=(\d+) seconds=(\d+) (.*)$", line)
+              if not done:
+                  continue
+              name, code, seconds, note = done.group(1), int(done.group(2)), done.group(3), done.group(4)
+              seen.add(name)
+              rows.append((name, code, seconds, "通过" if code == 0 else "失败", note))
+              failures += 0 if code == 0 else 1
+          missing = [name for name in expected if name not in seen]
+          lines = ["| 检查项 | 退出码 | 耗时s | 判定 | 负载 |", "| --- | --- | --- | --- | --- |"]
+          for row in rows:
+              lines.append("| " + " | ".join(str(item) for item in row) + " |")
+          lines += ["", f"合计 {len(rows)} 项：失败 {failures}｜缺席 {len(missing)}"]
+          if missing:
+              lines.append(f"缺席项：{missing}")
+          table = "\n".join(lines) + "\n"
+          (base / "logs" / "supplement-table.md").write_text(table, encoding="utf-8", newline="\n")
+          print(table)
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary_path:
+              with open(summary_path, "a", encoding="utf-8") as handle:
+                  handle.write("### Windows x64 发版补充检查逐项表\n\n")
+                  handle.write(table)
+          if failures or missing:
+              if failures:
+                  print(f"::error::{failures} item(s) failed")
+              if missing:
+                  print(f"::error::missing items: {missing}")
+              raise SystemExit(1)
+          PY
+          code=$?
+          cat "$RUNNER_TEMP/summarize.log"
+          exit "$code"
+
+      # 汇总红时也要能回看逐项日志，故恒上传
+      - name: Upload supplement evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: release-supplement-gates-windows-x64
+          path: .local/evidence/supplement-win-${{ github.run_id }}-${{ github.run_attempt }}/logs
+          if-no-files-found: error
+          retention-days: 14

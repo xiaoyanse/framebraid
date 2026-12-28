@@ -432,6 +432,35 @@ python3 -B scripts/sdk/build-local-release.py --platform linux-x64 \
   移出），ARM64 单核性能差异致超时余量变化以首跑实测为准。原生构建的 ARM64
   库 GLIBC 基线高于发版承诺，只作检查内载体、不作发布件。
 
+## 发版补充检查工作流（release-supplement-gates.yml）
+
+`.github/workflows/release-supplement-gates.yml` 把发布清单中原要求发版前在
+开发机完成的检查搬到 Windows 托管检查机（windows-latest）上执行，与
+`ci-integration.yml` 共用本目录的夹具装配链（`prepare-tier1-fixtures.py`、
+`prepare-tier2-fixtures.py`）与钉值取件脚本（FFmpeg LGPL 解码档、ONNX Runtime
+CPU）。逐项表在作业摘要，日志随工件
+`release-supplement-gates-windows-x64` 上传。
+
+| 触发 | 说明 |
+| --- | --- |
+| `workflow_dispatch` | 候选运行（release-candidate.yml）全绿后手动触发，输入候选运行号 `candidate_run` 与受验提交 `ref`（40 位） |
+| `pull_request`（仅本工作流文件变更） | 请求上演练，取工作流内登记的演练缺省值 |
+
+包含的检查项（全部为绿才算发版门通过）：
+
+- `s1-baseline-cadence`／`s2-baseline-lanes`：节拍精度与多路线性度基线脚本对
+  候选发布 DLL（`--baseline recorded.json`；判据为相对量，托管检查机同口径）；
+- `s3-scenario-budget-4k`：4K 帧预算边界与超限干净拒绝；
+- `s4-build`：测试二进制的编译预热（`cargo test --lib --no-run`，冷编译不计入各测试组时限）；
+- `s4g1`：空窗停转两道 Windows 计时门（被忽略 Rust 测试，钉值 ORT CPU、独立
+  进程、`--test-threads=1`；模型用仓内提交的真实姿态模型，小输出 RAW）；
+- `s4g2`：五类冻结模型样本与驱动盘点（仓内提交的真实权重）；
+- `s4g3`：三件 Release 配对基准（同机两臂自比，无绝对毫秒断言）。
+
+未纳入：需要 NVIDIA／Intel 真件或 Jetson 设备的被忽略用例（留设备渠道）、
+夹具不在仓内无法现场生成的用例、测试源写死开发机路径的用例、依赖核数预算
+的用例——去处与登记口径见 docs/RELEASE_CHECKLIST.md「发版补充检查」节。
+
 ## 计时门参考记录：CI 与开发机两套并存，不混用
 
 发版候选在托管运行器上量计时类门（解码性能基线等）时，对照 **CI 自建参考记录**
