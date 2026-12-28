@@ -41,6 +41,93 @@ class DecodeTimingTests(unittest.TestCase):
                 baseline_record.decode_timing(10, value)
 
 
+class PairedDecodeTimingTests(unittest.TestCase):
+    def statuses(self, sdk_obs, cv_obs, sdk_ref, cv_ref, tolerance_pct=25.0, abs_floor_ms=2.0):
+        return (baseline_record.decode_timing(sdk_obs, sdk_ref, tolerance_pct, abs_floor_ms),
+                baseline_record.decode_timing(cv_obs, cv_ref, tolerance_pct, abs_floor_ms))
+
+    def test_both_arms_equally_slower_is_environment(self):
+        self.assertEqual(
+            baseline_record.paired_decode_timing(12.0, 16.0, 6.0, 8.0, *self.statuses(12.0, 16.0, 6.0, 8.0)),
+            "env-slower")
+
+    def test_sdk_over_limit_cv_within_is_regression(self):
+        # SDK 超绝对容差（13.5>10+2.5）、对照臂没超（4.5≤4+2），比值腿即使过也不算环境差异
+        self.assertEqual(
+            baseline_record.paired_decode_timing(13.5, 4.5, 10.0, 4.0, *self.statuses(13.5, 4.5, 10.0, 4.0)),
+            "slower")
+
+    def test_within_absolute_tolerance_is_within(self):
+        self.assertEqual(
+            baseline_record.paired_decode_timing(6.5, 8.5, 6.0, 8.0, *self.statuses(6.5, 8.5, 6.0, 8.0)),
+            "within")
+
+    def test_sdk_faster_is_within(self):
+        self.assertEqual(
+            baseline_record.paired_decode_timing(5.0, 8.0, 6.0, 8.0, *self.statuses(5.0, 8.0, 6.0, 8.0)),
+            "within")
+
+    def test_ratio_worse_but_within_tolerance_is_environment(self):
+        # sdk 6→10、cv 8→12.5：比值 0.75→0.8（+6.7%，未超 25%），两臂绝对值同超容差
+        self.assertEqual(
+            baseline_record.paired_decode_timing(10.0, 12.5, 6.0, 8.0, *self.statuses(10.0, 12.5, 6.0, 8.0)),
+            "env-slower")
+
+    def test_ratio_worse_over_tolerance_is_regression(self):
+        # 比值 0.75→1.25（恶化 67%，超 25%）
+        self.assertEqual(
+            baseline_record.paired_decode_timing(15.0, 12.0, 6.0, 8.0, *self.statuses(15.0, 12.0, 6.0, 8.0)),
+            "slower")
+
+    def test_per_cell_tolerance_overrides_paired_default(self):
+        # 每格绝对容差 37% 时 12.5 对参考 10 判 within（限 3.7）；按 25% 会是 slower——以每格为准
+        sdk_status = baseline_record.decode_timing(12.5, 10.0, 37.0, 2.0)
+        self.assertEqual(sdk_status, "within")
+        self.assertEqual(
+            baseline_record.paired_decode_timing(
+                12.5, 8.0, 10.0, 8.0, sdk_status, baseline_record.decode_timing(8.0, 8.0, 37.0, 2.0)),
+            "within")
+
+    def test_incident_20261228_run52234202802_is_environment(self):
+        # 逐门表状态用记录里每格容差（1440p 37%、2160p 38%）与 abs_floor 2.0 算出
+        s1, c1 = self.statuses(12.973, 14.007, 8.268, 8.383, 37.0)
+        self.assertEqual(
+            baseline_record.paired_decode_timing(12.973, 14.007, 8.268, 8.383, s1, c1), "env-slower")
+        s2, c2 = self.statuses(25.07, 29.66, 16.298, 17.616, 38.0)
+        self.assertEqual(
+            baseline_record.paired_decode_timing(25.07, 29.66, 16.298, 17.616, s2, c2), "env-slower")
+
+    def test_custom_ratio_tolerance_pct(self):
+        # 容差 70%：两臂绝对值同超容差（6+4.2=10.2／8+5.6=13.6），比值 1.25 在限 1.275 内
+        self.assertEqual(
+            baseline_record.paired_decode_timing(
+                15.0, 14.0, 6.0, 8.0, *self.statuses(15.0, 14.0, 6.0, 8.0, 70.0, 0.0),
+                ratio_tolerance_pct=70.0),
+            "env-slower")
+
+    def test_invalid_statuses_raise_value_error(self):
+        for status in ("", "slower ", "Slower", "fail"):
+            with self.assertRaises(ValueError):
+                baseline_record.paired_decode_timing(10.0, 10.0, 6.0, 8.0, status, "within")
+            with self.assertRaises(ValueError):
+                baseline_record.paired_decode_timing(10.0, 10.0, 6.0, 8.0, "within", status)
+
+    def test_invalid_inputs_raise_value_error(self):
+        for value in (0, -1, float("inf"), float("nan")):
+            with self.assertRaises(ValueError):
+                baseline_record.paired_decode_timing(value, 10.0, 6.0, 8.0, "within", "within")
+            with self.assertRaises(ValueError):
+                baseline_record.paired_decode_timing(10.0, value, 6.0, 8.0, "within", "within")
+            with self.assertRaises(ValueError):
+                baseline_record.paired_decode_timing(10.0, 10.0, value, 8.0, "within", "within")
+            with self.assertRaises(ValueError):
+                baseline_record.paired_decode_timing(10.0, 10.0, 6.0, value, "within", "within")
+        for tolerance in (-1, float("inf"), float("nan")):
+            with self.assertRaises(ValueError):
+                baseline_record.paired_decode_timing(
+                    10.0, 10.0, 6.0, 8.0, "within", "within", ratio_tolerance_pct=tolerance)
+
+
 class PlatformKeyTests(unittest.TestCase):
     def test_windows_amd64_normalizes_to_x64(self):
         self.assertEqual(baseline_record.platform_key("win32", "AMD64"), "windows-x64")

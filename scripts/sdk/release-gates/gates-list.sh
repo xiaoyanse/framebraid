@@ -85,9 +85,11 @@ run 63-scenario-fault 900 $PY scripts/sdk/scenarios/scenario_fault_observability
 run 64-scenario-mjpeg 900 $PY scripts/sdk/scenarios/scenario_mjpeg_stream.py --dll-dir "$REL" --runtime-dir "$FF" --output "$EVB/scenario-mjpeg.json"
 # 65 解码性能基线：SDK 与 OpenCV 配对，按 CI_BASELINE_JSON 指定的参考记录断言 P50/P95 漂移
 # （发版候选 CI 门经环境变量指 ci-recorded 系；本地发版门不带该变量时缺省指 recorded.json，行为逐字等价）。
+# CI 参考记录路径启用配对判定（--paired）：同机同跑两臂比 p50 比值，机型快慢不误伤、
+# SDK 相对回退仍判红；开发机本地路径不带该变量，绝对容差判法不变。
 # 计时门：须安静机器，计时结论只在机器安静时采信。
 # OpenCV 参照臂需 opencv（CI 检查机临时安装）。
-run 65-baseline-decode 900 $PY scripts/sdk/baselines/baseline_decode.py --dll-dir "$REL" --runtime-dir "$FF" --baseline "${CI_BASELINE_JSON:-scripts/sdk/baselines/recorded.json}" --output "$EVB/baseline-decode.json"
+run 65-baseline-decode 900 $PY scripts/sdk/baselines/baseline_decode.py --dll-dir "$REL" --runtime-dir "$FF" --baseline "${CI_BASELINE_JSON:-scripts/sdk/baselines/recorded.json}" ${CI_BASELINE_JSON:+--paired} --output "$EVB/baseline-decode.json"
 # 可选 ENC：编码档（GPL，真实 libx264）FFmpeg 运行库目录。设了就跑编码、存档、推流三个入口的正向门。
 # 可选 NOENC=1：FF 是解码档时，对它跑这三个入口的不支持模式（断言状态码 6 与合同详情）。两个都设就两组都跑。
 # 这三道门的 --output 是目录（结果写在目录内的 result.json），与上面带 .json 的不同。

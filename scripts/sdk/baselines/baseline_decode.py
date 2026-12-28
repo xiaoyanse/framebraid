@@ -5,8 +5,10 @@
 cv2 臂 cv2.imdecode 纯解码；P50/P95 + --baseline 漂移断言。
 判读：退出码 0=过；输入、输出校验失败或 p50 增加超限=FAIL，明显下降提示复核。
 用法：python baseline_decode.py --dll-dir <release> --runtime-dir <ffmpeg bin>
-      [--baseline recorded.json] [--record candidate.json] [--output result.json]
+      [--baseline recorded.json] [--record candidate.json] [--output result.json] [--paired]
 --record 把本轮测量写成当前平台的候选记录（只落本检出的 .local/ 下，带 --record 不做漂移断言）；
+--paired 是 CI 参考记录路径的配对判定（须带 --baseline、不带 --record）：同机同跑两臂，
+比 p50 比值与参考记录里的比值，机型快慢不误伤、SDK 相对回退仍判红；不带时判法不变；
 其他平台的记录文件是同目录的 recorded.<平台键>.json，recorded.json 本身是 windows-x64 的记录。
 """
 import argparse
@@ -154,7 +156,10 @@ def main():
     parser.add_argument("--baseline", type=Path, default=None)
     parser.add_argument("--record", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None)
+    parser.add_argument("--paired", action="store_true")
     args = parser.parse_args()
+    if args.paired and (args.baseline is None or args.record is not None):
+        parser.error("--paired 须同时给 --baseline 且不给 --record")
     if args.record is not None and not args.record.resolve().is_relative_to((ROOT / ".local").resolve()):
         parser.error("--record 必须落在本检出的 .local/ 下")
 
@@ -226,7 +231,28 @@ def main():
                         if status != "within":
                             print(f"[{status}] {height}p {arm} p50 {observed} ms vs {reference} ms",
                                   flush=True)
-                        if status == "slower":
+                        if status == "slower" and not args.paired:
+                            result["ok"] = False
+                    if args.paired:
+                        sdk_ref, cv_ref = recorded["sdk_p50_ms"], recorded["cv_p50_ms"]
+                        cell["paired"] = {
+                            "abs_tolerance_pct": recorded.get("tolerance_pct", 25.0),
+                            "abs_floor_ms": recorded.get("abs_floor_ms", 2.0),
+                            "ratio_observed": round(sdk_stats["p50_ms"] / cv_stats["p50_ms"], 3),
+                            "ratio_reference": round(sdk_ref / cv_ref, 3),
+                            "ratio_tolerance_pct": baseline_record.PAIRED_RATIO_TOLERANCE_PCT,
+                            "verdict": baseline_record.paired_decode_timing(
+                                sdk_stats["p50_ms"], cv_stats["p50_ms"], sdk_ref, cv_ref,
+                                cell["timing"]["sdk"], cell["timing"]["cv"]),
+                        }
+                        if cell["paired"]["verdict"] == "env-slower":
+                            print(f"[env-slower] {height}p 两臂观测 sdk {sdk_stats['p50_ms']} ms /"
+                                  f" cv {cv_stats['p50_ms']} ms，参考 sdk {sdk_ref} ms /"
+                                  f" cv {cv_ref} ms；比值观测 {cell['paired']['ratio_observed']}"
+                                  f" vs 参考 {cell['paired']['ratio_reference']}"
+                                  f"（容差 {cell['paired']['ratio_tolerance_pct']:g}%）；"
+                                  "对照臂同比例偏慢，判环境差异，不作回退结论", flush=True)
+                        if cell["paired"]["verdict"] == "slower":
                             result["ok"] = False
                 result["cells"].append(cell)
                 print(f"[cell] {height}p sdk_p50={sdk_stats['p50_ms']:.2f}ms sdk_p95={sdk_stats['p95_ms']:.2f}ms", flush=True)

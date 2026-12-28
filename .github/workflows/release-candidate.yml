@@ -1334,6 +1334,7 @@ jobs:
             fi
           }
           cd "$GITHUB_WORKSPACE" || exit 9
+          echo "[cpu] $(powershell -NoProfile -Command '(Get-CimInstance Win32_Processor).Name' | head -1 | tr -d '\r')" | tee -a "$exits"
           source scripts/sdk/release-gates/gates-list.sh
 
           # 发版专属（清单外追加）：版本门对发布 DLL 核版本四点一致
@@ -1839,6 +1840,7 @@ jobs:
             fi
           }
           cd "$GITHUB_WORKSPACE" || exit 9
+          echo "[cpu] $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)" | tee -a "$exits"
           source scripts/sdk/release-gates/gates-list.sh
 
           # 发版专属（清单外追加）：版本门对发布库核版本四点一致
@@ -2366,6 +2368,7 @@ jobs:
             fi
           }
           cd "$GITHUB_WORKSPACE" || exit 9
+          echo "[cpu] $(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2 | xargs)" | tee -a "$exits"
           source scripts/sdk/release-gates/gates-list.sh
 
           # 发版专属（清单外追加）：版本门对发布库核版本四点一致
